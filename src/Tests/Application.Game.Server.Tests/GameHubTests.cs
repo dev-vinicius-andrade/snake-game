@@ -53,7 +53,7 @@ public sealed class GameHubTests
             .Do(call => _enqueued.Add((call.ArgAt<Guid>(0), call.ArgAt<IPlayerCommand>(1))));
 
         _hub = new GameHub(_players, _playerRooms, _rooms, Substitute.For<ITrackableIdGeneratorService>(), _gameStates, _queue, _logger,
-            _tickets, _accountConnections)
+            _tickets, _accountConnections, _views)
         {
             Context = _context,
             Clients = clients,
@@ -63,6 +63,7 @@ public sealed class GameHubTests
 
     private readonly JoinTickets _tickets = new(TimeProvider.System);
     private readonly AccountConnections _accountConnections = new();
+    private readonly PlayerViews _views = new();
 
     private sealed class HttpContextFeature : IHttpContextFeature
     {
@@ -328,5 +329,24 @@ public sealed class GameHubTests
         await _hub.Ping();
 
         _queue.DidNotReceiveWithAnyArgs().Enqueue(default, default!);
+    }
+
+    [Fact]
+    public async Task SetView_KeepsWhatTheScreenOfTheConnectionShows()
+    {
+        await _hub.SetView(new SetViewRequest(1200, 700));
+
+        Assert.Equal(new ViewSize(1200, 700), _views.Of(ConnectionId));
+        _queue.DidNotReceiveWithAnyArgs().Enqueue(default, default!);
+    }
+
+    [Fact]
+    public async Task Disconnecting_ForgetsTheViewOfTheConnection()
+    {
+        await _hub.SetView(new SetViewRequest(1200, 700));
+
+        await _hub.OnDisconnectedAsync(null);
+
+        Assert.Null(_views.Of(ConnectionId));
     }
 }

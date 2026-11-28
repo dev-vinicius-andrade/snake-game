@@ -21,11 +21,14 @@ namespace Application.Game.Server.Hubs
         private readonly Serilog.ILogger _logger;
         private readonly JoinTickets _joinTickets;
         private readonly AccountConnections _accountConnections;
+        private readonly PlayerViews _views;
         private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(3);
 
         public GameHub(IPlayerService playerService, IPlayerRoomService playerRoomService, IRoomsService roomsService, ITrackableIdGeneratorService trackableIdGeneratorService, IGameStateService gameStateService, IRoomInputQueue roomInputQueue, Serilog.ILogger logger,
-            JoinTickets joinTickets, AccountConnections accountConnections)
+            JoinTickets joinTickets, AccountConnections accountConnections, PlayerViews views)
         {
+            ArgumentNullException.ThrowIfNull(views);
+            _views = views;
             ArgumentNullException.ThrowIfNull(joinTickets);
             ArgumentNullException.ThrowIfNull(accountConnections);
             _roomInputQueue = roomInputQueue;
@@ -64,7 +67,7 @@ namespace Application.Game.Server.Hubs
             await Groups.AddToGroupAsync(Context.ConnectionId, gameState.Room.Guid.ToString(), Context.ConnectionAborted);
             await Clients.Client(Context.ConnectionId)
                 .RoomDetailsUpdated(new() { Width = gameState.Room.Width, Height = gameState.Room.Height });
-            await Clients.Group(gameState.Room.Guid.ToString()).Snapshot(SnapshotBuilder.Build(gameState));
+            await Clients.Group(gameState.Room.Guid.ToString()).Snapshot(SnapshotBuilder.Build(gameState, includeFoods: false));
 
             await Clients.Group(gameState.Room.Guid.ToString()).ConnectedPlayersUpdated(new()
             {
@@ -95,7 +98,9 @@ namespace Application.Game.Server.Hubs
             {
                 Player = player,
             });
-            await Clients.Group(gameState.Room.Guid.ToString()).Snapshot(SnapshotBuilder.Build(gameState));
+            // Without the foods: each player is told of the foods of its own view by the game loop, and all of them here would stay on
+            // the screens of the players that are only sent a part.
+            await Clients.Group(gameState.Room.Guid.ToString()).Snapshot(SnapshotBuilder.Build(gameState, includeFoods: false));
 
             await Clients.Group(gameState.Room.Guid.ToString()).ConnectedPlayersUpdated(new()
             {
@@ -144,6 +149,12 @@ namespace Application.Game.Server.Hubs
             var (_, _, room) = GetConnectionData();
             if (room is not null)
                 _roomInputQueue.Enqueue(room.Guid, new SteerCommand(Context.ConnectionId, request.Angle));
+            return Task.CompletedTask;
+        }
+
+        public Task SetView(SetViewRequest request)
+        {
+            _views.Set(Context.ConnectionId, request.Width, request.Height);
             return Task.CompletedTask;
         }
 
@@ -217,6 +228,7 @@ namespace Application.Game.Server.Hubs
                 _logger.Error(failure, "Could not remove the player of connection {ConnectionId} on disconnect", Context.ConnectionId);
             }
             _accountConnections.Remove(Context.ConnectionId);
+            _views.Remove(Context.ConnectionId);
             await base.OnDisconnectedAsync(exception);
         }
     }

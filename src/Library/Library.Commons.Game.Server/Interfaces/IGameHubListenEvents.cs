@@ -13,6 +13,8 @@ public interface IGameHubListenEvents
     Task UseAbility(UseAbilityRequest request);
     Task SetAutoAbilities(AutoAbilitiesRequest request);
     Task Steer(SteerRequest request);
+    /// <summary>The player says how much of the world its screen shows; a player that never says is sent the whole room.</summary>
+    Task SetView(SetViewRequest request);
     /// <summary>Does nothing; the time it takes to answer is the ping.</summary>
     Task Ping();
 }

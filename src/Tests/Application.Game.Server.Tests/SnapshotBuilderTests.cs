@@ -581,4 +581,113 @@ public sealed class SnapshotBuilderTests
 
         Assert.False(Json().GetProperty("snakes")[0].TryGetProperty("w", out _));
     }
+
+    private IObstacle AddShot(double x, double y)
+    {
+        var shot = Substitute.For<IObstacle>();
+        shot.Guid.Returns(Guid.NewGuid());
+        var at = Point(x, y);
+        shot.CurrentPosition.Returns(at);
+        var owner = Substitute.For<ITrackableId>();
+        shot.CreatedyBy.Returns(owner);
+        _obstacles[shot.Guid] = shot;
+        return shot;
+    }
+
+    /// <summary>The view of a player whose screen shows 400 by 200, so with the margin 450 and 350 to each side of its head.</summary>
+    private ViewArea ViewOf(IPlayer viewer) => ViewArea.Of(viewer, new ViewSize(400, 200), _state.Room)!.Value;
+
+    private List<Guid> SeenBy(IPlayer viewer)
+        => SnapshotBuilder.ForViewer(SnapshotBuilder.Build(_state), _state, viewer, ViewOf(viewer)).Snakes.Select(snake => snake.Guid).ToList();
+
+    [Fact]
+    public void ForViewer_LeavesOutTheSnakesFarFromTheViewer()
+    {
+        var viewer = AddPlayer("me", (500, 500));
+        var near = AddPlayer("near", (800, 600));
+        AddPlayer("far", (1400, 500));
+
+        Assert.Equal(new[] { viewer.Guid, near.Guid }.Order(), SeenBy(viewer).Order());
+    }
+
+    [Fact]
+    public void ForViewer_KeepsASnakeWhoseHeadIsFarButWhoseBodyIsInView()
+    {
+        var viewer = AddPlayer("me", (500, 500));
+        var longOne = AddPlayer("long", (700, 500), (1100, 500), (1400, 500));
+
+        Assert.Contains(longOne.Guid, SeenBy(viewer));
+    }
+
+    [Fact]
+    public void ForViewer_KeepsTheWantedSnakeWhereverItIs()
+    {
+        var viewer = AddPlayer("me", (500, 500));
+        var wanted = AddPlayer("wanted", (1400, 950));
+        var target = wanted.Guid;
+        _state.Bounty.Returns(new WorldBounty(target, DateTimeOffset.UtcNow.AddSeconds(30), 250, 10));
+
+        Assert.Contains(target, SeenBy(viewer));
+    }
+
+    [Fact]
+    public void ForViewer_KeepsASnakeAcrossTheEdgeOfTheWorld()
+    {
+        var viewer = AddPlayer("me", (20, 500));
+        var across = AddPlayer("across", (1800, 500));
+
+        Assert.Contains(across.Guid, SeenBy(viewer));
+    }
+
+    [Fact]
+    public void ForViewer_LeavesOutTheShotsFarFromTheViewer()
+    {
+        var viewer = AddPlayer("me", (500, 500));
+        var near = AddShot(600, 520);
+        AddShot(1400, 500);
+
+        var shots = SnapshotBuilder.ForViewer(SnapshotBuilder.Build(_state), _state, viewer, ViewOf(viewer)).Shots;
+
+        Assert.Equal(near.Guid, Assert.Single(shots).Guid);
+    }
+
+    [Fact]
+    public void ForViewer_KeepsWhatBelongsToTheWholeRoom()
+    {
+        var viewer = AddPlayer("me", (500, 500));
+        var whole = SnapshotBuilder.Build(_state);
+
+        var mine = SnapshotBuilder.ForViewer(whole, _state, viewer, ViewOf(viewer));
+
+        Assert.Same(whole.Room, mine.Room);
+        Assert.Same(whole.Strikes, mine.Strikes);
+        Assert.Same(whole.Mines, mine.Mines);
+    }
+
+    [Fact]
+    public void BuildFoods_ForAView_IsTheFoodsInItAndEveryPrize()
+    {
+        var viewer = AddPlayer("me", (500, 500));
+        AddFood(600, 500);
+        AddFood(1400, 950);
+        AddFood(1450, 1000, value: 20, kind: FoodKind.Prize);
+
+        var foods = SnapshotBuilder.BuildFoods(_state, ViewOf(viewer)).Foods;
+
+        Assert.Equal(new[] { 600, 1450 }, foods.Select(food => food.X).Order());
+    }
+
+    [Fact]
+    public void FoodsSignature_ForAView_ChangesOnlyWithTheFoodsInIt()
+    {
+        var viewer = AddPlayer("me", (500, 500));
+        AddFood(600, 500);
+        var before = SnapshotBuilder.FoodsSignature(_state, ViewOf(viewer));
+
+        AddFood(1400, 950);
+        Assert.Equal(before, SnapshotBuilder.FoodsSignature(_state, ViewOf(viewer)));
+
+        AddFood(620, 520);
+        Assert.NotEqual(before, SnapshotBuilder.FoodsSignature(_state, ViewOf(viewer)));
+    }
 }

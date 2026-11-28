@@ -34,21 +34,58 @@ public static class SnapshotBuilder
         };
     }
 
-    public static FoodsEvent BuildFoods(IGameState gameState)
+    /// <summary>
+    /// The snapshot of the room cut down to what one player sees: its own snake, the snakes with any part in its view, the wanted snake
+    /// (its crown and the sound of its end are for everyone) and the shots in view. What belongs to the whole room stays as it is.
+    /// </summary>
+    public static SnapshotEvent ForViewer(SnapshotEvent whole, IGameState gameState, IPlayer viewer, ViewArea area)
+    {
+        ArgumentNullException.ThrowIfNull(whole);
+        ArgumentNullException.ThrowIfNull(gameState);
+        ArgumentNullException.ThrowIfNull(viewer);
+        var wanted = gameState.Bounty?.Target;
+        var seen = gameState.Players.Values
+            .Where(player => player.Guid == viewer.Guid || player.Guid == wanted || IsInView(player, area))
+            .Select(player => player.Guid)
+            .ToHashSet();
+        return whole with
+        {
+            Snakes = whole.Snakes.Where(snake => seen.Contains(snake.Guid)).ToList(),
+            Shots = whole.Shots.Where(shot => area.Sees(shot.X, shot.Y)).ToList(),
+        };
+    }
+
+    private static bool IsInView(IPlayer player, ViewArea area)
+    {
+        foreach (var segment in player.Path)
+            if (area.Sees(segment.X, segment.Y)) return true;
+        return false;
+    }
+
+    /// <param name="area">When given, only the foods in it; a prize is always told of, wherever it is: the compass points at it.</param>
+    public static FoodsEvent BuildFoods(IGameState gameState, ViewArea? area = null)
     {
         ArgumentNullException.ThrowIfNull(gameState);
-        return new FoodsEvent { Foods = gameState.Foods.Values.Select(ToFood).ToList() };
+        return new FoodsEvent { Foods = gameState.Foods.Values.Where(food => IsToldOf(food, area)).Select(ToFood).ToList() };
     }
 
     /// <summary>Tells one set of foods from another, whatever the order they are listed in.</summary>
-    public static int FoodsSignature(IGameState gameState)
+    public static int FoodsSignature(IGameState gameState, ViewArea? area = null)
     {
         ArgumentNullException.ThrowIfNull(gameState);
-        var signature = gameState.Foods.Count;
+        var signature = 0;
+        var count = 0;
         foreach (var food in gameState.Foods.Values)
+        {
+            if (!IsToldOf(food, area)) continue;
+            count++;
             signature ^= HashCode.Combine(food.Guid, (int)Math.Round(food.Position.X), (int)Math.Round(food.Position.Y), food.Value);
-        return signature;
+        }
+        return signature ^ count;
     }
+
+    private static bool IsToldOf(IFood food, ViewArea? area)
+        => area is not { } seen || food.Kind == FoodKind.Prize || seen.Sees(food.Position.X, food.Position.Y);
 
     private static int? MillisecondsLeft(DateTimeOffset? endsAt, DateTimeOffset now)
         => endsAt is { } end ? (int)Math.Max(0, Math.Round((end - now).TotalMilliseconds)) : null;

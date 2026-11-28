@@ -19,6 +19,8 @@ public class GameWorkerService : BackgroundService
 {
     private const int MaxStepsPerFrame = 5;
     private const int SnapshotEveryTicks = 2;
+    /// <summary>The foods a player is told of are those of its view on a grid this coarse, so they are not sent again with every step.</summary>
+    private const double FoodCell = 240;
 
     private readonly Serilog.ILogger _logger;
     private readonly IHubContext<GameHub, IGameHubSendEvents> _gameHub;
@@ -37,6 +39,7 @@ public class GameWorkerService : BackgroundService
     private readonly SugarRushRunner _sugarRushes;
     private readonly MazeRunner _mazes;
     private readonly TimeProvider _time;
+    private readonly PlayerViews _views;
     private readonly ConcurrentDictionary<Guid, FixedTimestepClock> _clocks = new();
     /// <summary>What each room last heard as its ranking, and what each player last heard as their score: said again only when it changes.</summary>
     private readonly ConcurrentDictionary<Guid, string> _lastRanking = new();
@@ -67,8 +70,11 @@ public class GameWorkerService : BackgroundService
         MineFieldRunner mines,
         SugarRushRunner sugarRushes,
         MazeRunner mazes,
-        TimeProvider time)
+        TimeProvider time,
+        PlayerViews views)
     {
+        ArgumentNullException.ThrowIfNull(views);
+        _views = views;
         _snapshots = new LatestOnlySender<SnapshotEvent>(
             (connectionId, snapshot) => gameHub.Clients.Client(connectionId).Snapshot(snapshot),
             (connectionId, failure) => logger.Warning(failure, "Could not send a snapshot to {ConnectionId}", connectionId));
@@ -186,22 +192,21 @@ public class GameWorkerService : BackgroundService
         await SendRankingAsync(roomId, gameState);
         SendPlayerScores(gameState);
         var snapshot = SnapshotBuilder.Build(gameState, _time.GetUtcNow(), includeFoods: false);
-        var players = gameState.Players.Values.ToArray();
-        SendFoodsThatChanged(gameState, players);
-        foreach (var player in players) _snapshots.Send(player.Id, snapshot);
+        foreach (var player in gameState.Players.Values.ToArray())
+        {
+            // Each player is sent its part of the room; one that never said what its screen shows is sent all of it.
+            var area = ViewArea.Of(player, _views.Of(player.Id), gameState.Room);
+            SendFoodsThatChanged(gameState, player, area?.SnappedTo(FoodCell));
+            _snapshots.Send(player.Id, area is { } seen ? SnapshotBuilder.ForViewer(snapshot, gameState, player, seen) : snapshot);
+        }
     }
 
-    private void SendFoodsThatChanged(IGameState gameState, IReadOnlyList<IPlayer> players)
+    private void SendFoodsThatChanged(IGameState gameState, IPlayer player, ViewArea? area)
     {
-        var signature = SnapshotBuilder.FoodsSignature(gameState);
-        var behind = players.Where(player => !_foodsHeard.TryGetValue(player.Id, out var heard) || heard != signature).ToArray();
-        if (behind.Length == 0) return;
-        var foods = SnapshotBuilder.BuildFoods(gameState);
-        foreach (var player in behind)
-        {
-            _foodsHeard[player.Id] = signature;
-            _foods.Send(player.Id, foods);
-        }
+        var signature = SnapshotBuilder.FoodsSignature(gameState, area);
+        if (_foodsHeard.TryGetValue(player.Id, out var heard) && heard == signature) return;
+        _foodsHeard[player.Id] = signature;
+        _foods.Send(player.Id, SnapshotBuilder.BuildFoods(gameState, area));
     }
 
     private async Task SendRankingAsync(Guid roomId, IGameState gameState)
