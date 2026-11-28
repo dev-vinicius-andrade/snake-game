@@ -183,7 +183,13 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="snake-view" :data-perf="mark('render starts')">
-    <GameStage ref="stage" :snapshot="game.snapshot.value" :self-guid="game.self.value?.guid" :damage="game.damage.value" />
+    <GameStage
+      ref="stage"
+      :snapshot="game.snapshot.value"
+      :self-guid="game.self.value?.guid"
+      :damage="game.damage.value"
+      @view="(size) => game.setView(size.width, size.height)"
+    />
     <GameHud
       v-if="perfSwitches.hud"
       :nickname="nickname"

@@ -679,3 +679,60 @@ describe("useGameConnection ping", () => {
     expect(client.invocationsOf("Ping")).toHaveLength(before);
   });
 });
+
+describe("useGameConnection.setView", () => {
+  it("tells the server how much of the world the screen shows, rounded up to a coarse step", async () => {
+    const { client, connection } = await connected();
+
+    connection.setView(1067, 600);
+
+    expect(client.invocationsOf("SetView").map((call) => call.args)).toEqual([[{ width: 1100, height: 600 }]]);
+  });
+
+  it("does not tell again while the view stays within the same step", async () => {
+    const { client, connection } = await connected();
+
+    connection.setView(1067, 600);
+    connection.setView(1080, 590);
+
+    expect(client.invocationsOf("SetView")).toHaveLength(1);
+  });
+
+  it("tells again when the view grows past the step", async () => {
+    const { client, connection } = await connected();
+
+    connection.setView(1067, 600);
+    connection.setView(1300, 731);
+
+    expect(client.invocationsOf("SetView").at(-1)!.args).toEqual([{ width: 1300, height: 800 }]);
+  });
+
+  it("keeps a view said before the connection and tells it once joined", async () => {
+    const { client, connection } = setup();
+
+    connection.setView(1067, 600);
+    expect(client.invocationsOf("SetView")).toHaveLength(0);
+    await connection.connect(assignment);
+
+    expect(client.log.indexOf("invoke:SetView")).toBeGreaterThan(client.log.indexOf("invoke:JoinRoom"));
+  });
+
+  it("tells the view again after a reconnection, which is a new connection to the server", async () => {
+    const { client, connection } = await connected();
+    connection.setView(1067, 600);
+
+    client.simulateReconnecting();
+    client.simulateReconnected("connection-2");
+
+    expect(client.invocationsOf("SetView")).toHaveLength(2);
+  });
+
+  it("ignores a view with no size", async () => {
+    const { client, connection } = await connected();
+
+    connection.setView(0, 600);
+    connection.setView(Number.NaN, 600);
+
+    expect(client.invocationsOf("SetView")).toHaveLength(0);
+  });
+});

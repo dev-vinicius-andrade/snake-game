@@ -24,6 +24,11 @@ const props = defineProps<{
   damage?: FloatingDamage[];
 }>();
 
+const emit = defineEmits<{
+  /** How much of the world the screen shows, in world units: said at the start and whenever it changes. */
+  (event: "view", size: { width: number; height: number }): void;
+}>();
+
 const canvas = ref<HTMLCanvasElement | null>(null);
 const { width, height } = useElementSize(canvas);
 /** How wide the own snake is. When it died, or before it appears, the camera keeps the zoom it had. */
@@ -36,6 +41,14 @@ function ownWidthScale(snapshot: GameSnapshot | null): number {
 /** The fatter the own snake, the more of the world the screen shows. */
 const layout = computed(() =>
   viewLayout(width.value, height.value, { world: props.snapshot?.room, zoom: cameraZoom(ownWidthScale(props.snapshot)) })
+);
+
+watch(
+  () => (layout.value ? `${layout.value.worldWidth}x${layout.value.worldHeight}` : null),
+  () => {
+    if (layout.value) emit("view", { width: layout.value.worldWidth, height: layout.value.worldHeight });
+  },
+  { immediate: true }
 );
 
 /** The camera follows the own snake. When it died, or before it appears, it stays where it last was. */

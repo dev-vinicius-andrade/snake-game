@@ -30,6 +30,8 @@ const PING_SMOOTHING = 0.3;
 
 type Handler = (...args: any[]) => void;
 
+/** The view is told in steps of this many world units. */
+const VIEW_STEP = 100;
 /** At most about thirty steering updates per second, and none for changes under two degrees. */
 const STEER_MIN_INTERVAL_MS = 33;
 const STEER_MIN_DELTA_RADIANS = (2 * Math.PI) / 180;
@@ -87,6 +89,9 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
   let lastSteerAt = Number.NEGATIVE_INFINITY;
   let pendingSteer: number | null = null;
   let steerTimer: ReturnType<typeof setTimeout> | null = null;
+  /** How much of the world the screen shows, and what the server was last told of it. */
+  let wantedView: { width: number; height: number } | null = null;
+  let toldView: string | null = null;
 
   const self = computed(
     () => snapshot.value?.snakes.find((snake) => snake.connectionId === connectionId.value) ?? null
@@ -161,6 +166,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     ping.value = null;
     error.value = null;
     connectionId.value = null;
+    toldView = null;
     lastDirection = null;
     lastBoost = false;
     lastAutoAbilities = false;
@@ -230,6 +236,9 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
       lastAutoAbilities = false;
       status.value = "connected";
       send("JoinRoom", joinRequest(knownPlayerGuid));
+      // The server keeps the view by connection, and this is a new one.
+      toldView = null;
+      tellView();
     });
   }
 
@@ -253,6 +262,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
       connectionId.value = current.connectionId;
       await current.invoke("JoinRoom", joinRequest());
       status.value = "connected";
+      tellView();
       startPing(current);
     } catch (failure) {
       status.value = "error";
@@ -313,6 +323,25 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     if (canSend()) send("Shoot", {});
   }
 
+  /**
+   * Tells the server how much of the world the screen shows (world units), so it sends the snakes, shots and foods of that part and
+   * not of the whole room. Rounded up to a coarse step: a fruit that widens the view a little is not worth a message.
+   */
+  function setView(width: number, height: number) {
+    if (!(width > 0) || !(height > 0)) return;
+    const step = (value: number) => Math.ceil(value / VIEW_STEP) * VIEW_STEP;
+    wantedView = { width: step(width), height: step(height) };
+    tellView();
+  }
+
+  function tellView() {
+    if (!wantedView || client === null || status.value !== "connected") return;
+    const key = `${wantedView.width}x${wantedView.height}`;
+    if (key === toldView) return;
+    toldView = key;
+    send("SetView", wantedView);
+  }
+
   function boost(active: boolean) {
     if (!canSend() || active === lastBoost) return;
     lastBoost = active;
@@ -361,6 +390,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     connect,
     changeDirection,
     steer,
+    setView,
     shoot,
     boost,
     useAbility,
