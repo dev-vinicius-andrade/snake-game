@@ -36,9 +36,25 @@ describe("parseSnapshot", () => {
       score: 7,
       color: { fillColor: "#ff0000", border: "#ff0000" },
       direction: "right",
+      widthScale: 1,
       lives: 0,
       protectedMs: 0,
     });
+  });
+
+  it("reads how wide a snake is from its percent, and takes a snake that says nothing as a new one", () => {
+    const raw = clone(fixture) as any;
+    raw.snakes[0].w = 173;
+
+    expect(parseSnapshot(raw)!.snakes[0].widthScale).toBe(1.73);
+    expect(parseSnapshot(fixture)!.snakes[0].widthScale).toBe(1);
+  });
+
+  it("does not take a width below a new snake's", () => {
+    const raw = clone(fixture) as any;
+    raw.snakes[0].w = 40;
+
+    expect(parseSnapshot(raw)!.snakes[0].widthScale).toBe(1);
   });
 
   it("reads foods", () => {

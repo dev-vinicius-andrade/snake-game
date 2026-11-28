@@ -13,6 +13,7 @@ import { MineTracker } from "@/render/mines";
 import { StrikeTracker } from "@/render/strikes";
 import { DEFAULT_HEAD_SIZE } from "@/render/pixelRenderer";
 import { CameraSmoother } from "@/render/cameraSmoothing";
+import { cameraZoom, widthScaleOf } from "@/render/snakeWidth";
 import { SnapshotBuffer } from "@/render/snapshotBuffer";
 import { headCenter, type StageRect } from "@/render/stageGeometry";
 import type { FloatingDamage, GamePoint, GameSnapshot } from "@/types/game";
@@ -25,7 +26,17 @@ const props = defineProps<{
 
 const canvas = ref<HTMLCanvasElement | null>(null);
 const { width, height } = useElementSize(canvas);
-const layout = computed(() => viewLayout(width.value, height.value, { world: props.snapshot?.room }));
+/** How wide the own snake is. When it died, or before it appears, the camera keeps the zoom it had. */
+let lastWidthScale = 1;
+function ownWidthScale(snapshot: GameSnapshot | null): number {
+  const own = snapshot?.snakes.find((snake) => snake.guid === props.selfGuid && snake.isAlive);
+  if (own) lastWidthScale = widthScaleOf(own);
+  return lastWidthScale;
+}
+/** The fatter the own snake, the more of the world the screen shows. */
+const layout = computed(() =>
+  viewLayout(width.value, height.value, { world: props.snapshot?.room, zoom: cameraZoom(ownWidthScale(props.snapshot)) })
+);
 
 /** The camera follows the own snake. When it died, or before it appears, it stays where it last was. */
 let lastTarget: GamePoint | null = null;

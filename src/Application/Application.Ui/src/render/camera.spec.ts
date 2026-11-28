@@ -173,3 +173,44 @@ describe("targetOnScreen", () => {
     expect(targetOnScreen(camera)).toEqual({ x: 555, y: 300 });
   });
 });
+
+describe("viewLayout zoom", () => {
+  it("shows the usual part of the world at zoom 1", () => {
+    expect(viewLayout(360, 640, { zoom: 1 })).toEqual(viewLayout(360, 640));
+  });
+
+  it("shows twice as much of the world at zoom 2", () => {
+    const usual = viewLayout(360, 640)!;
+    const zoomed = viewLayout(360, 640, { zoom: 2 })!;
+
+    expect(zoomed.scale).toBe(usual.scale / 2);
+    // The canvas is rounded up to whole logical pixels, so twice the view is within a pixel or two of twice the world.
+    expect(Math.abs(zoomed.worldWidth - usual.worldWidth * 2)).toBeLessThanOrEqual(10);
+    expect(Math.abs(zoomed.worldHeight - usual.worldHeight * 2)).toBeLessThanOrEqual(10);
+  });
+
+  it("changes a little for a little more zoom, instead of jumping to the next whole scale", () => {
+    const before = viewLayout(360, 640, { zoom: 1.5 })!;
+    const after = viewLayout(360, 640, { zoom: 1.52 })!;
+
+    expect(after.worldWidth).toBeGreaterThan(before.worldWidth);
+    expect(after.worldWidth - before.worldWidth).toBeLessThan(before.worldWidth * 0.03);
+  });
+
+  it("never shows more than the world", () => {
+    const world = { width: 900, height: 1600 };
+
+    const zoomed = viewLayout(360, 640, { zoom: 3, world })!;
+
+    expect(zoomed.worldWidth).toBeLessThanOrEqual(world.width);
+    expect(zoomed.worldHeight).toBeLessThanOrEqual(world.height);
+  });
+
+  it("never makes a logical pixel smaller than a screen pixel", () => {
+    expect(viewLayout(240, 400, { zoom: 8 })!.scale).toBe(1);
+  });
+
+  it("ignores a zoom below 1", () => {
+    expect(viewLayout(360, 640, { zoom: 0.5 })).toEqual(viewLayout(360, 640));
+  });
+});

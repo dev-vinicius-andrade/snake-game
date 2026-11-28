@@ -39,6 +39,8 @@ export interface SnakeSnapshot {
   score: number;
   color: GameColor;
   direction: SnakeDirection;
+  /** How many times wider than a new snake the head and body are. Left out: 1. */
+  widthScale?: number;
   /** Extra lives the snake can still be saved with. Left out: none. */
   lives?: number;
   /** Milliseconds left of the protection after an extra life or a shield burst, when the snapshot was sent. Left out or 0: none. */

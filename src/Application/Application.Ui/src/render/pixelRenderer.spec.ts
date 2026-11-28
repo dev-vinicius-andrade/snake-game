@@ -1006,3 +1006,39 @@ describe("positions that sit exactly on a pixel boundary", () => {
   });
 });
 
+describe("drawFrame fat snakes", () => {
+  it("draws a snake twice as wide with 6x6 blocks around the same middles", () => {
+    const ctx = new RecordingContext();
+    const fat = snake({ widthScale: 2, path: [{ x: 30, y: 30 }, { x: 45, y: 30 }] });
+
+    drawFrame(ctx, { room, snakes: [fat], foods: [], shots: [], strikes: [] } as unknown as GameSnapshot);
+
+    const blocks = ctx.calls.slice(1).filter((call) => call.w === 6).map(({ x, y, w, h }) => ({ x, y, w, h }));
+    // The plain blocks are 3 pixels at 6 and 9: the wide ones start a pixel and a half earlier, snapped down.
+    expect(blocks).toEqual([
+      { x: 4, y: 4, w: 6, h: 6 },
+      { x: 7, y: 4, w: 6, h: 6 },
+    ]);
+  });
+
+  it("puts the eyes in the corners of the wide head", () => {
+    const ctx = new RecordingContext();
+    const fat = snake({ widthScale: 2, path: [{ x: 30, y: 30 }, { x: 45, y: 30 }] });
+
+    drawFrame(ctx, { room, snakes: [fat], foods: [], shots: [], strikes: [] } as unknown as GameSnapshot);
+
+    const eyes = ctx.calls.filter((call) => call.w === 1 && call.h === 1).map(({ x, y }) => ({ x, y }));
+    expect(eyes).toEqual([
+      { x: 12, y: 4 },
+      { x: 12, y: 9 },
+    ]);
+  });
+
+  it("draws a snake that says nothing about its width as before", () => {
+    const ctx = new RecordingContext();
+
+    drawFrame(ctx, { room, snakes: [snake()], foods: [], shots: [], strikes: [] } as unknown as GameSnapshot);
+
+    expect(ctx.calls.slice(1).filter((call) => call.w === 3)).toHaveLength(3);
+  });
+});

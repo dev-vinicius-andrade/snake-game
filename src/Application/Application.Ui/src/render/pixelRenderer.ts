@@ -6,6 +6,7 @@ import { mazeLayoutOf, mazePrizeCenter, visibleBlocks, wallBlocks } from "./maze
 import { isMineNear, type MineBlast, type MineMark, type MineView } from "./mines";
 import { discPoints, discRows, ringPoints, splashParticles, type StrikeRing, type StrikeFlash, type StrikeSplash, type StrikeView } from "./strikes";
 import { DAMAGE_COLOR, contrastColor, headColor, lightenColor, segmentColor, shadeColor } from "./segmentColor";
+import { widenedCorner, widthPixels, widthScaleOf } from "./snakeWidth";
 
 /** The 2D canvas methods the renderer needs, so it can be tested without a browser. */
 export interface PixelContext {
@@ -503,16 +504,23 @@ export function drawShield(painter: Painter, head: GamePoint, segmentPixels: num
 /** Every other segment, counting from the head, is a little darker: a straight snake shows its segments instead of looking like a bar. */
 const ALTERNATE_SHADE = 0.82;
 
-function drawSnake(painter: Painter, snake: SnakeSnapshot, segmentPixels: number, damageColor: string, dimensions: RoomDimensions) {
+/** The block a snake's segments are drawn with: wider than the plain one for a fat snake, around the same middle. */
+function blockOf(snake: SnakeSnapshot, basePixels: number, pixelSize: number) {
+  const pixels = widthPixels(basePixels, widthScaleOf(snake));
+  return { pixels, at: (point: GamePoint) => widenedCorner(point, basePixels, pixels, pixelSize) };
+}
+
+function drawSnake(painter: Painter, snake: SnakeSnapshot, basePixels: number, pixelSize: number, damageColor: string, dimensions: RoomDimensions) {
+  const { pixels: segmentPixels, at } = blockOf(snake, basePixels, pixelSize);
   const headIndex = snake.path.length - 1;
   snake.path.forEach((point, index) => {
     if (index === headIndex) return;
     const health = segmentColor(snake.color.fillColor, snake.segmentHealth[index] ?? 1, damageColor);
-    painter.block((headIndex - index) % 2 === 1 ? shadeColor(health, ALTERNATE_SHADE) : health, point, segmentPixels);
+    painter.block((headIndex - index) % 2 === 1 ? shadeColor(health, ALTERNATE_SHADE) : health, at(point), segmentPixels);
   });
   if (headIndex < 0) return;
 
-  const head = snake.path[headIndex];
+  const head = at(snake.path[headIndex]);
   const headColorValue = headColor(snake.color.fillColor);
   painter.block(headColorValue, head, segmentPixels);
   const facing = facingOf(snake.path, dimensions);
@@ -553,12 +561,16 @@ export function drawFrame(ctx: PixelContext, snapshot: GameSnapshot, options: Re
   const living = snapshot.snakes.filter((snake) => snake.isAlive);
   const others = living.filter((snake) => snake.guid !== options.selfGuid);
   const own = living.filter((snake) => snake.guid === options.selfGuid);
-  [...others, ...own].forEach((snake) => drawSnake(painter, snake, segmentPixels, damageTint, snapshot.room));
-  living.filter((snake) => (snake.protectedMs ?? 0) > 0 && snake.path.length > 0).forEach((snake) =>
-    drawShield(painter, snake.path[snake.path.length - 1], segmentPixels, options.timeMs ?? 0)
-  );
+  [...others, ...own].forEach((snake) => drawSnake(painter, snake, segmentPixels, pixelSize, damageTint, snapshot.room));
+  living.filter((snake) => (snake.protectedMs ?? 0) > 0 && snake.path.length > 0).forEach((snake) => {
+    const block = blockOf(snake, segmentPixels, pixelSize);
+    drawShield(painter, block.at(snake.path[snake.path.length - 1]), block.pixels, options.timeMs ?? 0);
+  });
   const wanted = wantedSnake(snapshot);
-  if (wanted) drawBountyMark(painter, wanted.head, segmentPixels, pixelSize, options.timeMs ?? 0);
+  if (wanted) {
+    const block = blockOf(wanted, segmentPixels, pixelSize);
+    drawBountyMark(painter, block.at(wanted.head), block.pixels, pixelSize, options.timeMs ?? 0);
+  }
   if (options.strikes) drawStrikeFlash(painter, options.strikes, pixelSize);
   options.mines?.blasts.forEach((blast) => drawMineBlast(painter, blast, pixelSize));
   const now = options.timeMs;

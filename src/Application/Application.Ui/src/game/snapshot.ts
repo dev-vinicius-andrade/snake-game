@@ -110,6 +110,7 @@ function parseSnake(player: unknown): SnakeSnapshot | null {
     score: isFinite(player.score) ? player.score : 0,
     color: parseSingleColor(player.color),
     direction: parseDirection(player.direction),
+    widthScale: isFinite(player.w) && player.w > 100 ? player.w / 100 : 1,
     lives: isFinite(player.lives) && player.lives > 0 ? Math.floor(player.lives) : 0,
     protectedMs: isFinite(player.prot) && player.prot > 0 ? player.prot : 0,
     abilities: parseAbilities(player.ab),

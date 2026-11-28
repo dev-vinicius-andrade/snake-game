@@ -8,7 +8,7 @@ export const MIN_SCALE = 2;
 
 /** How the screen maps onto the game: the pixel art grid, and how much of the world it shows. */
 export interface ViewLayout {
-  /** Screen pixels per logical pixel, a whole number so the pixel art stays sharp. */
+  /** Screen pixels per logical pixel: a whole number, so the pixel art stays sharp, unless the view is zoomed out. */
   scale: number;
   logicalWidth: number;
   logicalHeight: number;
@@ -22,6 +22,11 @@ export interface ViewLayoutOptions {
   targetShortSide?: number;
   /** When given, the view is zoomed in as far as needed to never show more than this world on either axis. */
   world?: RoomDimensions;
+  /**
+   * How many times as much of the world to show (1 or left out: the usual part). A fat snake sees farther. The scale is then no longer
+   * a whole number: it changes a little with every fruit, and a view that jumped from one whole scale to the next would lurch.
+   */
+  zoom?: number;
 }
 
 /** The smallest scale at which the screen shows no more than the whole world on either axis. */
@@ -40,7 +45,9 @@ export function viewLayout(cssWidth: number, cssHeight: number, options: ViewLay
   const target = options.targetShortSide ?? TARGET_SHORT_SIDE;
 
   const wanted = Math.max(MIN_SCALE, Math.round(Math.min(cssWidth, cssHeight) / target));
-  const scale = options.world ? Math.max(wanted, fitScale(cssWidth, cssHeight, options.world, pixelSize)) : wanted;
+  const zoom = Math.max(1, options.zoom ?? 1);
+  const zoomed = zoom > 1 ? Math.max(1, wanted / zoom) : wanted;
+  const scale = options.world ? Math.max(zoomed, fitScale(cssWidth, cssHeight, options.world, pixelSize)) : zoomed;
   const logicalWidth = Math.ceil(cssWidth / scale);
   const logicalHeight = Math.ceil(cssHeight / scale);
   return { scale, logicalWidth, logicalHeight, worldWidth: logicalWidth * pixelSize, worldHeight: logicalHeight * pixelSize };
