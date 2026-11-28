@@ -167,8 +167,8 @@ public class GameStateService : IGameStateService
         var newDirection = _knowDirectionsService.Get(direction.Value);
         if (newDirection is null) return false;
         player.CurrentDirection = direction.Value;
-        player.Direction = _playerService.CreateDirection(newDirection.Value.Key, newDirection.Value.Value);
-        player.Heading = player.TargetHeading = _headingRules.AngleOf(newDirection.Value.Value.X, newDirection.Value.Value.Y);
+        // A key aims the snake like steering does: it turns there at the turn rate, so the opposite key is a curve and not a flip on the spot.
+        player.TargetHeading = _headingRules.AngleOf(newDirection.Value.Value.X, newDirection.Value.Value.Y);
 
         return UpdatePlayer(player);
 

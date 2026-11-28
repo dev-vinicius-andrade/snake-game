@@ -447,7 +447,7 @@ public sealed partial class GameStateServiceTests
         => _knownDirections.Get(direction).Returns((KeyValuePair<Direction, IPointAxis>?)new KeyValuePair<Direction, IPointAxis>(direction, At(x, y)));
 
     [Fact]
-    public void ChangeDirection_Up_SnapsHeadingAndTargetToTheAxisAngle()
+    public void ChangeDirection_Up_AimsAtTheAxisAngleWithoutTurningTheSnakeYet()
     {
         var player = AddPlayer("a", 500, 500);
         _playerService.Get("a").Returns(player);
@@ -456,12 +456,13 @@ public sealed partial class GameStateServiceTests
         var changed = _service.ChangeDirectionByPlayerId("a", Direction.Up);
 
         Assert.True(changed);
-        Assert.Equal(-Math.PI / 2, player.Heading, 9);
+        Assert.Equal(Direction.Up, player.CurrentDirection);
         Assert.Equal(-Math.PI / 2, player.TargetHeading, 9);
+        Assert.Equal(0, player.Heading);
     }
 
     [Fact]
-    public async Task ChangeDirection_ThenMove_GoesFullSpeedAtOnce()
+    public async Task ChangeDirection_ThenMove_TurnsAtMostTheTurnRatePerTick()
     {
         var player = AddPlayer("a", 500, 500);
         _playerService.Get("a").Returns(player);
@@ -470,8 +471,26 @@ public sealed partial class GameStateServiceTests
 
         await _service.MovePlayer(_state, player);
 
-        Assert.Equal(500, player.CurrentPosition.X, 6);
-        Assert.Equal(500 - 3.75, player.CurrentPosition.Y, 3);
+        var sixDegrees = 6 * Math.PI / 180;
+        Assert.Equal(-sixDegrees, player.Heading, 3);
+        Assert.Equal(500 + 3.75 * Math.Cos(sixDegrees), player.CurrentPosition.X, 2);
+        Assert.Equal(500 - 3.75 * Math.Sin(sixDegrees), player.CurrentPosition.Y, 2);
+    }
+
+    [Fact]
+    public async Task ChangeDirection_ToTheOpposite_TakesHalfASecondToTurnRound()
+    {
+        var player = AddPlayer("a", 500, 500);
+        player.CurrentDirection = Direction.Right;
+        _playerService.Get("a").Returns(player);
+        KnowDirection(Direction.Left, -1, 0);
+        _service.ChangeDirectionByPlayerId("a", Direction.Left);
+
+        await _service.MovePlayer(_state, player);
+        Assert.Equal(6 * Math.PI / 180, Math.Abs(player.Heading), 3);
+
+        for (var tick = 1; tick < 30; tick++) await _service.MovePlayer(_state, player);
+        Assert.Equal(Math.PI, Math.Abs(player.Heading), 3);
     }
 
     [Fact]
