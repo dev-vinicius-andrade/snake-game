@@ -72,12 +72,18 @@ public class FoodGeneratorWorkerService : BackgroundService
             gameState.Foods.Clear();
             return;
         }
-        if(!_gameStateService.CanGenerateFood(gameState)) return;
+        // A big room is given several a pass.
+        var toAdd = _gameStateService.FoodsToGenerate(gameState);
+        for (var added = 0; added < toAdd; added++) AddFood(room.Key, gameState);
+    }
+
+    private void AddFood(Guid roomId, IGameState gameState)
+    {
             
         var food = _gameStateService.GenerateFood(gameState.Room);
         var generated = new FoodGeneratedEvent { Food = food, Count = gameState.Foods.Count };
-        Detached.Run(() => _gameHub.Clients.Group(room.Key.ToString()).FoodGenerated(generated),
-            failure => _logger.Warning(failure, "Could not announce a food in room {RoomId}", room.Key));
+        Detached.Run(() => _gameHub.Clients.Group(roomId.ToString()).FoodGenerated(generated),
+            failure => _logger.Warning(failure, "Could not announce a food in room {RoomId}", roomId));
 
     }
 }

@@ -372,6 +372,9 @@ public class GameStateService : IGameStateService
         return gameState.Foods.Count < _serverConfiguration.Value.RoomsConfiguration.MaxFoods;
     }
 
+    public int FoodsToGenerate(IGameState gameState)
+        => FoodSupplyRules.FoodsToAdd(_serverConfiguration.Value.RoomsConfiguration.MaxFoods, gameState.Foods.Count);
+
     public async Task<(IPlayer player, string oldPlayerConnectionId)?> ReconnectPlayer(ITrackableId roomTrackableId, ITrackableId playerTrackableId, string playerConnectionId)
     {
         try

@@ -37,6 +37,8 @@ public interface IGameStateService
     bool SteerByPlayerId(string playerConnectionId, double angle);
     Task MovePlayer(IGameState gameState, IPlayer player);
     bool CanGenerateFood(IGameState gameState);
+    /// <summary>How many foods the room is given in this pass of the food generator: more a pass the more the room holds.</summary>
+    int FoodsToGenerate(IGameState gameState);
     Task<(IPlayer player,string oldPlayerConnectionId)?> ReconnectPlayer(ITrackableId roomTrackableId, ITrackableId playerTrackableId, string playerConnectionId);
     Task<bool> DisconnectPlayer(ITrackableId roomTrackableId, ITrackableId playerTrackableId);
     Task CheckFoodCollision(IGameState gameState, IPlayer player);
