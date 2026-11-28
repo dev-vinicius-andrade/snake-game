@@ -20,11 +20,21 @@ public sealed record SnakeRulesOptions
     /// <summary>Minimum time between two shots of the same snake.</summary>
     public int ShotCooldownMilliseconds { get; init; } = 250;
 
-    /// <summary>How fast a steering snake can change its heading. Keyboard turns are instant and ignore this.</summary>
+    /// <summary>How fast a snake can change its heading, whether it is steered or turned with the direction keys.</summary>
     public double TurnRateDegreesPerSecond { get; init; } = 360;
+
+    /// <summary>The mass at which a snake is twice as wide as a new one. Its width grows with the square root of its mass.</summary>
+    public double WidthDoublesAtMass { get; init; } = 100;
+
+    /// <summary>How many times wider than a new snake a snake can get. 1 keeps every snake thin.</summary>
+    public double MaxWidthScale { get; init; } = 3;
 
     public void EnsureValid()
     {
+        if (WidthDoublesAtMass <= 0)
+            throw new ArgumentOutOfRangeException(nameof(WidthDoublesAtMass), WidthDoublesAtMass, "Must be greater than zero.");
+        if (MaxWidthScale < 1)
+            throw new ArgumentOutOfRangeException(nameof(MaxWidthScale), MaxWidthScale, "Must be at least 1.");
         if (MassPerSegment <= 0)
             throw new ArgumentOutOfRangeException(nameof(MassPerSegment), MassPerSegment, "Must be greater than zero.");
         if (MaxDeathPellets < 1)

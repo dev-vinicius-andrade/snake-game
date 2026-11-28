@@ -136,4 +136,45 @@ public sealed class SnakeCollisionRulesTests
         Assert.Equal(B, collisions[A]);
         Assert.Equal(A, collisions[B]);
     }
+
+
+    private static SnakeBody Wide(Guid id, double width, params (double X, double Y)[] segmentsTailToHead)
+        => Snake(id, segmentsTailToHead) with { Width = width };
+
+    [Fact]
+    public void FindCollided_AFatBodyIsHitFromFartherAway()
+    {
+        // Squares of 10 and 30 around the same middles touch up to (10 + 30) / 2 = 20 apart.
+        var fat = Wide(A, 30, (200, 52), (200, 100), (200, 148));
+        var passerBy = Snake(B, (400, 400), (218, 100));
+
+        Assert.Equal(new[] { B }, _rules.FindCollided(new[] { fat, passerBy }, HitSize));
+    }
+
+    [Fact]
+    public void FindCollided_TheSameDistanceMissesAThinBody()
+    {
+        var thin = Snake(A, (200, 52), (200, 100), (200, 148));
+        var passerBy = Snake(B, (400, 400), (218, 100));
+
+        Assert.Empty(_rules.FindCollided(new[] { thin, passerBy }, HitSize));
+    }
+
+    [Fact]
+    public void FindCollided_AFatHeadIsEasierToClip()
+    {
+        var thin = Snake(A, (200, 52), (200, 100), (200, 148));
+        var fatHead = Wide(B, 30, (400, 400), (218, 100));
+
+        Assert.Equal(new[] { B }, _rules.FindCollided(new[] { thin, fatHead }, HitSize));
+    }
+
+    [Fact]
+    public void FindCollided_JustBeyondBothWidths_Misses()
+    {
+        var fat = Wide(A, 30, (200, 52), (200, 100), (200, 148));
+        var passerBy = Snake(B, (400, 400), (221, 100));
+
+        Assert.Empty(_rules.FindCollided(new[] { fat, passerBy }, HitSize));
+    }
 }

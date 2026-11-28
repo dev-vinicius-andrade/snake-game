@@ -158,10 +158,17 @@ public static class SnapshotBuilder
         PerkTiers = player.PerkTiers.Any(tier => tier > 1) ? player.PerkTiers.ToList() : null,
         Lives = player.LivesLeft,
         Protected = player.ProtectedUntil is { } until ? MillisecondsUntil(until, now) : 0,
+        Width = WidthPercent(player.WidthScale),
         Abilities = ToAbilities(player, now),
         Path = PathInSteps(player.Path),
         Health = HealthPercents(player.SegmentHealth),
     };
+
+    private static int? WidthPercent(double scale)
+    {
+        var percent = (int)Math.Round(scale * 100);
+        return percent > 100 ? percent : null;
+    }
 
     private static List<int>? HealthPercents(IList<double> ratios)
     {

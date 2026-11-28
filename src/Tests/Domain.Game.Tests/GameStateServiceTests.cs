@@ -2249,4 +2249,33 @@ public sealed partial class GameStateServiceTests
         var expected = (long)(60 * _tickRate.TickRate.TotalSeconds);
         Assert.Equal(expected, seconds);
     }
+
+
+    [Fact]
+    public async Task MovePlayer_SetsTheWidthFromTheMass()
+    {
+        var thin = AddPlayer("a", 500, 500);
+        var fat = AddPlayer("b", 500, 800, score: 100);
+
+        await _service.MovePlayer(_state, thin);
+        await _service.MovePlayer(_state, fat);
+
+        Assert.Equal(1.0, thin.WidthScale, 9);
+        Assert.Equal(2.0, fat.WidthScale, 9);
+    }
+
+
+    [Fact]
+    public async Task CheckFoodCollision_AFatSnakeReachesFoodAThinOneMisses()
+    {
+        var thin = AddPlayer("a", 500, 500);
+        AddFood(500, 500 + HeadSize + 5, value: 1);
+
+        await _service.CheckFoodCollision(_state, thin);
+        Assert.Single(_state.Foods);
+
+        thin.WidthScale = 2;
+        await _service.CheckFoodCollision(_state, thin);
+        Assert.Empty(_state.Foods);
+    }
 }

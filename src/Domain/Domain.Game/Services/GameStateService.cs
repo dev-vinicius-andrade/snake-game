@@ -501,12 +501,10 @@ public class GameStateService : IGameStateService
 
     private bool PlayerCurrentPositionCollideWithFood(IFood food, IPlayer player)
     {
-        var playerCurrentPosition = player.CurrentPosition;
-        var foodPosition = food.Position;
-        return playerCurrentPosition.X <= foodPosition.X + _snakeConfiguration.Value.HeadSize &&
-               playerCurrentPosition.X + _snakeConfiguration.Value.HeadSize >= foodPosition.X &&
-               playerCurrentPosition.Y <= foodPosition.Y + _snakeConfiguration.Value.HeadSize &&
-               playerCurrentPosition.Y + _snakeConfiguration.Value.HeadSize >= foodPosition.Y;
+        // The food is as large as a new head; the head is as wide as the snake has grown, around the same middle.
+        var reach = (WidthOf(player) + _snakeConfiguration.Value.HeadSize) / 2;
+        return Math.Abs(player.CurrentPosition.X - food.Position.X) <= reach
+            && Math.Abs(player.CurrentPosition.Y - food.Position.Y) <= reach;
 
     }
 
@@ -641,7 +639,7 @@ public class GameStateService : IGameStateService
     public Task ResolveSnakeCollisions(IGameState gameState)
     {
         var livingPlayers = gameState.Players.Values.Where(player => player.IsAlive).ToArray();
-        var bodies = livingPlayers.Select(ToSnakeBody).ToArray();
+        var bodies = livingPlayers.Select(player => ToSnakeBody(player) with { Width = WidthOf(player) }).ToArray();
         var collisions = _snakeCollisionRules.FindCollisions(bodies, _snakeConfiguration.Value.HeadSize);
         foreach (var player in livingPlayers.Where(player => collisions.ContainsKey(player.Guid) && !EffectsOf(gameState, player).Invulnerable))
         {
@@ -652,6 +650,9 @@ public class GameStateService : IGameStateService
 
     private sealed record ShotImpact(IObstacle Shot, ShotHit Hit);
 
+    /// <summary>How wide the head and body of a snake are, in world units. A snake that was never moved is as wide as a new one.</summary>
+    private double WidthOf(IPlayer player) => _snakeConfiguration.Value.HeadSize * Math.Max(1, player.WidthScale);
+
     private int InitialLength => _snakeConfiguration.Value.InitialSnakeSize + 1;
 
     private ShotImpact? FindShotImpact(IGameState gameState, IPlayer player)
@@ -660,7 +661,7 @@ public class GameStateService : IGameStateService
         var headSize = _snakeConfiguration.Value.HeadSize;
         return gameState.Obstacles.Values
             .Where(shot => !IsOwnShot(shot, player) && !shot.HitPlayers.Contains(player.Guid))
-            .Select(shot => new { Shot = shot, Hit = _bodyShotRules.FindHit(segments, ToPoint(shot.CurrentPosition), headSize) })
+            .Select(shot => new { Shot = shot, Hit = _bodyShotRules.FindHit(segments, ToPoint(shot.CurrentPosition), headSize, WidthOf(player)) })
             .Where(candidate => candidate.Hit.HasValue)
             .Select(candidate => new ShotImpact(candidate.Shot, candidate.Hit!.Value))
             .FirstOrDefault();
@@ -940,6 +941,7 @@ public class GameStateService : IGameStateService
     private void MoveBody(IGameState gameState, IPlayer player, IPointAxis head)
     {
         var targetLength = _snakeSizeRules.TargetLength(InitialLength, player.Score);
+        player.WidthScale = _snakeSizeRules.WidthScale(player.Score);
         var world = new WorldBounds(gameState.Room.Width, gameState.Room.Height);
         var body = _snakeBodyRules.Move(ToBodyState(player), ToPoint(head), targetLength, _snakeConfiguration.Value.HeadSize, world);
         ApplyBody(player, body);

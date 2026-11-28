@@ -119,4 +119,23 @@ public sealed class BodyShotRulesTests
     [Fact]
     public void ApplyDamage_NegativeDamage_Throws()
         => Assert.Throws<ArgumentOutOfRangeException>(() => _rules.ApplyDamage(Body(3), 0, -1, 100, true));
+
+
+    [Fact]
+    public void FindHit_AFatBody_IsHitFromFartherAway()
+    {
+        var segments = new[] { new Point(0, 0), new Point(100, 0), new Point(200, 0) };
+        var shot = new Point(100, 18);
+
+        Assert.Null(_rules.FindHit(segments, shot, HitSize));
+        Assert.Equal(new ShotHit(1, false), _rules.FindHit(segments, shot, HitSize, bodyWidth: 3 * HitSize));
+    }
+
+    [Fact]
+    public void FindHit_AFatHead_IsHitFromFartherAway()
+    {
+        var segments = new[] { new Point(0, 0), new Point(100, 0), new Point(200, 0) };
+
+        Assert.Equal(new ShotHit(2, true), _rules.FindHit(segments, new Point(200, -19), HitSize, bodyWidth: 3 * HitSize));
+    }
 }

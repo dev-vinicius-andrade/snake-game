@@ -10,18 +10,22 @@ public sealed record ShotDamageOutcome(BodyState Body, Point? BrokenAt)
 /// <summary>Where a shot lands on a snake and what the damage does to a body segment.</summary>
 public sealed class BodyShotRules
 {
-    /// <summary>The head wins over the body. Among body segments the one nearest to the head is hit.</summary>
-    public ShotHit? FindHit(IReadOnlyList<Point> segments, Point shot, double hitSize)
+    /// <summary>
+    /// The head wins over the body. Among body segments the one nearest to the head is hit. The shot is <paramref name="hitSize"/> wide and
+    /// the snake <paramref name="bodyWidth"/> (the hit size when left out), so a fat snake is easier to hit.
+    /// </summary>
+    public ShotHit? FindHit(IReadOnlyList<Point> segments, Point shot, double hitSize, double? bodyWidth = null)
     {
+        var width = bodyWidth ?? hitSize;
         ArgumentNullException.ThrowIfNull(segments);
         if (segments.Count == 0) return null;
 
         var headIndex = segments.Count - 1;
-        if (HitBox.Overlaps(segments[headIndex], shot, hitSize)) return new ShotHit(headIndex, true);
+        if (HitBox.Overlaps(segments[headIndex], width, shot, hitSize)) return new ShotHit(headIndex, true);
 
         var bodyIndex = Enumerable.Range(0, headIndex).Reverse()
             .Cast<int?>()
-            .FirstOrDefault(index => HitBox.Overlaps(segments[index!.Value], shot, hitSize));
+            .FirstOrDefault(index => HitBox.Overlaps(segments[index!.Value], width, shot, hitSize));
         return bodyIndex.HasValue ? new ShotHit(bodyIndex.Value, false) : null;
     }
 

@@ -49,5 +49,6 @@ internal record Player(Guid Guid, string Name) : IPlayer
     public int ShotCooldownTicks { get; set; }
     public double Heading { get; set; }
     public double TargetHeading { get; set; }
+    public double WidthScale { get; set; } = 1;
     public string Id { get; set; } = null!;
 }

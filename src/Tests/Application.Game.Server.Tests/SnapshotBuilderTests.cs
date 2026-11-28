@@ -558,4 +558,27 @@ public sealed class SnapshotBuilderTests
         _foods.Remove(first.Guid, out _);
         Assert.NotEqual(grown, SnapshotBuilder.FoodsSignature(_state));
     }
+
+
+    [Fact]
+    public void Build_AFatSnakeSendsItsWidthInPercent()
+    {
+        var player = AddPlayer("ana", (1, 2), (3, 4));
+        player.WidthScale.Returns(1.734);
+
+        var snake = Json().GetProperty("snakes")[0];
+
+        Assert.Equal(173, snake.GetProperty("w").GetInt32());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Build_AThinSnakeLeavesItsWidthOut(double scale)
+    {
+        var player = AddPlayer("ana", (1, 2), (3, 4));
+        player.WidthScale.Returns(scale);
+
+        Assert.False(Json().GetProperty("snakes")[0].TryGetProperty("w", out _));
+    }
 }

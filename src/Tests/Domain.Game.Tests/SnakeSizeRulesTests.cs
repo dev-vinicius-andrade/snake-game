@@ -28,4 +28,35 @@ public sealed class SnakeSizeRulesTests
     [Fact]
     public void Constructor_InvalidMassPerSegment_Throws()
         => Assert.Throws<ArgumentOutOfRangeException>(() => new SnakeSizeRules(new SnakeRulesOptions { MassPerSegment = 0 }));
+
+
+    [Theory]
+    [InlineData(0, 1.0)]
+    [InlineData(-5, 1.0)]
+    [InlineData(25, 1.5)]
+    [InlineData(100, 2.0)]
+    [InlineData(400, 3.0)]
+    [InlineData(10000, 3.0)]
+    public void WidthScale_GrowsWithTheRootOfTheMass_UpToTheLimit(long mass, double expected)
+        => Assert.Equal(expected, _rules.WidthScale(mass), 9);
+
+    [Fact]
+    public void WidthScale_OtherOptions_DoublesAtThatMassAndStopsAtThatLimit()
+    {
+        var rules = new SnakeSizeRules(new SnakeRulesOptions { WidthDoublesAtMass = 50, MaxWidthScale = 2.5 });
+
+        Assert.Equal(2.0, rules.WidthScale(50), 9);
+        Assert.Equal(2.5, rules.WidthScale(5000), 9);
+    }
+
+    [Fact]
+    public void WidthScale_LimitOfOne_KeepsEverySnakeThin()
+        => Assert.Equal(1.0, new SnakeSizeRules(new SnakeRulesOptions { MaxWidthScale = 1 }).WidthScale(900), 9);
+
+    [Theory]
+    [InlineData(0, 3)]
+    [InlineData(100, 0.5)]
+    public void Constructor_InvalidWidthOptions_Throws(double doublesAt, double limit)
+        => Assert.Throws<ArgumentOutOfRangeException>(
+            () => new SnakeSizeRules(new SnakeRulesOptions { WidthDoublesAtMass = doublesAt, MaxWidthScale = limit }));
 }

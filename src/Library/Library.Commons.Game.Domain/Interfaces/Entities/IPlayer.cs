@@ -23,6 +23,8 @@ public interface IPlayer : IId, ITrackableId
     IList<IPointAxis> Trail { get; set; }
     bool IsAlive { get; set; }
     long Score { get; set; }
+    /// <summary>How many times wider than a new snake the head and body are (1 for a new snake). It grows with the score.</summary>
+    double WidthScale { get; set; }
     /// <summary>HP ratio (0..1) of each body segment, aligned with <see cref="Path"/> (tail to head).</summary>
     IList<double> SegmentHealth { get; set; }
     /// <summary>True while the player holds the boost control.</summary>

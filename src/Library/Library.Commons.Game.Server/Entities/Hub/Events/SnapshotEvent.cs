@@ -269,6 +269,10 @@ public record SnapshotSnake
     [JsonPropertyName("prot"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Protected { get; set; }
 
+    /// <summary>How wide the head and body are, in percent of a new snake's (173 is 1.73 times). Left out while the snake is as thin as a new one.</summary>
+    [JsonPropertyName("w"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Width { get; set; }
+
     /// <summary>The cooldown perks of the snake. Left out while it has none.</summary>
     [JsonPropertyName("ab")]
     public List<SnapshotAbility>? Abilities { get; set; }
