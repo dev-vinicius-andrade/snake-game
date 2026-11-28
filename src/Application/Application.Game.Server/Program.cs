@@ -50,6 +50,7 @@ namespace Application.Game.Server
             services.AddManagementApi(appSettings.ManagementApiConfiguration);
             services.AddJoinTickets();
             services.AddSingleton<PlayerViews>();
+            services.AddSingleton<FoodsTold>();
             services.AddAccountStats(appSettings.ManagementApiConfiguration);
 
             return services;

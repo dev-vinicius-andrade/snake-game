@@ -50,7 +50,7 @@ public class GameWorkerService : BackgroundService
     private readonly LatestOnlySender<long> _scores;
     /// <summary>The foods are not in every snapshot: a player is sent them when they differ from the ones it last heard of.</summary>
     private readonly LatestOnlySender<FoodsEvent> _foods;
-    private readonly ConcurrentDictionary<string, int> _foodsHeard = new();
+    private readonly FoodsTold _foodsTold;
     private readonly LatestOnlySender<IList<IScore>> _rankings;
 
     public GameWorkerService(
@@ -71,10 +71,13 @@ public class GameWorkerService : BackgroundService
         SugarRushRunner sugarRushes,
         MazeRunner mazes,
         TimeProvider time,
-        PlayerViews views)
+        PlayerViews views,
+        FoodsTold foodsTold)
     {
         ArgumentNullException.ThrowIfNull(views);
+        ArgumentNullException.ThrowIfNull(foodsTold);
         _views = views;
+        _foodsTold = foodsTold;
         _snapshots = new LatestOnlySender<SnapshotEvent>(
             (connectionId, snapshot) => gameHub.Clients.Client(connectionId).Snapshot(snapshot),
             (connectionId, failure) => logger.Warning(failure, "Could not send a snapshot to {ConnectionId}", connectionId));
@@ -83,7 +86,8 @@ public class GameWorkerService : BackgroundService
             (connectionId, failure) => logger.Warning(failure, "Could not send a score to {ConnectionId}", connectionId));
         _foods = new LatestOnlySender<FoodsEvent>(
             (connectionId, foods) => gameHub.Clients.Client(connectionId).FoodsUpdated(foods),
-            (connectionId, failure) => logger.Warning(failure, "Could not send the foods to {ConnectionId}", connectionId));
+            (connectionId, failure) => logger.Warning(failure, "Could not send the foods to {ConnectionId}", connectionId),
+            FoodsTold.Merged);
         _rankings = new LatestOnlySender<IList<IScore>>(
             (connectionId, ranking) => gameHub.Clients.Client(connectionId).ScoreUpdated(ranking),
             (connectionId, failure) => logger.Warning(failure, "Could not send the ranking to {ConnectionId}", connectionId));
@@ -195,18 +199,17 @@ public class GameWorkerService : BackgroundService
         foreach (var player in gameState.Players.Values.ToArray())
         {
             // Each player is sent its part of the room; one that never said what its screen shows is sent all of it.
-            var area = ViewArea.Of(player, _views.Of(player.Id), gameState.Room);
-            SendFoodsThatChanged(gameState, player, area?.SnappedTo(FoodCell));
+            var view = _views.Of(player.Id);
+            var area = ViewArea.Of(player, view, gameState.Room);
+            SendFoodsThatChanged(gameState, player, area?.SnappedTo(FoodCell), view?.FoodChanges == true);
             _snapshots.Send(player.Id, area is { } seen ? SnapshotBuilder.ForViewer(snapshot, gameState, player, seen) : snapshot);
         }
     }
 
-    private void SendFoodsThatChanged(IGameState gameState, IPlayer player, ViewArea? area)
+    private void SendFoodsThatChanged(IGameState gameState, IPlayer player, ViewArea? area, bool asChanges)
     {
-        var signature = SnapshotBuilder.FoodsSignature(gameState, area);
-        if (_foodsHeard.TryGetValue(player.Id, out var heard) && heard == signature) return;
-        _foodsHeard[player.Id] = signature;
-        _foods.Send(player.Id, SnapshotBuilder.BuildFoods(gameState, area));
+        var news = _foodsTold.News(player.Id, SnapshotBuilder.FoodsSignature(gameState, area), () => SnapshotBuilder.FoodsById(gameState, area), asChanges);
+        if (news is not null) _foods.Send(player.Id, news);
     }
 
     private async Task SendRankingAsync(Guid roomId, IGameState gameState)
@@ -237,7 +240,7 @@ public class GameWorkerService : BackgroundService
         foreach (var player in diedPlayers)
         {
             _lastScores.TryRemove(player.Id, out _);
-            _foodsHeard.TryRemove(player.Id, out _);
+            _foodsTold.Forget(player.Id);
             await _gameStateService.DisconnectPlayer(gameState.Room, player);
         }
     }

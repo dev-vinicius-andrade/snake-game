@@ -69,6 +69,16 @@ public static class SnapshotBuilder
         return new FoodsEvent { Foods = gameState.Foods.Values.Where(food => IsToldOf(food, area)).Select(ToFood).ToList() };
     }
 
+    /// <summary>The foods of <see cref="BuildFoods"/> under their guids, to tell which appeared and which went since the last time.</summary>
+    public static IReadOnlyDictionary<Guid, SnapshotFood> FoodsById(IGameState gameState, ViewArea? area = null)
+    {
+        ArgumentNullException.ThrowIfNull(gameState);
+        var foods = new Dictionary<Guid, SnapshotFood>();
+        foreach (var food in gameState.Foods.Values)
+            if (IsToldOf(food, area)) foods[food.Guid] = ToFood(food);
+        return foods;
+    }
+
     /// <summary>Tells one set of foods from another, whatever the order they are listed in.</summary>
     public static int FoodsSignature(IGameState gameState, ViewArea? area = null)
     {

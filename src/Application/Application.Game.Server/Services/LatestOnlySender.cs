@@ -11,10 +11,17 @@ public sealed class LatestOnlySender<TMessage>
     private readonly Action<string, Exception> _onFailure;
     private readonly Dictionary<string, Lane> _lanes = new();
 
-    public LatestOnlySender(Func<string, TMessage, Task> deliver, Action<string, Exception> onFailure)
+    private readonly Func<TMessage, TMessage, TMessage>? _merge;
+
+    /// <param name="merge">
+    /// For messages that cannot be skipped (changes, not the whole state): makes one message of the one that waits and the next, so a
+    /// slow connection still gets one message at a time and misses nothing.
+    /// </param>
+    public LatestOnlySender(Func<string, TMessage, Task> deliver, Action<string, Exception> onFailure, Func<TMessage, TMessage, TMessage>? merge = null)
     {
         _deliver = deliver ?? throw new ArgumentNullException(nameof(deliver));
         _onFailure = onFailure ?? throw new ArgumentNullException(nameof(onFailure));
+        _merge = merge;
     }
 
     private sealed class Lane
@@ -31,7 +38,7 @@ public sealed class LatestOnlySender<TMessage>
         {
             if (_lanes.TryGetValue(connectionId, out var lane))
             {
-                lane.Waiting = message;
+                lane.Waiting = lane.HasWaiting && _merge is not null ? _merge(lane.Waiting!, message) : message;
                 lane.HasWaiting = true;
                 return;
             }

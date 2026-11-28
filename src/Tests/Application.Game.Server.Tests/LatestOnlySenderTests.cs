@@ -66,6 +66,24 @@ public sealed class LatestOnlySenderTests
     }
 
     [Fact]
+    public async Task Send_WhileADeliveryIsStuck_WithAWayToMerge_KeepsOneMessageMadeOfAllThatWaited()
+    {
+        _blocked.Add("slow");
+        var sender = new LatestOnlySender<int>(Deliver, (_, _) => { }, (waiting, next) => waiting * 10 + next);
+        sender.Send("slow", 1);
+        await Until(() => { lock (_gates) return _gates.ContainsKey("slow1"); });
+
+        sender.Send("slow", 2);
+        sender.Send("slow", 3);
+        sender.Send("slow", 4);
+        _blocked.Remove("slow");
+        Release("slow", 1);
+
+        await Until(() => DeliveredCount == 2);
+        Assert.Equal(new[] { 1, 234 }, _delivered.Select(entry => entry.Value));
+    }
+
+    [Fact]
     public async Task Send_ToASlowConnection_DoesNotDelayAnother()
     {
         _blocked.Add("slow");

@@ -56,11 +56,24 @@ public record SnapshotEvent
     public SnapshotMaze? Maze { get; set; }
 }
 
-/// <summary>All the foods on the map. A food seldom changes, so this goes out when the foods change instead of with every snapshot.</summary>
+/// <summary>
+/// The foods a player is told of. A food seldom changes, so this goes out when the foods change instead of with every snapshot. It is
+/// either every food (<see cref="Foods"/>), or what changed since the last one (<see cref="Add"/>, <see cref="Del"/>) for a client that
+/// said it takes changes.
+/// </summary>
 public record FoodsEvent
 {
+    /// <summary>Every food the player is to show, in place of the ones it had. Left out of a message of changes.</summary>
     [JsonPropertyName("foods")]
-    public List<SnapshotFood> Foods { get; set; } = new();
+    public List<SnapshotFood>? Foods { get; set; }
+
+    /// <summary>The foods that appeared. Left out when none did.</summary>
+    [JsonPropertyName("add")]
+    public List<SnapshotFood>? Add { get; set; }
+
+    /// <summary>Where the foods that went were: x, y of each, one after the other. Done before <see cref="Add"/>. Left out when none went.</summary>
+    [JsonPropertyName("del")]
+    public List<int>? Del { get; set; }
 }
 
 /// <summary>

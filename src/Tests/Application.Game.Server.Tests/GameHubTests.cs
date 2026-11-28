@@ -53,7 +53,7 @@ public sealed class GameHubTests
             .Do(call => _enqueued.Add((call.ArgAt<Guid>(0), call.ArgAt<IPlayerCommand>(1))));
 
         _hub = new GameHub(_players, _playerRooms, _rooms, Substitute.For<ITrackableIdGeneratorService>(), _gameStates, _queue, _logger,
-            _tickets, _accountConnections, _views)
+            _tickets, _accountConnections, _views, _foodsTold)
         {
             Context = _context,
             Clients = clients,
@@ -64,6 +64,7 @@ public sealed class GameHubTests
     private readonly JoinTickets _tickets = new(TimeProvider.System);
     private readonly AccountConnections _accountConnections = new();
     private readonly PlayerViews _views = new();
+    private readonly FoodsTold _foodsTold = new();
 
     private sealed class HttpContextFeature : IHttpContextFeature
     {
@@ -348,5 +349,25 @@ public sealed class GameHubTests
         await _hub.OnDisconnectedAsync(null);
 
         Assert.Null(_views.Of(ConnectionId));
+    }
+
+    [Fact]
+    public async Task SetView_KeepsThatTheConnectionTakesFoodChanges()
+    {
+        await _hub.SetView(new SetViewRequest(1200, 700, FoodChanges: true));
+
+        Assert.Equal(new ViewSize(1200, 700, FoodChanges: true), _views.Of(ConnectionId));
+    }
+
+    [Fact]
+    public async Task Disconnecting_ForgetsTheFoodsTheConnectionWasToldOf()
+    {
+        var foods = new Dictionary<Guid, SnapshotFood>();
+        for (var i = 0; i < 10; i++) foods[Guid.NewGuid()] = new SnapshotFood { X = i, Y = 1 };
+        _foodsTold.News(ConnectionId, 1, () => foods, asChanges: true);
+
+        await _hub.OnDisconnectedAsync(null);
+
+        Assert.Equal(10, _foodsTold.News(ConnectionId, 1, () => foods, asChanges: true)!.Foods!.Count);
     }
 }

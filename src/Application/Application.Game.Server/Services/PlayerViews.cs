@@ -3,7 +3,8 @@ using System.Collections.Concurrent;
 namespace Application.Game.Server.Services;
 
 /// <summary>How much of the world a screen shows, in world units.</summary>
-public readonly record struct ViewSize(double Width, double Height);
+/// <param name="FoodChanges">The client takes the foods as changes instead of the whole list each time.</param>
+public readonly record struct ViewSize(double Width, double Height, bool FoodChanges = false);
 
 /// <summary>
 /// What each connection said its screen shows. The game loop sends a player the snakes, shots and foods in that part of the world, so a
@@ -19,11 +20,11 @@ public sealed class PlayerViews
 
     private readonly ConcurrentDictionary<string, ViewSize> _views = new();
 
-    public void Set(string connectionId, double width, double height)
+    public void Set(string connectionId, double width, double height, bool foodChanges = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(connectionId);
         if (!double.IsFinite(width) || !double.IsFinite(height)) return;
-        _views[connectionId] = new ViewSize(Math.Clamp(width, Smallest, Largest), Math.Clamp(height, Smallest, Largest));
+        _views[connectionId] = new ViewSize(Math.Clamp(width, Smallest, Largest), Math.Clamp(height, Smallest, Largest), foodChanges);
     }
 
     public ViewSize? Of(string connectionId)

@@ -124,6 +124,10 @@ Why events-then-apply: with parallel or sequential in-place mutation, who dies i
 - Interest management: the room is 5760x3240, several screens, so a player is sent the snakes, shots and foods of its own view
   (the screen it reported with `SetView`, plus a margin) and not of the whole room. Strikes, mines, the zone, the boss and the maze
   are few and are sent to everyone.
+- Foods go out as changes: a client that sends `foodChanges: true` with `SetView` gets every food of its view once (`FoodsUpdated`
+  with `foods`), then only what appeared (`add`) and where the ones that went were (`del`: x, y of each). The server keeps what each
+  connection was told (`FoodsTold`); changes that pile up behind a slow connection are merged into one message, never skipped. A
+  client that does not ask gets the whole list each time.
 - Death event carries final score, then the player becomes a spectator for a respawn prompt instead of being disconnected at death.
 
 ### Proposed code shape (follows `/develop:dotnet8`: rules in Domain, recipe-style orchestrator)

@@ -678,6 +678,19 @@ public sealed class SnapshotBuilderTests
     }
 
     [Fact]
+    public void FoodsById_IsTheFoodsOfBuildFoods_UnderTheirGuids()
+    {
+        var viewer = AddPlayer("me", (500, 500));
+        var near = AddFood(600, 500);
+        AddFood(1400, 950);
+
+        var foods = SnapshotBuilder.FoodsById(_state, ViewOf(viewer));
+
+        Assert.Equal(near.Guid, Assert.Single(foods).Key);
+        Assert.Equal(SnapshotBuilder.BuildFoods(_state, ViewOf(viewer)).Foods, foods.Values);
+    }
+
+    [Fact]
     public void FoodsSignature_ForAView_ChangesOnlyWithTheFoodsInIt()
     {
         var viewer = AddPlayer("me", (500, 500));
