@@ -3,7 +3,7 @@ import { parseUnlockedIds } from "@/game/achievements";
 import { parseDamage } from "@/game/damage";
 import { recentDamage } from "@/render/damageNumbers";
 import { markArrival } from "@/render/perfTiming";
-import { parseFoods, parseLeaderboard, parseRoomSize, parseSnapshot } from "@/game/snapshot";
+import { applyFoodChanges, parseFoods, parseLeaderboard, parseRoomSize, parseSnapshot } from "@/game/snapshot";
 import { angleDistance } from "@/input/angles";
 import { createHubClient, type HubClient, type HubClientFactory } from "@/services/hub";
 import type {
@@ -106,7 +106,9 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
       ConnectedPlayersUpdated: ignored,
       FoodGenerated: ignored,
       FoodsUpdated: (raw: unknown) => {
-        if (isRecord(raw)) foods = parseFoods(raw.foods);
+        // Either every food, or what changed since the last message (the server sends changes because `SetView` asks for them).
+        if (!isRecord(raw)) return;
+        foods = "foods" in raw ? parseFoods(raw.foods) : applyFoodChanges(foods, raw);
       },
       Snapshot: (raw: unknown) => {
         const arrived = performance.now();
@@ -339,7 +341,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     const key = `${wantedView.width}x${wantedView.height}`;
     if (key === toldView) return;
     toldView = key;
-    send("SetView", wantedView);
+    send("SetView", { ...wantedView, foodChanges: true });
   }
 
   function boost(active: boolean) {

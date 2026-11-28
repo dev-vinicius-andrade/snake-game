@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./__fixtures__/gameState.json";
-import { parseLeaderboard, parseRoomSize, parseSnapshot } from "./snapshot";
+import { applyFoodChanges, parseFoods, parseLeaderboard, parseRoomSize, parseSnapshot } from "./snapshot";
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const playerGuid = "22222222-2222-2222-2222-222222222222";
@@ -537,5 +537,41 @@ describe("parseLeaderboard", () => {
 
   it("returns an empty list for non arrays", () => {
     expect(parseLeaderboard({ nickname: "ana" })).toEqual([]);
+  });
+});
+
+describe("applyFoodChanges", () => {
+  const at = (foods: ReturnType<typeof parseFoods>) => foods.map(({ position }) => `${position.x},${position.y}`);
+  const held = () => parseFoods([{ x: 1, y: 1, c: "#00ff00" }, { x: 2, y: 2, c: "#00ff00" }, { x: 3, y: 3, c: "#00ff00" }]);
+
+  it("takes away the foods at the places told, then adds the new ones at the end", () => {
+    expect(at(applyFoodChanges(held(), { del: [2, 2], add: [{ x: 9, y: 9, c: "#ff0000" }] }))).toEqual(["1,1", "3,3", "9,9"]);
+  });
+
+  it("moves a food told as gone from a place and added at the same place", () => {
+    const next = applyFoodChanges(held(), { del: [1, 1], add: [{ x: 1, y: 1, v: 5, c: "#ff0000" }] });
+
+    expect(at(next)).toEqual(["2,2", "3,3", "1,1"]);
+    expect(next[2].value).toBe(5);
+  });
+
+  it("takes away one food for each time its place is told, when two lie on the same spot", () => {
+    const twins = parseFoods([{ x: 1, y: 1, c: "#00ff00" }, { x: 1, y: 1, c: "#00ff00" }, { x: 2, y: 2, c: "#00ff00" }]);
+
+    expect(at(applyFoodChanges(twins, { del: [1, 1] }))).toEqual(["1,1", "2,2"]);
+  });
+
+  it("leaves the list it was given as it was", () => {
+    const before = held();
+
+    const next = applyFoodChanges(before, { del: [1, 1] });
+
+    expect(at(before)).toEqual(["1,1", "2,2", "3,3"]);
+    expect(next).not.toBe(before);
+  });
+
+  it("ignores what is not a change", () => {
+    expect(at(applyFoodChanges(held(), { del: "x", add: 7 }))).toEqual(["1,1", "2,2", "3,3"]);
+    expect(at(applyFoodChanges(held(), { del: [1] }))).toEqual(["1,1", "2,2", "3,3"]);
   });
 });

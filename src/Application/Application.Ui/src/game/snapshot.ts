@@ -235,6 +235,27 @@ export function parseFoods(raw: unknown): FoodSnapshot[] {
   return asList(raw).map(parseFood).filter((f): f is FoodSnapshot => f !== null);
 }
 
+/**
+ * The foods after a message of changes: without the ones that went (`del`: x, y of each, one after the other) and with the ones that
+ * appeared (`add`) at the end. A food is known by its place, so one is taken away for each time its place is told.
+ */
+export function applyFoodChanges(foods: FoodSnapshot[], changes: { add?: unknown; del?: unknown }): FoodSnapshot[] {
+  const gone = new Map<string, number>();
+  const places = asList(changes.del);
+  for (let i = 0; i + 1 < places.length; i += 2) {
+    const place = `${places[i]},${places[i + 1]}`;
+    gone.set(place, (gone.get(place) ?? 0) + 1);
+  }
+  const kept = foods.filter((food) => {
+    const left = gone.get(food.guid);
+    if (!left) return true;
+    gone.set(food.guid, left - 1);
+    return false;
+  });
+  kept.push(...parseFoods(changes.add));
+  return kept;
+}
+
 /** Turns the `Snapshot` payload into the client model. Returns null when it is not a usable snapshot. */
 export function parseSnapshot(raw: unknown): GameSnapshot | null {
   if (!isDictionary(raw)) return null;

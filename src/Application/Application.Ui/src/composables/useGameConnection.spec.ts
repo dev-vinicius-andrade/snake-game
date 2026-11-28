@@ -167,6 +167,17 @@ describe("useGameConnection server events", () => {
     expect(connection.snapshot.value!.foods).toEqual(carried);
   });
 
+  it("adds the foods that appeared and takes away the ones that went, when told of changes", async () => {
+    const { client, connection } = await connected();
+    const { foods: _foods, ...withoutFoods } = fixture as typeof fixture & { foods?: unknown };
+    client.emit("FoodsUpdated", { foods: [{ x: 11, y: 22, c: "#00ff00" }, { x: 33, y: 44, c: "#00ff00" }] });
+
+    client.emit("FoodsUpdated", { add: [{ x: 55, y: 66, c: "#ff0000" }], del: [11, 22] });
+    client.emit("Snapshot", withoutFoods);
+
+    expect(connection.snapshot.value?.foods.map(({ position }) => position)).toEqual([{ x: 33, y: 44 }, { x: 55, y: 66 }]);
+  });
+
   it("forgets the foods of a game it left", async () => {
     const { client, connection } = await connected();
     const { foods: _foods, ...withoutFoods } = fixture as typeof fixture & { foods?: unknown };
@@ -686,7 +697,7 @@ describe("useGameConnection.setView", () => {
 
     connection.setView(1067, 600);
 
-    expect(client.invocationsOf("SetView").map((call) => call.args)).toEqual([[{ width: 1100, height: 600 }]]);
+    expect(client.invocationsOf("SetView").map((call) => call.args)).toEqual([[{ width: 1100, height: 600, foodChanges: true }]]);
   });
 
   it("does not tell again while the view stays within the same step", async () => {
@@ -704,7 +715,7 @@ describe("useGameConnection.setView", () => {
     connection.setView(1067, 600);
     connection.setView(1300, 731);
 
-    expect(client.invocationsOf("SetView").at(-1)!.args).toEqual([{ width: 1300, height: 800 }]);
+    expect(client.invocationsOf("SetView").at(-1)!.args).toEqual([{ width: 1300, height: 800, foodChanges: true }]);
   });
 
   it("keeps a view said before the connection and tells it once joined", async () => {
