@@ -4,6 +4,7 @@ using Application.Manager.Api.Controllers;
 using Application.Manager.Api.Rooms;
 using Application.Manager.Api.Telemetry;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.Extensions.Logging.Abstractions;
