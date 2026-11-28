@@ -41,7 +41,7 @@ A strike, whether lightning or meteor, does this where it falls (`GameStateServi
 | Aimed share | 0.25 | 0.2 |
 | Looks like | dashed rim, growing yellow ring, white flicker and flash | striped dark shadow, dashed rim, growing orange ring, a meteor with a streak falling in, fire-coloured flash |
 
-A segment is 15 units, a room 1920 x 1080 by default.
+A segment is 15 units, a room 5760 x 3240 as configured (1920 x 1080 when the configuration says nothing).
 
 ## Turret boss
 

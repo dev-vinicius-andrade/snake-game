@@ -121,7 +121,9 @@ Why events-then-apply: with parallel or sequential in-place mutation, who dies i
 
 - Input messages: `{ angle | direction, boost, shoot, seq }`. Eye tracking client sends gaze angle (continuous), so add angle input next to the 8 discrete directions. Server clamps turn rate per step (`RotationSpeed` already in README config), which also smooths noisy gaze.
 - Snapshot: tick id, snakes (id, head pos, segment positions, per-segment hp byte, length), projectiles, fruits as add/remove deltas, leaderboard top 10 at 1 Hz. Binary (MessagePack, already supported by SignalR) over JSON.
-- Interest management only if the world grows beyond one screen. At 1920x1080 skip it.
+- Interest management: the room is 5760x3240, several screens, so a player is sent the snakes, shots and foods of its own view
+  (the screen it reported with `SetView`, plus a margin) and not of the whole room. Strikes, mines, the zone, the boss and the maze
+  are few and are sent to everyone.
 - Death event carries final score, then the player becomes a spectator for a respawn prompt instead of being disconnected at death.
 
 ### Proposed code shape (follows `/develop:dotnet8`: rules in Domain, recipe-style orchestrator)
