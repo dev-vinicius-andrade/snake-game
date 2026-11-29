@@ -98,9 +98,14 @@ Without a database: memory only, gone at restart, and the catalogue is the code'
 
 ## The shop (site)
 
-`/shop`, linked from the lobby next to the balance: three tabs (skins, glows, backgrounds), each item with a preview drawn by the
-renderer of the game, its price, and Buy, Wear or Take off. Code: `views/shop`, `composables/useWallet.ts`, `composables/useCosmetics.ts`,
-`render/cosmetics.ts`.
+`/shop`, linked from the lobby next to the balance: a shelf per kind (skins, glows, backgrounds), each item with a preview drawn by the
+renderer of the game, its price, and Buy, Wear or Take off. Anyone may look; without an account nothing can be bought. The death screen
+says the coins the life gave, and tells a guest that an account earns them. Code: `views/shop`, `components/shop`, `game/shop.ts`,
+`composables/useWallet.ts`, `composables/useCosmetics.ts` (the list, asked once for the whole page), `render/cosmetics.ts` (what the
+renderer draws), `game/cosmeticTexts.ts` (the names of the built-in ones, en and pt).
+
+In a room the client looks up `skin` and `glow` of each snake in that list (`GameStage`, prop `cosmetics`) and draws its own background
+(prop `floor`), which it reads from its own wallet.
 
 ## Managing the catalogue (admin page)
 

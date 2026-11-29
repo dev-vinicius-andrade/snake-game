@@ -38,6 +38,17 @@ not running. A store never answers "no such account" for a database it could not
 | `unlocked_achievements` | which achievement, and when; points at `achievements` | account + achievement |
 | `scores` | the score boards of the lobby (docs/ACHIEVEMENTS.md): the best score under one key in one period. `period` is `all` or a UTC day (`2026-11-29`); `key` is `a:` and an account id, or `n:` and the lowered name of a snake without an account | period + key |
 
+| `wallets` | the coins of an account, the UTC day it last got the daily coins, and `version`, a concurrency token (docs/COSMETICS.md) | account |
+| `cosmetics` | the catalogue of the shop: id, kind, price, colours (`#rrggbb` separated by commas), step, `enabled`, sort order. Filled from the code when the manager starts (only the ones not there yet), then **changed from the admin page** | id |
+| `cosmetic_texts` | the name of a cosmetic an administrator wrote, by language | cosmetic + language |
+| `owned_cosmetics` | which cosmetic an account bought, and when; points at `cosmetics` | account + cosmetic |
+| `equipped_cosmetics` | the cosmetic an account wears of one kind; points at `cosmetics` | account + kind |
+
+The migration `CoinsAndCosmetics` creates those five tables and changes nothing else: an older manager keeps working on the new schema, and
+a manager with coins on a database without them still counts stats (it logs that it could not give coins, and the shop answers `500`).
+Ready, **not applied**: run `dotnet dotnet-ef database update --project src/Application/Application.Manager.Api` as the user that owns
+the tables before a manager that has this change goes live (or give the manager's user rights on the new tables, see below).
+
 `accounts.is_bot` marks the account of a bot snake (docs/BOTS.md). It is for the servers only: no api tells it to a browser.
 `accounts.bot_retired_at` is when the career of a bot ended (null for a person and for a bot still playing); migration `BotCareers`, which
 only adds the column. Ready, **not applied**: apply it before a manager that has this change goes live.
@@ -109,6 +120,7 @@ step is safe to run again, and a failed step is logged and does not stop the man
 | Step | What | When |
 |---|---|---|
 | Achievements | the achievements of the game, from the code | always, but only the ones not in the table yet: what is there is never overwritten, an administrator may have changed it |
+| Cosmetics | the cosmetics of the shop, from the code (docs/COSMETICS.md) | always, the same way: only the ones not in the table yet |
 | Gameplay config | the perks, prizes, events, boss and room lifetimes: the old `gameplay.json` if the file is there (`GameplayConfiguration__StorePath`), else the defaults (the built-in perks written out) | only when the gameplay tables are empty |
 | Files | the accounts (`AccountsConfiguration__StorePath`) and their stats and unlocks (`AccountsConfiguration__StatsPath`) | only when `accounts` is **empty**, in one transaction: all of it or none |
 

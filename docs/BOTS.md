@@ -47,6 +47,9 @@ A bot is a disguise of a player, so it has what a registered player has: an acco
   would be unfair next to a person who earned it: a bot account never unlocks an achievement on `playSeconds`
   (`AchievementService.NotEarnedByBots`). The time is still counted, like everything a bot does in a life, so the stats of a bot on its
   player page read as a player's.
+- **A bot earns coins and wears what it buys** ([COSMETICS.md](COSMETICS.md)): by the same rules as a person, and after a life that gave
+  coins it sometimes buys a skin or a glow it can afford and wears it, so bots do not all look plain next to people who shop. The game
+  server learns what each wears with its account.
 - Nothing is sent to a bot: no snapshots, scores or events.
 
 ## How a bot decides
