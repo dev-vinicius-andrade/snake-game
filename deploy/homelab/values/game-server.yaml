@@ -23,9 +23,9 @@ env:
   # breaks the url builder for https.
   ServerConfiguration__Scheme: "https"
   ServerConfiguration__Port: "443"
-  # Rooms: a room holds up to 10 players, the server up to 20 rooms.
+  # Rooms: a room (5760x3240, nine screens) holds up to 30 people, the server up to 20 rooms. Bots take no place.
   ServerConfiguration__RoomsConfiguration__MaxRooms: "20"
-  ServerConfiguration__RoomsConfiguration__MaxPlayersPerRoom: "10"
+  ServerConfiguration__RoomsConfiguration__MaxPlayersPerRoom: "30"
 
 secretEnv:
   AppSettings__EventbusConfiguration__ConnectionString:

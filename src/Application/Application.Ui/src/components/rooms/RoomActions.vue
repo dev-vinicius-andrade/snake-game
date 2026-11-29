@@ -24,7 +24,7 @@ const maxPlayers = ref(0);
 const gameplay = ref(defaultChoices());
 const codeInput = ref("");
 
-const MAX_PLAYER_CHOICES = [0, 2, 4, 6, 8, 10, 12, 16, 20];
+const MAX_PLAYER_CHOICES = [0, 2, 4, 6, 8, 10, 12, 16, 20, 30];
 const playerChoices = MAX_PLAYER_CHOICES.map((value) => ({
   value,
   title: value === 0 ? getText({ key: "rooms.anyPlayers" }) : String(value),
