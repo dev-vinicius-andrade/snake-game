@@ -89,6 +89,7 @@ internal class ManagementApiService: IManagementApiService
                 Name = snapshot.Room.Name,
                 IsPrivate = snapshot.Room.IsPrivate,
                 Players = snapshot.Players,
+                Snakes = snapshot.Snakes,
                 MaxPlayers = snapshot.Room.MaxPlayers,
                 CreatedAt = snapshot.Room.CreatedAt,
                 Gameplay = snapshot.Room.GameplayOf().ToMap().ToDictionary(pair => pair.Key, pair => pair.Value),

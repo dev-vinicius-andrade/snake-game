@@ -23,6 +23,15 @@ public sealed record BotOptions
     /// <summary>Seconds from one bot coming in to the next, so a room fills little by little and a dead bot is not back at once.</summary>
     public double SpawnIntervalSeconds { get; init; } = 4;
 
+    /// <summary>
+    /// Whether a room with no bot gets all of its bots at once when a person comes in, so the room is already running when the person
+    /// sees it. Off: they come one at a time. A bot that died is always replaced one at a time.
+    /// </summary>
+    public bool FillAtOnce { get; init; } = true;
+
+    /// <summary>The most mass a bot that fills a room at once starts with (each gets a random one up to it), as if it had played a while. 0: all start small.</summary>
+    public long MaxStartScore { get; init; } = 40;
+
     /// <summary>Seconds the bots stay after the last person left (or died), so a player that comes back finds the room as it was.</summary>
     public double LingerSeconds { get; init; } = 60;
 

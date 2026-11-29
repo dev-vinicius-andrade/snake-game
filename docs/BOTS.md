@@ -4,7 +4,7 @@ Computer players that keep a room alive, so nobody plays alone. They live in the
 
 ## What they do
 
-- While a person is in a room, bots come in one at a time (every `SpawnIntervalSeconds`) until the room holds `TargetSnakes` snakes, people and bots together. The more people, the fewer bots: each person that joins takes the place of a bot at once (the smallest bot leaves), and bots never keep a person out.
+- The first person in a room finds it running: all of its bots come in at once (`FillAtOnce`), each with a random mass up to `MaxStartScore`, as if it had played a while. After that, and with `FillAtOnce` off, bots come in one at a time (every `SpawnIntervalSeconds`). The room holds `TargetSnakes` snakes, people and bots together. The more people, the fewer bots: each person that joins takes the place of a bot at once (the smallest bot leaves), and bots never keep a person out.
 - A room is never filled beyond the people it holds: with a capacity under `TargetSnakes` it is filled up to its capacity, so a room full of people has no bot at all.
 - A bot is a player like any other to the rules: it eats, grows, earns perks, boosts, shoots, dies and drops its mass. It is in the ranking under its name (the built-in names are the kind of nickname people type in: `luca_07`, `Mari`, `pedro.h`), and world events (bounty, zone, mines, lightning) treat it like a person. Killing a bot counts as a kill.
 - A bot never has the name of a person in the room: it picks a name nobody there uses, and when a person comes in under the name a bot has (case does not matter), that bot leaves.
@@ -16,7 +16,7 @@ Computer players that keep a room alive, so nobody plays alone. They live in the
 ## What they do not count for
 
 - **Room capacity**: bots take no place. `MaxPlayersPerRoom` and the host limit count people only, and a person can always join while the room is not full of people, however many bots are in it.
-- **The lobby and the empty-room sweep**: the player count the manager is told, and the count that closes abandoned private rooms, are people only.
+- **The empty-room sweep**: the count that closes abandoned private rooms is people only. The lobby is told both: the people, and the snakes a person that joins plays with (`BotRunner.BotsFor`), and it shows the snakes ([ROOMS.md](ROOMS.md)).
 - **Account stats**: a bot has no account. A person's kill of a bot is counted for the person.
 - Nothing is sent to a bot: no snapshots, scores or events.
 
@@ -56,6 +56,8 @@ Section `BotConfiguration` of the game server's `appsettings.json` (env vars: `B
   "MaxBotsPerRoom": 8,         // never more bots than this
   "InPrivateRooms": false,     // bots in rooms joined by invite
   "SpawnIntervalSeconds": 4,   // from one bot coming in to the next
+  "FillAtOnce": true,          // the first person in a room finds all of its bots there
+  "MaxStartScore": 40,         // the most mass a bot that fills a room starts with (random up to it)
   "LingerSeconds": 60,         // how long bots stay after the last person left or died
   "MinScoreToShoot": 6,        // mass a bot keeps before it spends any on shots
   "ShotChance": 0.1,           // 0 to 1: how eager bots are to shoot; 0 = never

@@ -40,7 +40,7 @@ public sealed class BotRunnerTests
 
     private static BotOptions Options(Func<BotOptions, BotOptions>? change = null)
     {
-        var options = new BotOptions { TargetSnakes = 3, MaxBotsPerRoom = 5, SpawnIntervalSeconds = 4, LingerSeconds = 60, MinScoreToShoot = 6, ShotChance = 0.6 };
+        var options = new BotOptions { TargetSnakes = 3, MaxBotsPerRoom = 5, SpawnIntervalSeconds = 4, LingerSeconds = 60, MinScoreToShoot = 6, ShotChance = 0.6, FillAtOnce = false };
         return change?.Invoke(options) ?? options;
     }
 
@@ -102,6 +102,82 @@ public sealed class BotRunnerTests
 
         await PlayAsync(runner, 30);
         Assert.Equal(2, Bots().Length);
+    }
+
+    [Fact]
+    public async Task Update_FillAtOnce_TheFirstPersonFindsEveryBotThere()
+    {
+        AddPerson();
+        var runner = Runner(Options(options => options with { FillAtOnce = true, TargetSnakes = 5 }));
+
+        await runner.UpdateAsync(_state);
+
+        Assert.Equal(4, Bots().Length);
+        Assert.Equal(4, Bots().Select(bot => bot.Name).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Update_FillAtOnce_TheBotsStartWithTheMassOfASnakeThatPlayed()
+    {
+        AddPerson();
+        _roll = 0.5;
+        var runner = Runner(Options(options => options with { FillAtOnce = true, MaxStartScore = 40 }));
+
+        await runner.UpdateAsync(_state);
+
+        Assert.All(Bots(), bot => Assert.Equal(20, bot.Score));
+    }
+
+    [Fact]
+    public async Task Update_FillAtOnce_ABotThatDiedLater_IsReplacedAfterTheInterval()
+    {
+        AddPerson();
+        var runner = Runner(Options(options => options with { FillAtOnce = true }));
+        await runner.UpdateAsync(_state);
+        _state.Players.Remove(Bots()[0].Guid);
+
+        await PassAsync(runner, 1);
+        Assert.Single(Bots());
+
+        await PassAsync(runner, 3);
+        Assert.Equal(2, Bots().Length);
+    }
+
+    [Fact]
+    public async Task Update_FillAtOnce_NobodyInTheRoom_NoBotComes()
+    {
+        var runner = Runner(Options(options => options with { FillAtOnce = true }));
+
+        await PlayAsync(runner, 10);
+
+        Assert.Empty(Bots());
+    }
+
+    [Fact]
+    public async Task Update_FillAtOnce_AfterTheBotsLeft_ThePersonThatComesFindsTheRoomFullAgain()
+    {
+        var person = AddPerson();
+        var runner = Runner(Options(options => options with { FillAtOnce = true }));
+        await runner.UpdateAsync(_state);
+        _state.Players.Remove(person.Guid);
+        await PlayAsync(runner, 61);
+        Assert.Empty(Bots());
+
+        AddPerson("bia");
+        await PassAsync(runner, 1);
+
+        Assert.Equal(2, Bots().Length);
+    }
+
+    [Fact]
+    public void BotsFor_IsWhatAPersonFinds_AndNoneWhereBotsDoNotGo()
+    {
+        var runner = Runner();
+
+        Assert.Equal(3, runner.BotsFor(_room, 0));
+        Assert.Equal(2, runner.BotsFor(_room, 1));
+        _room.IsPrivate.Returns(true);
+        Assert.Equal(0, runner.BotsFor(_room, 0));
     }
 
     [Fact]

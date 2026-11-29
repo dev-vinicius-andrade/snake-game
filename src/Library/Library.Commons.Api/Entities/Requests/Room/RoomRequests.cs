@@ -41,6 +41,12 @@ public class RoomSummary
     public bool IsPrivate { get; set; }
     [JsonPropertyName("players")]
     public int Players { get; set; }
+    /// <summary>
+    /// The snakes a person that joins now plays with: the people and the bot snakes. Null from a game server that does not tell
+    /// (then the people are all there is to show). <see cref="Players"/> stays the people: it is what the capacity counts.
+    /// </summary>
+    [JsonPropertyName("snakes")]
+    public int? Snakes { get; set; }
     [JsonPropertyName("maxPlayers")]
     public int MaxPlayers { get; set; }
     [JsonPropertyName("createdAt")]

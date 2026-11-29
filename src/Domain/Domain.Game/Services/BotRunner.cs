@@ -42,6 +42,8 @@ public sealed class BotRunner
     {
         public DateTimeOffset NextSpawnAt { get; set; } = nextSpawnAt;
         public DateTimeOffset? EmptySince { get; set; }
+        /// <summary>Whether the room got its bots at once already; from then on they come one at a time.</summary>
+        public bool Filled { get; set; }
         public Dictionary<Guid, BotMind> Minds { get; } = new();
     }
 
@@ -117,6 +119,16 @@ public sealed class BotRunner
         return namesakes.Length == 0 ? bots : bots.Except(namesakes).ToArray();
     }
 
+    /// <summary>
+    /// The bots a person finds in the room with this many people in it: the ones it has, or the ones it gets the moment someone
+    /// comes in. The lobby counts them with the people, so a room reads as it plays.
+    /// </summary>
+    public int BotsFor(IRoom room, int people)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        return MayHaveBots(room) ? _options.BotsWanted(people, _playerRooms.CapacityOf(room)) : 0;
+    }
+
     /// <summary>Forgets a room that was closed.</summary>
     public void Forget(Guid roomId) => _rooms.TryRemove(roomId, out _);
 
@@ -150,11 +162,37 @@ public sealed class BotRunner
     private async Task SpawnWhenDueAsync(
         IGameState gameState, RoomBots room, int bots, int people, int wanted, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (people == 0 || now < room.NextSpawnAt || bots >= wanted) return;
+        if (people == 0) return;
+        if (_options.FillAtOnce && !room.Filled)
+        {
+            await FillAsync(gameState, room, wanted - bots, now, cancellationToken);
+            return;
+        }
+        if (now < room.NextSpawnAt || bots >= wanted) return;
         room.NextSpawnAt = now.AddSeconds(_options.SpawnIntervalSeconds);
+        await SpawnAsync(gameState, room, now, cancellationToken);
+    }
+
+    /// <summary>
+    /// The first person in a room finds it running: every bot it should have comes in at once, each with the mass of a snake that
+    /// played a while. Once per stay: after it, bots come one at a time.
+    /// </summary>
+    private async Task FillAsync(IGameState gameState, RoomBots room, int missing, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        room.Filled = true;
+        room.NextSpawnAt = now.AddSeconds(_options.SpawnIntervalSeconds);
+        for (var coming = 0; coming < missing; coming++)
+        {
+            var bot = await SpawnAsync(gameState, room, now, cancellationToken);
+            if (bot is not null) bot.Score = (long)(_random() * (Math.Max(0, _options.MaxStartScore) + 1));
+        }
+    }
+
+    private async Task<IPlayer?> SpawnAsync(IGameState gameState, RoomBots room, DateTimeOffset now, CancellationToken cancellationToken)
+    {
         var bot = await _gameStates.CreatePlayerInRoom(BotIdentity.NewId(), FreeName(gameState), gameState.Room.Guid, cancellationToken);
-        if (bot is null) return;
-        room.Minds[bot.Guid] = NewMind(bot, now);
+        if (bot is not null) room.Minds[bot.Guid] = NewMind(bot, now);
+        return bot;
     }
 
     private BotMind NewMind(IPlayer bot, DateTimeOffset now) => new(BotSkill.From(_random(), _random(), _random()), now, bot.Heading);
