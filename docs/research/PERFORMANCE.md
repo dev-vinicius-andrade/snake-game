@@ -46,7 +46,22 @@ kept), `Application.Game.Server.Tests` 246 pass, the UI's 1864 pass and `vue-tsc
 the working tree a few commits later, so the comparison is close but not exact.
 
 Still open from C1: segments outside the screen are still walked, and `copies` still allocates per block.
-What is left of the tick is now mostly S3 (the grid) and S4 (the body), in that order.
+
+### Then: the food grid (S3 step 2) and the unused messages (S8)
+
+- **S3.** The foods of a room are now a `FoodField` (`src/Domain/Domain.Game/Entities/FoodField.cs`): the same dictionary to everyone
+  who adds, removes or lists foods, and inside it a grid of 160 unit cells that follows every add and remove. `FoodUnderHead` and
+  `PullFoodToward` ask it for the foods near the head; the magnet tells it of each food it moves. It is safe from several threads, as
+  the dictionary it replaced was. Measured, food pickup per tick: 460 to 80 us (1 person + 7 bots, score 40), 586 to 32 (10 people),
+  1336 to 111 (30 people, score 40), 1686 to 166 (30 people, score 200). The whole tick: 10 people 100 to 51 ms/s, 30 people at score
+  40 295 to 226 ms/s with p99 20.5 to 9.3 ms; the other scenarios moved less than the noise between runs.
+- **S8.** `FoodGenerated`, `PlayerJoined`, `PlayerLefted` and `ConnectedPlayersUpdated` are no longer sent, and the snapshot of a join
+  goes to the player that joined only (`GameHub.SendFirstSnapshotAsync`). The client keeps its empty handlers for servers not yet
+  updated. The methods are still on `IGameHubSendEvents`, unused.
+- Tests: `Domain.Game.Tests` 1390 pass (10 new, on the grid), `Application.Manager.Api.Tests` 1090, `Application.Game.Server.Tests` 246.
+
+The grid is not used yet by the two other things that walk every food: the foods signature of each person (S5) and what a bot sees
+(S10). What is left of the tick is now mostly shot hits in a crowded room (a bounding box per snake, S1's next step) and S4 (the body).
 
 ## How it was measured
 
