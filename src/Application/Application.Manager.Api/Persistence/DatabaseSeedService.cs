@@ -15,7 +15,8 @@ public sealed class DatabaseSeedService(IDbContextFactory<SnakeDbContext> factor
 {
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        Step("achievements", () => AchievementCatalog.Sync(factory, achievements.Definitions));
+        // The list of the code, not what the table has: the point is to add the ones the table does not have yet.
+        Step("achievements", () => AchievementCatalog.Sync(factory, Library.Commons.Game.Domain.Entities.Achievements.Defaults));
         Step("gameplay config", () => _ = services.GetService<IGameplayConfigStore>()?.Current);
         Step("files", () => DatabaseImporter.Import(factory, achievements.Definitions, configuration[AccountsServiceCollectionExtensions.StorePathKey],
             configuration[AccountsServiceCollectionExtensions.StatsPathKey], logger));
