@@ -128,6 +128,12 @@ Why events-then-apply: with parallel or sequential in-place mutation, who dies i
   with `foods`), then only what appeared (`add`) and where the ones that went were (`del`: x, y of each). The server keeps what each
   connection was told (`FoodsTold`); changes that pile up behind a slow connection are merged into one message, never skipped. A
   client that does not ask gets the whole list each time.
+- What seldom changes of a snake goes out when it changes: a client that sends `snakeChanges: true` with `SetView` gets `id`,
+  `name`, `color`, `direction`, `perks` and `pt` of a snake when the snake comes into its snapshots and when one of them changes;
+  in between the snake comes without all six (no `id` is how to tell) and the client keeps what it heard, by guid. A snake that is
+  not in a snapshot is forgotten on both sides. The server keeps what each connection was told (`SnakesTold`), carries it over
+  when a snapshot is skipped for a slow connection, and tells everything again every 150 snapshots (5 seconds). A client that
+  does not ask gets every snake in full each time.
 - Death event carries final score, then the player becomes a spectator for a respawn prompt instead of being disconnected at death.
 
 ### Proposed code shape (follows `/develop:dotnet8`: rules in Domain, recipe-style orchestrator)

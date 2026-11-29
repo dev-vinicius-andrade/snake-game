@@ -162,6 +162,40 @@ tick p50 10.3 to 0.9 ms. The typical room (1 person, 7 bots): 94 to 44 ms and 67
 What is left of the tick. In a crowded room: the JSON of each player's snapshot (about a third; S7 is what makes it smaller: less to
 write), the body move, shot hits. In a room of bots: the body move is two thirds of what is left.
 
+### Then: what seldom changes of a snake goes out when it changes (S7, the first part)
+
+- **The wire.** A client that sends `snakeChanges: true` with `SetView` (the Vue client does) is told `id`, `name`, `color`,
+  `direction`, `perks` and `pt` of a snake when the snake comes into its snapshots and when one of them changes. In between the snake
+  comes without all six (no `id` is how a client tells) and the client reads them from what it kept, by guid
+  (`parseSnapshot(raw, heard)`, `SnakesHeard`). A client that does not ask gets every snake in full, as before, so the order in which
+  the server and the site are deployed does not matter.
+- **The server.** `SnakesTold` keeps, per connection, the snakes of the last snapshot made for it. A snake that is not in it is
+  forgotten, so it is told in full when it comes back. The snake without the six is made once per snapshot of the room and shared by
+  every connection. A snapshot can be skipped for a slow connection (`LatestOnlySender`): the one that replaces it takes over what the
+  skipped one said (`SnakesTold.Merged`), or a skipped snapshot would take with it the only telling of a name. Every 150 snapshots (5
+  seconds) a connection is told everything again, so a client that lost what it kept is not left without it for long; until then such
+  a snake is drawn with no name and the plain colour, not hidden.
+- **Measured**, both sizes in the same run (two runs do not see the same snakes), JSON bytes per person per snapshot:
+
+| Scenario | Snakes in a snapshot | In full | Sent | Saved | Per snake |
+| --- | --- | --- | --- | --- | --- |
+| 1 person + 7 bots, score 40 | 2.4 | 3101 | 2242 | 28% | 358 |
+| 1 person + 7 bots, score 200 | 3.7 | 9788 | 8336 | 15% | 392 |
+| 10 people, score 40 | 2.1 | 2961 | 2279 | 23% | 325 |
+| 30 people, score 40 | 5.1 | 6771 | 5276 | 22% | 293 |
+| 30 people, score 200 | 5.6 | 13496 | 11529 | 15% | 351 |
+| 4 people + 4 bots, score 100 | 2.2 | 4670 | 3825 | 18% | 384 |
+
+  About 300 to 390 bytes per snake per snapshot, 9 to 12 KB/s per snake on screen, before compression. Less than the 550 to 590 of the
+  finding: the guid, the score, the foods eaten, the width and the cooldowns still go with every snapshot. The pinned scores of the
+  benchmark give every snake many perks, so a new snake with none saves less (about 150 bytes).
+- **Cost.** Keeping what was told: 2 to 18 us per tick, 1% of the tick. The time to write the JSON went down in most runs but within
+  the noise between runs; no CPU gain is claimed.
+- Tests: `Application.Game.Server.Tests` 286 pass (19 new: what is told when, the merge, and a client that keeps what it hears
+  through 4000 snapshots with one in three skipped), `Domain.Game.Tests` 1416, `Application.Manager.Api.Tests` 1090; the UI 1892
+  (7 new), `vue-tsc` clean.
+- Not done of S7: the path in whole units, and the cooldowns (`ab`) that repeat the perk id as text in every snapshot.
+
 ## How it was measured
 
 - **Server.** A throwaway console program stepped a real room through the real services (`IGameStateService`, `BotRunner`,
