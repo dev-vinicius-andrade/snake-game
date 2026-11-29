@@ -56,6 +56,9 @@ public interface IAccountStore
     /// <summary>Tags already used with this username (case does not matter).</summary>
     IReadOnlySet<int> TagsOf(string username);
 
+    /// <summary>Those of <paramref name="names"/>, as they were given, that are the username or the display name of an account (case does not matter).</summary>
+    IReadOnlySet<string> NamesInUse(IReadOnlyCollection<string> names);
+
     /// <summary>Adds the account. False, and nothing changes, when the username (any case) and tag are already taken.</summary>
     bool TryAdd(Account account);
 

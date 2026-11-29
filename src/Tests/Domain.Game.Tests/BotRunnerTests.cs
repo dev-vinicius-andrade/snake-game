@@ -24,6 +24,7 @@ public sealed class BotRunnerTests
     private readonly GameState _state;
     /// <summary>What the random numbers are: skills, names and the chance of a shot come from it.</summary>
     private double _roll = 0.5;
+    private readonly ReservedNames _reserved = new();
 
     public BotRunnerTests()
     {
@@ -47,7 +48,7 @@ public sealed class BotRunnerTests
     {
         var inForce = options ?? Options();
         return new BotRunner(inForce, new BotBrain(inForce), _gameStates, _playerRooms, Microsoft.Extensions.Options.Options.Create(new SnakeConfiguration { HeadSize = 15 }),
-            _time, () => _roll);
+            _time, () => _roll, _reserved);
     }
 
     private Player AddSnake(string id, string name, double x, double y, long score = 0)
@@ -218,6 +219,32 @@ public sealed class BotRunnerTests
 
         Assert.DoesNotContain(Bots(), bot => string.Equals(bot.Name, "fang", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(2, Bots().Length);
+    }
+
+    [Fact]
+    public async Task Update_BotsNeverPlayUnderANameAnAccountHas()
+    {
+        AddPerson();
+        _reserved.Set(["fang", "PIXEL"]);
+        var runner = Runner(Options(options => options with { Names = ["Fang", "Pixel", "Byte", "Noodle"] }));
+
+        await PlayAsync(runner, 30);
+
+        Assert.Equal(["Byte", "Noodle"], Bots().Select(bot => bot.Name).Order());
+    }
+
+    [Fact]
+    public async Task Update_WithEveryNameAnAccountHas_ABotGetsOneWithANumber()
+    {
+        AddPerson();
+        _reserved.Set(["Fang"]);
+        var runner = Runner(Options(options => options with { TargetSnakes = 2, Names = ["Fang"] }));
+
+        await PlayAsync(runner, 30);
+
+        var name = Assert.Single(Bots()).Name;
+        Assert.StartsWith("Fang ", name);
+        Assert.False(_reserved.Contains(name));
     }
 
     [Fact]

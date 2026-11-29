@@ -509,6 +509,8 @@ public sealed class AccountServiceTests
 
         public IReadOnlySet<int> TagsOf(string username) => _inner.TagsOf(username);
 
+        public IReadOnlySet<string> NamesInUse(IReadOnlyCollection<string> names) => _inner.NamesInUse(names);
+
         public bool TryAdd(Account account)
         {
             if (!_raced)

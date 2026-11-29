@@ -48,6 +48,19 @@ public sealed class EfAccountStore(IDbContextFactory<SnakeDbContext> factory) : 
         return context.Accounts.Where(row => row.UsernameKey == key).Select(row => row.Tag).ToHashSet();
     }
 
+    public IReadOnlySet<string> NamesInUse(IReadOnlyCollection<string> names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        var keys = names.Select(NameKey).Distinct().ToList();
+        if (keys.Count == 0) return new HashSet<string>();
+        using var context = factory.CreateDbContext();
+        var used = context.Accounts.Where(row => keys.Contains(row.UsernameKey)).Select(row => row.UsernameKey).ToHashSet();
+        used.UnionWith(context.Accounts
+            .Where(row => row.DisplayName != null && keys.Contains(row.DisplayName.ToLower()))
+            .Select(row => row.DisplayName!.ToLower()));
+        return names.Where(name => used.Contains(NameKey(name))).ToHashSet();
+    }
+
     public bool TryAdd(Account account)
     {
         var row = ToRow(account);

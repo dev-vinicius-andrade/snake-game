@@ -97,6 +97,7 @@ namespace Application.Game.Server
             services.AddSingleton<IEventTriggers, EventTriggers>();
             services.AddSingleton<RoomGameplayService>();
             services.AddHostedService<GameplaySyncWorkerService>();
+            services.AddHostedService<BotNamesSyncWorkerService>();
             services.AddHostedService<FoodGeneratorWorkerService>();
             services.AddSingleton<JoinRequestHandler>();
             services.AddSingleton<RoomCreateRequestHandler>();

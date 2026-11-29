@@ -75,6 +75,17 @@ public sealed class FileAccountStore : IAccountStore
         lock (_lock) return _index.TagsOf(NameKey.Normalize(username));
     }
 
+    public IReadOnlySet<string> NamesInUse(IReadOnlyCollection<string> names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        lock (_lock)
+        {
+            var used = _index.All.SelectMany(account => new[] { account.Username, account.DisplayName })
+                .Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => NameKey.Normalize(name!)).ToHashSet();
+            return names.Where(name => used.Contains(NameKey.Normalize(name))).ToHashSet();
+        }
+    }
+
     /// <summary>
     /// Adds the account. False, and nothing changes, when its id, its username (any case) and tag, or one of its device
     /// token hashes is already used. Throws when it cannot be saved, and then nothing changes either.

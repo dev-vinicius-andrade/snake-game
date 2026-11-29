@@ -16,4 +16,7 @@ public interface IManagementApiService
 
     /// <summary>The gameplay config (perks and prize) as the manager serves it, as JSON; null when it could not be fetched.</summary>
     Task<string?> GetGameplayJsonAsync();
+
+    /// <summary>Those of <paramref name="names"/> that are the name of an account; null when the manager could not be asked.</summary>
+    Task<IReadOnlyCollection<string>?> GetNamesInUseAsync(IReadOnlyCollection<string> names);
 }

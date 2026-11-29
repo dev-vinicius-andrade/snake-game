@@ -31,6 +31,7 @@ public sealed class BotRunner
     private readonly IOptions<SnakeConfiguration> _snake;
     private readonly TimeProvider _time;
     private readonly Func<double> _random;
+    private readonly ReservedNames _reserved;
     private readonly ConcurrentDictionary<Guid, RoomBots> _rooms = new();
 
     /// <summary>
@@ -47,8 +48,9 @@ public sealed class BotRunner
     private sealed record BotMind(BotSkill Skill, DateTimeOffset NextThinkAt, double Wander);
 
     /// <param name="random">Numbers in [0, 1) for names, skills and wandering; the shared random generator when left out.</param>
+    /// <param name="reserved">Names no bot plays under (the ones accounts have); none when left out.</param>
     public BotRunner(BotOptions options, BotBrain brain, IGameStateService gameStates, IPlayerRoomService playerRooms,
-        IOptions<SnakeConfiguration> snake, TimeProvider time, Func<double>? random = null)
+        IOptions<SnakeConfiguration> snake, TimeProvider time, Func<double>? random = null, ReservedNames? reserved = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(brain);
@@ -63,6 +65,7 @@ public sealed class BotRunner
         _snake = snake;
         _time = time;
         _random = random ?? Random.Shared.NextDouble;
+        _reserved = reserved ?? new ReservedNames();
     }
 
     public async Task UpdateAsync(IGameState gameState, CancellationToken cancellationToken = default)
@@ -156,12 +159,12 @@ public sealed class BotRunner
 
     private BotMind NewMind(IPlayer bot, DateTimeOffset now) => new(BotSkill.From(_random(), _random(), _random()), now, bot.Heading);
 
-    /// <summary>A name no snake of the room plays under; with all of them taken, one of them with a number.</summary>
+    /// <summary>A name no snake of the room plays under and no account has; with all of them taken, one of them with a number.</summary>
     private string FreeName(IGameState gameState)
     {
         var taken = gameState.Players.Values.Select(player => player.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var names = _options.NamesInForce();
-        var free = names.Where(name => !taken.Contains(name)).ToArray();
+        var free = names.Where(name => !taken.Contains(name) && !_reserved.Contains(name)).ToArray();
         return free.Length > 0 ? Pick(free) : $"{Pick(names)} {taken.Count + 1}";
     }
 

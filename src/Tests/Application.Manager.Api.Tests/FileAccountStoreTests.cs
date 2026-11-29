@@ -148,6 +148,18 @@ public sealed class FileAccountStoreTests : IDisposable
     }
 
     [Fact]
+    public void NamesInUse_AreTheOnesThatAreAUsernameOrADisplayNameOfAnAccount_InAnyCase()
+    {
+        var store = MemoryStore();
+        store.TryAdd(NewAccount("Vini", 1));
+        store.TryAdd(NewAccount("Other", 3) with { DisplayName = "Rattler" });
+
+        var used = store.NamesInUse(["vini", "RATTLER", "Mari", " Other "]);
+
+        Assert.Equal(new[] { " Other ", "RATTLER", "vini" }, used.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void TagsOf_ReturnsASnapshotThatLaterChangesDoNotTouch()
     {
         var store = MemoryStore();

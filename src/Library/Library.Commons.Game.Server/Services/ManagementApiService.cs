@@ -110,6 +110,23 @@ internal class ManagementApiService: IManagementApiService
         }
     }
 
+    private sealed record NamesInUseResponse(List<string>? InUse);
+
+    public async Task<IReadOnlyCollection<string>?> GetNamesInUseAsync(IReadOnlyCollection<string> names)
+    {
+        try
+        {
+            var response = await _httpClient.PostAsync("accounts/names/in-use", JsonContent.Create(new { names }));
+            if (!response.IsSuccessStatusCode) return null;
+            return (await response.Content.ReadFromJsonAsync<NamesInUseResponse>())?.InUse ?? [];
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Error while asking the management api which names accounts have");
+            return null;
+        }
+    }
+
     private async Task<bool> PostAsync<T>(string path, T body)
     {
         try

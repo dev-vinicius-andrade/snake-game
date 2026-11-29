@@ -72,6 +72,23 @@ public static class BotNames
 }
 
 /// <summary>
+/// Names bots must not play under: the ones accounts have (asked of the manager now and then), so a bot is never taken for a real
+/// player. Case does not matter. Set from a worker and read from the game loops.
+/// </summary>
+public sealed class ReservedNames
+{
+    private volatile HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
+
+    public void Set(IEnumerable<string> names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        _names = names.ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    public bool Contains(string name) => _names.Contains(name);
+}
+
+/// <summary>
 /// Tells bots from people. A bot has no connection, so the id a person's connection gives a player is made up for it, with a
 /// prefix no connection id has.
 /// </summary>

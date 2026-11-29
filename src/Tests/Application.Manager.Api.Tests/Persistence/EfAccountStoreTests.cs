@@ -116,6 +116,19 @@ public sealed class EfAccountStoreTests : IDisposable
     }
 
     [Fact]
+    public void NamesInUse_AreTheOnesThatAreAUsernameOrADisplayNameOfAnAccount_InAnyCase()
+    {
+        var store = _host.Accounts();
+        store.TryAdd(NewAccount("Vini", 1, Device("t1")));
+        store.TryAdd(NewAccount("Other", 3, Device("t2")) with { DisplayName = "Rattler" });
+
+        var used = store.NamesInUse(["vini", "RATTLER", "Mari", " Other "]);
+
+        Assert.Equal(new[] { " Other ", "RATTLER", "vini" }, used.Order(StringComparer.Ordinal));
+        Assert.Empty(store.NamesInUse([]));
+    }
+
+    [Fact]
     public void Update_AddingAndRevokingDevices_ChangesWhichTokensAreKnown()
     {
         var store = _host.Accounts();
