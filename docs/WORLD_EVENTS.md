@@ -25,8 +25,11 @@ A strike, whether lightning or meteor, does this where it falls (`GameStateServi
 
 - A body segment inside the radius is destroyed. It breaks off like a segment broken by a shot: the snake loses one segment of mass
   (`SnakeRules.MassPerSegment`) and that mass falls as a pellet where the segment was. Anyone can eat it.
-- A head inside the radius kills the snake. Its whole mass falls as pellets along the body, as in any other death.
-- A snake never loses body below its starting length to a strike (the same rule as for shots). Only a head hit kills.
+- A head inside the radius kills a snake that has no mass to lose (one at its starting length): its whole mass falls as pellets along
+  the body, as in any other death. A snake with mass loses a share of it instead, as to a shot on the head by a new snake
+  ([GAME_DESIGN.md](GAME_DESIGN.md), head hits): 30% for a snake of 24 segments, 19% for one of 60. It falls as food along the tail,
+  and a resistance perk lessens it.
+- A snake never loses body below its starting length to a strike (the same rule as for shots). Only a head hit can kill.
 - A snake with the **invulnerable** effect (see [PERK_SCRIPTS.md](PERK_SCRIPTS.md)) is not touched at all, and neither is a dead one.
 - A segment counts when the middle of its square is within the radius. The edge counts.
 - The world wraps, but a strike does not: a spot at the edge of the map reaches only that side.
@@ -48,12 +51,12 @@ A segment is 15 units, a room 5760 x 3240 as configured (1920 x 1080 when the co
 Every few minutes (`minIntervalSeconds` to `maxIntervalSeconds`, 2 to 5 by default) a room with at least `minPlayers` players (1 by default) gets a
 **turret**: a square of `size` world units (60) that appears somewhere in the room, at least half its size from the edges, and sits
 still. The first volley comes 3 s after it appears, so players can see it and get ready. Then every `fireIntervalMilliseconds`
-(900) it fires a **volley**: `arms` shots (6), evenly spread round it. After each volley the whole pattern turns by `spinDegrees` (11),
+(1400) it fires a **volley**: `arms` shots (4), evenly spread round it. After each volley the whole pattern turns by `spinDegrees` (11),
 so the volleys sweep round it like a bullet-hell turret.
 
 - **Its shots** are slow (`shotSpeed` 0.5 of a snake shot, so 225 units a second and dodgeable) and fly to the edge of the room.
-  They hurt like any shot: a head hit kills, a body hit damages and may break a segment. They are drawn in red and never hurt the turret.
-- **Snakes shoot it.** Every shot that touches its square takes one hit point (`hitPoints`, 40) and is spent; a piercing shot hits it
+  They hurt like a shot of a new snake: a head hit kills a snake with no mass and takes a share of the mass of any other, a body hit damages and may break a segment. They are drawn in red and never hurt the turret.
+- **Snakes shoot it.** Every shot that touches its square takes one hit point (`hitPoints`, 20) and is spent; a piercing shot hits it
   once and goes on. The shooter sees the damage numbers.
 - **Bringing it down.** The snake that lands the last shot gets the reward: `rewardMass` (60) falls as food in a ring round the
   turret for anyone to grab, and, if `grantsPerk` names a perk, the snake gets that perk for the rest of its life (the perk must

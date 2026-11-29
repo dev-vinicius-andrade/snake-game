@@ -59,7 +59,16 @@ When `hp <= 0`: the segment is removed, its mass `F` drops as a pellet at its po
 
 ### Head hits
 
-- Shot overlaps a head: target dies immediately (death rules in section 2). No damage formula.
+- Shot overlaps a head: the target loses a share of its mass, `share = min(1, headShotMassShare * (Ls / Lt)^alpha)`, with the lengths
+  of the shooter and the target, the `alpha` of the body damage (0.5) and `headShotMassShare` 0.6 (`DamageModelOptions`,
+  `DamageCalculator.HeadShotShare`). The mass lost is `ceil(mass * share)`, at least 1, and falls as food along the tail.
+- The target **dies** (death rules in section 2) when it has no mass to lose (a snake at its starting length), or when the share is 1:
+  a shooter about 2.8 times its length or more.
+- So: equal lengths, 60% of the mass; a new snake (6) against one of 60, 19%; against one of 24, 30%. A big snake cannot be killed by
+  one shot of a small one, and a small one still is by a big one.
+- A shot of the turret counts as a shot of a new snake. A perk that lessens damage lessens the share.
+- Lightning and meteors on a head follow the same rule, as a hit by a new snake; a resistance perk lessens the mass lost.
+- `headShotMassShare` of 1 or more makes a hit by a snake of the same length lethal again; a very large one, every hit.
 - Optional: spawn protection of ~2 s (no head kill, no body damage) to avoid spawn camping. Not in the rules given, add only if playtesting needs it.
 - Friendly fire: a shot never hits its own shooter.
 
