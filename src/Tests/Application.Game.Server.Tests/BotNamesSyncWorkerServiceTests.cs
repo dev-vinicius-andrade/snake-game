@@ -1,5 +1,6 @@
 using Application.Game.Server.Workers;
 using Domain.Game.Rules;
+using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Interfaces.Services;
 using NSubstitute;
 
@@ -35,7 +36,7 @@ public sealed class BotNamesSyncWorkerServiceTests
         IReadOnlyCollection<string>? asked = null;
         _management.GetNamesInUseAsync(default!).ReturnsForAnyArgs(Task.FromResult<IReadOnlyCollection<string>?>(["Pixel"]));
         _management.EnsureBotAccountsAsync(Arg.Do<IReadOnlyCollection<string>>(names => asked = names))
-            .Returns(Task.FromResult<IReadOnlyDictionary<string, Guid>?>(new Dictionary<string, Guid> { ["Fang"] = fang }));
+            .Returns(Task.FromResult<BotRoster?>(new BotRoster(new Dictionary<string, Guid> { ["Fang"] = fang }, [])));
 
         await new BotNamesSyncWorkerService(_management, _options, _reserved, Substitute.For<Serilog.ILogger>(), accounts).SyncAsync();
 
@@ -45,13 +46,46 @@ public sealed class BotNamesSyncWorkerServiceTests
     }
 
     [Fact]
+    public async Task Sync_ABotThatStoppedPlaying_LeavesItsNameUnusedForGood()
+    {
+        var accounts = new BotAccounts();
+        _management.GetNamesInUseAsync(default!).ReturnsForAnyArgs(Task.FromResult<IReadOnlyCollection<string>?>([]));
+        _management.EnsureBotAccountsAsync(default!).ReturnsForAnyArgs(
+            Task.FromResult<BotRoster?>(new BotRoster(new Dictionary<string, Guid> { ["Pixel"] = Guid.NewGuid() }, ["Fang"])));
+
+        await new BotNamesSyncWorkerService(_management, _options, _reserved, Substitute.For<Serilog.ILogger>(), accounts).SyncAsync();
+
+        Assert.True(_reserved.Contains("fang"));
+        Assert.False(_reserved.Contains("Pixel"));
+        Assert.Null(accounts.IdOf("Fang"));
+    }
+
+    [Fact]
+    public async Task Sync_WithTheBuiltInNames_AsksForOneNameMoreForEachOneUsedUp()
+    {
+        var accounts = new BotAccounts();
+        var asked = new List<int>();
+        _management.GetNamesInUseAsync(Arg.Do<IReadOnlyCollection<string>>(names => asked.Add(names.Count)))
+            .Returns(Task.FromResult<IReadOnlyCollection<string>?>([]));
+        _management.EnsureBotAccountsAsync(default!).ReturnsForAnyArgs(
+            Task.FromResult<BotRoster?>(new BotRoster(new Dictionary<string, Guid>(), ["luca_07", "Mari", "pedro.h"])));
+        var worker = new BotNamesSyncWorkerService(_management, new BotOptions(), _reserved, Substitute.For<Serilog.ILogger>(), accounts);
+
+        await worker.SyncAsync();
+        await worker.SyncAsync();
+
+        Assert.Equal(new[] { BotNames.Default.Count, BotNames.Default.Count + 3 }, asked);
+        Assert.Equal(BotNames.Default.Count + 3, accounts.Names.Count);
+    }
+
+    [Fact]
     public async Task Sync_WhenTheManagerGivesNoAccounts_KeepsTheOnesItKnew()
     {
         var fang = Guid.NewGuid();
         var accounts = new BotAccounts();
         accounts.Set(new Dictionary<string, Guid> { ["Fang"] = fang });
         _management.GetNamesInUseAsync(default!).ReturnsForAnyArgs(Task.FromResult<IReadOnlyCollection<string>?>([]));
-        _management.EnsureBotAccountsAsync(default!).ReturnsForAnyArgs(Task.FromResult<IReadOnlyDictionary<string, Guid>?>(null));
+        _management.EnsureBotAccountsAsync(default!).ReturnsForAnyArgs(Task.FromResult<BotRoster?>(null));
 
         await new BotNamesSyncWorkerService(_management, _options, _reserved, Substitute.For<Serilog.ILogger>(), accounts).SyncAsync();
 

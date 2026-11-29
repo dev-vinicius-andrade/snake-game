@@ -49,6 +49,10 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("BotRetiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bot_retired_at");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");

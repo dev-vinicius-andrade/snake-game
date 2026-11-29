@@ -20,8 +20,11 @@ public interface IManagementApiService
     /// <summary>Those of <paramref name="names"/> that are the name of an account; null when the manager could not be asked.</summary>
     Task<IReadOnlyCollection<string>?> GetNamesInUseAsync(IReadOnlyCollection<string> names);
 
-    /// <summary>The account each bot name plays on, made by the manager when missing; null when the manager could not be asked.</summary>
-    Task<IReadOnlyDictionary<string, Guid>?> EnsureBotAccountsAsync(IReadOnlyCollection<string> names);
+    /// <summary>
+    /// The account each bot name plays on, made by the manager when missing, and the names of the bots that stopped playing; null when the
+    /// manager could not be asked.
+    /// </summary>
+    Task<BotRoster?> EnsureBotAccountsAsync(IReadOnlyCollection<string> names);
 
     /// <summary>The badge of each of the accounts that has one; null when the manager could not be asked.</summary>
     Task<IReadOnlyDictionary<Guid, PlayerBadge>?> GetBadgesAsync(IReadOnlyCollection<Guid> accountIds);

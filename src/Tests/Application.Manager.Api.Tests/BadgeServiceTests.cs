@@ -106,6 +106,87 @@ public sealed class BadgeServiceTests
         Assert.Equal(5000, _stats.Get(person.Id).ValueOf(StatKeys.PlaySeconds));
     }
 
+    private AchievementService WithCareer(BotCareerOptions options)
+        => new(_accounts, _stats, _time, Definitions, career: new BotCareer(options with { Spread = 0 }));
+
+    private Account NewAccount(string name, bool isBot)
+    {
+        var account = new Account(Guid.NewGuid(), name, _nextTag++, Application.Manager.Api.Accounts.Account.NoPhrase, _time.GetUtcNow(), [], IsBot: isBot);
+        Assert.True(_accounts.TryAdd(account));
+        return account;
+    }
+
+    private static Dictionary<string, long> Best(long score) => new() { [StatKeys.BestScore] = score };
+
+    [Fact]
+    public void Report_ABotThatScoresPastItsLimit_StopsPlaying_AndKeepsWhatItEarned()
+    {
+        var achievements = WithCareer(new BotCareerOptions { MaxBestScore = 600, MaxAchievements = 99, MaxGames = 99 });
+        var bot = NewAccount("enzo", isBot: true);
+
+        achievements.Report(bot.Id, Guid.NewGuid(), new Dictionary<string, long> { [StatKeys.Games] = 1 }, Best(300));
+        Assert.Null(_accounts.Find(bot.Id)!.BotRetiredAt);
+
+        achievements.Report(bot.Id, Guid.NewGuid(), new Dictionary<string, long> { [StatKeys.Games] = 1 }, Best(1541));
+
+        Assert.Equal(_time.GetUtcNow(), _accounts.Find(bot.Id)!.BotRetiredAt);
+        Assert.Equal(1541, _stats.Get(bot.Id).ValueOf(StatKeys.BestScore));
+        Assert.Contains("champion", _stats.Get(bot.Id).Unlocked.Keys);
+    }
+
+    [Fact]
+    public void Report_ABot_AlsoStopsForTooManyAchievements_OrTooManyLives()
+    {
+        var byAchievements = WithCareer(new BotCareerOptions { MaxAchievements = 2, MaxBestScore = 99999, MaxGames = 99999 });
+        var collector = NewAccount("lia", isBot: true);
+        byAchievements.Report(collector.Id, Guid.NewGuid(), new Dictionary<string, long> { [StatKeys.Games] = 1 }, Best(250));
+
+        var byLives = WithCareer(new BotCareerOptions { MaxAchievements = 99, MaxBestScore = 99999, MaxGames = 3 });
+        var regular = NewAccount("zeca", isBot: true);
+        byLives.Report(regular.Id, Guid.NewGuid(), new Dictionary<string, long> { [StatKeys.Games] = 2 }, null);
+        Assert.Null(_accounts.Find(regular.Id)!.BotRetiredAt);
+        byLives.Report(regular.Id, Guid.NewGuid(), new Dictionary<string, long> { [StatKeys.Games] = 1 }, null);
+
+        Assert.NotNull(_accounts.Find(collector.Id)!.BotRetiredAt);
+        Assert.NotNull(_accounts.Find(regular.Id)!.BotRetiredAt);
+    }
+
+    [Fact]
+    public void Report_APerson_IsNeverRetired_WhateverItDoes()
+    {
+        var achievements = WithCareer(new BotCareerOptions { MaxBestScore = 10, MaxAchievements = 1, MaxGames = 1 });
+        var person = NewAccount("skvian", isBot: false);
+
+        achievements.Report(person.Id, Guid.NewGuid(), new Dictionary<string, long> { [StatKeys.Games] = 50 }, Best(5000));
+
+        Assert.Null(_accounts.Find(person.Id)!.BotRetiredAt);
+    }
+
+    [Fact]
+    public void Report_WithCareersOff_NoBotStops()
+    {
+        var achievements = WithCareer(new BotCareerOptions { Enabled = false, MaxBestScore = 10 });
+        var bot = NewAccount("enzo", isBot: true);
+
+        achievements.Report(bot.Id, Guid.NewGuid(), new Dictionary<string, long> { [StatKeys.Games] = 1 }, Best(5000));
+
+        Assert.Null(_accounts.Find(bot.Id)!.BotRetiredAt);
+    }
+
+    [Fact]
+    public void Career_EachBotHasItsOwnLimits_AlwaysTheSame_WithinTheSpread()
+    {
+        var career = new BotCareer(new BotCareerOptions { MaxBestScore = 1000, MaxAchievements = 9999, MaxGames = 9999, Spread = 0.4 });
+        AccountStats With(long score) => AccountStats.Empty.With(StatsReport.TryCreate(Guid.NewGuid(), null, Best(score))!, _time.GetUtcNow(), []).Stats;
+        var bots = Enumerable.Range(0, 200).Select(_ => Guid.NewGuid()).ToArray();
+
+        Assert.All(bots, bot => Assert.False(career.IsOver(bot, With(599))));
+        Assert.All(bots, bot => Assert.True(career.IsOver(bot, With(1400))));
+        var atAThousand = bots.Count(bot => career.IsOver(bot, With(1000)));
+        Assert.InRange(atAThousand, 40, 160);
+        Assert.All(bots, bot => Assert.Equal(career.IsOver(bot, With(1000)), career.IsOver(bot, With(1000))));
+    }
+
     [Fact]
     public void Of_AnAccountThatUnlockedNothing_OrThatIsNotThere_HasNoBadge()
     {

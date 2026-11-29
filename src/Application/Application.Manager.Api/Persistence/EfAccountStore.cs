@@ -131,6 +131,7 @@ public sealed class EfAccountStore(IDbContextFactory<SnakeDbContext> factory) : 
         current.DisplayName = replacement.DisplayName;
         current.CreatedAt = replacement.CreatedAt;
         current.IsBot = replacement.IsBot;
+        current.BotRetiredAt = replacement.BotRetiredAt;
         SyncDevices(context, current, replacement);
         SyncLogins(context, current, replacement);
     }
@@ -181,6 +182,7 @@ public sealed class EfAccountStore(IDbContextFactory<SnakeDbContext> factory) : 
             DisplayName = account.DisplayName,
             CreatedAt = account.CreatedAt,
             IsBot = account.IsBot,
+            BotRetiredAt = account.BotRetiredAt?.ToUniversalTime(),
             Devices = account.Devices.Select(device => new DeviceRow { Hash = device.Hash, AccountId = account.Id, Label = device.Label, CreatedAt = device.CreatedAt }).ToList(),
             Logins = account.Logins
                 .Select(login => new ExternalLoginRow
@@ -205,5 +207,6 @@ public sealed class EfAccountStore(IDbContextFactory<SnakeDbContext> factory) : 
         row.DisplayName,
         row.Logins.OrderBy(login => login.LinkedAt).ThenBy(login => login.Provider, StringComparer.Ordinal)
             .Select(login => new ExternalLogin(login.Provider, login.IdHash, login.LinkedAt)).ToList().AsReadOnly(),
-        row.IsBot);
+        row.IsBot,
+        row.BotRetiredAt);
 }

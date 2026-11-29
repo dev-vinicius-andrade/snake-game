@@ -262,4 +262,25 @@ public sealed class BotBrainTests
         Assert.False(BotIdentity.IsBot(null));
         Assert.NotEqual(BotIdentity.NewId(), BotIdentity.NewId());
     }
+
+    [Fact]
+    public void NamePool_StartsWithTheBuiltInNames_AndGoesOnWithMadeUpOnes_AllDifferent()
+    {
+        var pool = BotNames.Pool(400);
+
+        Assert.Equal(400, pool.Count);
+        Assert.Equal(BotNames.Default, pool.Take(BotNames.Default.Count));
+        Assert.Equal(400, pool.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.All(pool, name => Assert.InRange(name.Length, 2, 20));
+        Assert.Equal(pool, BotNames.Pool(400));
+    }
+
+    [Fact]
+    public void NamePool_OfTheSettings_IsNeverAddedTo()
+    {
+        var options = new BotOptions { Names = ["Fang", "Pixel"] };
+
+        Assert.Equal(new[] { "Fang", "Pixel" }, options.NamePool(10));
+        Assert.Equal(BotNames.Default.Count + 10, new BotOptions().NamePool(10).Count);
+    }
 }

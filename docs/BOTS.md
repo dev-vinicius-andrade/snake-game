@@ -32,6 +32,17 @@ A bot is a disguise of a player, so it has what a registered player has: an acco
   A bot that comes in under a name with an account plays on it (`AttachAccount`), so its lives are reported like a person's. A bot with no
   account yet (the manager did not answer, or the name has a number) plays as a guest does and is on the rankings by its name.
 - The name of a bot account does not keep a bot from its own name: the name check counts the accounts of people only.
+- **The career of a bot ends.** A bot plays far more than a person, so left alone it ends up with records and achievements no person
+  has, which gives it away. Once it did enough it stops playing for good (`BotCareer`, checked by the manager at each report of its
+  lives): past about 12 achievements, a best score of about 600, or about 300 lives, whichever comes first. Each bot has its own limits,
+  between 60% and 140% of those, so they do not all stop at the same numbers. Its account stays, with what it earned and its place on
+  the rankings, like a player that quit (`accounts.bot_retired_at`), and nothing says it was a bot. Settings: section `BotCareer` of the
+  manager (`Enabled`, `MaxAchievements`, `MaxBestScore`, `MaxGames`, `Spread`).
+- **A new bot takes its place, under a new name.** The name of a bot that stopped is never played under again. The game server learns
+  the retired names with the accounts (`POST accounts/bots` answers `retired`), keeps them out like the names of people, and asks for one
+  more name for each one used up: after the 50 built-in names come made-up ones of the same kind (`BotNames.Pool`: `dani_42`, `Hugo`,
+  `xteox`, `juca2012`...), a list without end that is the same on every server. Names given in `BotConfiguration:Names` are never added
+  to: when those run out, bots get a name with a number.
 - **A bot earns nothing for time played.** It is in a room whenever a person is, so the hours come to it for nothing, and a badge for them
   would be unfair next to a person who earned it: the manager drops `playSeconds` from the report of a bot account
   (`AchievementService.NotCountedForBots`). Everything a bot does in a life counts, like anyone's.

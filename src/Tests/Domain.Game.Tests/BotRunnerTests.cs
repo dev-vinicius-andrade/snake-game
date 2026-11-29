@@ -195,6 +195,18 @@ public sealed class BotRunnerTests
     }
 
     [Fact]
+    public async Task Update_WhenTheManagerToldTheNamesToPlayUnder_BotsUseThose()
+    {
+        _accounts.Set(new Dictionary<string, Guid>(), ["dani_42"]);
+        AddPerson();
+        var runner = Runner(Options(options => options with { Names = ["Fang"], TargetSnakes = 2 }));
+
+        await PlayAsync(runner, 5);
+
+        Assert.Equal("dani_42", Bots().Single().Name);
+    }
+
+    [Fact]
     public async Task Update_ABotWhoseNameHasNoAccount_PlaysWithoutOne()
     {
         AddPerson();

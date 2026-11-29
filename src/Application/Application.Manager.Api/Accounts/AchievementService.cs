@@ -15,11 +15,13 @@ public sealed class AchievementService
     private readonly ILogger<AchievementService>? _logger;
     private readonly IReadOnlyList<AchievementDefinition> _fixed;
     private readonly IAchievementCatalog? _catalog;
+    private readonly BotCareer? _career;
 
     /// <param name="definitions">The achievements that can be unlocked, when they are fixed; <see cref="Achievements.Defaults"/> when null.</param>
     /// <param name="catalog">Where the achievements are kept. When given, it decides what can be unlocked, and a change to it is seen at once.</param>
+    /// <param name="career">When a bot snake stops playing; left out, none ever does.</param>
     public AchievementService(IAccountStore accounts, IStatsStore stats, TimeProvider time, IReadOnlyList<AchievementDefinition>? definitions = null,
-        ILogger<AchievementService>? logger = null, IAchievementCatalog? catalog = null)
+        ILogger<AchievementService>? logger = null, IAchievementCatalog? catalog = null, BotCareer? career = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(stats);
@@ -30,6 +32,7 @@ public sealed class AchievementService
         _logger = logger;
         _fixed = definitions ?? Achievements.Defaults;
         _catalog = catalog;
+        _career = career;
     }
 
     /// <summary>The achievements that can be unlocked now: the ones the catalog has switched on, or the fixed list.</summary>
@@ -53,7 +56,20 @@ public sealed class AchievementService
         if (reportId is not Guid id)
             return Refuse(accountId, Guid.Empty);
         var applied = _stats.Apply(accountId, id, account.IsBot ? WithoutPlayTime(counters) : counters, maxima, _time.GetUtcNow(), Definitions);
+        RetireWhenDone(account);
         return applied.Status == StatsApplyStatus.Rejected ? Refuse(accountId, id) : Unlocked(accountId, applied.Unlocked);
+    }
+
+    /// <summary>
+    /// A bot that did enough stops playing (<see cref="BotCareer"/>): its account is marked, and the game servers give its place to a new
+    /// bot under a new name. What it earned stays, as with a player that quit.
+    /// </summary>
+    private void RetireWhenDone(Account account)
+    {
+        if (_career is null || !account.IsBot || account.BotRetiredAt is not null) return;
+        if (!_career.IsOver(account.Id, _stats.Get(account.Id))) return;
+        _accounts.Update(account with { BotRetiredAt = _time.GetUtcNow() });
+        _logger?.LogInformation("Bot account {AccountId} ended its career", account.Id);
     }
 
     /// <summary>The stats a bot snake never adds up: the time played. A bot is in a room whenever a person is, so the hours come to it for nothing.</summary>

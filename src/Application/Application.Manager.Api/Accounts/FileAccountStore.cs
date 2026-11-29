@@ -319,15 +319,15 @@ public sealed class FileAccountStore : IAccountStore
 
     private sealed record StoredDocument(int Version, List<StoredAccount?>? Accounts);
 
-    private sealed record StoredAccount(Guid Id, string Username, int Tag, string PhraseHash, DateTimeOffset CreatedAt, List<StoredDevice?>? Devices, string? DisplayName = null, List<StoredLogin?>? ExternalLogins = null, bool IsBot = false)
+    private sealed record StoredAccount(Guid Id, string Username, int Tag, string PhraseHash, DateTimeOffset CreatedAt, List<StoredDevice?>? Devices, string? DisplayName = null, List<StoredLogin?>? ExternalLogins = null, bool IsBot = false, DateTimeOffset? BotRetiredAt = null)
     {
         public static StoredAccount From(Account account) =>
             new(account.Id, account.Username, account.Tag, account.PhraseHash, account.CreatedAt, account.Devices.Select(StoredDevice.From).ToList<StoredDevice?>(), account.DisplayName,
-                account.Logins.Count == 0 ? null : account.Logins.Select(StoredLogin.From).ToList<StoredLogin?>(), account.IsBot);
+                account.Logins.Count == 0 ? null : account.Logins.Select(StoredLogin.From).ToList<StoredLogin?>(), account.IsBot, account.BotRetiredAt);
 
         public Account ToAccount() =>
             new(Id, Username, Tag, PhraseHash, CreatedAt, (Devices ?? throw new InvalidDataException($"Account {Id} has no device list.")).Select(ToDevice).ToList().AsReadOnly(), DisplayName,
-                (ExternalLogins ?? []).Select(login => login?.ToLogin() ?? throw new InvalidDataException($"Account {Id} has an empty social login.")).ToList().AsReadOnly(), IsBot);
+                (ExternalLogins ?? []).Select(login => login?.ToLogin() ?? throw new InvalidDataException($"Account {Id} has an empty social login.")).ToList().AsReadOnly(), IsBot, BotRetiredAt);
 
         private DeviceToken ToDevice(StoredDevice? device) =>
             device?.ToDevice() ?? throw new InvalidDataException($"Account {Id} has an empty device.");

@@ -13,8 +13,10 @@ public sealed record Account(
     IReadOnlyList<DeviceToken> Devices,
     string? DisplayName = null,
     IReadOnlyList<ExternalLogin>? ExternalLogins = null,
-    bool IsBot = false)
+    bool IsBot = false,
+    DateTimeOffset? BotRetiredAt = null)
 {
+    // BotRetiredAt: when the career of a bot ended (BotCareer). The account stays, with what it earned, as a player that stopped playing.
     // IsBot: the account of a bot snake (docs/BOTS.md). It has stats and achievements like any other and nobody can sign in to it.
     // It is for the servers only: nothing an api answers to a browser says which accounts are bots.
     /// <summary>The "phrase hash" of an account that signs in with a social account and has no recovery phrase: nothing can match it.</summary>

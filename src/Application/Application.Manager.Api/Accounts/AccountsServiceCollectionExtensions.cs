@@ -68,7 +68,8 @@ public static class AccountsServiceCollectionExtensions
             provider.GetRequiredService<IStatsStore>(),
             provider.GetRequiredService<TimeProvider>(),
             logger: provider.GetService<ILogger<AchievementService>>(),
-            catalog: provider.GetRequiredService<IAchievementCatalog>()));
+            catalog: provider.GetRequiredService<IAchievementCatalog>(),
+            career: new BotCareer(configuration.GetSection(BotCareerOptions.SectionName).Get<BotCareerOptions>() ?? new BotCareerOptions())));
         if (configuration.HasDatabase())
             services.AddSingleton<IScoreBoardStore, EfScoreBoardStore>();
         else

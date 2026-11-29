@@ -20,6 +20,9 @@ public sealed class AccountRow
     /// <summary>The account of a bot snake. Never told to a browser.</summary>
     public bool IsBot { get; set; }
 
+    /// <summary>When the career of a bot ended; null for a person and for a bot still playing. Never told to a browser.</summary>
+    public DateTimeOffset? BotRetiredAt { get; set; }
+
     public List<DeviceRow> Devices { get; set; } = [];
 
     public List<ExternalLoginRow> Logins { get; set; } = [];

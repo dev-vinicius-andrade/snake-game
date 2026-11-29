@@ -39,6 +39,8 @@ not running. A store never answers "no such account" for a database it could not
 | `scores` | the score boards of the lobby (docs/ACHIEVEMENTS.md): the best score under one key in one period. `period` is `all` or a UTC day (`2026-11-29`); `key` is `a:` and an account id, or `n:` and the lowered name of a snake without an account | period + key |
 
 `accounts.is_bot` marks the account of a bot snake (docs/BOTS.md). It is for the servers only: no api tells it to a browser.
+`accounts.bot_retired_at` is when the career of a bot ended (null for a person and for a bot still playing); migration `BotCareers`, which
+only adds the column. Ready, **not applied**: apply it before a manager that has this change goes live.
 
 The migration `ScoreBoardsAndBotAccounts` adds `accounts.is_bot` (false for every account there is) and creates `scores`. It only adds: an
 older manager keeps working on the new schema. Ready, **not applied**: run `dotnet dotnet-ef database update --project src/Application/Application.Manager.Api`

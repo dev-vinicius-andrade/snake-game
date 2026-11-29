@@ -54,6 +54,12 @@ public sealed record BotOptions
     public IReadOnlyList<string> NamesInForce() => Names.Count > 0 ? Names : BotNames.Default;
 
     /// <summary>
+    /// The names in force and, when they are the built-in ones, as many more made up after them: a bot that stopped playing leaves its
+    /// name unused for good (docs/BOTS.md), so the list grows by the names that were used up. Names given in the settings are never added to.
+    /// </summary>
+    public IReadOnlyList<string> NamePool(int more) => Names.Count > 0 ? Names : BotNames.Pool(BotNames.Default.Count + Math.Max(0, more));
+
+    /// <summary>
     /// Bots the room should hold with this many people in it: fewer the more people there are, and none once it is full of them.
     /// </summary>
     /// <param name="capacity">The most people the room takes; zero or less when it has no limit.</param>
@@ -78,6 +84,49 @@ public static class BotNames
         "Alex", "pri", "noah", "mia", "davi", "Lena", "joao_p", "clara", "Tiago", "ben",
         "helo", "Marco", "oli", "nath", "caio", "Emma", "jp", "duda", "Igor", "lia"
     ];
+
+    private static readonly string[] Roots =
+    [
+        "ana", "beto", "cadu", "dani", "edu", "fabi", "gui", "hugo", "iris", "juca", "kaue", "lu", "malu", "nico", "otto", "paula",
+        "quel", "rui", "sara", "teo", "vini", "will", "yago", "zoe", "alice", "bruna", "cris", "diego", "elis", "fred", "gabi", "heitor",
+        "ivo", "jade", "kim", "leo", "manu", "nanda", "pietro", "rosa"
+    ];
+
+    /// <summary>
+    /// The first <paramref name="size"/> names of a list without end: the built-in ones, then made-up ones of the same kind
+    /// (<c>dani_42</c>, <c>Hugo</c>, <c>xteox</c>, <c>juca2012</c>). Always the same list, on every server, so a name is one bot.
+    /// </summary>
+    public static IReadOnlyList<string> Pool(int size)
+    {
+        var names = new List<string>(Math.Max(0, size));
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in Default.Concat(MadeUp()))
+        {
+            if (names.Count >= size) break;
+            if (seen.Add(name)) names.Add(name);
+        }
+        return names.AsReadOnly();
+    }
+
+    private static IEnumerable<string> MadeUp()
+    {
+        for (var index = 0; ; index++)
+        {
+            var root = Roots[index % Roots.Length];
+            var number = (index * 37 + 11) % 100;
+            yield return ((index / Roots.Length) % 8) switch
+            {
+                0 => $"{root}_{number:D2}",
+                1 => char.ToUpperInvariant(root[0]) + root[1..],
+                2 => $"x{root}x",
+                3 => $"{root}{2005 + number % 12}",
+                4 => $"{root}.{(char)('a' + number % 26)}",
+                5 => $"{root}{number}",
+                6 => $"{char.ToUpperInvariant(root[0]) + root[1..]}_{(char)('A' + number % 26)}",
+                _ => $"{root}_{index}",
+            };
+        }
+    }
 }
 
 /// <summary>
@@ -104,12 +153,18 @@ public sealed class ReservedNames
 public sealed class BotAccounts
 {
     private volatile Dictionary<string, Guid> _accounts = new(StringComparer.OrdinalIgnoreCase);
+    private volatile IReadOnlyList<string> _names = [];
 
-    public void Set(IReadOnlyDictionary<string, Guid> accounts)
+    /// <param name="names">The names bots play under now; left out, the ones of the settings stay.</param>
+    public void Set(IReadOnlyDictionary<string, Guid> accounts, IReadOnlyList<string>? names = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         _accounts = new Dictionary<string, Guid>(accounts, StringComparer.OrdinalIgnoreCase);
+        if (names is not null) _names = names.ToArray();
     }
+
+    /// <summary>The names bots play under now, when the manager told (the ones of the settings and the ones made up after them); else none.</summary>
+    public IReadOnlyList<string> Names => _names;
 
     /// <summary>The account of the name; null when it has none (yet).</summary>
     public Guid? IdOf(string name) => _accounts.TryGetValue(name, out var id) ? id : null;

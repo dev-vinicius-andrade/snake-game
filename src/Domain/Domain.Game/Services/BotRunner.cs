@@ -206,7 +206,7 @@ public sealed class BotRunner
     private string FreeName(IGameState gameState)
     {
         var taken = gameState.Players.Values.Select(player => player.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var names = _options.NamesInForce();
+        var names = _accounts.Names.Count > 0 ? _accounts.Names : _options.NamesInForce();
         var free = names.Where(name => !taken.Contains(name) && !_reserved.Contains(name)).ToArray();
         return free.Length > 0 ? Pick(free) : $"{Pick(names)} {taken.Count + 1}";
     }

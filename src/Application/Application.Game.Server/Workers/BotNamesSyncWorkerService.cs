@@ -12,6 +12,7 @@ namespace Application.Game.Server.Workers;
 public class BotNamesSyncWorkerService(IManagementApiService management, BotOptions options, ReservedNames reserved, Serilog.ILogger logger, BotAccounts? accounts = null) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
+    private int _usedUp;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -27,12 +28,17 @@ public class BotNamesSyncWorkerService(IManagementApiService management, BotOpti
     {
         try
         {
-            var names = options.NamesInForce().ToArray();
+            // As many names more as were used up by bots that stopped playing, so there are always as many to play under.
+            var names = options.NamePool(_usedUp).ToArray();
             var inUse = await management.GetNamesInUseAsync(names);
             if (inUse is not null) reserved.Set(inUse);
             if (accounts is null) return;
-            var played = await management.EnsureBotAccountsAsync(names.Where(name => !reserved.Contains(name)).ToArray());
-            if (played is not null) accounts.Set(played);
+            var roster = await management.EnsureBotAccountsAsync(names.Where(name => !reserved.Contains(name)).ToArray());
+            if (roster is null) return;
+            // The name of a bot that stopped is never played under again: it is the name of a player that quit.
+            reserved.Set((inUse ?? []).Concat(roster.Retired));
+            accounts.Set(roster.Accounts, names);
+            _usedUp = roster.Retired.Count;
         }
         catch (Exception exception)
         {

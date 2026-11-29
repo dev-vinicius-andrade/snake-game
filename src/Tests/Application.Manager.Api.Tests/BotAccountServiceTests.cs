@@ -19,7 +19,7 @@ public abstract class BotAccountTests
     [Fact]
     public void Ensure_MakesAnAccountPerName_MarkedAsBot_ThatNobodyCanSignInTo()
     {
-        var accounts = Service().Ensure(["luca_07", "Mari"]);
+        var accounts = Service().Ensure(["luca_07", "Mari"]).Accounts;
 
         Assert.Equal(2, accounts.Count);
         var luca = Store().Find(accounts["luca_07"])!;
@@ -32,9 +32,9 @@ public abstract class BotAccountTests
     [Fact]
     public void Ensure_AskedAgain_GivesTheSameAccounts_WhateverTheCase()
     {
-        var first = Service().Ensure(["luca_07", "Mari"]);
+        var first = Service().Ensure(["luca_07", "Mari"]).Accounts;
 
-        var again = Service().Ensure(["LUCA_07", "mari", "Kaito"]);
+        var again = Service().Ensure(["LUCA_07", "mari", "Kaito"]).Accounts;
 
         Assert.Equal(first["luca_07"], again["luca_07"]);
         Assert.Equal(first["Mari"], again["Mari"]);
@@ -48,7 +48,7 @@ public abstract class BotAccountTests
         Assert.True(Store().TryAdd(person));
         var tags = new Queue<int>([5, 9]);
 
-        var accounts = Service(_ => tags.Dequeue()).Ensure(["Mari"]);
+        var accounts = Service(_ => tags.Dequeue()).Ensure(["Mari"]).Accounts;
 
         Assert.NotEqual(person.Id, accounts["Mari"]);
         Assert.Equal(9, Store().Find(accounts["Mari"])!.Tag);
@@ -57,7 +57,7 @@ public abstract class BotAccountTests
 
     [Fact]
     public void Ensure_LeavesOutNamesThatCannotHaveAnAccount()
-        => Assert.Equal(new[] { "ok" }, Service().Ensure(["", "  ", new string('x', BotAccountService.MaxNameLength + 1), "ok"]).Keys);
+        => Assert.Equal(new[] { "ok" }, Service().Ensure(["", "  ", new string('x', BotAccountService.MaxNameLength + 1), "ok"]).Accounts.Keys);
 
     [Fact]
     public void NamesInUse_WithoutBots_DoesNotCountTheNamesOfBotAccounts()
@@ -67,6 +67,20 @@ public abstract class BotAccountTests
 
         Assert.Equal(new[] { "Mari" }, Store().NamesInUse(["luca_07", "Mari"], includeBots: false));
         Assert.Equal(2, Store().NamesInUse(["luca_07", "Mari"]).Count);
+    }
+
+    [Fact]
+    public void Ensure_ABotThatStoppedPlaying_KeepsItsNameForGood_AndIsToldAsRetired()
+    {
+        var luca = Service().Ensure(["luca_07", "Mari"]).Accounts["luca_07"];
+        Assert.True(Store().Update(Store().Find(luca)! with { BotRetiredAt = _time.GetUtcNow() }));
+
+        var roster = Service().Ensure(["LUCA_07", "Mari"]);
+
+        Assert.Equal(new[] { "Mari" }, roster.Accounts.Keys);
+        Assert.Equal(new[] { "LUCA_07" }, roster.Retired);
+        Assert.Equal(2, Store().Bots().Count);
+        Assert.Equal(_time.GetUtcNow(), Store().Find(luca)!.BotRetiredAt);
     }
 
     [Fact]

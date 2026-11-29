@@ -131,18 +131,19 @@ internal class ManagementApiService: IManagementApiService
 
     private sealed record BotAccountResponse(string? Name, Guid AccountId);
 
-    private sealed record BotAccountsResponse(List<BotAccountResponse>? Bots);
+    private sealed record BotAccountsResponse(List<BotAccountResponse>? Bots, List<string>? Retired);
 
-    public async Task<IReadOnlyDictionary<string, Guid>?> EnsureBotAccountsAsync(IReadOnlyCollection<string> names)
+    public async Task<BotRoster?> EnsureBotAccountsAsync(IReadOnlyCollection<string> names)
     {
         try
         {
             var response = await _httpClient.PostAsync("accounts/bots", JsonContent.Create(new { names }));
             if (!response.IsSuccessStatusCode) return null;
             var accounts = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
-            foreach (var bot in (await response.Content.ReadFromJsonAsync<BotAccountsResponse>())?.Bots ?? [])
+            var answer = await response.Content.ReadFromJsonAsync<BotAccountsResponse>();
+            foreach (var bot in answer?.Bots ?? [])
                 if (!string.IsNullOrWhiteSpace(bot.Name)) accounts[bot.Name] = bot.AccountId;
-            return accounts;
+            return new BotRoster(accounts, (answer?.Retired ?? []).Where(name => !string.IsNullOrWhiteSpace(name)).ToList());
         }
         catch (Exception ex)
         {
