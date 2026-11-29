@@ -130,8 +130,37 @@ tick p50 10.3 to 1.7 ms. The typical room (1 person, 7 bots): 94 to about 41 ms 
 Where the full room stands against the first baseline of this document: 619 to 87 ms of CPU and 512 to 34 MB of garbage per second,
 tick p50 10.3 to 1.2 ms.
 
-What is left of the tick in a crowded room: the view cut and the JSON of each player's snapshot, shot hits, snake collisions (S11) and
-the body move. In a room of bots: the body move, the snake collisions and the bots themselves (S10).
+### Then: boxes for the snake collisions and the view cut (S11), and the bots (S10)
+
+- **Snake collisions.** `SnakeCollisionRules.FindCollisions` works out the box around each body once and tests a head against the
+  segments of a snake only when it is at that snake's box, with plain loops instead of LINQ. Same answers: the first snake in the
+  list whose body the head overlaps.
+- **The view cut.** `SnapshotBuilder.ForViewer` no longer copies the players of the room for each viewer, and `IsInView` asks the box
+  of a body first (`PathBounds.IsWithin` with the size of the world: the short way round, and a body that lies over an edge has a box
+  as wide as the world, which is near everything).
+- **The bots.** `BotRunner.FoodsNear` reads the foods a bot can sense from the cells around its head, on both sides of an edge,
+  instead of every food of the room for each thought; `SnakesNear` skips the snakes whose box is out of sight; `BotBrain` finds the
+  best food, the danger of a way and a lined up shot with plain loops. The brain decides as before: it gets a few foods beyond what
+  the bot senses and measures them itself.
+- **Measured** (against the run before it), per tick:
+
+| Scenario | CPU ms/s | Garbage MB/s | Snake collisions us | View cut us | Bots us |
+| --- | --- | --- | --- | --- | --- |
+| 1 person + 7 bots, score 40 | 48 to 44 | 6.5 to 5.3 | 220 to 35 | 12 to 3 | 200 to 65 |
+| 1 person + 7 bots, score 200 | 40 to 28 | 13.9 to 11.4 | 50 to 32 | 10 to 5 | 73 to 58 |
+| 10 people, score 40 | 18.5 to 18.4 | 8.2 to 8.0 | 26 to 10 | 41 to 12 | - |
+| 30 people, score 40 | 87 to 57 | 34 to 24 | 172 to 32 | 275 to 78 | - |
+| 30 people, score 200 | 197 to 136 | 58 to 49 | 511 to 89 | 873 to 295 | - |
+
+  (The "before" of the three parts is the run after the body change, the last one that printed them.)
+- Tests: `Domain.Game.Tests` 1416 pass (9 new, on the box in a world that wraps; the 16 of the collision rules and the 71 of the bots
+  pass unchanged), `Application.Game.Server.Tests` 267, `Application.Manager.Api.Tests` 1090.
+
+Where the full room stands against the first baseline of this document: 619 to 57 ms of CPU and 512 to 24 MB of garbage per second,
+tick p50 10.3 to 0.9 ms. The typical room (1 person, 7 bots): 94 to 44 ms and 67 to 5.3 MB.
+
+What is left of the tick. In a crowded room: the JSON of each player's snapshot (about a third; S7 is what makes it smaller: less to
+write), the body move, shot hits. In a room of bots: the body move is two thirds of what is left.
 
 ## How it was measured
 
