@@ -89,6 +89,24 @@ public sealed class BadgeServiceTests
     }
 
     [Fact]
+    public void Report_ABot_NeverAddsUpTimePlayed_SoItEarnsNothingForIt_WhileAPersonDoes()
+    {
+        var achievements = new AchievementService(_accounts, _stats, _time, [new("marathon", "game-icons:sands-of-time", StatKeys.PlaySeconds, 3600), .. Definitions]);
+        var bot = new Account(Guid.NewGuid(), "luca_07", 901, Application.Manager.Api.Accounts.Account.NoPhrase, _time.GetUtcNow(), [], IsBot: true);
+        var person = new Account(Guid.NewGuid(), "ana", 902, Application.Manager.Api.Accounts.Account.NoPhrase, _time.GetUtcNow(), []);
+        Assert.True(_accounts.TryAdd(bot) && _accounts.TryAdd(person));
+        var life = new Dictionary<string, long> { [StatKeys.Games] = 1, [StatKeys.PlaySeconds] = 5000, [StatKeys.Kills] = 3 };
+
+        var ofBot = achievements.Report(bot.Id, Guid.NewGuid(), life, null);
+        var ofPerson = achievements.Report(person.Id, Guid.NewGuid(), life, null);
+
+        Assert.Equal(new[] { "first-steps" }, ofBot.Value!.Ids);
+        Assert.Equal(new[] { "marathon", "first-steps" }, ofPerson.Value!.Ids);
+        Assert.Equal((0L, 1L, 3L), (_stats.Get(bot.Id).ValueOf(StatKeys.PlaySeconds), _stats.Get(bot.Id).ValueOf(StatKeys.Games), _stats.Get(bot.Id).ValueOf(StatKeys.Kills)));
+        Assert.Equal(5000, _stats.Get(person.Id).ValueOf(StatKeys.PlaySeconds));
+    }
+
+    [Fact]
     public void Of_AnAccountThatUnlockedNothing_OrThatIsNotThere_HasNoBadge()
     {
         var idle = Account("ana", 0, games: 0);

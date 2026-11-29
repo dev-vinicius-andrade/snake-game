@@ -32,6 +32,9 @@ A bot is a disguise of a player, so it has what a registered player has: an acco
   A bot that comes in under a name with an account plays on it (`AttachAccount`), so its lives are reported like a person's. A bot with no
   account yet (the manager did not answer, or the name has a number) plays as a guest does and is on the rankings by its name.
 - The name of a bot account does not keep a bot from its own name: the name check counts the accounts of people only.
+- **A bot earns nothing for time played.** It is in a room whenever a person is, so the hours come to it for nothing, and a badge for them
+  would be unfair next to a person who earned it: the manager drops `playSeconds` from the report of a bot account
+  (`AchievementService.NotCountedForBots`). Everything a bot does in a life counts, like anyone's.
 - Nothing is sent to a bot: no snapshots, scores or events.
 
 ## How a bot decides

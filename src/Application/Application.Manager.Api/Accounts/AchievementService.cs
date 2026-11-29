@@ -48,13 +48,23 @@ public sealed class AchievementService
     public AccountResult<UnlockedAchievements> Report(Guid accountId, Guid? reportId, IReadOnlyDictionary<string, long>? counters,
         IReadOnlyDictionary<string, long>? maxima)
     {
-        if (_accounts.Find(accountId) is null)
+        if (_accounts.Find(accountId) is not { } account)
             return AccountResult<UnlockedAchievements>.Failure(StatsErrors.UnknownAccount);
         if (reportId is not Guid id)
             return Refuse(accountId, Guid.Empty);
-        var applied = _stats.Apply(accountId, id, counters, maxima, _time.GetUtcNow(), Definitions);
+        var applied = _stats.Apply(accountId, id, account.IsBot ? WithoutPlayTime(counters) : counters, maxima, _time.GetUtcNow(), Definitions);
         return applied.Status == StatsApplyStatus.Rejected ? Refuse(accountId, id) : Unlocked(accountId, applied.Unlocked);
     }
+
+    /// <summary>The stats a bot snake never adds up: the time played. A bot is in a room whenever a person is, so the hours come to it for nothing.</summary>
+    public static IReadOnlyList<string> NotCountedForBots { get; } = [StatKeys.PlaySeconds];
+
+    /// <summary>
+    /// A bot plays for hours without wanting to, so an achievement for time played (and the badge it gives) would be unfair next to a
+    /// person who earned it: the time a bot played is not counted at all. Everything it does in a life is, like anyone's.
+    /// </summary>
+    private static IReadOnlyDictionary<string, long>? WithoutPlayTime(IReadOnlyDictionary<string, long>? counters)
+        => counters?.Where(counter => !NotCountedForBots.Contains(counter.Key)).ToDictionary(StringComparer.Ordinal);
 
     /// <summary>The profile of the account, or null when there is no such account.</summary>
     public AccountProfile? Profile(Guid accountId)
