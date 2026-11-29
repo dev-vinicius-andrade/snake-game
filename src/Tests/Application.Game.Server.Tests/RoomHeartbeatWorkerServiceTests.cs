@@ -62,6 +62,18 @@ public sealed class RoomHeartbeatWorkerServiceTests
     }
 
     [Fact]
+    public async Task Send_TellsTheMostPeopleTheRoomTakes()
+    {
+        var room = Room(1);
+        _playerRooms.CapacityOf(room).Returns(30);
+        _rooms.GetRooms().Returns(new[] { room });
+
+        await Worker(new BotOptions()).SendAsync();
+
+        Assert.Equal((int?)30, _sent.Single().Capacity);
+    }
+
+    [Fact]
     public async Task Send_WithBotsOff_TheSnakesAreThePeople()
     {
         var room = Room(1);

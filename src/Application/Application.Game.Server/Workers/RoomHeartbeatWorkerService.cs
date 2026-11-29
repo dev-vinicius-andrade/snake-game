@@ -39,6 +39,6 @@ public class RoomHeartbeatWorkerService(
     private RoomSnapshot Snapshot(IRoom room)
     {
         var people = (int)playerRooms.CountPlayers(room);
-        return new RoomSnapshot(room, people, people + (bots?.BotsFor(room, people) ?? 0));
+        return new RoomSnapshot(room, people, people + (bots?.BotsFor(room, people) ?? 0), playerRooms.CapacityOf(room));
     }
 }

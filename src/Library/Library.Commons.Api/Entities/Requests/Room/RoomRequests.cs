@@ -49,6 +49,12 @@ public class RoomSummary
     public int? Snakes { get; set; }
     [JsonPropertyName("maxPlayers")]
     public int MaxPlayers { get; set; }
+    /// <summary>
+    /// The most people the room takes: its own <see cref="MaxPlayers"/>, or the limit of its game server when it has none (a public
+    /// room). Null from a game server that does not tell.
+    /// </summary>
+    [JsonPropertyName("capacity")]
+    public int? Capacity { get; set; }
     [JsonPropertyName("createdAt")]
     public DateTimeOffset CreatedAt { get; set; }
     /// <summary>What the room does differently from the default gameplay: feature name to preset name. Null: nothing.</summary>

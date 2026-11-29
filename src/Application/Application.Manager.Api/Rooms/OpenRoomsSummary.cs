@@ -28,7 +28,7 @@ public sealed record OpenRoomsSummary(int Rooms, int Players, IReadOnlyList<Open
             .Select(room => room.Summary)
             .Where(summary => !summary.IsPrivate)
             .OrderBy(summary => summary.CreatedAt)
-            .Select(summary => new OpenRoom(summary.Name, Playing(summary), summary.MaxPlayers))
+            .Select(summary => new OpenRoom(summary.Name, Playing(summary), Math.Max(0, summary.Capacity ?? summary.MaxPlayers)))
             .Concat(madeUp)
             .OrderByDescending(room => room.Players)
             .Take(MaxListed)

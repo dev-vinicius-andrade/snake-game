@@ -73,6 +73,16 @@ public sealed class OpenRoomsSummaryTests
     }
 
     [Fact]
+    public void From_ARoomWithNoLimitOfItsOwn_ShowsTheOneItsServerTells()
+    {
+        var open = Public("One", 2, max: 0);
+        open.Capacity = 30;
+        Heartbeat(open);
+
+        Assert.Equal(new[] { new OpenRoom("One", 2, 30) }, Summary().List);
+    }
+
+    [Fact]
     public void From_WithMadeUpRooms_CountsAndListsThemWithTheRealOnes()
     {
         Heartbeat(Public("One", 5), Private(3));
