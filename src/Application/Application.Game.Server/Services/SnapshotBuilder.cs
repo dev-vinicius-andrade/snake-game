@@ -73,16 +73,18 @@ public static class SnapshotBuilder
     public static FoodsEvent BuildFoods(IGameState gameState, ViewArea? area = null)
     {
         ArgumentNullException.ThrowIfNull(gameState);
-        return new FoodsEvent { Foods = gameState.Foods.Values.Where(food => IsToldOf(food, area)).Select(ToFood).ToList() };
+        var foods = new List<SnapshotFood>();
+        foreach (var food in FoodsToldOf(gameState, area)) foods.Add(ToFood(food));
+        return new FoodsEvent { Foods = foods };
     }
 
     /// <summary>The foods of <see cref="BuildFoods"/> under their guids, to tell which appeared and which went since the last time.</summary>
     public static IReadOnlyDictionary<Guid, SnapshotFood> FoodsById(IGameState gameState, ViewArea? area = null)
     {
         ArgumentNullException.ThrowIfNull(gameState);
-        var foods = new Dictionary<Guid, SnapshotFood>();
-        foreach (var food in gameState.Foods.Values)
-            if (IsToldOf(food, area)) foods[food.Guid] = ToFood(food);
+        var told = FoodsToldOf(gameState, area);
+        var foods = new Dictionary<Guid, SnapshotFood>(told.Count);
+        foreach (var food in told) foods[food.Guid] = ToFood(food);
         return foods;
     }
 
@@ -92,13 +94,75 @@ public static class SnapshotBuilder
         ArgumentNullException.ThrowIfNull(gameState);
         var signature = 0;
         var count = 0;
-        foreach (var food in gameState.Foods.Values)
+        foreach (var food in FoodsToldOf(gameState, area))
         {
-            if (!IsToldOf(food, area)) continue;
             count++;
             signature ^= HashCode.Combine(food.Guid, (int)Math.Round(food.Position.X), (int)Math.Round(food.Position.Y), food.Value);
         }
         return signature ^ count;
+    }
+
+    /// <summary>Where the foods a player is told of are gathered. One per thread, emptied for each look, and read before the next.</summary>
+    [ThreadStatic] private static List<IFood>? _toldFoods;
+
+    /// <summary>
+    /// The foods a player with this view is told of: those in the view, and every prize. This is asked for every player with every
+    /// snapshot, so it does not look at every food of the room: the foods are filed by where they lie (<see cref="FoodField"/>), and
+    /// only the cells the view touches are read. The world wraps, so a view over an edge is looked up on both sides of it.
+    /// The list is the caller's until it asks again on the same thread.
+    /// </summary>
+    private static List<IFood> FoodsToldOf(IGameState gameState, ViewArea? area)
+    {
+        var told = _toldFoods ??= new List<IFood>(256);
+        told.Clear();
+        if (area is not { } seen || gameState.Foods is not FoodField field || CoversTheRoom(seen))
+        {
+            foreach (var (_, food) in gameState.Foods)
+                if (IsToldOf(food, area)) told.Add(food);
+            return told;
+        }
+        // On each axis: where the view is, then one room to either side when it reaches the edge there.
+        for (var sideX = 0; sideX < 3; sideX++)
+        {
+            if (!ShiftOf(sideX, seen.CenterX, seen.HalfWidth, seen.RoomWidth, out var shiftX)) continue;
+            for (var sideY = 0; sideY < 3; sideY++)
+                if (ShiftOf(sideY, seen.CenterY, seen.HalfHeight, seen.RoomHeight, out var shiftY))
+                    field.Near(seen.CenterX + shiftX, seen.CenterY + shiftY, seen.HalfWidth, seen.HalfHeight, told);
+        }
+        // The cells hold a little more than the view, and a prize is told of once, with the prizes.
+        var kept = 0;
+        for (var index = 0; index < told.Count; index++)
+        {
+            var food = told[index];
+            if (food.Kind != FoodKind.Prize && seen.Sees(food.Position.X, food.Position.Y)) told[kept++] = food;
+        }
+        told.RemoveRange(kept, told.Count - kept);
+        field.Prizes(told);
+        return told;
+    }
+
+    /// <summary>
+    /// A view about as wide or as high as the room sees all of it, and would find the same food from both sides: every food is then
+    /// looked at instead. "About": the cells read on the two sides must not touch.
+    /// </summary>
+    private static bool CoversTheRoom(ViewArea area)
+        => area.RoomWidth <= 0 || area.RoomHeight <= 0
+           || (area.HalfWidth + FoodField.Cell) * 2 >= area.RoomWidth || (area.HalfHeight + FoodField.Cell) * 2 >= area.RoomHeight;
+
+    /// <summary>
+    /// Where to look on one axis. Side 0 is where the view is; side 1 is one room further and side 2 one room back, each only when the
+    /// view reaches the edge on that side. A cell early, so a food that lies a little outside the room is found from the other side
+    /// too, as the view sees it.
+    /// </summary>
+    private static bool ShiftOf(int side, double center, double half, double room, out double shift)
+    {
+        shift = side switch { 1 => room, 2 => -room, _ => 0 };
+        return side switch
+        {
+            1 => center - half < FoodField.Cell,
+            2 => center + half > room - FoodField.Cell,
+            _ => true
+        };
     }
 
     private static bool IsToldOf(IFood food, ViewArea? area)

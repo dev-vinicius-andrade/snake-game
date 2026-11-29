@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
+using Library.Commons.Game.Domain.Enums;
 using Library.Commons.Game.Domain.Interfaces.Entities;
 
 namespace Domain.Game.Entities;
@@ -12,7 +13,7 @@ namespace Domain.Game.Entities;
 /// moved has to be told of (<see cref="Moved"/>). Safe to use from several threads, as the dictionary it replaces was: the food
 /// generator adds foods while the loop of the room plays.
 /// </summary>
-internal sealed class FoodField : IDictionary<Guid, IFood>
+public sealed class FoodField : IDictionary<Guid, IFood>
 {
     /// <summary>The side of a cell, in world units: a few times the reach of a head, so a look under a head touches one to four cells.</summary>
     public const double Cell = 160;
@@ -21,6 +22,8 @@ internal sealed class FoodField : IDictionary<Guid, IFood>
     private readonly Dictionary<(int X, int Y), List<IFood>> _cells = new();
     /// <summary>The cell each food is filed in: where it was when filed, which is not where it is once somebody moved it.</summary>
     private readonly Dictionary<Guid, (int X, int Y)> _filed = new();
+    /// <summary>The prizes among the foods: every player is told of them wherever they lie, so they are asked for on their own.</summary>
+    private readonly Dictionary<Guid, IFood> _prizes = new();
     private readonly object _gate = new();
 
     private static (int X, int Y) CellOf(IFood food) => CellAt(food.Position.X, food.Position.Y);
@@ -31,12 +34,15 @@ internal sealed class FoodField : IDictionary<Guid, IFood>
     /// Adds to <paramref name="into"/> every food whose cell touches the square of half side <paramref name="reach"/> around the point:
     /// all the foods within reach, and some a little farther. The caller checks the distance it cares about.
     /// </summary>
-    public void Near(double x, double y, double reach, List<IFood> into)
+    public void Near(double x, double y, double reach, List<IFood> into) => Near(x, y, reach, reach, into);
+
+    /// <summary>The same for a rectangle: half its width and half its height from the point.</summary>
+    public void Near(double x, double y, double reachX, double reachY, List<IFood> into)
     {
         ArgumentNullException.ThrowIfNull(into);
-        if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(reach)) return;
-        var (fromX, fromY) = CellAt(x - reach, y - reach);
-        var (toX, toY) = CellAt(x + reach, y + reach);
+        if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(reachX) || !double.IsFinite(reachY)) return;
+        var (fromX, fromY) = CellAt(x - reachX, y - reachY);
+        var (toX, toY) = CellAt(x + reachX, y + reachY);
         lock (_gate)
         {
             // A reach that covers more cells than there are filled ones: walking the filled ones is the shorter way.
@@ -49,6 +55,16 @@ internal sealed class FoodField : IDictionary<Guid, IFood>
             for (var cellX = fromX; cellX <= toX; cellX++)
                 for (var cellY = fromY; cellY <= toY; cellY++)
                     if (_cells.TryGetValue((cellX, cellY), out var foods)) into.AddRange(foods);
+        }
+    }
+
+    /// <summary>Adds the prizes of the room to <paramref name="into"/>.</summary>
+    public void Prizes(List<IFood> into)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        lock (_gate)
+        {
+            if (_prizes.Count > 0) into.AddRange(_prizes.Values);
         }
     }
 
@@ -70,11 +86,13 @@ internal sealed class FoodField : IDictionary<Guid, IFood>
         if (!_cells.TryGetValue(cell, out var foods)) _cells[cell] = foods = new List<IFood>(4);
         foods.Add(food);
         _filed[food.Guid] = cell;
+        if (food.Kind == FoodKind.Prize) _prizes[food.Guid] = food;
     }
 
     private void Unfile(Guid id, (int X, int Y) cell)
     {
         _filed.Remove(id);
+        _prizes.Remove(id);
         if (!_cells.TryGetValue(cell, out var foods)) return;
         var index = foods.FindIndex(food => food.Guid == id);
         if (index < 0) return;
@@ -129,6 +147,7 @@ internal sealed class FoodField : IDictionary<Guid, IFood>
             _foods.Clear();
             _cells.Clear();
             _filed.Clear();
+            _prizes.Clear();
         }
     }
 
