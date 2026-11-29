@@ -215,6 +215,8 @@ export interface LeaderboardEntry {
   currentScore: number;
   /** The icon of the badge of the snake (an achievement of its account); left out without one. */
   badge?: string;
+  /** The id of the achievement the badge is, which its name is looked up by. */
+  badgeId?: string;
 }
 
 /** What the manager api tells the browser once a game server accepted the player. */

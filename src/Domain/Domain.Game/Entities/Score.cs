@@ -13,4 +13,6 @@ internal record Score():IScore
     public string Nickname { get; set; } = null!;
     [JsonPropertyName("badge")]
     public string? Badge { get; set; }
+    [JsonPropertyName("badgeId")]
+    public string? BadgeId { get; set; }
 }

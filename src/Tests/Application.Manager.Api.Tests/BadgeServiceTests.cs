@@ -49,9 +49,9 @@ public sealed class BadgeServiceTests
         var good = Account("bia", 250);
         var best = Account("caio", 1500);
 
-        Assert.Equal("game-icons:snake", _badges.Of(beginner));
-        Assert.Equal("game-icons:trophy", _badges.Of(good));
-        Assert.Equal("game-icons:crown", _badges.Of(best));
+        Assert.Equal(new PlayerBadge("first-steps", "game-icons:snake"), _badges.Of(beginner));
+        Assert.Equal(new PlayerBadge("high-score", "game-icons:trophy"), _badges.Of(good));
+        Assert.Equal(new PlayerBadge("champion", "game-icons:crown"), _badges.Of(best));
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class BadgeServiceTests
 
         var badges = _badges.Of([idle, good, good]);
 
-        Assert.Equal(new[] { KeyValuePair.Create(good, "game-icons:trophy") }, badges);
+        Assert.Equal(new[] { KeyValuePair.Create(good, new PlayerBadge("high-score", "game-icons:trophy")) }, badges);
     }
 
     [Fact]
@@ -84,9 +84,9 @@ public sealed class BadgeServiceTests
         var leaderboard = new LeaderboardService(_accounts, _stats, _time, _boards, _badges);
 
         Assert.Equal(
-            new[] { new LeaderboardEntry(1, "Lucio", 1206, "game-icons:crown"), new LeaderboardEntry(2, "luca_07", 250, "game-icons:trophy"), new LeaderboardEntry(3, "Zeca", 180) },
+            new[] { new LeaderboardEntry(1, "Lucio", 1206, "game-icons:crown", "champion"), new LeaderboardEntry(2, "luca_07", 250, "game-icons:trophy", "high-score"), new LeaderboardEntry(3, "Zeca", 180) },
             leaderboard.Top());
-        Assert.Equal(new[] { new LeaderboardEntry(1, "Zeca", 180), new LeaderboardEntry(2, "luca_07", 90, "game-icons:trophy") }, leaderboard.Today());
+        Assert.Equal(new[] { new LeaderboardEntry(1, "Zeca", 180), new LeaderboardEntry(2, "luca_07", 90, "game-icons:trophy", "high-score") }, leaderboard.Today());
     }
 
     [Fact]
@@ -99,8 +99,9 @@ public sealed class BadgeServiceTests
         var result = Assert.IsType<OkObjectResult>(controller.Top());
         var entries = JsonSerializer.SerializeToElement(result.Value, result.Value!.GetType(), new JsonSerializerOptions(JsonSerializerDefaults.Web)).GetProperty("entries");
 
-        Assert.Equal("game-icons:crown", entries[0].GetProperty("badge").GetString());
+        Assert.Equal(("game-icons:crown", "champion"), (entries[0].GetProperty("badge").GetString(), entries[0].GetProperty("badgeId").GetString()));
         Assert.False(entries[1].TryGetProperty("badge", out _));
+        Assert.False(entries[1].TryGetProperty("badgeId", out _));
     }
 
     [Fact]
@@ -113,6 +114,7 @@ public sealed class BadgeServiceTests
 
         Assert.NotNull(typeof(BadgesController).GetMethod(nameof(BadgesController.Of))!.GetCustomAttribute<ApiKeyAuth>());
         Assert.Equal(1, badges.GetArrayLength());
-        Assert.Equal((good, "game-icons:trophy"), (badges[0].GetProperty("accountId").GetGuid(), badges[0].GetProperty("icon").GetString()));
+        Assert.Equal((good, "high-score", "game-icons:trophy"),
+            (badges[0].GetProperty("accountId").GetGuid(), badges[0].GetProperty("id").GetString(), badges[0].GetProperty("icon").GetString()));
     }
 }

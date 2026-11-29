@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ProfileButton from "@/components/account/ProfileButton.vue";
-import GameIcon from "@/components/game/GameIcon.vue";
+import PlayerBadge from "@/components/game/PlayerBadge.vue";
 import { computed } from "vue";
 import { useConfirmClick } from "@/composables/useConfirmClick";
 import { getText } from "@/helpers";
@@ -73,7 +73,7 @@ const controls = computed(() => [
       <div class="hud-title">{{ getText({ key: "game.leaderboard" }) }}</div>
       <ol class="hud-list">
         <li v-for="entry in leaderboard" :key="entry.nickname" class="hud-row">
-          <span class="hud-player"><GameIcon v-if="entry.badge" :name="entry.badge" :size="14" class="hud-badge" data-test="hud-badge" />{{ entry.nickname }}</span>
+          <span class="hud-player"><PlayerBadge :icon="entry.badge" :id="entry.badgeId" :size="14" />{{ entry.nickname }}</span>
           <span>{{ entry.currentScore }}</span>
         </li>
       </ol>
@@ -301,9 +301,9 @@ const controls = computed(() => [
   justify-content: space-between;
   gap: 12px;
 }
-.hud-badge {
-  margin-right: 4px;
-  color: var(--snake-amber);
+.hud-player {
+  display: inline-flex;
+  align-items: center;
 }
 .hud-ping {
   margin-top: 2px;

@@ -151,19 +151,19 @@ internal class ManagementApiService: IManagementApiService
         }
     }
 
-    private sealed record BadgeResponse(Guid AccountId, string? Icon);
+    private sealed record BadgeResponse(Guid AccountId, string? Icon, string? Id);
 
     private sealed record BadgesResponse(List<BadgeResponse>? Badges);
 
-    public async Task<IReadOnlyDictionary<Guid, string>?> GetBadgesAsync(IReadOnlyCollection<Guid> accountIds)
+    public async Task<IReadOnlyDictionary<Guid, PlayerBadge>?> GetBadgesAsync(IReadOnlyCollection<Guid> accountIds)
     {
         try
         {
             var response = await _httpClient.PostAsync("accounts/badges", JsonContent.Create(new { accountIds }));
             if (!response.IsSuccessStatusCode) return null;
-            var badges = new Dictionary<Guid, string>();
+            var badges = new Dictionary<Guid, PlayerBadge>();
             foreach (var badge in (await response.Content.ReadFromJsonAsync<BadgesResponse>())?.Badges ?? [])
-                if (!string.IsNullOrWhiteSpace(badge.Icon)) badges[badge.AccountId] = badge.Icon;
+                if (!string.IsNullOrWhiteSpace(badge.Icon)) badges[badge.AccountId] = new PlayerBadge(badge.Id ?? "", badge.Icon);
             return badges;
         }
         catch (Exception ex)

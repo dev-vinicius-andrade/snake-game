@@ -17,5 +17,5 @@ public sealed class BadgesController(BadgeService badges) : Controller
     [HttpPost]
     [ApiKeyAuth]
     public IActionResult Of([FromBody] BadgesRequest request)
-        => Json(new { badges = badges.Of(request?.AccountIds).Select(pair => new { accountId = pair.Key, icon = pair.Value }) });
+        => Json(new { badges = badges.Of(request?.AccountIds).Select(pair => new { accountId = pair.Key, id = pair.Value.Id, icon = pair.Value.Icon }) });
 }

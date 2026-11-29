@@ -28,7 +28,11 @@ public class BadgeSyncWorkerService(IRoomsService rooms, IGameStateService gameS
             if (players.Length == 0) return;
             var badges = await management.GetBadgesAsync(players.Select(player => player.AccountId!.Value).Distinct().ToArray());
             if (badges is null) return;
-            foreach (var player in players) player.Badge = badges.GetValueOrDefault(player.AccountId!.Value);
+            foreach (var player in players)
+            {
+                var badge = badges.GetValueOrDefault(player.AccountId!.Value);
+                (player.Badge, player.BadgeId) = (badge?.Icon, string.IsNullOrEmpty(badge?.Id) ? null : badge.Id);
+            }
         }
         catch (Exception exception)
         {

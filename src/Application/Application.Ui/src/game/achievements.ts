@@ -113,6 +113,12 @@ export function achievementText(texts: AchievementTexts, locale: string, id: str
   return texts[locale]?.[id] ?? texts.en?.[id] ?? { name: id, description: "" };
 }
 
+/** What a badge says when pointed at: the name of its achievement and what it is for. */
+export function badgeLabel(texts: AchievementTexts, locale: string, id: string): string {
+  const text = achievementText(texts, locale, id);
+  return text.description && text.description !== text.name ? `${text.name}: ${text.description}` : text.name;
+}
+
 export function formatPlayTime(totalSeconds: number): { hours: number; minutes: number; seconds: number } {
   const whole = Math.max(0, Math.floor(totalSeconds));
   return { hours: Math.floor(whole / 3600), minutes: Math.floor((whole % 3600) / 60), seconds: whole % 60 };

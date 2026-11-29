@@ -38,7 +38,7 @@ An achievement is `{ id, icon, stat, threshold }`: unlocked when the stat is at 
 | `GET /accounts/me/profile` | bearer | | `200 { account: { id, username, tag, display, createdAt }, stats: { kills: 3, ... all keys, 0 when none }, achievements: [ { id, unlockedAt } ] }`, `401 invalidToken` |
 | `GET /achievements` | none | | `200 [ { id, icon, stat, threshold } ]` |
 | `GET /leaderboard` | none | | `200 { entries: [ { rank, name, score } ], today: [ ... ] }`, see [Leaderboard](#leaderboard) |
-| `POST /accounts/badges` | API key | `{ accountIds: [ ... ] }` | `200 { badges: [ { accountId, icon } ] }`, see [Badges](#badges) |
+| `POST /accounts/badges` | API key | `{ accountIds: [ ... ] }` | `200 { badges: [ { accountId, id, icon } ] }`, see [Badges](#badges) |
 | `POST /scores` | API key | `{ scores: [ { name, accountId?, score } ] }` | `200 { taken }`: a game server tells the best score of the lives that ended |
 
 The stats call ignores keys it does not know (so a newer game server never breaks an older manager), refuses negative or absurd values (a counter of one
@@ -53,9 +53,10 @@ A badge is the icon shown next to the name of a player: on both rankings of the 
   ends with the hardest ones (`warlord`, `no-lifer`, `unstoppable`, `titan`, `myth`), so the rarer the feat the more likely it is the badge;
   it is not strictly by difficulty all the way, and an achievement an administrator adds goes to the end of the list. An account that unlocked nothing has no badge; a snake without an account (a guest) never has one.
 - Bot snakes play on accounts ([BOTS.md](BOTS.md)), so they unlock achievements and wear badges like anyone.
-- Lobby: `GET /leaderboard` has `badge` (an icon name such as `game-icons:crown`) on the entries that have one.
-- Room: a game server asks `POST /accounts/badges` (API key, `{ accountIds }`, answers `{ badges: [ { accountId, icon } ] }`) every 20 s
-  for the accounts playing on it (`BadgeSyncWorkerService`) and sends the icon with the ranking of the room (`ScoreUpdated`, field `badge`).
+- Lobby: `GET /leaderboard` has `badge` (an icon name such as `game-icons:crown`) and `badgeId` (the id of the achievement) on the entries that have one.
+- Pointing at a badge says the name of the achievement and what it is for (`components/game/PlayerBadge.vue`, by `badgeId`, in the language of the site). A row without a badge keeps the place of one, so names stay in line.
+- Room: a game server asks `POST /accounts/badges` (API key, `{ accountIds }`, answers `{ badges: [ { accountId, id, icon } ] }`) every 20 s
+  for the accounts playing on it (`BadgeSyncWorkerService`) and sends the icon with the ranking of the room (`ScoreUpdated`, fields `badge` and `badgeId`).
   A badge earned while playing shows up within that time.
 - Not yet: the badge over the snake itself (names in the arena are drawn on the canvas), and letting a player choose which achievement to wear.
 

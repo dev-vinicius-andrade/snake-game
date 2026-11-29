@@ -1,3 +1,5 @@
+using Library.Commons.Game.Domain.Entities;
+
 namespace Application.Manager.Api.Accounts;
 
 /// <summary>
@@ -21,19 +23,19 @@ public sealed class BadgeService
         _stats = stats;
     }
 
-    /// <summary>The icon of the badge of the account; null when it has none.</summary>
-    public string? Of(Guid accountId) => Of([accountId]).GetValueOrDefault(accountId);
+    /// <summary>The badge of the account; null when it has none.</summary>
+    public PlayerBadge? Of(Guid accountId) => Of([accountId]).GetValueOrDefault(accountId);
 
-    /// <summary>The icon of the badge of each account that has one.</summary>
-    public IReadOnlyDictionary<Guid, string> Of(IReadOnlyCollection<Guid>? accountIds)
+    /// <summary>The badge of each account that has one.</summary>
+    public IReadOnlyDictionary<Guid, PlayerBadge> Of(IReadOnlyCollection<Guid>? accountIds)
     {
         var entries = _achievements.Entries();
-        var badges = new Dictionary<Guid, string>();
+        var badges = new Dictionary<Guid, PlayerBadge>();
         foreach (var accountId in (accountIds ?? []).Distinct().Take(MaxAccounts))
         {
             var unlocked = _stats.Get(accountId).Unlocked;
             if (entries.LastOrDefault(entry => unlocked.ContainsKey(entry.Id) && !string.IsNullOrWhiteSpace(entry.Icon)) is { } best)
-                badges[accountId] = best.Icon;
+                badges[accountId] = new PlayerBadge(best.Id, best.Icon);
         }
         return badges;
     }

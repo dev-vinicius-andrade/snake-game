@@ -13,6 +13,9 @@ public interface IPlayer : IId, ITrackableId
     /// <summary>The icon of the badge of its account (the manager tells, docs/ACHIEVEMENTS.md); null without one. Shown next to its name.</summary>
     [JsonIgnore]
     string? Badge { get; set; }
+    /// <summary>The id of the achievement the badge is; null without a badge.</summary>
+    [JsonIgnore]
+    string? BadgeId { get; set; }
     IPointAxis CurrentPosition { get; set; }
     Direction CurrentDirection { get; set; }
     IMovementDirection Direction { get; set; }

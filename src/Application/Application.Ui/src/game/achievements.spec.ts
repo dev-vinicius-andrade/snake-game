@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   achievementProgress,
   achievementText,
+  badgeLabel,
   buildAchievementViews,
   formatPlayTime,
   mergeAchievementTexts,
@@ -81,6 +82,18 @@ describe("achievementText", () => {
     expect(achievementText(texts, "pt", "x").name).toBe("Xis");
     expect(achievementText(texts, "fr", "x").name).toBe("X");
     expect(achievementText(texts, "pt", "y")).toEqual({ name: "y", description: "" });
+  });
+});
+
+describe("badgeLabel", () => {
+  const texts = { en: { x: { name: "X", description: "Do x." }, bare: { name: "Bare", description: "" } }, pt: { x: { name: "Xis", description: "Faça x." } } };
+  it("is the name and what the achievement is for, in the language of the site", () => {
+    expect(badgeLabel(texts, "pt", "x")).toBe("Xis: Faça x.");
+    expect(badgeLabel(texts, "fr", "x")).toBe("X: Do x.");
+  });
+  it("is the name alone when nothing says what it is for", () => {
+    expect(badgeLabel(texts, "en", "bare")).toBe("Bare");
+    expect(badgeLabel(texts, "en", "unknown-one")).toBe("unknown-one");
   });
 });
 

@@ -289,5 +289,6 @@ export function parseLeaderboard(raw: unknown): LeaderboardEntry[] {
       nickname: entry.nickname as string,
       currentScore: entry.currentScore as number,
       ...(typeof entry.badge === "string" && entry.badge !== "" ? { badge: entry.badge } : {}),
+      ...(typeof entry.badgeId === "string" && entry.badgeId !== "" ? { badgeId: entry.badgeId } : {}),
     }));
 }

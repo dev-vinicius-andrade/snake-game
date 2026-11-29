@@ -1,4 +1,5 @@
 using Application.Game.Server.Workers;
+using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Interfaces.Entities;
 using Library.Commons.Game.Domain.Interfaces.Services;
 using NSubstitute;
@@ -39,19 +40,20 @@ public sealed class BadgeSyncWorkerServiceTests
         var (first, second, guest) = (Player(crowned), Player(plain, "game-icons:old"), Player(null));
         IReadOnlyCollection<Guid>? asked = null;
         _management.GetBadgesAsync(Arg.Do<IReadOnlyCollection<Guid>>(ids => asked = ids))
-            .Returns(Task.FromResult<IReadOnlyDictionary<Guid, string>?>(new Dictionary<Guid, string> { [crowned] = "game-icons:crown" }));
+            .Returns(Task.FromResult<IReadOnlyDictionary<Guid, PlayerBadge>?>(new Dictionary<Guid, PlayerBadge> { [crowned] = new("champion", "game-icons:crown") }));
 
         await Worker().SyncAsync();
 
         Assert.Equal(new[] { crowned, plain }, asked);
         Assert.Equal(("game-icons:crown", null, null), (first.Badge, second.Badge, guest.Badge));
+        Assert.Equal(("champion", null), (first.BadgeId, second.BadgeId));
     }
 
     [Fact]
     public async Task Sync_WhenTheManagerDoesNotAnswer_TheSnakesKeepTheirBadge()
     {
         var player = Player(Guid.NewGuid(), "game-icons:crown");
-        _management.GetBadgesAsync(default!).ReturnsForAnyArgs(Task.FromResult<IReadOnlyDictionary<Guid, string>?>(null));
+        _management.GetBadgesAsync(default!).ReturnsForAnyArgs(Task.FromResult<IReadOnlyDictionary<Guid, PlayerBadge>?>(null));
 
         await Worker().SyncAsync();
 

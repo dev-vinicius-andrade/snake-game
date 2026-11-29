@@ -18,12 +18,17 @@ public sealed class LeaderboardEntryResponse
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Badge { get; set; }
 
+    /// <summary>The id of the achievement the badge is, which the site names it by; left out without a badge.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? BadgeId { get; set; }
+
     public static implicit operator LeaderboardEntryResponse(LeaderboardEntry entry) => new()
     {
         Rank = entry.Rank,
         Name = entry.Name,
         Score = entry.Score,
         Badge = entry.Badge,
+        BadgeId = entry.BadgeId,
     };
 }
 

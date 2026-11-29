@@ -53,9 +53,9 @@ describe("parseLeaderboard", () => {
   });
 
   it("keeps the badge of an entry that has one", () => {
-    const entries = parseLeaderboard({ entries: [{ rank: 1, name: "A", score: 9, badge: " game-icons:crown " }, { rank: 2, name: "B", score: 4, badge: "" }] });
+    const entries = parseLeaderboard({ entries: [{ rank: 1, name: "A", score: 9, badge: " game-icons:crown ", badgeId: "champion" }, { rank: 2, name: "B", score: 4, badge: "", badgeId: "x" }] });
 
-    expect(entries).toEqual([{ rank: 1, name: "A", score: 9, badge: "game-icons:crown" }, { rank: 2, name: "B", score: 4 }]);
+    expect(entries).toEqual([{ rank: 1, name: "A", score: 9, badge: "game-icons:crown", badgeId: "champion" }, { rank: 2, name: "B", score: 4 }]);
   });
 
   it("has nobody today when the manager does not tell of today", () => {
