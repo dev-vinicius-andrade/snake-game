@@ -118,6 +118,19 @@ describe("useGameConnection achievements", () => {
     expect(connection.unlocked.value.map((event) => event.ids)).toEqual([["first-blood"], ["hunter", "rampage"]]);
   });
 
+  it("keeps the coins the server says a life gave, ignores what is not coins, and starts fresh on the next connect", async () => {
+    const { client, connection } = await connected();
+    expect(connection.coins.value).toBeNull();
+
+    client.emit("CoinsEarned", { earned: 0, balance: 10 });
+    expect(connection.coins.value).toBeNull();
+    client.emitCoinsEarned(32, 480);
+    expect(connection.coins.value).toEqual({ earned: 32, balance: 480 });
+
+    await connection.connect(assignment);
+    expect(connection.coins.value).toBeNull();
+  });
+
   it("ignores an event without ids and starts fresh on the next connect", async () => {
     const { client, connection } = await connected();
     client.emit("AchievementsUnlocked", {});

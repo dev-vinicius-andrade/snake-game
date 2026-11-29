@@ -16,12 +16,17 @@ import { CameraSmoother } from "@/render/cameraSmoothing";
 import { cameraZoom, widthScaleOf } from "@/render/snakeWidth";
 import { SnapshotBuffer } from "@/render/snapshotBuffer";
 import { headCenter, type StageRect } from "@/render/stageGeometry";
+import type { CosmeticLookup } from "@/render/cosmetics";
 import type { FloatingDamage, GamePoint, GameSnapshot } from "@/types/game";
 
 const props = defineProps<{
   snapshot: GameSnapshot | null;
   selfGuid?: string | null;
   damage?: FloatingDamage[];
+  /** Finds the skin and the glow a snake says it wears (docs/COSMETICS.md). Left out: every snake is drawn plain. */
+  cosmetics?: CosmeticLookup;
+  /** The floor the player chose for its own screen. Left out: the floor of the game. */
+  floor?: { backgroundColor?: string; gridColor?: string };
 }>();
 
 const emit = defineEmits<{
@@ -186,6 +191,9 @@ useCanvasRenderer(
       mines: mineTracker.view(performance.now()),
       origin: frame?.camera?.origin,
       view: frame?.camera?.view,
+      cosmetics: props.cosmetics,
+      backgroundColor: props.floor?.backgroundColor,
+      gridColor: props.floor?.gridColor,
     },
   };
   },

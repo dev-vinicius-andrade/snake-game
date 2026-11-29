@@ -1,0 +1,31 @@
+/** The names of the built-in cosmetics (docs/COSMETICS.md), by language and id. One an administrator made has its names in the shop list. */
+export const COSMETIC_TEXTS: Record<string, Record<string, string>> = {
+  en: {
+    "skin-crimson": "Crimson",
+    "skin-ocean": "Ocean",
+    "skin-lime": "Lime",
+    "skin-stripes": "Candy Stripes",
+    "skin-rainbow": "Rainbow",
+    "skin-gold": "Solid Gold",
+    "glow-soft": "Soft Light",
+    "glow-fire": "On Fire",
+    "glow-super": "Super Aura",
+    "bg-midnight": "Midnight",
+    "bg-forest": "Deep Forest",
+    "bg-synthwave": "Synthwave",
+  },
+  pt: {
+    "skin-crimson": "Carmesim",
+    "skin-ocean": "Oceano",
+    "skin-lime": "Limão",
+    "skin-stripes": "Listras Doces",
+    "skin-rainbow": "Arco-íris",
+    "skin-gold": "Ouro Puro",
+    "glow-soft": "Luz Suave",
+    "glow-fire": "Em Chamas",
+    "glow-super": "Super Aura",
+    "bg-midnight": "Meia-noite",
+    "bg-forest": "Floresta Profunda",
+    "bg-synthwave": "Synthwave",
+  },
+};

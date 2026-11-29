@@ -78,6 +78,11 @@ export class FakeHubClient implements HubClient {
     this.emit("AchievementsUnlocked", { ids });
   }
 
+  /** The game server telling the player the coins its life gave (docs/COSMETICS.md). */
+  emitCoinsEarned(earned: number, balance: number) {
+    this.emit("CoinsEarned", { earned, balance });
+  }
+
   simulateClose(error?: Error) {
     this.state = "disconnected";
     this.closeHandlers.forEach((handler) => handler(error));

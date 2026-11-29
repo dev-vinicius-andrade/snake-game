@@ -8,7 +8,9 @@ import SnakeLogo from "@/components/brand/SnakeLogo.vue";
 import OpenRooms from "@/components/lobby/OpenRooms.vue";
 import TopScores from "@/components/lobby/TopScores.vue";
 import RoomActions from "@/components/rooms/RoomActions.vue";
+import CoinBalance from "@/components/shop/CoinBalance.vue";
 import { tokenRejected, useAccount } from "@/composables/useAccount";
+import { useWallet } from "@/composables/useWallet";
 import { isGuestNicknameAllowed } from "@/game/accountName";
 import { getText } from "@/helpers";
 import { usePlayerStore } from "@/store/usePlayerStore";
@@ -20,6 +22,11 @@ const accounts = useAccount();
 /** Signed in: the account name replaces the nickname, and the manager sets it on join. */
 const signedIn = computed(() => accounts.status.value === "signedIn" && accounts.account.value !== null);
 onMounted(() => void accounts.loadMe());
+
+/** The coins of the player next to the way to the shop (docs/COSMETICS.md). Nothing is shown of them until they are read. */
+const wallet = useWallet();
+const coins = computed(() => (signedIn.value ? (wallet.wallet.value?.coins ?? null) : null));
+onMounted(() => void wallet.load());
 
 const nickname = computed({
   get: () => playerStore.data?.nickname ?? "",
@@ -74,6 +81,11 @@ function playNow() {
 
     <RouterLink v-if="!signedIn" class="account-link" :to="{ name: 'account' }">{{ getText({ key: "account.link" }) }}</RouterLink>
 
+    <RouterLink class="shop-link" :to="{ name: 'shop' }" data-test="shop-link">
+      {{ getText({ key: "shop.link" }) }}
+      <CoinBalance v-if="coins !== null" :coins="coins" />
+    </RouterLink>
+
     <OpenRooms />
     <TopScores />
 
@@ -93,6 +105,13 @@ function playNow() {
   min-height: 100dvh;
   padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
   box-sizing: border-box;
+}
+.shop-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--snake-text);
+  font-size: 0.95rem;
 }
 .account-link {
   color: var(--snake-muted);

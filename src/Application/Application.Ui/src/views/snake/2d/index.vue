@@ -45,6 +45,10 @@ import { currentPerfMode } from "@/render/perfMode";
 import { perfSwitches, presetPerfSwitches } from "@/render/perfSwitches";
 import { sinceArrival } from "@/render/perfTiming";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { hasAccountToken } from "@/composables/useAccount";
+import { useCosmetics } from "@/composables/useCosmetics";
+import { useWallet } from "@/composables/useWallet";
+import { floorOf } from "@/render/cosmetics";
 
 const router = useRouter();
 const route = useRoute();
@@ -55,6 +59,14 @@ const ownAutoFire = () => !!game.snapshot.value?.snakes.find((snake) => snake.gu
 const session = useSnakeSession({ joiner: useManagerJoin(), game, autoFire: ownAutoFire, autoAbilities: () => eye.phase.value === "active" });
 
 const toasts = useAchievementToasts({ events: game.unlocked });
+/** What snakes wear is looked up in the shop; the floor is the background the player wears, on its own screen only (docs/COSMETICS.md). */
+const shop = useCosmetics();
+const wallet = useWallet();
+const floor = computed(() => (shop.cosmetics.value.length > 0 ? floorOf(shop.lookup(wallet.wallet.value?.equipped.background, "background")) : {}));
+onMounted(() => {
+  void shop.load();
+  void wallet.load();
+});
 const sounds = useGameSounds({ snapshot: game.snapshot, damage: game.damage, death: game.death, selfGuid: () => game.self.value?.guid });
 const perkCatalog = usePerkCatalog();
 const stage = ref<InstanceType<typeof GameStage> | null>(null);
@@ -188,6 +200,8 @@ onBeforeUnmount(() => {
       :snapshot="game.snapshot.value"
       :self-guid="game.self.value?.guid"
       :damage="game.damage.value"
+      :cosmetics="shop.lookup"
+      :floor="floor"
       @view="(size) => game.setView(size.width, size.height)"
     />
     <GameHud
@@ -261,6 +275,8 @@ onBeforeUnmount(() => {
       :phase="session.phase.value"
       :score="game.death.value?.score ?? 0"
       :error="session.error.value"
+      :coins="game.coins.value"
+      :guest="!hasAccountToken"
       @play-again="play"
       @leave="leave"
     />

@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import CoinBalance from "@/components/shop/CoinBalance.vue";
 import { getText } from "@/helpers";
 import type { SessionPhase } from "@/composables/useSnakeSession";
+import type { CoinsEarned } from "@/game/coins";
 
 const props = defineProps<{
   phase: SessionPhase;
   score: number;
   error: string | null;
+  /** The coins the life gave (docs/COSMETICS.md); left out until the server says, and for a guest. */
+  coins?: CoinsEarned | null;
+  /** True for a player without an account, who is told that an account earns coins. */
+  guest?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -29,6 +35,11 @@ const title = computed(() => {
       <p v-if="phase === 'dead'" class="overlay-text">
         {{ getText({ key: "game.finalScore", params: { score } }) }}
       </p>
+      <p v-if="phase === 'dead' && coins" class="overlay-text overlay-coins" data-test="coins-earned">
+        {{ getText({ key: "shop.earned" }) }} <CoinBalance :coins="coins.earned" plus />
+        <span class="overlay-muted">{{ getText({ key: "shop.earnedBalance", params: { coins: coins.balance } }) }}</span>
+      </p>
+      <p v-else-if="phase === 'dead' && guest" class="overlay-text overlay-muted" data-test="coins-guest">{{ getText({ key: "shop.guestHint" }) }}</p>
       <p v-if="phase === 'error' && error" class="overlay-text">{{ error }}</p>
       <div v-if="phase !== 'joining'" class="overlay-actions">
         <VBtn color="primary" @click="emit('play-again')">
@@ -68,6 +79,17 @@ const title = computed(() => {
 }
 .overlay-text {
   margin: 0 0 16px;
+}
+.overlay-coins {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.overlay-muted {
+  color: var(--snake-muted);
+  font-size: 0.9rem;
 }
 .overlay-actions {
   display: flex;
