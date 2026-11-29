@@ -50,7 +50,14 @@ The home screen of the Vue app shows how many rooms are open and how many people
 - `rooms` and `players` are totals over every room the registry knows, **private rooms included**.
 - `list` has the **public** rooms only, fullest first (then oldest), at most 20. A private room is never in it: its name and its invite code
   are not given to anyone who does not have the invite. No room id, code or game server address is in the answer.
-- `players` are people: a game server leaves its bot snakes out of the count it sends ([BOTS.md](BOTS.md)).
+- `players` are the snakes a person that joins plays with, people and bot snakes alike ([BOTS.md](BOTS.md)): a game server sends `snakes`
+  with each room in its heartbeat, next to `players` (people only, which is what the capacity and the invite page go by). A public room
+  nobody is in shows the bots it gets the moment someone joins.
+- **Made-up rooms.** With `LobbyConfiguration:SimulatedRooms:Enabled` on in the manager, the totals and the list also hold rooms that do not
+  exist, so the game does not read as empty to a visitor: `MinRooms` to `MaxRooms` of them (3 to 6), each showing `MinPlayers` to `MaxPlayers`
+  (4 to 8, keep it at the `TargetSnakes` of the bots, so a room plays as full as the lobby says) of `RoomCapacity` (30). The numbers come from
+  the clock alone (`SimulatedRooms`): every visitor sees the same ones, and they drift a player at a time. Nobody can join one: the lobby only
+  shows numbers, and **Play now** goes to a real room. Switch it off with `LobbyConfiguration__SimulatedRooms__Enabled=false`.
 - It is read from the registry in memory, so it is as fresh as the heartbeats (5 s). The page asks every 10 s, and not at all while its tab is
   hidden; when one ask fails it keeps showing the last answer.
 

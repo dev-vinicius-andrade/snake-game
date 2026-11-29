@@ -53,6 +53,7 @@ namespace Application.Manager.Api
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<Telemetry.PerfReportStore>();
             services.AddSingleton<RoomRegistry>();
+            services.AddSingleton(new SimulatedRooms(configuration.GetSection(SimulatedRoomsOptions.SectionName).Get<SimulatedRoomsOptions>() ?? new SimulatedRoomsOptions()));
             services.AddSingleton<InviteCodeGenerator>();
             services.AddSingleton<IRoomCreatePublisher, EventbusRoomCreatePublisher>();
             services.AddSingleton<RoomCreationService>();

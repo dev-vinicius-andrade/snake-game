@@ -11,9 +11,9 @@ export interface OpenRoom {
 }
 
 export interface RoomsSummary {
-  /** Open rooms, private ones included. */
+  /** Open rooms, private ones included, and the made-up ones the manager adds (docs/ROOMS.md). */
   rooms: number;
-  /** People in them (bot snakes are not counted), private rooms included. */
+  /** Snakes playing in them, people and bots alike, private rooms included. */
   players: number;
   /** The public rooms, fullest first. Private rooms are never in it. */
   list: OpenRoom[];

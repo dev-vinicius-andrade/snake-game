@@ -60,6 +60,44 @@ public sealed class OpenRoomsSummaryTests
     }
 
     [Fact]
+    public void From_ARoomThatTellsItsSnakes_ShowsThem_BotsAndAll()
+    {
+        var withBots = Public("One", 2);
+        withBots.Snakes = 8;
+        Heartbeat(withBots, Public("Old server", 3));
+
+        var summary = Summary();
+
+        Assert.Equal((2, 11), (summary.Rooms, summary.Players));
+        Assert.Equal(new[] { new OpenRoom("One", 8, 20), new OpenRoom("Old server", 3, 20) }, summary.List);
+    }
+
+    [Fact]
+    public void From_WithMadeUpRooms_CountsAndListsThemWithTheRealOnes()
+    {
+        Heartbeat(Public("One", 5), Private(3));
+
+        var summary = OpenRoomsSummary.From(_registry.List(), [new OpenRoom(null, 7, 30), new OpenRoom(null, 4, 30)]);
+
+        Assert.Equal((4, 19), (summary.Rooms, summary.Players));
+        Assert.Equal(new[] { new OpenRoom(null, 7, 30), new OpenRoom("One", 5, 20), new OpenRoom(null, 4, 30) }, summary.List);
+    }
+
+    [Fact]
+    public void Summary_WithSimulatedRoomsOn_AnswersMoreThanTheRealRooms()
+    {
+        Heartbeat(Public("One", 2));
+        var simulated = new SimulatedRooms(new SimulatedRoomsOptions { Enabled = true, MinRooms = 2, MaxRooms = 2, MinPlayers = 5, MaxPlayers = 5 });
+        var controller = new RoomsController(null!, _registry, null!, simulated, _time);
+
+        var result = Assert.IsType<OkObjectResult>(controller.Summary());
+        var body = JsonSerializer.SerializeToElement(result.Value, result.Value!.GetType());
+
+        Assert.Equal((3, 12), (body.GetProperty("rooms").GetInt32(), body.GetProperty("players").GetInt32()));
+        Assert.Equal(3, body.GetProperty("list").GetArrayLength());
+    }
+
+    [Fact]
     public void From_RoomsWithTheSamePlayers_ListsTheOldestFirst()
     {
         Heartbeat(Public("Newer", 3, createdAfterSeconds: 60), Public("Older", 3));

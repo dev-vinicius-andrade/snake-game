@@ -25,7 +25,7 @@ public class CreateRoomRequest
 
 [Route("[controller]")]
 [ApiController]
-public class RoomsController(RoomCreationService creation, RoomRegistry registry, IHubContext<ManagerHub> hub) : Controller
+public class RoomsController(RoomCreationService creation, RoomRegistry registry, IHubContext<ManagerHub> hub, SimulatedRooms? simulated = null, TimeProvider? time = null) : Controller
 {
     [HttpPost]
     [AllowAnonymous]
@@ -47,14 +47,15 @@ public class RoomsController(RoomCreationService creation, RoomRegistry registry
     }
 
     /// <summary>
-    /// What the lobby shows of the open rooms: how many, how many people, and the public rooms with their player count. Read only, and nothing
-    /// in it can be used to join: no id, no code, no server, and private rooms are in the totals only.
+    /// What the lobby shows of the open rooms: how many, how many play (people and bot snakes), and the public rooms with their player count,
+    /// the made-up rooms of <see cref="SimulatedRooms"/> among them. Read only, and nothing in it can be used to join: no id, no code, no
+    /// server, and private rooms are in the totals only.
     /// </summary>
     [HttpGet("summary")]
     [AllowAnonymous]
     public IActionResult Summary()
     {
-        var summary = OpenRoomsSummary.From(registry.List());
+        var summary = OpenRoomsSummary.From(registry.List(), simulated?.At((time ?? TimeProvider.System).GetUtcNow()));
         return Ok(new
         {
             rooms = summary.Rooms,
