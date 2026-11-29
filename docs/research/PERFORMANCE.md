@@ -89,9 +89,27 @@ The grid is not used yet by the two other things that walk every food: the foods
 - Tests: `Domain.Game.Tests` 1402 pass (12 new: the path, the box, a shot on a body that has moved, the health of the segments when
   the body grows and shrinks), `Application.Manager.Api.Tests` 1090, `Application.Game.Server.Tests` 246.
 
-What is left of the tick in a crowded room is now the work per person per snapshot: the foods signature (S5) is 42% of the tick with
-10 and with 30 people, then the view cut and the JSON. In a room of bots it is the body move that is left, the snake collisions (S11)
-and the bots themselves (S10).
+### Then: the foods of a view through the grid (S5)
+
+- **What.** `SnapshotBuilder.FoodsSignature`, `FoodsById` and `BuildFoods` no longer walk every food of the room for every person:
+  `FoodsToldOf` reads the cells of the `FoodField` that the view touches, on both sides of an edge when the view reaches over it, and
+  adds the prizes, which the field now keeps apart (`FoodField.Prizes`). A view about as large as the room, and a room whose foods are
+  not a `FoodField`, are walked as before. The answer is the same set of foods, so the signature is the same number.
+- **Measured** (against the run after the body change), the "foods signature/diff" part per tick: 226 to 154 us with 10 people, 913 to
+  485 with 30 people at score 40, 936 to 462 at score 200; its garbage 330 to 133 KB per tick in the full room. The whole tick of the
+  full room: 130 to 108 ms/s, p99 5.7 to 4.8 ms.
+- **What is left of it is not the look any more, it is the answer.** In a full room a player's foods change on almost every snapshot
+  (about 25 food messages a second per person in the benchmark, where every snake has a magnet that moves the foods near it), and each
+  change builds the whole set of the view again to compare it with the last one (`FoodsTold.News`). To go further, the field would
+  have to say what changed (a list of adds, removes and moves since a version) so that a change costs what changed and not the view.
+- Tests: `Application.Game.Server.Tests` 257 pass (11 new: for fixed and for 300 random views, the grid gives the foods a walk gives,
+  over the edges too), `Domain.Game.Tests` 1402, `Application.Manager.Api.Tests` 1090.
+
+Where the full room stands against the first baseline of this document: 619 to 108 ms of CPU and 512 to 40 MB of garbage per second,
+tick p50 10.3 to 1.7 ms. The typical room (1 person, 7 bots): 94 to about 41 ms and 67 to 6.5 MB.
+
+What is left of the tick in a crowded room is the work per person per snapshot (the food changes above, the view cut, the JSON), then
+shot hits and snake collisions (S11). In a room of bots it is the body move, the snake collisions and the bots themselves (S10).
 
 ## How it was measured
 
