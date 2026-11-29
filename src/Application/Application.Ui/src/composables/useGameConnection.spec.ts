@@ -144,6 +144,17 @@ describe("useGameConnection server events", () => {
     });
   });
 
+  it("keeps what a snapshot says of a snake for the snapshots that come without it", async () => {
+    const { client, connection } = await connected();
+    const { id: _id, name: _name, color: _color, direction: _direction, ...rest } = fixture.snakes[0];
+
+    client.emit("Snapshot", fixture);
+    client.emit("Snapshot", { ...fixture, snakes: [{ ...rest, score: 31 }] });
+
+    expect(connection.snapshot.value?.snakes[0]).toMatchObject({ name: "ana", connectionId: "connection-1", score: 31 });
+    expect(connection.self.value?.name).toBe("ana");
+  });
+
   it("draws the foods it was last told of when a snapshot comes without any", async () => {
     const { client, connection } = await connected();
     const { foods, ...withoutFoods } = fixture as typeof fixture & { foods?: unknown };
@@ -697,7 +708,7 @@ describe("useGameConnection.setView", () => {
 
     connection.setView(1067, 600);
 
-    expect(client.invocationsOf("SetView").map((call) => call.args)).toEqual([[{ width: 1100, height: 600, foodChanges: true }]]);
+    expect(client.invocationsOf("SetView").map((call) => call.args)).toEqual([[{ width: 1100, height: 600, foodChanges: true, snakeChanges: true }]]);
   });
 
   it("does not tell again while the view stays within the same step", async () => {
@@ -715,7 +726,7 @@ describe("useGameConnection.setView", () => {
     connection.setView(1067, 600);
     connection.setView(1300, 731);
 
-    expect(client.invocationsOf("SetView").at(-1)!.args).toEqual([{ width: 1300, height: 800, foodChanges: true }]);
+    expect(client.invocationsOf("SetView").at(-1)!.args).toEqual([{ width: 1300, height: 800, foodChanges: true, snakeChanges: true }]);
   });
 
   it("keeps a view said before the connection and tells it once joined", async () => {

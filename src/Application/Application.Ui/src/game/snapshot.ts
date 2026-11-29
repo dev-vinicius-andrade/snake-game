@@ -89,27 +89,50 @@ function parseAbilities(raw: unknown): AbilitySnapshot[] | undefined {
   return abilities.length > 0 ? abilities : undefined;
 }
 
-function parseSnake(player: unknown): SnakeSnapshot | null {
+/**
+ * What the server last said of each snake in what seldom changes (`id`, `name`, `color`, `direction`, `perks`, `pt`), by the guid of
+ * the snake. The server sends those when a snake comes into the snapshots and when one changes (`snakeChanges` in `SetView` asks for
+ * it); in between a snake comes without them, which shows in that it has no `id`.
+ */
+export type SnakesHeard = Map<string, Record<string, unknown>>;
+
+/**
+ * Where to read what seldom changes of a snake: the snake itself when it says it, which is then kept, else what was kept of it.
+ * A snake that comes without and was never heard of is read as it is: drawn with no name and the plain colour until the server says.
+ */
+function aboutOf(player: Dictionary, heard: SnakesHeard | undefined, seen: Set<string> | undefined): Dictionary {
+  const guid = asString(player.guid);
+  if (!heard || guid === undefined) return player;
+  seen?.add(guid);
+  if (typeof player.id === "string") {
+    heard.set(guid, player);
+    return player;
+  }
+  return heard.get(guid) ?? player;
+}
+
+function parseSnake(player: unknown, heard?: SnakesHeard, seen?: Set<string>): SnakeSnapshot | null {
   if (!isDictionary(player)) return null;
+  const about = aboutOf(player, heard, seen);
   const path = parsePath(player.pd);
   if (path.length === 0) return null;
-  const perks = asList(player.perks).filter((perk): perk is string => typeof perk === "string");
+  const perks = asList(about.perks).filter((perk): perk is string => typeof perk === "string");
   return {
     guid: asString(player.guid) ?? "",
-    connectionId: asString(player.id) ?? "",
-    name: asString(player.name) ?? "",
+    connectionId: asString(about.id) ?? "",
+    name: asString(about.name) ?? "",
     head: path[path.length - 1],
     path,
     segmentHealth: alignHealth(player.health, path.length),
     isAlive: player.dead !== true,
     isBoosting: player.boost === true,
     perks,
-    perkTiers: parseTiers(player.pt, perks.length),
+    perkTiers: parseTiers(about.pt, perks.length),
     autoFire: player.autoFire === true,
     foodsEaten: isFinite(player.foodsEaten) ? player.foodsEaten : 0,
     score: isFinite(player.score) ? player.score : 0,
-    color: parseSingleColor(player.color),
-    direction: parseDirection(player.direction),
+    color: parseSingleColor(about.color),
+    direction: parseDirection(about.direction),
     widthScale: isFinite(player.w) && player.w > 100 ? player.w / 100 : 1,
     lives: isFinite(player.lives) && player.lives > 0 ? Math.floor(player.lives) : 0,
     protectedMs: isFinite(player.prot) && player.prot > 0 ? player.prot : 0,
@@ -256,8 +279,25 @@ export function applyFoodChanges(foods: FoodSnapshot[], changes: { add?: unknown
   return kept;
 }
 
-/** Turns the `Snapshot` payload into the client model. Returns null when it is not a usable snapshot. */
-export function parseSnapshot(raw: unknown): GameSnapshot | null {
+/** The snakes of a snapshot. With `heard`: read with what was kept of each, and the snakes that are not in it are forgotten, as the server forgets them. */
+function parseSnakes(raw: unknown, heard?: SnakesHeard): SnakeSnapshot[] {
+  const seen = heard ? new Set<string>() : undefined;
+  const snakes: SnakeSnapshot[] = [];
+  for (const entry of asList(raw)) {
+    const snake = parseSnake(entry, heard, seen);
+    if (snake) snakes.push(snake);
+  }
+  if (heard && seen && heard.size > seen.size) {
+    for (const guid of heard.keys()) if (!seen.has(guid)) heard.delete(guid);
+  }
+  return snakes;
+}
+
+/**
+ * Turns the `Snapshot` payload into the client model. Returns null when it is not a usable snapshot.
+ * `heard` is what the connection keeps of the snakes between snapshots (see `SnakesHeard`); it is read and brought up to date.
+ */
+export function parseSnapshot(raw: unknown, heard?: SnakesHeard): GameSnapshot | null {
   if (!isDictionary(raw)) return null;
   const size = parseRoomSize(raw.room);
   if (!size) return null;
@@ -265,7 +305,7 @@ export function parseSnapshot(raw: unknown): GameSnapshot | null {
   const room = raw.room as Dictionary;
   return {
     room: { guid: asString(room.guid) ?? null, ...size },
-    snakes: asList(raw.snakes).map(parseSnake).filter((s): s is SnakeSnapshot => s !== null),
+    snakes: parseSnakes(raw.snakes, heard),
     foods: parseFoods(raw.foods),
     shots: asList(raw.shots).map(parseShot).filter((s): s is ShotSnapshot => s !== null),
     strikes: asList(raw.strikes).map(parseStrike).filter((s): s is StrikeSnapshot => s !== null),

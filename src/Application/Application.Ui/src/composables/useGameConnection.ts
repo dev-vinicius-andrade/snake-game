@@ -3,7 +3,7 @@ import { parseUnlockedIds } from "@/game/achievements";
 import { parseDamage } from "@/game/damage";
 import { recentDamage } from "@/render/damageNumbers";
 import { markArrival } from "@/render/perfTiming";
-import { applyFoodChanges, parseFoods, parseLeaderboard, parseRoomSize, parseSnapshot } from "@/game/snapshot";
+import { applyFoodChanges, parseFoods, parseLeaderboard, parseRoomSize, parseSnapshot, type SnakesHeard } from "@/game/snapshot";
 import { angleDistance } from "@/input/angles";
 import { createHubClient, type HubClient, type HubClientFactory } from "@/services/hub";
 import type {
@@ -72,6 +72,8 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
   const ping = shallowRef<number | null>(null);
   /** The foods the server last told of; the snapshots of play come without them. */
   let foods: FoodSnapshot[] = [];
+  /** What the server last said of each snake in what seldom changes; the snapshots in between come without it. */
+  const snakesHeard: SnakesHeard = new Map();
   let pingTimer: ReturnType<typeof setInterval> | null = null;
   /** Damage numbers still on their way up the screen, oldest first. */
   const damage = shallowRef<FloatingDamage[]>([]);
@@ -113,7 +115,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
       Snapshot: (raw: unknown) => {
         const arrived = performance.now();
         markArrival(arrived);
-        const next = parseSnapshot(raw);
+        const next = parseSnapshot(raw, snakesHeard);
         const parsed = performance.now();
         if (!next) return;
         // The foods seldom change, so the server tells of them when they do instead of with every snapshot.
@@ -158,6 +160,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
   function resetState() {
     snapshot.value = null;
     foods = [];
+    snakesHeard.clear();
     room.value = null;
     leaderboard.value = [];
     score.value = 0;
@@ -341,7 +344,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     const key = `${wantedView.width}x${wantedView.height}`;
     if (key === toldView) return;
     toldView = key;
-    send("SetView", { ...wantedView, foodChanges: true });
+    send("SetView", { ...wantedView, foodChanges: true, snakeChanges: true });
   }
 
   function boost(active: boolean) {

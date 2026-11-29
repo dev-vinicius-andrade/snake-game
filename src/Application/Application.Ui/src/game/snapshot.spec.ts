@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./__fixtures__/gameState.json";
-import { applyFoodChanges, parseFoods, parseLeaderboard, parseRoomSize, parseSnapshot } from "./snapshot";
+import { applyFoodChanges, parseFoods, parseLeaderboard, parseRoomSize, parseSnapshot, type SnakesHeard } from "./snapshot";
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const playerGuid = "22222222-2222-2222-2222-222222222222";
@@ -537,6 +537,88 @@ describe("parseLeaderboard", () => {
 
   it("returns an empty list for non arrays", () => {
     expect(parseLeaderboard({ nickname: "ana" })).toEqual([]);
+  });
+});
+
+describe("parseSnapshot with what was heard of the snakes", () => {
+  /** A snapshot whose snake comes the way the server sends one it already told of: without what seldom changes. */
+  const lean = (changes: Record<string, unknown> = {}) => {
+    const raw = clone(fixture) as any;
+    const { id: _id, name: _name, color: _color, direction: _direction, perks: _perks, pt: _pt, ...rest } = raw.snakes[0];
+    raw.snakes[0] = { ...rest, ...changes };
+    return raw;
+  };
+  const full = (changes: Record<string, unknown> = {}) => {
+    const raw = clone(fixture) as any;
+    raw.snakes[0] = { ...raw.snakes[0], perks: ["magnet", "armor"], pt: [2, 1], direction: "angular", ...changes };
+    return raw;
+  };
+
+  it("reads a snake that comes without what seldom changes with what it last heard of it", () => {
+    const heard: SnakesHeard = new Map();
+    parseSnapshot(full(), heard);
+
+    const [snake] = parseSnapshot(lean({ score: 99, pd: [10, 20, 30, 0] }), heard)!.snakes;
+
+    expect(snake).toMatchObject({
+      guid: playerGuid,
+      connectionId: "connection-1",
+      name: "ana",
+      color: { fillColor: "#ff0000", border: "#ff0000" },
+      direction: "angular",
+      perks: ["magnet", "armor"],
+      perkTiers: [2, 1],
+      score: 99,
+      head: { x: 4, y: 2 },
+    });
+  });
+
+  it("takes what a snake says again in place of what it heard", () => {
+    const heard: SnakesHeard = new Map();
+    parseSnapshot(full(), heard);
+    parseSnapshot(full({ name: "bia", color: "#0000ff", perks: ["dash"], pt: undefined }), heard);
+
+    const [snake] = parseSnapshot(lean(), heard)!.snakes;
+
+    expect(snake).toMatchObject({ name: "bia", color: { fillColor: "#0000ff" }, perks: ["dash"], perkTiers: [1] });
+  });
+
+  it("forgets a snake that is not in a snapshot, as the server does", () => {
+    const heard: SnakesHeard = new Map();
+    parseSnapshot(full(), heard);
+    const empty = clone(fixture) as any;
+    empty.snakes = [];
+
+    parseSnapshot(empty, heard);
+
+    expect(heard.size).toBe(0);
+    expect(parseSnapshot(lean(), heard)!.snakes[0]).toMatchObject({ name: "", connectionId: "" });
+  });
+
+  it("keeps each snake apart", () => {
+    const heard: SnakesHeard = new Map();
+    const two = full();
+    two.snakes.push({ ...two.snakes[0], guid: "33333333-3333-3333-3333-333333333333", id: "connection-2", name: "bia" });
+    parseSnapshot(two, heard);
+    const next = lean();
+    next.snakes.push({ ...next.snakes[0], guid: "33333333-3333-3333-3333-333333333333" });
+
+    expect(parseSnapshot(next, heard)!.snakes.map((snake) => [snake.name, snake.connectionId])).toEqual([
+      ["ana", "connection-1"],
+      ["bia", "connection-2"],
+    ]);
+  });
+
+  it("still draws a snake that comes without and was never heard of, with no name and the plain colour", () => {
+    const [snake] = parseSnapshot(lean(), new Map())!.snakes;
+
+    expect(snake).toMatchObject({ guid: playerGuid, name: "", connectionId: "", perks: [], score: 7 });
+    expect(snake.path).toHaveLength(2);
+  });
+
+  it("reads every snake as it comes when nothing is kept", () => {
+    expect(parseSnapshot(lean())!.snakes[0].name).toBe("");
+    expect(parseSnapshot(full())!.snakes[0].name).toBe("ana");
   });
 });
 
