@@ -61,7 +61,37 @@ Still open from C1: segments outside the screen are still walked, and `copies` s
 - Tests: `Domain.Game.Tests` 1390 pass (10 new, on the grid), `Application.Manager.Api.Tests` 1090, `Application.Game.Server.Tests` 246.
 
 The grid is not used yet by the two other things that walk every food: the foods signature of each person (S5) and what a bot sees
-(S10). What is left of the tick is now mostly shot hits in a crowded room (a bounding box per snake, S1's next step) and S4 (the body).
+(S10).
+
+### Then: the body as points (S4) and a box around each snake for the shots (S1's next step)
+
+- **S4.** A body and its trail are now a `PointPath` (`src/Domain/Domain.Game/Entities/PointPath.cs`): the points the rules work out,
+  in one array, read through the same list of positions as before, so nothing that reads `IPlayer.Path` had to change. The code that
+  reads many points takes the array (`GameStateService.ToPoints`, `SnapshotBuilder.PathInSteps` and `IsInView`, `BotRunner.BodyOf`).
+  `SnakeBodyRules.Move` no longer copies the trail to add the head to it, and makes one array for the body and one for the trail per
+  tick; the health of the segments is kept as it is when the length did not change. A path has a fixed length: a body that grows or
+  shrinks gets a new one, as it always did.
+- **The box.** `PointPath.Bounds` is the box around the points, worked out once per path the first time it is asked for.
+  `GameStateService.FindShotImpact` skips the shots outside it (widened by the reach of a hit) without a look at any segment.
+- **Measured** (same benchmark, against the run after the food grid):
+
+| Scenario | CPU ms/s | Garbage MB/s | Tick p50 / p99 ms | Shot hits us/tick |
+| --- | --- | --- | --- | --- |
+| 1 person + 7 bots, score 40 | 77 to 74 (noisy) | 31 to 8 | 1.1 / 3.5 | 40 to 36 |
+| 1 person + 7 bots, score 200 | 66 to 33 | 74 to 13 | 0.5 / 1.4 | 151 to 46 |
+| 4 people + 4 bots, score 100 | 43 to 25 | 55 to 12 | 0.4 / 1.1 | 77 to 30 |
+| 10 people, score 40 | 51 to 32 | 38 to 12 | 0.5 / 1.8 | 209 to 27 |
+| 30 people, score 40 | 226 to 130 | 112 to 51 | 2.1 / 5.7 | 687 to 156 |
+| 30 people, score 200 | 589 to 269 | 194 to 77 | 3.4 / 11.5 | 3842 to 663 |
+
+  Against the first baseline of this document: the full room went from 619 to 130 ms of CPU and from 512 to 51 MB of garbage per
+  second, and the room of 30 long snakes, which could not keep its tick rate (41.6 ms a tick), now takes 3.4 ms.
+- Tests: `Domain.Game.Tests` 1402 pass (12 new: the path, the box, a shot on a body that has moved, the health of the segments when
+  the body grows and shrinks), `Application.Manager.Api.Tests` 1090, `Application.Game.Server.Tests` 246.
+
+What is left of the tick in a crowded room is now the work per person per snapshot: the foods signature (S5) is 42% of the tick with
+10 and with 30 people, then the view cut and the JSON. In a room of bots it is the body move that is left, the snake collisions (S11)
+and the bots themselves (S10).
 
 ## How it was measured
 
