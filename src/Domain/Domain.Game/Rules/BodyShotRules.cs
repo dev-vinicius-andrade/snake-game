@@ -23,10 +23,9 @@ public sealed class BodyShotRules
         var headIndex = segments.Count - 1;
         if (HitBox.Overlaps(segments[headIndex], width, shot, hitSize)) return new ShotHit(headIndex, true);
 
-        var bodyIndex = Enumerable.Range(0, headIndex).Reverse()
-            .Cast<int?>()
-            .FirstOrDefault(index => HitBox.Overlaps(segments[index!.Value], width, shot, hitSize));
-        return bodyIndex.HasValue ? new ShotHit(bodyIndex.Value, false) : null;
+        for (var index = headIndex - 1; index >= 0; index--)
+            if (HitBox.Overlaps(segments[index], width, shot, hitSize)) return new ShotHit(index, false);
+        return null;
     }
 
     /// <summary>

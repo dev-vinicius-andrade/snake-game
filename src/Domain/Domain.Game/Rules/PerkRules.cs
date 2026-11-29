@@ -97,6 +97,9 @@ public sealed class PerkRules
     /// </summary>
     public void Reconfigure(PerkOptions options) => _settings = Build(options);
 
+    /// <summary>Changes whenever the perks are configured again: what was worked out from the perks before is then out of date.</summary>
+    public object SettingsToken => _settings;
+
     /// <summary>The options in use.</summary>
     public PerkOptions Options => _settings.Options;
 

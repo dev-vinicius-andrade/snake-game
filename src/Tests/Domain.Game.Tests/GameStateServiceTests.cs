@@ -710,6 +710,42 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
+    public async Task Shoot_AfterThePerksWereConfiguredAgain_UsesTheNewPerks()
+    {
+        var player = AddPlayer("a", 500, 500, score: 5);
+        player.FoodsEaten = 2;
+        // What the perks did is kept between ticks: asked once with the old perks.
+        await _service.Shoot(_state, _room, player);
+        _state.Obstacles.Clear();
+        player.ShotCooldownTicks = 0;
+
+        _perks.Reconfigure(new PerkOptions
+        {
+            ShotSpreadDegrees = 10,
+            Perks = [new() { Id = "twin", Name = "Twin", FoodsRequired = 2, Effect = PerkEffect.ExtraShots, Amount = 2 }]
+        });
+        await _service.Shoot(_state, _room, player);
+
+        Assert.Equal(3, _state.Obstacles.Count);
+    }
+
+    [Fact]
+    public async Task Shoot_AfterEatingEnoughForAPerk_UsesIt()
+    {
+        var player = AddPlayer("a", 500, 500, score: 5);
+        player.FoodsEaten = 1;
+        await _service.Shoot(_state, _room, player);
+        Assert.Single(_state.Obstacles);
+        _state.Obstacles.Clear();
+        player.ShotCooldownTicks = 0;
+
+        player.FoodsEaten = 2;
+        await _service.Shoot(_state, _room, player);
+
+        Assert.Equal(2, _state.Obstacles.Count);
+    }
+
+    [Fact]
     public async Task Shoot_WithoutPerks_FiresOneShotStraight()
     {
         var player = AddPlayer("a", 500, 500, score: 5);

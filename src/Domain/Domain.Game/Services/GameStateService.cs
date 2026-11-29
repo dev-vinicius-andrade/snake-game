@@ -440,7 +440,7 @@ public class GameStateService : IGameStateService
         if (!player.IsAlive) return;
 
         PullFoodToward(gameState, player);
-        var food = gameState.Foods.Values.FirstOrDefault(f => PlayerCurrentPositionCollideWithFood(f, player));
+        var food = FoodUnderHead(gameState, player);
         if (food is null) return;
         gameState.Foods.Remove(food.Guid);
         player.Score += food.Value;
@@ -525,13 +525,15 @@ public class GameStateService : IGameStateService
         UpdatePlayer(player);
     }
 
-    private bool PlayerCurrentPositionCollideWithFood(IFood food, IPlayer player)
+    /// <summary>The first food the head is on, or null. The reach is the same for every food, so it is worked out once.</summary>
+    private IFood? FoodUnderHead(IGameState gameState, IPlayer player)
     {
         // The food is as large as a new head; the head is as wide as the snake has grown, around the same middle.
         var reach = (WidthOf(player) + _snakeConfiguration.Value.HeadSize) / 2;
-        return Math.Abs(player.CurrentPosition.X - food.Position.X) <= reach
-            && Math.Abs(player.CurrentPosition.Y - food.Position.Y) <= reach;
-
+        var (headX, headY) = (player.CurrentPosition.X, player.CurrentPosition.Y);
+        foreach (var (_, food) in gameState.Foods)
+            if (Math.Abs(headX - food.Position.X) <= reach && Math.Abs(headY - food.Position.Y) <= reach) return food;
+        return null;
     }
 
     public async Task<IList<IScore>> GetScore(IGameState gameState, int skip = 0, int take = 10)
@@ -601,8 +603,9 @@ public class GameStateService : IGameStateService
     {
         var radius = EffectsOf(gameState, player).MagnetRadius;
         if (radius <= 0) return;
-        foreach (var food in gameState.Foods.Values.Where(food => food.Kind != FoodKind.Prize))
-            PullToward(food, player.CurrentPosition, radius);
+        // The foods are walked as they are: asking a concurrent dictionary for its values copies them all, for every snake, every tick.
+        foreach (var (_, food) in gameState.Foods)
+            if (food.Kind != FoodKind.Prize) PullToward(food, player.CurrentPosition, radius);
     }
 
     private void PullToward(IFood food, IPointAxis head, double radius)
@@ -683,16 +686,19 @@ public class GameStateService : IGameStateService
 
     private int InitialLength => _snakeConfiguration.Value.InitialSnakeSize + 1;
 
+    /// <summary>The first shot that hits the snake. The path is only copied once there is a shot to test: most ticks there is none.</summary>
     private ShotImpact? FindShotImpact(IGameState gameState, IPlayer player)
     {
-        var segments = ToPoints(player.Path);
+        Point[]? segments = null;
         var headSize = _snakeConfiguration.Value.HeadSize;
-        return gameState.Obstacles.Values
-            .Where(shot => !IsOwnShot(shot, player) && !shot.HitPlayers.Contains(player.Guid))
-            .Select(shot => new { Shot = shot, Hit = _bodyShotRules.FindHit(segments, ToPoint(shot.CurrentPosition), headSize, WidthOf(player)) })
-            .Where(candidate => candidate.Hit.HasValue)
-            .Select(candidate => new ShotImpact(candidate.Shot, candidate.Hit!.Value))
-            .FirstOrDefault();
+        var width = WidthOf(player);
+        foreach (var (_, shot) in gameState.Obstacles)
+        {
+            if (IsOwnShot(shot, player) || shot.HitPlayers.Contains(player.Guid)) continue;
+            segments ??= ToPoints(player.Path);
+            if (_bodyShotRules.FindHit(segments, ToPoint(shot.CurrentPosition), headSize, width) is { } hit) return new ShotImpact(shot, hit);
+        }
+        return null;
     }
 
     private void KillByShot(IGameState gameState, IPlayer player, ShotImpact impact)
@@ -1003,13 +1009,38 @@ public class GameStateService : IGameStateService
     private PerkEffects EffectsOf(IGameState gameState, IPlayer player)
         => WithTemporaryEffects(gameState, player, BaseEffectsOf(gameState, player));
 
+    /// <summary>
+    /// What the perks of a snake do, kept with what it was worked out from: the rules ask several times a tick, and the answer only
+    /// changes when the snake eats, is given a perk or a tier, or the room or the perks themselves are changed.
+    /// </summary>
+    private sealed record KeptEffects(int FoodsEaten, int Granted, int Surges, object? Gameplay, object Settings, bool HasScripts, PerkEffects Effects);
+
+    private readonly ConcurrentDictionary<Guid, KeptEffects> _keptEffects = new();
+
+    private KeptEffects KeptEffectsOf(IGameState gameState, IPlayer player)
+    {
+        var surges = 0;
+        foreach (var (_, surge) in player.TierSurges) surges += surge;
+        var gameplay = gameState.Room.Gameplay;
+        var settings = _perkRules.SettingsToken;
+        if (_keptEffects.TryGetValue(player.Guid, out var kept) && kept.FoodsEaten == player.FoodsEaten && kept.Granted == player.GrantedPerks.Count
+            && kept.Surges == surges && ReferenceEquals(kept.Gameplay, gameplay) && ReferenceEquals(kept.Settings, settings))
+            return kept;
+        var hasScripts = _perkRules.HasScripts(player.FoodsEaten, gameState.Room, GrantedOf(player));
+        // With scripts the effects depend on the moment, so only the fact is kept here.
+        var effects = hasScripts ? PerkEffects.None : _perkRules.EffectsFor(player.FoodsEaten, gameState.Room, GrantedOf(player), SurgesOf(player));
+        kept = new KeptEffects(player.FoodsEaten, player.GrantedPerks.Count, surges, gameplay, settings, hasScripts, effects);
+        _keptEffects[player.Guid] = kept;
+        return kept;
+    }
+
     private PerkEffects BaseEffectsOf(IGameState gameState, IPlayer player)
     {
-        var surges = SurgesOf(player);
-        if (!_perkRules.HasScripts(player.FoodsEaten, gameState.Room, GrantedOf(player))) return _perkRules.EffectsFor(player.FoodsEaten, gameState.Room, GrantedOf(player), surges);
+        var plain = KeptEffectsOf(gameState, player);
+        if (!plain.HasScripts) return plain.Effects;
         var now = _clock.GetUtcNow();
         if (_scriptedEffects.TryGetValue(player.Guid, out var kept) && now - kept.At < ScriptedEffectsLifetime) return kept.Effects;
-        var effects = _perkRules.EffectsFor(player.FoodsEaten, gameState.Room, ContextOf(gameState, player), GrantedOf(player), surges);
+        var effects = _perkRules.EffectsFor(player.FoodsEaten, gameState.Room, ContextOf(gameState, player), GrantedOf(player), SurgesOf(player));
         _scriptedEffects[player.Guid] = (now, effects);
         return effects;
     }
@@ -1019,7 +1050,10 @@ public class GameStateService : IGameStateService
     {
         var now = _clock.GetUtcNow();
         if (player.ProtectedUntil > now) effects = effects with { Invulnerable = true };
-        if (!player.Abilities.Values.Any(timer => timer.ActiveUntil > now)) return effects;
+        var anyActive = false;
+        foreach (var (_, timer) in player.Abilities)
+            if (timer.ActiveUntil > now) { anyActive = true; break; }
+        if (!anyActive) return effects;
         foreach (var spec in _perkRules.AbilitiesFor(player.FoodsEaten, gameState.Room, GrantedOf(player), SurgesOf(player)))
         {
             if (!player.Abilities.TryGetValue(spec.PerkId, out var timer) || timer.ActiveUntil <= now) continue;
@@ -1065,6 +1099,7 @@ public class GameStateService : IGameStateService
     {
         _lives.TryRemove(player.Guid, out _);
         _scriptedEffects.TryRemove(player.Guid, out _);
+        _keptEffects.TryRemove(player.Guid, out _);
     }
 
     /// <summary>A kill counts for the killer's life, and the scripts of its perks may give something for it. Kills of the snake itself do not count.</summary>
