@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Domain.Game.Rules;
 using Library.Commons.Game.Domain.Entities.Configurations;
 using Library.Commons.Game.Domain.Interfaces.Entities;
 using Library.Commons.Game.Domain.Interfaces.Services;
@@ -27,7 +28,7 @@ public class PlayerRoomService: IPlayerRoomService
             _roomsPlayers.TryAdd(room.Guid, new List<IPlayer>());
 
 
-        if (IsRoomFull(room))
+        if (!BotIdentity.IsBot(player.Id) && IsRoomFull(room))
             return false;
         _roomsPlayers[room.Guid].Add(player);
         return true;
@@ -44,10 +45,14 @@ public class PlayerRoomService: IPlayerRoomService
 
     public void RemoveRoom(Guid roomId) => _roomsPlayers.TryRemove(roomId, out _);
 
+    /// <summary>The people in the room. Bots are not counted: they fill a room, they do not take the place of a person.</summary>
     public long CountPlayers(IRoom room)
     {
-        return _roomsPlayers.TryGetValue(room.Guid, out var player) ? player.Count : 0;
+        return _roomsPlayers.TryGetValue(room.Guid, out var players) ? People(players) : 0;
     }
+
+    /// <summary>Counted on a copy: the game loop adds and removes players while other workers ask.</summary>
+    private static int People(IList<IPlayer> players) => players.ToArray().Count(player => player is not null && !BotIdentity.IsBot(player.Id));
 
     public bool IsPlayerConnected(IPlayer player, IRoom room)
     {
@@ -55,7 +60,7 @@ public class PlayerRoomService: IPlayerRoomService
     }
     public bool IsRoomFull(IRoom room)
     {
-        return _roomsPlayers.TryGetValue(room.Guid, out var players) && players.Count >= CapacityOf(room);
+        return _roomsPlayers.TryGetValue(room.Guid, out var players) && People(players) >= CapacityOf(room);
     }
 
     private int CapacityOf(IRoom room)

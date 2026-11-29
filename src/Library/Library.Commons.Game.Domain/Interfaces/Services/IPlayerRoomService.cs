@@ -8,11 +8,13 @@ public interface IPlayerRoomService
     
     bool ConnectPlayer(IPlayer player, IRoom? room);
     bool DisconnectPlayer(IPlayer player, IRoom room);
+    /// <summary>How many people are in the room. Bot snakes are not counted.</summary>
     long CountPlayers(IRoom room);
 
     /// <summary>Forgets a room that no longer exists, so no worker keeps looking at it.</summary>
     void RemoveRoom(Guid roomId);
     bool IsPlayerConnected(IPlayer player, IRoom room);
+    /// <summary>Whether the room holds as many people as it may. Bot snakes take no place.</summary>
     bool IsRoomFull(IRoom room);
     IReadOnlyDictionary<Guid, IList<IPlayer>> GetRoomsPlayers();
 

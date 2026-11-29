@@ -1,0 +1,214 @@
+using System.Collections.Concurrent;
+using Domain.Game.Rules;
+using Library.Commons.Game.Domain.Entities.Configurations;
+using Library.Commons.Game.Domain.Interfaces.Entities;
+using Library.Commons.Game.Domain.Interfaces.Services;
+using Microsoft.Extensions.Options;
+
+namespace Domain.Game.Services;
+
+/// <summary>
+/// Runs the bot snakes of a room, so nobody plays alone: while a person is in the room it brings bots in, one at a time, up to what
+/// <see cref="BotOptions"/> says, and has each steer, boost and shoot as <see cref="BotBrain"/> decides. A bot is a player like any
+/// other to the rules: it eats, dies and drops its mass. Bots that die are removed by the game loop like people, and replaced here.
+/// When the last person has been gone for a while, the bots leave too, so an empty room costs nothing. Call it from the game loop
+/// of the room, every frame, like <see cref="TurretRunner"/>: it reads and changes the room, so it must run where the simulation does.
+/// </summary>
+public sealed class BotRunner
+{
+    /// <summary>What a bot sees of the others: farther than the longest lookahead and the range of a shot.</summary>
+    private const double SightRadius = 460;
+    private const double WanderTurn = 0.6;
+    /// <summary>Where the head of another snake will be, in head sizes ahead of it: a bot keeps out of its way, not only off its body.</summary>
+    private static readonly double[] HeadsAhead = [2, 4, 6];
+    private static readonly double[] ShotHeadsAhead = [0, 3, 6, 9, 12, 15];
+
+    private readonly BotOptions _options;
+    private readonly BotBrain _brain;
+    private readonly IGameStateService _gameStates;
+    private readonly IOptions<SnakeConfiguration> _snake;
+    private readonly TimeProvider _time;
+    private readonly Func<double> _random;
+    private readonly ConcurrentDictionary<Guid, RoomBots> _rooms = new();
+
+    /// <summary>
+    /// What is kept for a room: when the next bot may come in, since when no person is in it (null while one is), and what each of
+    /// its bots has in mind. Only the loop of the room touches it.
+    /// </summary>
+    private sealed class RoomBots(DateTimeOffset nextSpawnAt)
+    {
+        public DateTimeOffset NextSpawnAt { get; set; } = nextSpawnAt;
+        public DateTimeOffset? EmptySince { get; set; }
+        public Dictionary<Guid, BotMind> Minds { get; } = new();
+    }
+
+    private sealed record BotMind(BotSkill Skill, DateTimeOffset NextThinkAt, double Wander);
+
+    /// <param name="random">Numbers in [0, 1) for names, skills and wandering; the shared random generator when left out.</param>
+    public BotRunner(BotOptions options, BotBrain brain, IGameStateService gameStates, IOptions<SnakeConfiguration> snake, TimeProvider time,
+        Func<double>? random = null)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(brain);
+        ArgumentNullException.ThrowIfNull(gameStates);
+        ArgumentNullException.ThrowIfNull(snake);
+        ArgumentNullException.ThrowIfNull(time);
+        _options = options;
+        _brain = brain;
+        _gameStates = gameStates;
+        _snake = snake;
+        _time = time;
+        _random = random ?? Random.Shared.NextDouble;
+    }
+
+    public async Task UpdateAsync(IGameState gameState, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(gameState);
+        var now = _time.GetUtcNow();
+        var bots = gameState.Players.Values.Where(player => BotIdentity.IsBot(player.Id)).ToArray();
+        var people = gameState.Players.Count - bots.Length;
+        var room = Seen(gameState.Room, people, now);
+        if (!MayHaveBots(gameState.Room) || HasLingered(room, now))
+        {
+            await RemoveAsync(gameState, bots);
+            return;
+        }
+        ForgetMindsOfTheGone(room, bots);
+        await SpawnWhenDueAsync(gameState, room, bots.Length, people, now, cancellationToken);
+        foreach (var bot in bots.Where(bot => bot.IsAlive))
+            await ThinkWhenDueAsync(gameState, room, bot, now);
+    }
+
+    /// <summary>Forgets a room that was closed.</summary>
+    public void Forget(Guid roomId) => _rooms.TryRemove(roomId, out _);
+
+    private static void ForgetMindsOfTheGone(RoomBots room, IReadOnlyList<IPlayer> bots)
+    {
+        var here = bots.Select(bot => bot.Guid).ToHashSet();
+        foreach (var gone in room.Minds.Keys.Where(id => !here.Contains(id)).ToArray()) room.Minds.Remove(gone);
+    }
+
+    private bool MayHaveBots(IRoom room) => _options.Enabled && (!room.IsPrivate || _options.InPrivateRooms);
+
+    private bool HasLingered(RoomBots room, DateTimeOffset now)
+        => room.EmptySince is { } since && now - since >= TimeSpan.FromSeconds(_options.LingerSeconds);
+
+    /// <summary>Notes whether people are in the room. A room seen for the first time waits one interval for its first bot.</summary>
+    private RoomBots Seen(IRoom room, int people, DateTimeOffset now)
+    {
+        var known = _rooms.GetOrAdd(room.Guid, _ => new RoomBots(now.AddSeconds(_options.SpawnIntervalSeconds)));
+        known.EmptySince = people > 0 ? null : known.EmptySince ?? now;
+        return known;
+    }
+
+    private async Task RemoveAsync(IGameState gameState, IReadOnlyList<IPlayer> bots)
+    {
+        _rooms.TryRemove(gameState.Room.Guid, out _);
+        foreach (var bot in bots)
+            await _gameStates.DisconnectPlayer(gameState.Room, bot);
+    }
+
+    /// <summary>Bots come in only while a person is there to see them; the ones already in play on while the room lingers.</summary>
+    private async Task SpawnWhenDueAsync(IGameState gameState, RoomBots room, int bots, int people, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (people == 0 || now < room.NextSpawnAt || bots >= _options.BotsWanted(people)) return;
+        room.NextSpawnAt = now.AddSeconds(_options.SpawnIntervalSeconds);
+        var bot = await _gameStates.CreatePlayerInRoom(BotIdentity.NewId(), FreeName(gameState), gameState.Room.Guid, cancellationToken);
+        if (bot is null) return;
+        room.Minds[bot.Guid] = NewMind(bot, now);
+    }
+
+    private BotMind NewMind(IPlayer bot, DateTimeOffset now) => new(BotSkill.From(_random(), _random(), _random()), now, bot.Heading);
+
+    /// <summary>A name no snake of the room plays under; with all of them taken, one of them with a number.</summary>
+    private string FreeName(IGameState gameState)
+    {
+        var taken = gameState.Players.Values.Select(player => player.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var names = _options.NamesInForce();
+        var free = names.Where(name => !taken.Contains(name)).ToArray();
+        return free.Length > 0 ? Pick(free) : $"{Pick(names)} {taken.Count + 1}";
+    }
+
+    private string Pick(IReadOnlyList<string> names) => names[Math.Min(names.Count - 1, (int)(_random() * names.Count))];
+
+    private async Task ThinkWhenDueAsync(IGameState gameState, RoomBots room, IPlayer bot, DateTimeOffset now)
+    {
+        var mind = room.Minds.GetValueOrDefault(bot.Guid) ?? NewMind(bot, now);
+        if (now < mind.NextThinkAt) return;
+        var wander = mind.Wander + (_random() - 0.5) * WanderTurn;
+        room.Minds[bot.Guid] = mind with { NextThinkAt = now.AddMilliseconds(mind.Skill.ReactionMilliseconds), Wander = wander };
+        await ActAsync(gameState, bot, mind.Skill, _brain.Decide(ViewOf(gameState, bot, wander), mind.Skill));
+    }
+
+    private async Task ActAsync(IGameState gameState, IPlayer bot, BotSkill skill, BotDecision decision)
+    {
+        _gameStates.SteerByPlayerId(bot.Id, decision.Angle);
+        if (bot.IsBoosting != decision.Boost) _gameStates.SetBoostByPlayerId(bot.Id, decision.Boost);
+        if (decision.ShotLinedUp && bot.ShotCooldownTicks <= 0 && _random() < skill.Aggression * _options.ShotChance)
+            await _gameStates.Shoot(gameState, gameState.Room, bot);
+    }
+
+    private BotView ViewOf(IGameState gameState, IPlayer bot, double wander)
+    {
+        var head = ToPoint(bot.CurrentPosition);
+        var room = gameState.Room;
+        return new BotView(
+            head, bot.Heading, bot.Score, WidthOf(bot), room.Width, room.Height, wander,
+            gameState.Foods.Values.Select(food => new BotFood(ToPoint(food.Position), food.Value)).ToArray(),
+            SnakesNear(gameState, bot, head),
+            HazardsNear(gameState, bot, head),
+            gameState.Zone is { } zone ? new BotZone(new Point(zone.X, zone.Y), zone.Radius) : null);
+    }
+
+    private double WidthOf(IPlayer player) => _snake.Value.HeadSize * Math.Max(1, player.WidthScale);
+
+    private BotThreat[] SnakesNear(IGameState gameState, IPlayer bot, Point head)
+        => gameState.Players.Values
+            .Where(other => other.IsAlive && other.Guid != bot.Guid)
+            .SelectMany(other => BodyOf(other).Concat(WayOf(other)))
+            .Where(threat => IsNear(gameState.Room, head, threat))
+            .ToArray();
+
+    private IEnumerable<BotThreat> BodyOf(IPlayer snake) => snake.Path.Select(segment => new BotThreat(ToPoint(segment), WidthOf(snake)));
+
+    private IEnumerable<BotThreat> WayOf(IPlayer snake)
+    {
+        var (head, width) = (ToPoint(snake.CurrentPosition), WidthOf(snake));
+        var (cos, sin) = (Math.Cos(snake.Heading), Math.Sin(snake.Heading));
+        return HeadsAhead.Select(heads => new BotThreat(new Point(head.X + cos * heads * width, head.Y + sin * heads * width), width));
+    }
+
+    /// <summary>A shot and where it is going: a bot gets out of its line, it does not wait for it.</summary>
+    private IEnumerable<BotThreat> WayOf(IObstacle shot)
+    {
+        var (at, size) = (ToPoint(shot.CurrentPosition), (double)_snake.Value.HeadSize);
+        var (dx, dy) = (shot.Direction.Axis.X, shot.Direction.Axis.Y);
+        return ShotHeadsAhead.Select(heads => new BotThreat(new Point(at.X + dx * heads * size, at.Y + dy * heads * size), size));
+    }
+
+    private BotThreat[] HazardsNear(IGameState gameState, IPlayer bot, Point head)
+    {
+        var shots = gameState.Obstacles.Values
+            .Where(shot => shot.CreatedyBy.Guid != bot.Guid)
+            .SelectMany(WayOf);
+        var mines = gameState.Mines.Values.Select(mine => new BotThreat(new Point(mine.X, mine.Y), mine.TriggerRadius));
+        var strikes = gameState.Strikes.Values.Select(strike => new BotThreat(new Point(strike.X, strike.Y), strike.Radius));
+        var boss = gameState.Boss is { } turret ? new[] { new BotThreat(new Point(turret.X, turret.Y), turret.Size) } : [];
+        return shots.Concat(mines).Concat(strikes).Concat(boss).Where(threat => IsNear(gameState.Room, head, threat)).ToArray();
+    }
+
+    /// <summary>Close enough to matter, the short way round the world.</summary>
+    private static bool IsNear(IRoom room, Point head, BotThreat threat)
+    {
+        var reach = SightRadius + threat.Radius;
+        return Gap(threat.At.X - head.X, room.Width) <= reach && Gap(threat.At.Y - head.Y, room.Height) <= reach;
+    }
+
+    private static double Gap(double delta, double size)
+    {
+        var apart = Math.Abs(delta);
+        return size > 0 ? Math.Min(apart, Math.Abs(size - apart)) : apart;
+    }
+
+    private static Point ToPoint(IPointAxis axis) => new(axis.X, axis.Y);
+}

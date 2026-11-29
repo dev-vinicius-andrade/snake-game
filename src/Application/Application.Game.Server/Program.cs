@@ -82,7 +82,8 @@ namespace Application.Game.Server
             services.AddGameServices(
                 perkOptions: configuration.GetSection(PerkOptions.SectionName).Get<PerkOptions>(),
                 prizeOptions: configuration.GetSection(PrizeOptions.SectionName).Get<PrizeOptions>(),
-                worldEventOptions: configuration.GetSection(WorldEventOptions.SectionName).Get<WorldEventOptions>());
+                worldEventOptions: configuration.GetSection(WorldEventOptions.SectionName).Get<WorldEventOptions>(),
+                botOptions: configuration.GetSection(BotOptions.SectionName).Get<BotOptions>());
             services.AddGameState();
             services.AddRooms();
             services.AddPlayers();

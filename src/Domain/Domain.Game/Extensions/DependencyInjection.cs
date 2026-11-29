@@ -17,7 +17,8 @@ public static class DependencyInjection
         return services;
     }
     public static IServiceCollection AddGameServices(this IServiceCollection services, IEnumerable<KeyValuePair<Direction, IPointAxis>>? directions = null,
-        PerkOptions? perkOptions = null, PrizeOptions? prizeOptions = null, WorldEventOptions? worldEventOptions = null)
+        PerkOptions? perkOptions = null, PrizeOptions? prizeOptions = null, WorldEventOptions? worldEventOptions = null,
+        BotOptions? botOptions = null)
     {
         if (directions is not null)
             services.AddKnowDirections(directions);
@@ -53,6 +54,12 @@ public static class DependencyInjection
         services.AddSingleton<MineFieldRunner>();
         services.AddSingleton<SugarRushRunner>();
         services.AddSingleton<MazeRunner>();
+        services.AddSingleton(botOptions ?? new BotOptions());
+        services.AddSingleton<BotBrain>();
+        services.AddSingleton<BotRunner>(provider => new BotRunner(
+            provider.GetRequiredService<BotOptions>(), provider.GetRequiredService<BotBrain>(), provider.GetRequiredService<IGameStateService>(),
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Library.Commons.Game.Domain.Entities.Configurations.SnakeConfiguration>>(),
+            provider.GetService<TimeProvider>() ?? TimeProvider.System));
         services.AddSingleton<DamageCalculator>();
         services.AddSingleton<BodyHealer>();
         services.AddSingleton<BodyHealthRules>();

@@ -1,0 +1,413 @@
+using Domain.Game.Entities;
+using Domain.Game.Rules;
+using Domain.Game.Services;
+using Library.Commons.Game.Domain.Entities.Configurations;
+using Library.Commons.Game.Domain.Interfaces.Entities;
+using Library.Commons.Game.Domain.Interfaces.Services;
+using Microsoft.Extensions.Options;
+using NSubstitute;
+
+namespace Domain.Game.Tests;
+
+public sealed class BotRunnerTests
+{
+    private sealed class FakeTime(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private readonly FakeTime _time = new(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+    private readonly IGameStateService _gameStates = Substitute.For<IGameStateService>();
+    private readonly IRoom _room = Substitute.For<IRoom>();
+    private readonly GameState _state;
+    /// <summary>What the random numbers are: skills, names and the chance of a shot come from it.</summary>
+    private double _roll = 0.5;
+
+    public BotRunnerTests()
+    {
+        _room.Guid.Returns(Guid.NewGuid());
+        _room.Width = 2000;
+        _room.Height = 2000;
+        _state = new GameState(_room);
+        _gameStates.CreatePlayerInRoom(default!, default!, default).ReturnsForAnyArgs(call =>
+            Task.FromResult<IPlayer?>(AddSnake(call.ArgAt<string>(0), call.ArgAt<string>(1), 500, 500)));
+        _gameStates.DisconnectPlayer(default!, default!).ReturnsForAnyArgs(call =>
+            Task.FromResult(_state.Players.Remove(call.ArgAt<ITrackableId>(1).Guid)));
+    }
+
+    private static BotOptions Options(Func<BotOptions, BotOptions>? change = null)
+    {
+        var options = new BotOptions { TargetSnakes = 3, MaxBotsPerRoom = 5, SpawnIntervalSeconds = 4, LingerSeconds = 60, MinScoreToShoot = 6, ShotChance = 0.6 };
+        return change?.Invoke(options) ?? options;
+    }
+
+    private BotRunner Runner(BotOptions? options = null)
+    {
+        var inForce = options ?? Options();
+        return new BotRunner(inForce, new BotBrain(inForce), _gameStates, Microsoft.Extensions.Options.Options.Create(new SnakeConfiguration { HeadSize = 15 }),
+            _time, () => _roll);
+    }
+
+    private Player AddSnake(string id, string name, double x, double y, long score = 0)
+    {
+        var player = new Player(Guid.NewGuid(), name)
+        {
+            Id = id, CurrentPosition = new PointAxis { X = x, Y = y }, Path = [new PointAxis { X = x, Y = y }], Score = score
+        };
+        _state.Players.Add(player.Guid, player);
+        return player;
+    }
+
+    private Player AddPerson(string name = "ana", double x = 1500, double y = 1500) => AddSnake("conn-" + name, name, x, y);
+
+    private IPlayer[] Bots() => _state.Players.Values.Where(player => BotIdentity.IsBot(player.Id)).ToArray();
+
+    private async Task PassAsync(BotRunner runner, double seconds)
+    {
+        _time.Now = _time.Now.AddSeconds(seconds);
+        await runner.UpdateAsync(_state);
+    }
+
+    /// <summary>Looks at the room once a second for a while, as the game loop would, only slower.</summary>
+    private async Task PlayAsync(BotRunner runner, int seconds)
+    {
+        foreach (var _ in Enumerable.Range(0, seconds)) await PassAsync(runner, 1);
+    }
+
+    [Fact]
+    public async Task Update_WithAPersonInTheRoom_TheFirstBotComesAfterOneInterval()
+    {
+        AddPerson();
+        var runner = Runner();
+        await runner.UpdateAsync(_state);
+
+        await PassAsync(runner, 3.9);
+        Assert.Empty(Bots());
+
+        await PassAsync(runner, 0.1);
+        Assert.Single(Bots());
+    }
+
+    [Fact]
+    public async Task Update_BotsComeOneAtATime_UntilTheRoomHoldsItsTarget()
+    {
+        AddPerson();
+        var runner = Runner();
+
+        await PlayAsync(runner, 5);
+        Assert.Single(Bots());
+
+        await PlayAsync(runner, 30);
+        Assert.Equal(2, Bots().Length);
+    }
+
+    [Fact]
+    public async Task Update_EachPersonTakesThePlaceOfABot()
+    {
+        AddPerson("ana");
+        AddPerson("bo");
+        var runner = Runner();
+
+        await PlayAsync(runner, 30);
+
+        Assert.Single(Bots());
+    }
+
+    [Fact]
+    public async Task Update_ARoomFullOfPeople_GetsNoBot()
+    {
+        foreach (var name in new[] { "ana", "bo", "cy" }) AddPerson(name);
+        var runner = Runner();
+
+        await PlayAsync(runner, 30);
+
+        Assert.Empty(Bots());
+    }
+
+    [Fact]
+    public async Task Update_NeverMoreBotsThanTheMost()
+    {
+        AddPerson();
+        var runner = Runner(Options(options => options with { TargetSnakes = 20, MaxBotsPerRoom = 2 }));
+
+        await PlayAsync(runner, 60);
+
+        Assert.Equal(2, Bots().Length);
+    }
+
+    [Fact]
+    public async Task Update_BotsPlayUnderDifferentNames_NoneThatAPersonUses()
+    {
+        AddPerson("Noodle");
+        var runner = Runner(Options(options => options with { Names = ["Noodle", "Fang", "Pixel"] }));
+
+        await PlayAsync(runner, 30);
+
+        Assert.Equal(["Fang", "Pixel"], Bots().Select(bot => bot.Name).Order());
+    }
+
+    [Fact]
+    public async Task Update_WithEveryNameTaken_ABotStillGetsOneOfItsOwn()
+    {
+        AddPerson("Fang");
+        var runner = Runner(Options(options => options with { Names = ["Fang"] }));
+
+        await PlayAsync(runner, 30);
+
+        Assert.Equal(3, _state.Players.Values.Select(player => player.Name).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Update_NobodyInTheRoom_NoBotComes()
+    {
+        var runner = Runner();
+
+        await PlayAsync(runner, 30);
+
+        Assert.Empty(Bots());
+    }
+
+    [Fact]
+    public async Task Update_APrivateRoom_GetsNoBots()
+    {
+        _room.IsPrivate.Returns(true);
+        AddPerson();
+        var runner = Runner();
+
+        await PlayAsync(runner, 30);
+
+        Assert.Empty(Bots());
+    }
+
+    [Fact]
+    public async Task Update_APrivateRoom_GetsBotsWhenTheSettingsSaySo()
+    {
+        _room.IsPrivate.Returns(true);
+        AddPerson();
+        var runner = Runner(Options(options => options with { InPrivateRooms = true }));
+
+        await PlayAsync(runner, 30);
+
+        Assert.Equal(2, Bots().Length);
+    }
+
+    [Fact]
+    public async Task Update_SwitchedOff_NoBotComes_AndTheOnesThereLeave()
+    {
+        AddPerson();
+        AddSnake(BotIdentity.NewId(), "Fang", 100, 100);
+        var runner = Runner(Options(options => options with { Enabled = false }));
+
+        await PlayAsync(runner, 30);
+
+        Assert.Empty(Bots());
+    }
+
+    [Fact]
+    public async Task Update_ABotThatDied_IsReplacedAfterTheInterval()
+    {
+        AddPerson();
+        var runner = Runner();
+        await PlayAsync(runner, 30);
+        _state.Players.Remove(Bots()[0].Guid);
+
+        await PlayAsync(runner, 4);
+
+        Assert.Equal(2, Bots().Length);
+    }
+
+    [Fact]
+    public async Task Update_AfterTheLastPersonLeft_TheBotsPlayOnForAWhile()
+    {
+        var person = AddPerson();
+        var runner = Runner();
+        await PlayAsync(runner, 30);
+        _state.Players.Remove(person.Guid);
+
+        await PlayAsync(runner, 59);
+
+        Assert.Equal(2, Bots().Length);
+    }
+
+    [Fact]
+    public async Task Update_WithNoPersonForLong_TheBotsLeave()
+    {
+        var person = AddPerson();
+        var runner = Runner();
+        await PlayAsync(runner, 30);
+        _state.Players.Remove(person.Guid);
+
+        await PlayAsync(runner, 61);
+
+        Assert.Empty(_state.Players);
+    }
+
+    [Fact]
+    public async Task Update_WhileNoPersonIsThere_NoNewBotComes()
+    {
+        var person = AddPerson();
+        var runner = Runner();
+        await PlayAsync(runner, 5);
+        _state.Players.Remove(person.Guid);
+
+        await PlayAsync(runner, 30);
+
+        Assert.Single(Bots());
+    }
+
+    [Fact]
+    public async Task Update_APersonBackBeforeTheBotsLeft_FindsThemThere_AndTheWaitStartsOver()
+    {
+        var person = AddPerson();
+        var runner = Runner();
+        await PlayAsync(runner, 30);
+        _state.Players.Remove(person.Guid);
+        await PlayAsync(runner, 50);
+
+        person = AddPerson();
+        await PlayAsync(runner, 5);
+        _state.Players.Remove(person.Guid);
+        await PlayAsync(runner, 50);
+
+        Assert.Equal(2, Bots().Length);
+    }
+
+    [Fact]
+    public async Task Update_ABotSteers()
+    {
+        AddPerson();
+        var runner = Runner();
+
+        await PlayAsync(runner, 6);
+
+        var bot = Assert.Single(Bots());
+        _gameStates.Received().SteerByPlayerId(bot.Id, Arg.Any<double>());
+    }
+
+    [Fact]
+    public async Task Update_ABotDecidesNoFasterThanItReacts()
+    {
+        AddPerson();
+        var runner = Runner();
+        await PlayAsync(runner, 5);
+        _gameStates.ClearReceivedCalls();
+
+        foreach (var _ in Enumerable.Range(0, 10)) await PassAsync(runner, 0.01);
+
+        _gameStates.ReceivedWithAnyArgs(1).SteerByPlayerId(default!, default);
+    }
+
+    [Fact]
+    public async Task Update_ADeadBot_DoesNothing()
+    {
+        AddPerson();
+        var runner = Runner();
+        await PlayAsync(runner, 5);
+        Bots()[0].IsAlive = false;
+        _gameStates.ClearReceivedCalls();
+
+        await PassAsync(runner, 1);
+
+        _gameStates.DidNotReceiveWithAnyArgs().SteerByPlayerId(default!, default);
+    }
+
+    [Fact]
+    public async Task Update_ABotWithAnotherSnakeAhead_AndMassToSpend_Shoots()
+    {
+        var person = AddPerson(x: 700, y: 500);
+        var runner = Runner(Options(options => options with { TargetSnakes = 2 }));
+        _roll = 0.9;
+        await PlayAsync(runner, 5);
+        var bot = Assert.Single(Bots());
+        bot.Score = 10;
+        _roll = 0.1;
+
+        await PassAsync(runner, 1);
+
+        await _gameStates.Received(1).Shoot(_state, _room, bot);
+        Assert.NotEqual(person.Guid, bot.Guid);
+    }
+
+    [Fact]
+    public async Task Update_WithTheShotChanceAtZero_BotsNeverShoot()
+    {
+        AddPerson(x: 700, y: 500);
+        var runner = Runner(Options(options => options with { TargetSnakes = 2, ShotChance = 0 }));
+        _roll = 0.9;
+        await PlayAsync(runner, 5);
+        Bots()[0].Score = 10;
+        _roll = 0;
+
+        await PassAsync(runner, 1);
+
+        await _gameStates.DidNotReceiveWithAnyArgs().Shoot(default!, default!, default!);
+    }
+
+    [Fact]
+    public async Task Update_AShotComingAtABot_ItSteersOutOfItsLine()
+    {
+        AddPerson();
+        var runner = Runner(Options(options => options with { TargetSnakes = 2 }));
+        await PlayAsync(runner, 5);
+        var bot = Assert.Single(Bots());
+        var shot = Substitute.For<IObstacle>();
+        shot.Guid.Returns(Guid.NewGuid());
+        shot.CreatedyBy.Returns(Substitute.For<ITrackableId>());
+        shot.CurrentPosition.Returns(new PointAxis { X = 680, Y = 500 });
+        var direction = Substitute.For<IMovementDirection>();
+        direction.Axis.Returns(new PointAxis { X = -1, Y = 0 });
+        shot.Direction.Returns(direction);
+        _state.Obstacles.Add(shot.Guid, shot);
+        _gameStates.ClearReceivedCalls();
+
+        await PassAsync(runner, 1);
+
+        _gameStates.Received(1).SteerByPlayerId(bot.Id, Arg.Is<double>(angle => Math.Abs(angle) > 0.3));
+    }
+
+    [Fact]
+    public async Task Update_ABotThatIsStillReloading_DoesNotShoot()
+    {
+        AddPerson(x: 700, y: 500);
+        var runner = Runner(Options(options => options with { TargetSnakes = 2 }));
+        _roll = 0.9;
+        await PlayAsync(runner, 5);
+        var bot = Assert.Single(Bots());
+        bot.Score = 10;
+        bot.ShotCooldownTicks = 3;
+        _roll = 0.1;
+
+        await PassAsync(runner, 1);
+
+        await _gameStates.DidNotReceiveWithAnyArgs().Shoot(default!, default!, default!);
+    }
+
+    [Fact]
+    public async Task Update_ABotWithNothingAhead_DoesNotShoot()
+    {
+        AddPerson();
+        var runner = Runner(Options(options => options with { TargetSnakes = 2 }));
+        _roll = 0.9;
+        await PlayAsync(runner, 5);
+        Bots()[0].Score = 10;
+        _roll = 0.1;
+
+        await PassAsync(runner, 1);
+
+        await _gameStates.DidNotReceiveWithAnyArgs().Shoot(default!, default!, default!);
+    }
+
+    [Fact]
+    public async Task Forget_AClosedRoom_StartsOverWhenSeenAgain()
+    {
+        AddPerson();
+        var runner = Runner();
+        await PlayAsync(runner, 3);
+
+        runner.Forget(_room.Guid);
+        await PassAsync(runner, 2);
+
+        Assert.Empty(Bots());
+    }
+}

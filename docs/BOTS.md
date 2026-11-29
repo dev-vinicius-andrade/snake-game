@@ -1,0 +1,62 @@
+# Bot snakes
+
+Computer players that keep a room alive, so nobody plays alone. They live in the game server, inside the game loop of each room.
+
+## What they do
+
+- While a person is in a room, bots come in one at a time (every `SpawnIntervalSeconds`) until the room holds `TargetSnakes` snakes, people and bots together. Each person that joins takes the place of a bot: a bot that dies is then not replaced.
+- A bot is a player like any other to the rules: it eats, grows, earns perks, boosts, shoots, dies and drops its mass. It is in the ranking under its name, and world events (bounty, zone, mines, lightning) treat it like a person. Killing a bot counts as a kill.
+- Bots differ: each gets a random skill (how far it sees, how fast it reacts, how aggressive it is), so some are easy to trap and some are not.
+- When the last person leaves or dies, the bots play on for `LingerSeconds`, so a player who comes back finds the room as it was. After that they leave and the empty room costs nothing.
+- Private rooms (joined by invite) get no bots unless `InPrivateRooms` is on.
+
+## What they do not count for
+
+- **Room capacity**: bots take no place. `MaxPlayersPerRoom` and the host limit count people only, and a room full of people still takes bots (up to `TargetSnakes`).
+- **The lobby and the empty-room sweep**: the player count the manager is told, and the count that closes abandoned private rooms, are people only.
+- **Account stats**: a bot has no account. A person's kill of a bot is counted for the person.
+- Nothing is sent to a bot: no snapshots, scores or events.
+
+## How a bot decides
+
+`BotBrain` (pure, no state, no randomness) is asked a few times a second, per bot:
+
+1. Where it wants to go: the middle of the safe zone when it is near its edge or outside; else the food worth most for the way (value over distance, so a prize or what a dead snake left wins over a crumb); else it wanders.
+2. It looks at eleven ways around its heading and drops the ones with something in them as far as it sees: bodies of other snakes and where their heads are going, shots and their line, mines, pending strikes, the boss. A blocked way is taken only when every way is blocked.
+3. It boosts to a rich food when it has mass to spare and likes a chase.
+4. It shoots, sometimes, when another snake is straight ahead in range and it has mass to spend (`ShotChance`, scaled by its aggression).
+
+Distances are the short way round the world, which wraps. Maze walls are not avoided: they cost mass, they do not kill.
+
+## Code
+
+| What | Where |
+| --- | --- |
+| Settings, names, telling a bot from a person (`BotIdentity`) | `src/Domain/Domain.Game/Rules/BotOptions.cs` |
+| The decision | `src/Domain/Domain.Game/Rules/BotBrain.cs` |
+| Bringing bots in and out, acting on decisions | `src/Domain/Domain.Game/Services/BotRunner.cs` |
+| Called every frame, per room | `GameWorkerService.ProcessRoomAsync` |
+| People-only counting | `PlayerRoomService.CountPlayers`, `IsRoomFull`, `ConnectPlayer` |
+
+A bot is a player whose id (the connection id of a person) starts with `bot:`. `BotRunner` runs in the loop of the room, like the world event runners, because it reads and changes the room: a separate worker would race the simulation.
+
+Tests: `BotBrainTests`, `BotRunnerTests` (Domain.Game.Tests), and `BotPlayTests` (Application.Game.Server.Tests), which steps a real room with one person for two minutes and checks that the bots come, eat and mostly stay alive.
+
+## Settings
+
+Section `BotConfiguration` of the game server's `appsettings.json` (env vars: `BotConfiguration__TargetSnakes=12`, ...). Read at startup.
+
+```jsonc
+"BotConfiguration": {
+  "Enabled": true,             // one switch for every bot
+  "TargetSnakes": 8,           // snakes a room is filled up to, people and bots together
+  "MaxBotsPerRoom": 8,         // never more bots than this
+  "InPrivateRooms": false,     // bots in rooms joined by invite
+  "SpawnIntervalSeconds": 4,   // from one bot coming in to the next
+  "LingerSeconds": 60,         // how long bots stay after the last person left or died
+  "MinScoreToShoot": 6,        // mass a bot keeps before it spends any on shots
+  "ShotChance": 0.1,           // 0 to 1: how eager bots are to shoot; 0 = never
+  "MinScoreToBoost": 15,       // mass a bot keeps before it spends any on boosting
+  "Names": []                  // names bots play under; empty = the built-in list
+}
+```

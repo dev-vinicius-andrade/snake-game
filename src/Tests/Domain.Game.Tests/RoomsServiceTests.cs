@@ -179,6 +179,49 @@ public sealed class PlayerRoomCapacityTests
         return (players, new RoomsService(configuration, new(), players));
     }
 
+    private static IPlayer Bot()
+    {
+        var bot = Substitute.For<IPlayer>();
+        bot.Id.Returns(Domain.Game.Rules.BotIdentity.NewId());
+        return bot;
+    }
+
+    [Fact]
+    public void ConnectPlayer_BotsTakeNoPlace_ARoomFullOfThemStillLetsPeopleIn()
+    {
+        var (players, rooms) = Create();
+        var room = rooms.CreateRoom(new RoomOptions { MaxPlayers = 2 });
+        foreach (var _ in Enumerable.Range(0, 5)) Assert.True(players.ConnectPlayer(Bot(), room));
+
+        var results = Enumerable.Range(0, 3).Select(_ => players.ConnectPlayer(Substitute.For<IPlayer>(), room)).ToArray();
+
+        Assert.Equal([true, true, false], results);
+    }
+
+    [Fact]
+    public void ConnectPlayer_ARoomFullOfPeople_StillTakesABot()
+    {
+        var (players, rooms) = Create();
+        var room = rooms.CreateRoom(new RoomOptions { MaxPlayers = 1 });
+        players.ConnectPlayer(Substitute.For<IPlayer>(), room);
+
+        Assert.True(players.ConnectPlayer(Bot(), room));
+    }
+
+    [Fact]
+    public void CountPlayers_CountsPeopleOnly()
+    {
+        var (players, rooms) = Create();
+        var room = rooms.CreateRoom();
+        players.ConnectPlayer(Substitute.For<IPlayer>(), room);
+        players.ConnectPlayer(Bot(), room);
+        players.ConnectPlayer(Bot(), room);
+
+        Assert.Equal(1, players.CountPlayers(room));
+        Assert.False(players.IsRoomFull(room));
+        Assert.Equal(3, players.GetRoomsPlayers()[room.Guid].Count);
+    }
+
     [Fact]
     public void ConnectPlayer_RoomWithHostLimit_StopsAtTheHostLimit()
     {

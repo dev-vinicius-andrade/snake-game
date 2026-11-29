@@ -176,6 +176,10 @@ The Snake Configuration is used to define the snake configurations of the game s
 
 
 
+# Bot Configuration
+
+The computer players that fill a room (`BotConfiguration` section): see [BOTS.md](../BOTS.md#settings).
+
 # Notes
 
 Normally the **SnakeConfiguration.HeadSize** should be equals to the **FoodConfiguration.FoodSize** to avoid any collision issues between the snake head and the food.

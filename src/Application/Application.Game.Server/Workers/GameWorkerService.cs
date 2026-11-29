@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using Application.Game.Server.Hubs;
 using Application.Game.Server.Services;
+using Domain.Game.Rules;
 using Domain.Game.Services;
 using Domain.Game.Simulation;
 using Library.Commons.Game.Domain.Interfaces.Entities;
@@ -38,6 +39,7 @@ public class GameWorkerService : BackgroundService
     private readonly MineFieldRunner _mines;
     private readonly SugarRushRunner _sugarRushes;
     private readonly MazeRunner _mazes;
+    private readonly BotRunner _bots;
     private readonly TimeProvider _time;
     private readonly PlayerViews _views;
     private readonly ConcurrentDictionary<Guid, FixedTimestepClock> _clocks = new();
@@ -70,12 +72,15 @@ public class GameWorkerService : BackgroundService
         MineFieldRunner mines,
         SugarRushRunner sugarRushes,
         MazeRunner mazes,
+        BotRunner bots,
         TimeProvider time,
         PlayerViews views,
         FoodsTold foodsTold)
     {
         ArgumentNullException.ThrowIfNull(views);
         ArgumentNullException.ThrowIfNull(foodsTold);
+        ArgumentNullException.ThrowIfNull(bots);
+        _bots = bots;
         _views = views;
         _foodsTold = foodsTold;
         _snapshots = new LatestOnlySender<SnapshotEvent>(
@@ -150,6 +155,7 @@ public class GameWorkerService : BackgroundService
             _mines.Update(gameState);
             _sugarRushes.Update(gameState);
             _mazes.Update(gameState);
+            await _bots.UpdateAsync(gameState, cancellationToken);
             var diedPlayers = (await StepAsync(gameState, ticks, cancellationToken)).Concat(struck).ToList();
             NotifyDamage(gameState);
             NotifyDied(diedPlayers);
@@ -178,7 +184,7 @@ public class GameWorkerService : BackgroundService
 
     private void NotifyDamage(IGameState gameState)
     {
-        foreach (var notice in DamageNotices.Drain(gameState))
+        foreach (var notice in DamageNotices.Drain(gameState).Where(notice => !BotIdentity.IsBot(notice.ConnectionId)))
             Detached.Run(() => _gameHub.Clients.Client(notice.ConnectionId).DamageDealt(notice.Event), FailedToTell(notice.ConnectionId));
     }
 
@@ -187,7 +193,7 @@ public class GameWorkerService : BackgroundService
 
     private void NotifyDied(IEnumerable<IPlayer> diedPlayers)
     {
-        foreach (var player in diedPlayers)
+        foreach (var player in diedPlayers.Where(IsPerson))
             Detached.Run(() => _gameHub.Clients.Client(player.Id).PlayerDied(new PlayerDiedEvent { Score = player.Score }), FailedToTell(player.Id));
     }
 
@@ -196,7 +202,7 @@ public class GameWorkerService : BackgroundService
         await SendRankingAsync(roomId, gameState);
         SendPlayerScores(gameState);
         var snapshot = SnapshotBuilder.Build(gameState, _time.GetUtcNow(), includeFoods: false);
-        foreach (var player in gameState.Players.Values.ToArray())
+        foreach (var player in PeopleOf(gameState))
         {
             // Each player is sent its part of the room; one that never said what its screen shows is sent all of it.
             var view = _views.Of(player.Id);
@@ -218,12 +224,17 @@ public class GameWorkerService : BackgroundService
         var signature = string.Join('|', ranking.Select(entry => $"{entry.Nickname}:{entry.CurrentScore}"));
         if (_lastRanking.TryGetValue(roomId, out var last) && last == signature) return;
         _lastRanking[roomId] = signature;
-        foreach (var player in gameState.Players.Values.ToArray()) _rankings.Send(player.Id, ranking);
+        foreach (var player in PeopleOf(gameState)) _rankings.Send(player.Id, ranking);
     }
+
+    /// <summary>The players there is somebody to tell: a bot snake has no connection.</summary>
+    private static IPlayer[] PeopleOf(IGameState gameState) => gameState.Players.Values.Where(IsPerson).ToArray();
+
+    private static bool IsPerson(IPlayer player) => !BotIdentity.IsBot(player.Id);
 
     private void SendPlayerScores(IGameState gameState)
     {
-        foreach (var player in gameState.Players.Values.ToArray())
+        foreach (var player in PeopleOf(gameState))
         {
             if (_lastScores.TryGetValue(player.Id, out var last) && last == player.Score) continue;
             _lastScores[player.Id] = player.Score;
@@ -251,6 +262,7 @@ public class GameWorkerService : BackgroundService
         foreach (var closedRoomId in _clocks.Keys.Where(id => !open.Contains(id)))
         {
             _clocks.TryRemove(closedRoomId, out _);
+            _bots.Forget(closedRoomId);
             _lastRanking.TryRemove(closedRoomId, out _);
         }
     }
