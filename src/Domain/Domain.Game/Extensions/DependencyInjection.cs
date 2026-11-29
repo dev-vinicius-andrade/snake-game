@@ -58,6 +58,7 @@ public static class DependencyInjection
         services.AddSingleton<BotBrain>();
         services.AddSingleton<BotRunner>(provider => new BotRunner(
             provider.GetRequiredService<BotOptions>(), provider.GetRequiredService<BotBrain>(), provider.GetRequiredService<IGameStateService>(),
+            provider.GetRequiredService<IPlayerRoomService>(),
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Library.Commons.Game.Domain.Entities.Configurations.SnakeConfiguration>>(),
             provider.GetService<TimeProvider>() ?? TimeProvider.System));
         services.AddSingleton<DamageCalculator>();

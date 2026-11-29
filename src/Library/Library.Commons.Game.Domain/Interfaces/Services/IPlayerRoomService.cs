@@ -16,6 +16,8 @@ public interface IPlayerRoomService
     bool IsPlayerConnected(IPlayer player, IRoom room);
     /// <summary>Whether the room holds as many people as it may. Bot snakes take no place.</summary>
     bool IsRoomFull(IRoom room);
+    /// <summary>The most people the room takes: the limit of its host, never above the limit of the server.</summary>
+    int CapacityOf(IRoom room);
     IReadOnlyDictionary<Guid, IList<IPlayer>> GetRoomsPlayers();
 
     ITrackableId? GetRoomTrackableId(IPlayer player);

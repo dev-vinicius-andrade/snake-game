@@ -39,7 +39,7 @@ public sealed class BotPlayTests(ITestOutputHelper output)
         services.AddSingleton(Substitute.For<IManagementApiService>());
         services.Configure<ServerConfiguration>(server => server.RoomsConfiguration = new RoomsConfiguration
         {
-            MaxRooms = 2, MaxPlayersPerRoom = 5, MaxFoods = 150, Width = 1920, Height = 1080
+            MaxRooms = 2, MaxPlayersPerRoom = 20, MaxFoods = 150, Width = 1920, Height = 1080
         });
         services.Configure<SnakeConfiguration>(snake =>
         {

@@ -11,6 +11,7 @@ namespace Domain.Game.Services;
 /// Runs the bot snakes of a room, so nobody plays alone: while a person is in the room it brings bots in, one at a time, up to what
 /// <see cref="BotOptions"/> says, and has each steer, boost and shoot as <see cref="BotBrain"/> decides. A bot is a player like any
 /// other to the rules: it eats, dies and drops its mass. Bots that die are removed by the game loop like people, and replaced here.
+/// Each person that joins takes the place of a bot (the smallest one leaves), and a room full of people has none.
 /// When the last person has been gone for a while, the bots leave too, so an empty room costs nothing. Call it from the game loop
 /// of the room, every frame, like <see cref="TurretRunner"/>: it reads and changes the room, so it must run where the simulation does.
 /// </summary>
@@ -26,6 +27,7 @@ public sealed class BotRunner
     private readonly BotOptions _options;
     private readonly BotBrain _brain;
     private readonly IGameStateService _gameStates;
+    private readonly IPlayerRoomService _playerRooms;
     private readonly IOptions<SnakeConfiguration> _snake;
     private readonly TimeProvider _time;
     private readonly Func<double> _random;
@@ -45,17 +47,19 @@ public sealed class BotRunner
     private sealed record BotMind(BotSkill Skill, DateTimeOffset NextThinkAt, double Wander);
 
     /// <param name="random">Numbers in [0, 1) for names, skills and wandering; the shared random generator when left out.</param>
-    public BotRunner(BotOptions options, BotBrain brain, IGameStateService gameStates, IOptions<SnakeConfiguration> snake, TimeProvider time,
-        Func<double>? random = null)
+    public BotRunner(BotOptions options, BotBrain brain, IGameStateService gameStates, IPlayerRoomService playerRooms,
+        IOptions<SnakeConfiguration> snake, TimeProvider time, Func<double>? random = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(brain);
         ArgumentNullException.ThrowIfNull(gameStates);
+        ArgumentNullException.ThrowIfNull(playerRooms);
         ArgumentNullException.ThrowIfNull(snake);
         ArgumentNullException.ThrowIfNull(time);
         _options = options;
         _brain = brain;
         _gameStates = gameStates;
+        _playerRooms = playerRooms;
         _snake = snake;
         _time = time;
         _random = random ?? Random.Shared.NextDouble;
@@ -74,9 +78,24 @@ public sealed class BotRunner
             return;
         }
         ForgetMindsOfTheGone(room, bots);
-        await SpawnWhenDueAsync(gameState, room, bots.Length, people, now, cancellationToken);
-        foreach (var bot in bots.Where(bot => bot.IsAlive))
+        var wanted = _options.BotsWanted(people, _playerRooms.CapacityOf(gameState.Room));
+        var staying = await RetireSurplusAsync(gameState, bots, people, wanted);
+        await SpawnWhenDueAsync(gameState, room, staying.Count, people, wanted, now, cancellationToken);
+        foreach (var bot in staying.Where(bot => bot.IsAlive))
             await ThinkWhenDueAsync(gameState, room, bot, now);
+    }
+
+    /// <summary>
+    /// With more bots than the people in the room leave place for, the smallest ones leave: a person that joins takes the place of
+    /// a bot at once. Not while nobody is there: the bots that linger are the ones a player comes back to. Returns the bots that stay.
+    /// </summary>
+    private async Task<IReadOnlyList<IPlayer>> RetireSurplusAsync(IGameState gameState, IReadOnlyList<IPlayer> bots, int people, int wanted)
+    {
+        if (people == 0 || bots.Count <= wanted) return bots;
+        var bySize = bots.OrderByDescending(bot => bot.IsAlive).ThenByDescending(bot => bot.Score).ToArray();
+        foreach (var leaving in bySize.Skip(wanted))
+            await _gameStates.DisconnectPlayer(gameState.Room, leaving);
+        return bySize.Take(wanted).ToArray();
     }
 
     /// <summary>Forgets a room that was closed.</summary>
@@ -109,9 +128,10 @@ public sealed class BotRunner
     }
 
     /// <summary>Bots come in only while a person is there to see them; the ones already in play on while the room lingers.</summary>
-    private async Task SpawnWhenDueAsync(IGameState gameState, RoomBots room, int bots, int people, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task SpawnWhenDueAsync(
+        IGameState gameState, RoomBots room, int bots, int people, int wanted, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (people == 0 || now < room.NextSpawnAt || bots >= _options.BotsWanted(people)) return;
+        if (people == 0 || now < room.NextSpawnAt || bots >= wanted) return;
         room.NextSpawnAt = now.AddSeconds(_options.SpawnIntervalSeconds);
         var bot = await _gameStates.CreatePlayerInRoom(BotIdentity.NewId(), FreeName(gameState), gameState.Room.Guid, cancellationToken);
         if (bot is null) return;

@@ -8,7 +8,10 @@ public sealed record BotOptions
     /// <summary>Turns every bot off with one switch.</summary>
     public bool Enabled { get; init; } = true;
 
-    /// <summary>Snakes a room is filled up to, people and bots together: each person that joins takes the place of a bot.</summary>
+    /// <summary>
+    /// Snakes a room is filled up to, people and bots together: each person that joins takes the place of a bot. A room that holds
+    /// fewer people than this is filled up to what it holds, so a room full of people has no bot.
+    /// </summary>
     public int TargetSnakes { get; init; } = 8;
 
     /// <summary>The most bots a room holds, whatever <see cref="TargetSnakes"/> says.</summary>
@@ -41,19 +44,30 @@ public sealed record BotOptions
     /// <summary>The names in force.</summary>
     public IReadOnlyList<string> NamesInForce() => Names.Count > 0 ? Names : BotNames.Default;
 
-    /// <summary>Bots the room should hold with this many people in it.</summary>
-    public int BotsWanted(int people) => Math.Clamp(TargetSnakes - people, 0, Math.Max(0, MaxBotsPerRoom));
+    /// <summary>
+    /// Bots the room should hold with this many people in it: fewer the more people there are, and none once it is full of them.
+    /// </summary>
+    /// <param name="capacity">The most people the room takes; zero or less when it has no limit.</param>
+    public int BotsWanted(int people, int capacity = 0)
+    {
+        var snakes = capacity > 0 ? Math.Min(TargetSnakes, capacity) : TargetSnakes;
+        return Math.Clamp(snakes - people, 0, Math.Max(0, MaxBotsPerRoom));
+    }
 }
 
-/// <summary>The names bots play under when the settings give none.</summary>
+/// <summary>
+/// The names bots play under when the settings give none: the kind of nickname people type in, so a room does not read as a
+/// room of bots.
+/// </summary>
 public static class BotNames
 {
     public static IReadOnlyList<string> Default { get; } =
     [
-        "Noodle", "Sir Hiss", "Pixel", "Slinky", "Mamba Jr", "Wiggles", "Zigzag", "Biscuit", "Captain Coil", "Fang",
-        "Pretzel", "Spaghetti", "Nibbler", "Twister", "Boa Bob", "Viper", "Cobra Kai", "Jelly", "Ramen", "Scales",
-        "Hissy Fit", "Curly", "Danger Noodle", "Slither Sam", "Python Pete", "Loopy", "Ziggy", "Snek", "Rattle", "Mochi",
-        "Udon", "Anaconda Ana", "Squiggle", "Turbo", "Pickle", "Basil", "Toffee", "Comet", "Pepper", "Wasabi"
+        "luca_07", "Mari", "pedro.h", "Kaito", "bia", "gabriel2011", "Sofi", "anna", "Mike", "juju",
+        "leozin", "rafa", "Nina", "tomas", "vitoria", "dudu", "Kev", "sam", "matheus_br", "Yuki",
+        "zeca", "isa", "Bruno", "fer", "carol", "Theo", "max", "enzo", "lari", "guto",
+        "Alex", "pri", "noah", "mia", "davi", "Lena", "joao_p", "clara", "Tiago", "ben",
+        "helo", "Marco", "oli", "nath", "caio", "Emma", "jp", "duda", "Igor", "lia"
     ];
 }
 

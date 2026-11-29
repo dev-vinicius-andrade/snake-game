@@ -19,6 +19,7 @@ public sealed class BotRunnerTests
 
     private readonly FakeTime _time = new(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
     private readonly IGameStateService _gameStates = Substitute.For<IGameStateService>();
+    private readonly IPlayerRoomService _playerRooms = Substitute.For<IPlayerRoomService>();
     private readonly IRoom _room = Substitute.For<IRoom>();
     private readonly GameState _state;
     /// <summary>What the random numbers are: skills, names and the chance of a shot come from it.</summary>
@@ -45,7 +46,7 @@ public sealed class BotRunnerTests
     private BotRunner Runner(BotOptions? options = null)
     {
         var inForce = options ?? Options();
-        return new BotRunner(inForce, new BotBrain(inForce), _gameStates, Microsoft.Extensions.Options.Options.Create(new SnakeConfiguration { HeadSize = 15 }),
+        return new BotRunner(inForce, new BotBrain(inForce), _gameStates, _playerRooms, Microsoft.Extensions.Options.Options.Create(new SnakeConfiguration { HeadSize = 15 }),
             _time, () => _roll);
     }
 
@@ -112,6 +113,63 @@ public sealed class BotRunnerTests
         await PlayAsync(runner, 30);
 
         Assert.Single(Bots());
+    }
+
+    [Fact]
+    public async Task Update_APersonThatJoinsAFullHouse_TakesThePlaceOfTheSmallestBot()
+    {
+        AddPerson("ana");
+        var runner = Runner();
+        await PlayAsync(runner, 30);
+        var (big, small) = (Bots()[0], Bots()[1]);
+        (big.Score, small.Score) = (40, 3);
+
+        AddPerson("bo");
+        await PassAsync(runner, 0.01);
+
+        Assert.Equal([big], Bots());
+    }
+
+    [Fact]
+    public async Task Update_AsPeopleFillTheRoom_TheBotsAllLeave()
+    {
+        AddPerson("ana");
+        var runner = Runner();
+        await PlayAsync(runner, 30);
+
+        AddPerson("bo");
+        AddPerson("cy");
+        await PassAsync(runner, 0.01);
+
+        Assert.Empty(Bots());
+        Assert.Equal(3, _state.Players.Count);
+    }
+
+    [Fact]
+    public async Task Update_ARoomThatHoldsFewerPeopleThanTheTarget_IsFilledUpToWhatItHolds()
+    {
+        _playerRooms.CapacityOf(_room).Returns(2);
+        AddPerson();
+        var runner = Runner();
+
+        await PlayAsync(runner, 30);
+
+        Assert.Single(Bots());
+    }
+
+    [Fact]
+    public async Task Update_ARoomAtItsCapacityOfPeople_HasNoBot_HoweverHighTheTarget()
+    {
+        _playerRooms.CapacityOf(_room).Returns(2);
+        AddPerson("ana");
+        var runner = Runner(Options(options => options with { TargetSnakes = 20 }));
+        await PlayAsync(runner, 30);
+        Assert.Single(Bots());
+
+        AddPerson("bo");
+        await PlayAsync(runner, 30);
+
+        Assert.Empty(Bots());
     }
 
     [Fact]

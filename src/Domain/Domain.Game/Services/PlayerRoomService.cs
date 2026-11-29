@@ -63,7 +63,7 @@ public class PlayerRoomService: IPlayerRoomService
         return _roomsPlayers.TryGetValue(room.Guid, out var players) && People(players) >= CapacityOf(room);
     }
 
-    private int CapacityOf(IRoom room)
+    public int CapacityOf(IRoom room)
     {
         var serverLimit = _appSettings.Value.RoomsConfiguration.MaxPlayersPerRoom;
         return room.MaxPlayers > 0 ? Math.Min(room.MaxPlayers, serverLimit) : serverLimit;
