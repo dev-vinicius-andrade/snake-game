@@ -1964,6 +1964,126 @@ public sealed partial class GameStateServiceTests
         scores.Received(1).Report("vini", AccountA, 44);
     }
 
+    /// <summary>Kills a snake with a shot on its head and gives back the pellets it left.</summary>
+    private async Task<IFood[]> KillAsync(GameStateService service, Player killer, Player target)
+    {
+        AddShot(killer, target.CurrentPosition.X, target.CurrentPosition.Y);
+        await service.CheckObstacleCollision(_state, target);
+        Assert.False(target.IsAlive);
+        return _state.Foods.Values.ToArray();
+    }
+
+    private async Task EatAsync(GameStateService service, Player eater, IFood food)
+    {
+        eater.CurrentPosition = At(food.Position.X, food.Position.Y);
+        await service.CheckFoodCollision(_state, eater);
+        Assert.False(_state.Foods.ContainsKey(food.Guid));
+    }
+
+    [Fact]
+    public async Task EatingEveryPelletOfADeadSnake_CountsASnakeEatenWhole()
+    {
+        var (service, reports) = Reporting();
+        var eater = AddAccountPlayer(service, AccountA, "vini", 100, 900);
+        var pellets = await KillAsync(service, eater, AddPlayer("target", 500, 500, length: 11, score: 5));
+        Assert.Equal(5, pellets.Length);
+
+        foreach (var pellet in pellets) await EatAsync(service, eater, pellet);
+        await service.DisconnectPlayer(_room, eater);
+
+        Assert.Equal(1, ReportOf(reports, AccountA).Counters[StatKeys.SnakesEaten]);
+    }
+
+    [Fact]
+    public async Task SharingADeadSnakeWithAnother_IsNotASnakeEatenWhole()
+    {
+        var (service, reports) = Reporting();
+        var eater = AddAccountPlayer(service, AccountA, "vini", 100, 900);
+        var other = AddAccountPlayer(service, AccountB, "bia", 1900, 100);
+        var pellets = await KillAsync(service, eater, AddPlayer("target", 500, 500, length: 11, score: 5));
+
+        await EatAsync(service, other, pellets[0]);
+        foreach (var pellet in pellets.Skip(1)) await EatAsync(service, eater, pellet);
+        await service.DisconnectPlayer(_room, eater);
+        await service.DisconnectPlayer(_room, other);
+
+        Assert.Equal(0, ReportOf(reports, AccountA).Counters[StatKeys.SnakesEaten]);
+        Assert.Equal(0, ReportOf(reports, AccountB).Counters[StatKeys.SnakesEaten]);
+    }
+
+    [Fact]
+    public async Task ADeadSnakeThatLeftAlmostNothing_IsNotASnakeEatenWhole()
+    {
+        var (service, reports) = Reporting();
+        var eater = AddAccountPlayer(service, AccountA, "vini", 100, 900);
+        var pellets = await KillAsync(service, eater, AddPlayer("target", 500, 500, length: 11, score: 2));
+
+        foreach (var pellet in pellets) await EatAsync(service, eater, pellet);
+        await service.DisconnectPlayer(_room, eater);
+
+        Assert.Equal(0, ReportOf(reports, AccountA).Counters[StatKeys.SnakesEaten]);
+    }
+
+    [Fact]
+    public async Task TakingThePrizeOfTheMaze_IsCounted_AndAnyOtherPrizeIsNot()
+    {
+        var (service, reports) = Reporting();
+        var player = AddAccountPlayer(service, AccountA, "vini", 100, 900);
+        var mazePrize = new Food(Guid.NewGuid()) { Position = At(300, 300), Color = player.BackgroundColor, Kind = FoodKind.Prize, PrizeId = MazeOptions.PrizeId };
+        var otherPrize = new Food(Guid.NewGuid()) { Position = At(700, 700), Color = player.BackgroundColor, Kind = FoodKind.Prize, PrizeId = "gold" };
+        _state.Foods.Add(mazePrize.Guid, mazePrize);
+        _state.Foods.Add(otherPrize.Guid, otherPrize);
+
+        await EatAsync(service, player, mazePrize);
+        await EatAsync(service, player, otherPrize);
+        await service.DisconnectPlayer(_room, player);
+
+        var counters = ReportOf(reports, AccountA).Counters;
+        Assert.Equal((1L, 2L), (counters[StatKeys.MazePrizes], counters[StatKeys.Prizes]));
+    }
+
+    [Fact]
+    public async Task KillingTheWantedSnake_CountsABountyClaimed()
+    {
+        var (service, reports) = Reporting();
+        var killer = AddAccountPlayer(service, AccountA, "vini", 100, 900);
+        var target = AddPlayer("target", 500, 500, length: 11, score: 5);
+        _state.Bounty = new WorldBounty(target.Guid, _clock.GetUtcNow().AddMinutes(1), 10, 0);
+
+        await KillAsync(service, killer, target);
+        await service.DisconnectPlayer(_room, killer);
+
+        Assert.Equal(1, ReportOf(reports, AccountA).Counters[StatKeys.Bounties]);
+    }
+
+    [Fact]
+    public async Task KillingASnakeThatIsNotWanted_ClaimsNoBounty()
+    {
+        var (service, reports) = Reporting();
+        var killer = AddAccountPlayer(service, AccountA, "vini", 100, 900);
+
+        await KillAsync(service, killer, AddPlayer("target", 500, 500, length: 11, score: 5));
+        await service.DisconnectPlayer(_room, killer);
+
+        Assert.Equal(0, ReportOf(reports, AccountA).Counters[StatKeys.Bounties]);
+    }
+
+    [Fact]
+    public async Task CountZoneSurvived_CountsItForTheSnakesAlive()
+    {
+        var (service, reports) = Reporting();
+        var alive = AddAccountPlayer(service, AccountA, "vini", 100, 900);
+        var dead = AddAccountPlayer(service, AccountB, "bia", 1900, 100);
+        dead.IsAlive = false;
+
+        service.CountZoneSurvived(_state);
+        await service.DisconnectPlayer(_room, alive);
+        await service.DisconnectPlayer(_room, dead);
+
+        Assert.Equal(1, ReportOf(reports, AccountA).Counters[StatKeys.ZonesSurvived]);
+        Assert.Equal(0, ReportOf(reports, AccountB).Counters[StatKeys.ZonesSurvived]);
+    }
+
     [Fact]
     public void AttachAccount_TagsThePlayerWithItsAccount()
     {

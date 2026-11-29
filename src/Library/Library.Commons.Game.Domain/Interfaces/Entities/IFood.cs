@@ -10,6 +10,8 @@ public interface IFood:ITrackableId
     long Value { get; }
     /// <summary>Ordinary food, or the prize snakes fight over.</summary>
     FoodKind Kind { get; }
+    /// <summary>The dead snake this pellet is what is left of; null for any other food.</summary>
+    Guid? Corpse => null;
     /// <summary>How many foods eating this counts for, toward perks.</summary>
     int FoodsCredit { get; }
     /// <summary>The kind of prize it is, for a prize.</summary>

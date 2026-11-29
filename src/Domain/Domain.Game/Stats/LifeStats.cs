@@ -26,6 +26,10 @@ public sealed class LifeStats
     private long _shotsHit;
     private double _damageDealt;
     private long _segmentsBroken;
+    private long _bounties;
+    private long _mazePrizes;
+    private long _zonesSurvived;
+    private long _snakesEaten;
     private TimeSpan _boosted;
 
     private LifeStats(DateTimeOffset startedAt) => _startedAt = startedAt;
@@ -46,6 +50,18 @@ public sealed class LifeStats
     }
 
     public void Killed() => _kills++;
+
+    /// <summary>The snake killed the wanted snake and took the bounty.</summary>
+    public void ClaimedBounty() => _bounties++;
+
+    /// <summary>The snake took the prize of the maze.</summary>
+    public void TookMazePrize() => _mazePrizes++;
+
+    /// <summary>The snake was alive when a shrinking zone ended.</summary>
+    public void SurvivedZone() => _zonesSurvived++;
+
+    /// <summary>The snake ate every pellet a dead snake left.</summary>
+    public void AteWholeSnake() => _snakesEaten++;
 
     /// <summary>One shot left the snake (every shot of a volley counts).</summary>
     public void ShotFired() => _shotsFired++;
@@ -101,6 +117,10 @@ public sealed class LifeStats
             [StatKeys.DamageDealt] = (long)_damageDealt,
             [StatKeys.SegmentsBroken] = _segmentsBroken,
             [StatKeys.BoostSeconds] = (long)_boosted.TotalSeconds,
+            [StatKeys.Bounties] = _bounties,
+            [StatKeys.MazePrizes] = _mazePrizes,
+            [StatKeys.ZonesSurvived] = _zonesSurvived,
+            [StatKeys.SnakesEaten] = _snakesEaten,
         };
         var maxima = new Dictionary<string, long>
         {

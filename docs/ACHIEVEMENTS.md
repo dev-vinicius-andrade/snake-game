@@ -45,6 +45,22 @@ The stats call ignores keys it does not know (so a newer game server never break
 report is at most 1 000 000), and is **idempotent per report**: the body also carries `"reportId": "<guid>"` and a report already applied is acknowledged without
 being applied again (`unlocked` empty).
 
+## Feats of events
+
+Some achievements cannot be reached by playing long enough: they take doing something in the events of a room. A life counts them like any
+other stat (`LifeStats`), so an administrator can make more achievements on them:
+
+| Stat | Counted when |
+|---|---|
+| `bounties` | the snake kills the wanted snake while the bounty is on it |
+| `mazePrizes` | the snake takes the prize of the maze |
+| `zonesSurvived` | a shrinking zone runs its course and the snake is alive (`ZoneRunner`) |
+| `snakesEaten` | the snake eats **every** pellet a dead snake left, alone; a snake that left fewer than 3 pellets does not count |
+
+Built in: `bounty-hunter` / `headhunter` (1 / 25 bounties), `maze-runner` / `labyrinth-lord` (1 / 20 maze prizes), `eye-of-the-storm` /
+`last-one-standing` (1 / 25 zones), `cannibal` / `devourer` (1 / 25 snakes eaten whole). With the turret (`bossKills`), lightning and
+meteors, every world event but the mine field, the fruit shower and the sugar rush has its own.
+
 ## Badges
 
 A badge is the icon shown next to the name of a player: on both rankings of the lobby and on the ranking of the room.

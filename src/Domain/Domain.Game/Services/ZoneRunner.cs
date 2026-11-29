@@ -63,8 +63,11 @@ public sealed class ZoneRunner
 
         var now = _time.GetUtcNow();
         var players = _asked.ContainsKey(room.Guid) ? int.MaxValue : gameState.Players.Count;
-        var step = _rules.ZoneStep(_states.GetValueOrDefault(room.Guid, ZoneState.None), now, room.Width, room.Height, players, options);
+        var before = _states.GetValueOrDefault(room.Guid, ZoneState.None);
+        var step = _rules.ZoneStep(before, now, room.Width, room.Height, players, options);
         if (step.Action == ZoneAction.Begin) _asked.TryRemove(room.Guid, out _);
+        // The zone ran its course: whoever is still alive lived through it.
+        if (before.IsActive && !step.State.IsActive) _gameStates.CountZoneSurvived(gameState);
         _states[room.Guid] = step.State;
         var state = step.State;
         gameState.Zone = state.IsActive

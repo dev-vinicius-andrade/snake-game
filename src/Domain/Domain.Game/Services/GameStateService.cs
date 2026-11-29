@@ -76,6 +76,20 @@ public class GameStateService : IGameStateService
     private readonly IScoreReporter? _scoreReporter;
     /// <summary>The highest mass each snake still playing has had in its life, people and bots, with or without an account.</summary>
     private readonly ConcurrentDictionary<Guid, long> _peakScores = new();
+    /// <summary>What is left of the snakes that died, by the dead snake: who ate how much of it, to tell who ate one whole.</summary>
+    private readonly ConcurrentDictionary<Guid, Remains> _remains = new();
+
+    /// <summary>A dead snake that left fewer pellets than this is not a whole snake worth counting.</summary>
+    private const int MinPelletsOfAWholeSnake = 3;
+    /// <summary>Remains kept track of at a time; past it the oldest tracking is dropped, which only costs a count nobody may ever reach.</summary>
+    private const int MaxRemainsTracked = 2000;
+
+    private sealed class Remains(int pellets)
+    {
+        public int Pellets { get; } = pellets;
+        public int Left { get; set; } = pellets;
+        public Dictionary<Guid, int> EatenBy { get; } = new();
+    }
     /// <summary>The stats of the lives of signed-in snakes still playing. Guests are never in here.</summary>
     private readonly ConcurrentDictionary<Guid, LifeStats> _lifeStats = new();
     /// <summary>The stats of lives that ended, waiting for the player to be removed to be reported.</summary>
@@ -432,6 +446,8 @@ public class GameStateService : IGameStateService
         player.Score += food.Value;
         player.FoodsEaten += food.FoodsCredit;
         StatsOf(player)?.Ate(food.Kind);
+        if (food.PrizeId == MazeOptions.PrizeId) StatsOf(player)?.TookMazePrize();
+        if (food.Corpse is Guid corpse) AteFromRemains(corpse, player);
         GrantPerk(player, food);
         ApplyReward(gameState, player, food.Reward);
         RefreshPerks(gameState, player);
@@ -897,6 +913,7 @@ public class GameStateService : IGameStateService
     {
         if (gameState.Bounty is not { } bounty || bounty.Target != victim.Guid) return;
         gameState.Bounty = null;
+        StatsOf(killer)?.ClaimedBounty();
         killer.Score += bounty.RewardMass;
         ApplyReward(gameState, killer, bounty.Reward);
         killer.FoodsEaten += Math.Max(0, bounty.FoodsCredit);
@@ -1175,17 +1192,41 @@ public class GameStateService : IGameStateService
 
     private void DropPellets(IGameState gameState, IPlayer player)
     {
-        foreach (var drop in _deathDropRules.Plan(player.Score, ToPoints(player.Path)))
-            AddPellet(gameState, drop, player.BackgroundColor);
+        var drops = _deathDropRules.Plan(player.Score, ToPoints(player.Path)).ToList();
+        if (drops.Count >= MinPelletsOfAWholeSnake)
+        {
+            if (_remains.Count >= MaxRemainsTracked) _remains.Clear();
+            _remains[player.Guid] = new Remains(drops.Count);
+        }
+        foreach (var drop in drops)
+            AddPellet(gameState, drop, player.BackgroundColor, player.Guid);
     }
 
-    private void AddPellet(IGameState gameState, PelletDrop drop, IColor color)
+    /// <summary>Notes a pellet of a dead snake eaten; the snake that ate the last one having eaten them all ate it whole.</summary>
+    private void AteFromRemains(Guid corpse, IPlayer eater)
+    {
+        if (!_remains.TryGetValue(corpse, out var remains)) return;
+        remains.EatenBy[eater.Guid] = remains.EatenBy.GetValueOrDefault(eater.Guid) + 1;
+        if (--remains.Left > 0) return;
+        _remains.TryRemove(corpse, out _);
+        if (remains.EatenBy[eater.Guid] == remains.Pellets) StatsOf(eater)?.AteWholeSnake();
+    }
+
+    public void CountZoneSurvived(IGameState gameState)
+    {
+        ArgumentNullException.ThrowIfNull(gameState);
+        foreach (var player in gameState.Players.Values.Where(player => player.IsAlive))
+            StatsOf(player)?.SurvivedZone();
+    }
+
+    private void AddPellet(IGameState gameState, PelletDrop drop, IColor color, Guid? corpse = null)
     {
         var pellet = new Food(Guid.NewGuid())
         {
             Position = _pointAxisServices.Create((int)drop.Position.X, (int)drop.Position.Y),
             Color = color,
-            Value = drop.Value
+            Value = drop.Value,
+            Corpse = corpse
         };
         gameState.Foods.Add(pellet.Guid, pellet);
     }

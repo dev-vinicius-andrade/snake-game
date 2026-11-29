@@ -82,6 +82,9 @@ public interface IGameStateService
     /// </summary>
     void AttachAccount(IPlayer player, Guid accountId);
 
+    /// <summary>A shrinking zone of the room came to its end: every snake alive lived through it, which its stats count.</summary>
+    void CountZoneSurvived(IGameState gameState);
+
     /// <summary>The stats of a signed-in snake that died and is not removed yet (they are reported then); null otherwise.</summary>
     LifeStatsReport? FinishedStatsOf(IPlayer player);
 }

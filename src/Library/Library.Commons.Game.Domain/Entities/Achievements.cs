@@ -18,6 +18,14 @@ public static class StatKeys
     public const string DamageDealt = "damageDealt";
     public const string SegmentsBroken = "segmentsBroken";
     public const string BoostSeconds = "boostSeconds";
+    /// <summary>Bounties claimed: the wanted snake killed while it was wanted.</summary>
+    public const string Bounties = "bounties";
+    /// <summary>Prizes of the maze taken.</summary>
+    public const string MazePrizes = "mazePrizes";
+    /// <summary>Shrinking zones lived through to their end.</summary>
+    public const string ZonesSurvived = "zonesSurvived";
+    /// <summary>Dead snakes eaten whole: every pellet one left, by the same snake.</summary>
+    public const string SnakesEaten = "snakesEaten";
 
     // Maxima: a game server reports the best of one life, the manager keeps the highest ever.
     public const string BestScore = "bestScore";
@@ -27,7 +35,7 @@ public static class StatKeys
     public const string BestFoodsInLife = "bestFoodsInLife";
 
     public static IReadOnlyList<string> Counters { get; } =
-        [Games, Deaths, Kills, Foods, Prizes, BossKills, LightningHits, MeteorHits, PlaySeconds, ShotsFired, ShotsHit, DamageDealt, SegmentsBroken, BoostSeconds];
+        [Games, Deaths, Kills, Foods, Prizes, BossKills, LightningHits, MeteorHits, PlaySeconds, ShotsFired, ShotsHit, DamageDealt, SegmentsBroken, BoostSeconds, Bounties, MazePrizes, ZonesSurvived, SnakesEaten];
 
     public static IReadOnlyList<string> Maxima { get; } = [BestScore, LongestSnake, BestKillsInLife, LongestLife, BestFoodsInLife];
 
@@ -106,5 +114,13 @@ public static class Achievements
         new("unstoppable", "game-icons:power-lightning", StatKeys.BestKillsInLife, 20),
         new("titan", "game-icons:vortex", StatKeys.LongestSnake, 500),
         new("myth", "game-icons:all-seeing-eye", StatKeys.BestScore, 10000),
+        new("bounty-hunter", "mdi-target-account", StatKeys.Bounties, 1),
+        new("maze-runner", "game-icons:running-shoe", StatKeys.MazePrizes, 1),
+        new("eye-of-the-storm", "game-icons:ice-bomb", StatKeys.ZonesSurvived, 1),
+        new("cannibal", "mdi-food-drumstick", StatKeys.SnakesEaten, 1),
+        new("headhunter", "game-icons:lightning-helix", StatKeys.Bounties, 25),
+        new("labyrinth-lord", "game-icons:bolt-shield", StatKeys.MazePrizes, 20),
+        new("last-one-standing", "game-icons:shield-reflect", StatKeys.ZonesSurvived, 25),
+        new("devourer", "mdi-skull-crossbones", StatKeys.SnakesEaten, 25),
     ];
 }

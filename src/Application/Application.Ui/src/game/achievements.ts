@@ -51,6 +51,10 @@ export const STAT_KEYS = [
   "damageDealt",
   "segmentsBroken",
   "boostSeconds",
+  "bounties",
+  "mazePrizes",
+  "zonesSurvived",
+  "snakesEaten",
   "longestLife",
   "bestFoodsInLife",
 ] as const;

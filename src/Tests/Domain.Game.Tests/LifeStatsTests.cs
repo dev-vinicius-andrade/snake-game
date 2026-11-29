@@ -24,6 +24,33 @@ public sealed class LifeStatsTests
     }
 
     [Fact]
+    public void Finish_CountsTheFeatsOfEvents()
+    {
+        var stats = LifeStats.Begin(Start, 0, 6);
+        stats.ClaimedBounty();
+        stats.TookMazePrize();
+        stats.TookMazePrize();
+        stats.SurvivedZone();
+        stats.AteWholeSnake();
+        stats.AteWholeSnake();
+        stats.AteWholeSnake();
+
+        var counters = Finish(stats).Counters;
+
+        Assert.Equal((1L, 2L, 1L, 3L),
+            (counters[StatKeys.Bounties], counters[StatKeys.MazePrizes], counters[StatKeys.ZonesSurvived], counters[StatKeys.SnakesEaten]));
+    }
+
+    [Fact]
+    public void Finish_ALifeWithNoFeat_ReportsThemAsZero()
+    {
+        var counters = Finish(LifeStats.Begin(Start, 0, 6)).Counters;
+
+        Assert.Equal((0L, 0L, 0L, 0L),
+            (counters[StatKeys.Bounties], counters[StatKeys.MazePrizes], counters[StatKeys.ZonesSurvived], counters[StatKeys.SnakesEaten]));
+    }
+
+    [Fact]
     public void Finish_GivesTheReportId()
     {
         Assert.Equal(ReportId, Finish(LifeStats.Begin(Start, 0, 6)).ReportId);

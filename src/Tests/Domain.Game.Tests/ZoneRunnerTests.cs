@@ -76,6 +76,20 @@ public sealed class ZoneRunnerTests
     }
 
     [Fact]
+    public void Update_WhenTheZoneRunsItsCourse_TheSnakesAliveAreCountedAsHavingLivedThroughIt_Once()
+    {
+        var runner = Begun();
+        Assert.NotNull(_state.Zone);
+        _gameStates.DidNotReceiveWithAnyArgs().CountZoneSurvived(default!);
+
+        for (var second = 0; second < 1200 && _state.Zone is not null; second++) Pass(runner, 1);
+        Pass(runner, 1);
+
+        Assert.Null(_state.Zone);
+        _gameStates.Received(1).CountZoneSurvived(_state);
+    }
+
+    [Fact]
     public void Update_BeforeTheFirstInterval_HasNoZone()
     {
         var runner = Runner();
