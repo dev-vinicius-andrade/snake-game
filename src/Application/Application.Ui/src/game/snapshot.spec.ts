@@ -554,6 +554,23 @@ describe("parseSnapshot with what was heard of the snakes", () => {
     return raw;
   };
 
+  it("keeps the skin and the glow a snake said it wears, and drops them when it says it wears none", () => {
+    const heard: SnakesHeard = new Map();
+    const [told] = parseSnapshot(full({ skin: "skin-gold", glow: "glow-fire" }), heard)!.snakes;
+    const [kept] = parseSnapshot(lean(), heard)!.snakes;
+    const [plain] = parseSnapshot(full(), heard)!.snakes;
+
+    expect([told.skin, told.glow]).toEqual(["skin-gold", "glow-fire"]);
+    expect([kept.skin, kept.glow]).toEqual(["skin-gold", "glow-fire"]);
+    expect([plain.skin, plain.glow]).toEqual([undefined, undefined]);
+  });
+
+  it("reads a skin that is not a text as none", () => {
+    const [snake] = parseSnapshot(full({ skin: 7, glow: "" }))!.snakes;
+
+    expect([snake.skin, snake.glow]).toEqual([undefined, undefined]);
+  });
+
   it("reads a snake that comes without what seldom changes with what it last heard of it", () => {
     const heard: SnakesHeard = new Map();
     parseSnapshot(full(), heard);

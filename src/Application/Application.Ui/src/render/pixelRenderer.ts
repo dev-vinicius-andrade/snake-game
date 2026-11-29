@@ -7,6 +7,7 @@ import { isMineNear, type MineBlast, type MineMark, type MineView } from "./mine
 import { discPoints, discRows, ringPoints, splashParticles, type StrikeRing, type StrikeFlash, type StrikeSplash, type StrikeView } from "./strikes";
 import { DAMAGE_COLOR, contrastColor, headColor, lightenColor, segmentColor, shadeColor } from "./segmentColor";
 import { widenedCorner, widthPixels, widthScaleOf } from "./snakeWidth";
+import { glowColorAt, skinColorAt, type Cosmetic, type CosmeticLookup } from "./cosmetics";
 
 /** The 2D canvas methods the renderer needs, so it can be tested without a browser. */
 export interface PixelContext {
@@ -28,6 +29,10 @@ export interface RenderOptions {
   pixelSize?: number;
   headSize?: number;
   backgroundColor?: string;
+  /** The dots of the floor. */
+  gridColor?: string;
+  /** Finds the skin and the glow a snake says it wears. Without it every snake is drawn plain. */
+  cosmetics?: CosmeticLookup;
   damageColor?: string;
   /** The player's own snake is drawn last so it is never hidden. */
   selfGuid?: string | null;
@@ -118,10 +123,10 @@ function createPainter(ctx: PixelContext, pixelSize: number, origin: GamePoint, 
 }
 
 /** One dot per grid point that is on the canvas. The grid repeats with the world, so it needs no wrapping. */
-function drawGrid(ctx: PixelContext, view: { width: number; height: number }, origin: GamePoint, pixelSize: number) {
+function drawGrid(ctx: PixelContext, view: { width: number; height: number }, origin: GamePoint, pixelSize: number, color: string) {
   const first = { x: Math.ceil(origin.x / GRID_SPACING), y: Math.ceil(origin.y / GRID_SPACING) };
   const last = { x: Math.floor((origin.x + view.width * pixelSize) / GRID_SPACING), y: Math.floor((origin.y + view.height * pixelSize) / GRID_SPACING) };
-  ctx.fillStyle = GRID_COLOR;
+  ctx.fillStyle = color;
   for (let column = first.x; column <= last.x; column++)
     for (let row = first.y; row <= last.y; row++)
       ctx.fillRect(
@@ -510,18 +515,40 @@ function blockOf(snake: SnakeSnapshot, basePixels: number, pixelSize: number) {
   return { pixels, at: (point: GamePoint) => widenedCorner(point, basePixels, pixels, pixelSize) };
 }
 
-function drawSnake(painter: Painter, snake: SnakeSnapshot, basePixels: number, pixelSize: number, damageColor: string, dimensions: RoomDimensions) {
+/**
+ * Light around a snake that wears a glow: a block one pixel larger on every side under each segment. It is drawn before the foods,
+ * the shots and every snake, so it is never over anything: a cosmetic must not hide what the game shows.
+ */
+function drawGlow(painter: Painter, snake: SnakeSnapshot, glow: Cosmetic, basePixels: number, pixelSize: number, timeMs: number) {
+  const { pixels, at } = blockOf(snake, basePixels, pixelSize);
+  snake.path.forEach((point, index) => {
+    const corner = at(point);
+    painter.block(glowColorAt(glow, timeMs, index), { x: corner.x - pixelSize, y: corner.y - pixelSize }, pixels + 2);
+  });
+}
+
+function drawSnake(
+  painter: Painter,
+  snake: SnakeSnapshot,
+  basePixels: number,
+  pixelSize: number,
+  damageColor: string,
+  dimensions: RoomDimensions,
+  skin?: Cosmetic
+) {
   const { pixels: segmentPixels, at } = blockOf(snake, basePixels, pixelSize);
   const headIndex = snake.path.length - 1;
+  const plain = snake.color.fillColor;
   snake.path.forEach((point, index) => {
     if (index === headIndex) return;
-    const health = segmentColor(snake.color.fillColor, snake.segmentHealth[index] ?? 1, damageColor);
+    // A skin only replaces the colour: a hurt segment still fades to red, and every other segment is still a little darker.
+    const health = segmentColor(skin ? skinColorAt(skin, headIndex - index) : plain, snake.segmentHealth[index] ?? 1, damageColor);
     painter.block((headIndex - index) % 2 === 1 ? shadeColor(health, ALTERNATE_SHADE) : health, at(point), segmentPixels);
   });
   if (headIndex < 0) return;
 
   const head = at(snake.path[headIndex]);
-  const headColorValue = headColor(snake.color.fillColor);
+  const headColorValue = headColor(skin ? skinColorAt(skin, 0) : plain);
   painter.block(headColorValue, head, segmentPixels);
   const facing = facingOf(snake.path, dimensions);
   if (!facing) return;
@@ -544,7 +571,14 @@ export function drawFrame(ctx: PixelContext, snapshot: GameSnapshot, options: Re
 
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, options.view?.width ?? room.width, options.view?.height ?? room.height);
-  if (options.view) drawGrid(ctx, options.view, origin, pixelSize);
+  if (options.view) drawGrid(ctx, options.view, origin, pixelSize, options.gridColor ?? GRID_COLOR);
+  const living = snapshot.snakes.filter((snake) => snake.isAlive);
+  const worn = options.cosmetics;
+  if (worn)
+    for (const snake of living) {
+      const glow = worn(snake.glow, "glow");
+      if (glow) drawGlow(painter, snake, glow, segmentPixels, pixelSize, options.timeMs ?? 0);
+    }
 
   if (snapshot.maze) {
     const clip = options.view
@@ -558,10 +592,9 @@ export function drawFrame(ctx: PixelContext, snapshot: GameSnapshot, options: Re
   options.mines?.mines.forEach((mark) => drawMine(painter, mark, snapshot, pixelSize, options.timeMs ?? 0));
   if (snapshot.boss) drawBoss(painter, snapshot.boss, pixelSize);
   snapshot.shots.forEach((shot) => drawShot(painter, shot, snapshot.boss?.guid));
-  const living = snapshot.snakes.filter((snake) => snake.isAlive);
   const others = living.filter((snake) => snake.guid !== options.selfGuid);
   const own = living.filter((snake) => snake.guid === options.selfGuid);
-  [...others, ...own].forEach((snake) => drawSnake(painter, snake, segmentPixels, pixelSize, damageTint, snapshot.room));
+  [...others, ...own].forEach((snake) => drawSnake(painter, snake, segmentPixels, pixelSize, damageTint, snapshot.room, worn?.(snake.skin, "skin")));
   living.filter((snake) => (snake.protectedMs ?? 0) > 0 && snake.path.length > 0).forEach((snake) => {
     const block = blockOf(snake, segmentPixels, pixelSize);
     drawShield(painter, block.at(snake.path[snake.path.length - 1]), block.pixels, options.timeMs ?? 0);

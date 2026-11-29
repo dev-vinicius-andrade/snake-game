@@ -90,7 +90,7 @@ function parseAbilities(raw: unknown): AbilitySnapshot[] | undefined {
 }
 
 /**
- * What the server last said of each snake in what seldom changes (`id`, `name`, `color`, `direction`, `perks`, `pt`), by the guid of
+ * What the server last said of each snake in what seldom changes (`id`, `name`, `color`, `direction`, `perks`, `pt`, `skin`, `glow`), by the guid of
  * the snake. The server sends those when a snake comes into the snapshots and when one changes (`snakeChanges` in `SetView` asks for
  * it); in between a snake comes without them, which shows in that it has no `id`.
  */
@@ -137,6 +137,8 @@ function parseSnake(player: unknown, heard?: SnakesHeard, seen?: Set<string>): S
     lives: isFinite(player.lives) && player.lives > 0 ? Math.floor(player.lives) : 0,
     protectedMs: isFinite(player.prot) && player.prot > 0 ? player.prot : 0,
     abilities: parseAbilities(player.ab),
+    skin: asString(about.skin) || undefined,
+    glow: asString(about.glow) || undefined,
   };
 }
 

@@ -47,6 +47,10 @@ export interface SnakeSnapshot {
   protectedMs?: number;
   /** The cooldown perks of the snake. Left out: none. */
   abilities?: AbilitySnapshot[];
+  /** The id of the skin the snake wears (docs/COSMETICS.md). Left out: none, drawn in its plain colour. */
+  skin?: string;
+  /** The id of the glow around the snake. Left out: none. */
+  glow?: string;
 }
 
 /** A cooldown perk of a snake: the perk id, the milliseconds until it can be used again (0: ready) and until its effect ends (0: off). */
