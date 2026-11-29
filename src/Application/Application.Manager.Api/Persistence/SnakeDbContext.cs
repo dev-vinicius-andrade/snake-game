@@ -78,6 +78,16 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
 
     public DbSet<UnlockedAchievementRow> UnlockedAchievements => Set<UnlockedAchievementRow>();
 
+    public DbSet<WalletRow> Wallets => Set<WalletRow>();
+
+    public DbSet<CosmeticRow> Cosmetics => Set<CosmeticRow>();
+
+    public DbSet<CosmeticTextRow> CosmeticTexts => Set<CosmeticTextRow>();
+
+    public DbSet<OwnedCosmeticRow> OwnedCosmetics => Set<OwnedCosmeticRow>();
+
+    public DbSet<EquippedCosmeticRow> EquippedCosmetics => Set<EquippedCosmeticRow>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration)
         => configuration.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
 
@@ -162,6 +172,45 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
             unlocked.HasKey(row => new { row.AccountId, row.AchievementId });
             unlocked.Property(row => row.AchievementId).HasMaxLength(MaxName);
             unlocked.HasOne<AchievementRow>().WithMany().HasForeignKey(row => row.AchievementId).OnDelete(DeleteBehavior.Restrict);
+        });
+        model.Entity<WalletRow>(wallet =>
+        {
+            wallet.ToTable("wallets");
+            wallet.HasKey(row => row.AccountId);
+            wallet.Property(row => row.LastDailyOn).HasMaxLength(10);
+            wallet.Property(row => row.Version).IsConcurrencyToken();
+        });
+        model.Entity<CosmeticRow>(cosmetic =>
+        {
+            cosmetic.ToTable("cosmetics");
+            cosmetic.HasKey(row => row.Id);
+            cosmetic.Property(row => row.Id).HasMaxLength(MaxName);
+            cosmetic.Property(row => row.Kind).HasMaxLength(16).IsRequired();
+            cosmetic.Property(row => row.Colors).HasMaxLength(128).IsRequired();
+        });
+        model.Entity<CosmeticTextRow>(text =>
+        {
+            text.ToTable("cosmetic_texts");
+            text.HasKey(row => new { row.CosmeticId, row.Locale });
+            text.Property(row => row.CosmeticId).HasMaxLength(MaxName);
+            text.Property(row => row.Locale).HasMaxLength(8);
+            text.Property(row => row.Name).HasMaxLength(CosmeticRules.MaxName * 2).IsRequired();
+            text.HasOne<CosmeticRow>().WithMany().HasForeignKey(row => row.CosmeticId).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<OwnedCosmeticRow>(owned =>
+        {
+            owned.ToTable("owned_cosmetics");
+            owned.HasKey(row => new { row.AccountId, row.CosmeticId });
+            owned.Property(row => row.CosmeticId).HasMaxLength(MaxName);
+            owned.HasOne<CosmeticRow>().WithMany().HasForeignKey(row => row.CosmeticId).OnDelete(DeleteBehavior.Restrict);
+        });
+        model.Entity<EquippedCosmeticRow>(equipped =>
+        {
+            equipped.ToTable("equipped_cosmetics");
+            equipped.HasKey(row => new { row.AccountId, row.Kind });
+            equipped.Property(row => row.Kind).HasMaxLength(16);
+            equipped.Property(row => row.CosmeticId).HasMaxLength(MaxName);
+            equipped.HasOne<CosmeticRow>().WithMany().HasForeignKey(row => row.CosmeticId).OnDelete(DeleteBehavior.Restrict);
         });
         model.Entity<RoleRow>(role =>
         {

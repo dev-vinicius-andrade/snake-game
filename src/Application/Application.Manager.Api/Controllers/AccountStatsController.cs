@@ -25,7 +25,20 @@ public sealed class StatsReportResponse
     /// <summary>The ids of the achievements the report unlocked.</summary>
     public List<string> Unlocked { get; set; } = [];
 
-    public static implicit operator StatsReportResponse(UnlockedAchievements unlocked) => new() { Unlocked = [.. unlocked.Ids] };
+    /// <summary>The coins the report gave and what the account now has (docs/COSMETICS.md); null when it gave none to tell of.</summary>
+    public CoinsEarnedResponse? Coins { get; set; }
+
+    public static implicit operator StatsReportResponse(UnlockedAchievements unlocked) => new()
+    {
+        Unlocked = [.. unlocked.Ids],
+        Coins = unlocked.Coins is { } coins ? new CoinsEarnedResponse { Earned = coins.Earned, Balance = coins.Balance } : null,
+    };
+}
+
+public sealed class CoinsEarnedResponse
+{
+    public long Earned { get; set; }
+    public long Balance { get; set; }
 }
 
 public sealed class UnlockedAchievementResponse

@@ -10,7 +10,8 @@ public static class StatsErrors
 }
 
 /// <summary>The ids of the achievements a report unlocked, in the order of the definitions. Empty when it unlocked none or was sent before.</summary>
-public sealed record UnlockedAchievements(IReadOnlyList<string> Ids);
+/// <param name="Coins">The coins the report gave (docs/COSMETICS.md); null when it gave none to tell of.</param>
+public sealed record UnlockedAchievements(IReadOnlyList<string> Ids, CoinsEarned? Coins = null);
 
 public sealed record UnlockedAchievement(string Id, DateTimeOffset UnlockedAt);
 

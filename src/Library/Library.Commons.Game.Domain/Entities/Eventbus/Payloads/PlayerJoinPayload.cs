@@ -7,4 +7,7 @@ public class PlayerJoinPayload
     public Guid? RoomId { get; set; }
     /// <summary>The account of a signed-in player (the manager checked its token); null for a guest. <see cref="Nickname"/> is then its display name.</summary>
     public Guid? AccountId { get; set; }
+    /// <summary>The ids of the skin and the glow the account wears (docs/COSMETICS.md); null for none, and for a guest.</summary>
+    public string? Skin { get; set; }
+    public string? Glow { get; set; }
 }

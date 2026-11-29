@@ -71,7 +71,7 @@ public sealed class AccountStatsControllerTests
         var (status, body) = Read(Controller().Report(account.Id, Request(new() { [StatKeys.Kills] = 3 }, new() { [StatKeys.BestScore] = 120 })));
 
         Assert.Equal(StatusCodes.Status200OK, status);
-        Assert.Equal(new[] { "unlocked" }, Names(body));
+        Assert.Equal(new[] { "unlocked", "coins" }, Names(body));
         Assert.Equal(new[] { "first-blood" }, body.GetProperty("unlocked").EnumerateArray().Select(id => id.GetString()));
     }
 

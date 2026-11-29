@@ -32,10 +32,14 @@ public class JoinController : Controller
     private readonly IEventbusPublisher<IBasicProperties> _publisher;
     private readonly IHubContext<ManagerHub> _hubContext;
     private readonly AccountService _accounts;
+    private readonly CosmeticsService? _cosmetics;
+    private readonly ILogger<JoinController>? _logger;
 
     public JoinController(JsonSerializerOptions jsonSerializerOptions, IEventbusPublisher<IBasicProperties> publisher, IHubContext<ManagerHub> hubContext,
-        RoomRegistry registry, AccountService accounts)
+        RoomRegistry registry, AccountService accounts, CosmeticsService? cosmetics = null, ILogger<JoinController>? logger = null)
     {
+        _cosmetics = cosmetics;
+        _logger = logger;
         ArgumentNullException.ThrowIfNull(accounts);
         _registry = registry;
         _jsonSerializerOptions = jsonSerializerOptions;
@@ -98,13 +102,31 @@ public class JoinController : Controller
 
     private void PublishJoinEvent(string connectionId, JoinIdentity identity, Guid? roomId)
     {
+        var worn = WornBy(identity.AccountId);
         _publisher.Publish(new PlayerJoinPayload
         {
             Id = connectionId,
             Nickname = identity.Nickname,
             RoomId = roomId,
             AccountId = identity.AccountId,
+            Skin = worn.Skin,
+            Glow = worn.Glow,
         }, EventNames.PlayerJoinRequest);
+    }
+
+    /// <summary>What the account wears, for the other players to see. A wallet that cannot be read never keeps a player out: it plays plain.</summary>
+    private Worn WornBy(Guid? accountId)
+    {
+        if (accountId is not Guid id || _cosmetics is null) return Worn.Nothing;
+        try
+        {
+            return _cosmetics.WornBy(id);
+        }
+        catch (Exception exception)
+        {
+            _logger?.LogError(exception, "Could not read what account {AccountId} wears", id);
+            return Worn.Nothing;
+        }
     }
 
     private ObjectResult Refusal(string error)

@@ -63,13 +63,27 @@ public static class AccountsServiceCollectionExtensions
                 provider.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<SnakeDbContext>>(), provider.GetRequiredService<TimeProvider>()));
         else
             services.AddSingleton<IAchievementCatalog, CodeAchievementCatalog>();
+        if (configuration.HasDatabase())
+        {
+            services.AddSingleton<IWalletStore, EfWalletStore>();
+            services.AddSingleton<ICosmeticCatalog>(provider => new EfCosmeticCatalog(
+                provider.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<SnakeDbContext>>(), provider.GetRequiredService<TimeProvider>()));
+        }
+        else
+        {
+            services.AddSingleton<IWalletStore, MemoryWalletStore>();
+            services.AddSingleton<ICosmeticCatalog, CodeCosmeticCatalog>();
+        }
+        services.AddSingleton(provider => new CosmeticsService(
+            provider.GetRequiredService<IWalletStore>(), provider.GetRequiredService<ICosmeticCatalog>(), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(provider => new AchievementService(
             provider.GetRequiredService<IAccountStore>(),
             provider.GetRequiredService<IStatsStore>(),
             provider.GetRequiredService<TimeProvider>(),
             logger: provider.GetService<ILogger<AchievementService>>(),
             catalog: provider.GetRequiredService<IAchievementCatalog>(),
-            career: new BotCareer(configuration.GetSection(BotCareerOptions.SectionName).Get<BotCareerOptions>() ?? new BotCareerOptions())));
+            career: new BotCareer(configuration.GetSection(BotCareerOptions.SectionName).Get<BotCareerOptions>() ?? new BotCareerOptions()),
+            cosmetics: provider.GetRequiredService<CosmeticsService>()));
         if (configuration.HasDatabase())
             services.AddSingleton<IScoreBoardStore, EfScoreBoardStore>();
         else

@@ -301,6 +301,71 @@ namespace Application.Manager.Api.Persistence.Migrations
                     b.ToTable("world_event_bounty", (string)null);
                 });
 
+            modelBuilder.Entity("Application.Manager.Api.Persistence.CosmeticRow", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Colors")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("colors");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("Price")
+                        .HasColumnType("integer")
+                        .HasColumnName("price");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<int>("Step")
+                        .HasColumnType("integer")
+                        .HasColumnName("step");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cosmetics");
+
+                    b.ToTable("cosmetics", (string)null);
+                });
+
+            modelBuilder.Entity("Application.Manager.Api.Persistence.CosmeticTextRow", b =>
+                {
+                    b.Property<string>("CosmeticId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("cosmetic_id");
+
+                    b.Property<string>("Locale")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("locale");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.HasKey("CosmeticId", "Locale")
+                        .HasName("pk_cosmetic_texts");
+
+                    b.ToTable("cosmetic_texts", (string)null);
+                });
+
             modelBuilder.Entity("Application.Manager.Api.Persistence.DeviceRow", b =>
                 {
                     b.Property<string>("Hash")
@@ -328,6 +393,32 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .HasDatabaseName("ix_devices_account_id");
 
                     b.ToTable("devices", (string)null);
+                });
+
+            modelBuilder.Entity("Application.Manager.Api.Persistence.EquippedCosmeticRow", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("CosmeticId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("cosmetic_id");
+
+                    b.HasKey("AccountId", "Kind")
+                        .HasName("pk_equipped_cosmetics");
+
+                    b.HasIndex("CosmeticId")
+                        .HasDatabaseName("ix_equipped_cosmetics_cosmetic_id");
+
+                    b.ToTable("equipped_cosmetics", (string)null);
                 });
 
             modelBuilder.Entity("Application.Manager.Api.Persistence.ExternalLoginRow", b =>
@@ -678,6 +769,30 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .HasName("pk_world_event_mine_field");
 
                     b.ToTable("world_event_mine_field", (string)null);
+                });
+
+            modelBuilder.Entity("Application.Manager.Api.Persistence.OwnedCosmeticRow", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("CosmeticId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("cosmetic_id");
+
+                    b.Property<DateTimeOffset>("BoughtAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bought_at");
+
+                    b.HasKey("AccountId", "CosmeticId")
+                        .HasName("pk_owned_cosmetics");
+
+                    b.HasIndex("CosmeticId")
+                        .HasDatabaseName("ix_owned_cosmetics_cosmetic_id");
+
+                    b.ToTable("owned_cosmetics", (string)null);
                 });
 
             modelBuilder.Entity("Application.Manager.Api.Persistence.PerkEffectRow", b =>
@@ -1141,6 +1256,33 @@ namespace Application.Manager.Api.Persistence.Migrations
                     b.ToTable("unlocked_achievements", (string)null);
                 });
 
+            modelBuilder.Entity("Application.Manager.Api.Persistence.WalletRow", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<long>("Coins")
+                        .HasColumnType("bigint")
+                        .HasColumnName("coins");
+
+                    b.Property<string>("LastDailyOn")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("last_daily_on");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("AccountId")
+                        .HasName("pk_wallets");
+
+                    b.ToTable("wallets", (string)null);
+                });
+
             modelBuilder.Entity("Application.Manager.Api.Persistence.WorldEventRewardRow", b =>
                 {
                     b.Property<string>("Event")
@@ -1282,6 +1424,16 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .HasConstraintName("fk_bosses_perks");
                 });
 
+            modelBuilder.Entity("Application.Manager.Api.Persistence.CosmeticTextRow", b =>
+                {
+                    b.HasOne("Application.Manager.Api.Persistence.CosmeticRow", null)
+                        .WithMany()
+                        .HasForeignKey("CosmeticId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cosmetic_texts_cosmetics");
+                });
+
             modelBuilder.Entity("Application.Manager.Api.Persistence.DeviceRow", b =>
                 {
                     b.HasOne("Application.Manager.Api.Persistence.AccountRow", null)
@@ -1290,6 +1442,16 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_devices_accounts");
+                });
+
+            modelBuilder.Entity("Application.Manager.Api.Persistence.EquippedCosmeticRow", b =>
+                {
+                    b.HasOne("Application.Manager.Api.Persistence.CosmeticRow", null)
+                        .WithMany()
+                        .HasForeignKey("CosmeticId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_equipped_cosmetics_cosmetics");
                 });
 
             modelBuilder.Entity("Application.Manager.Api.Persistence.ExternalLoginRow", b =>
@@ -1309,6 +1471,16 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .HasForeignKey("PrizeGrantsPerk")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_world_event_maze_perks");
+                });
+
+            modelBuilder.Entity("Application.Manager.Api.Persistence.OwnedCosmeticRow", b =>
+                {
+                    b.HasOne("Application.Manager.Api.Persistence.CosmeticRow", null)
+                        .WithMany()
+                        .HasForeignKey("CosmeticId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_owned_cosmetics_cosmetics");
                 });
 
             modelBuilder.Entity("Application.Manager.Api.Persistence.PerkEffectRow", b =>

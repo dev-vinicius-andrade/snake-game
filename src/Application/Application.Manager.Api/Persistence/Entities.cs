@@ -141,6 +141,67 @@ public sealed class ScoreRow
     public DateTimeOffset ReachedAt { get; set; }
 }
 
+/// <summary>The coins of an account (docs/COSMETICS.md). <see cref="Version"/> is bumped by every change and is a concurrency token, as for the stats.</summary>
+public sealed class WalletRow
+{
+    public Guid AccountId { get; set; }
+
+    public long Coins { get; set; }
+
+    /// <summary>The UTC day the account last got the daily coins, as <c>2026-11-29</c>; null when it never did.</summary>
+    public string? LastDailyOn { get; set; }
+
+    public int Version { get; set; }
+}
+
+/// <summary>A cosmetic of the game: its kind, price and colours (<c>#rrggbb</c>, separated by commas). Changed from the admin page.</summary>
+public sealed class CosmeticRow
+{
+    public string Id { get; set; } = "";
+
+    public string Kind { get; set; } = "";
+
+    public int Price { get; set; }
+
+    public string Colors { get; set; } = "";
+
+    public int Step { get; set; } = 1;
+
+    /// <summary>Off: it is not in the shop. Kept, because players may own it.</summary>
+    public bool Enabled { get; set; } = true;
+
+    public int SortOrder { get; set; }
+}
+
+/// <summary>The name of a cosmetic in one language, as an administrator wrote it.</summary>
+public sealed class CosmeticTextRow
+{
+    public string CosmeticId { get; set; } = "";
+
+    public string Locale { get; set; } = "";
+
+    public string Name { get; set; } = "";
+}
+
+public sealed class OwnedCosmeticRow
+{
+    public Guid AccountId { get; set; }
+
+    public string CosmeticId { get; set; } = "";
+
+    public DateTimeOffset BoughtAt { get; set; }
+}
+
+/// <summary>The cosmetic an account wears of one kind.</summary>
+public sealed class EquippedCosmeticRow
+{
+    public Guid AccountId { get; set; }
+
+    public string Kind { get; set; } = "";
+
+    public string CosmeticId { get; set; } = "";
+}
+
 public sealed class UnlockedAchievementRow
 {
     public Guid AccountId { get; set; }
