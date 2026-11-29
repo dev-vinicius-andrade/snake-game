@@ -70,13 +70,16 @@ namespace Application.Game.Server.Hubs
             await Groups.AddToGroupAsync(Context.ConnectionId, gameState.Room.Guid.ToString(), Context.ConnectionAborted);
             await Clients.Client(Context.ConnectionId)
                 .RoomDetailsUpdated(new() { Width = gameState.Room.Width, Height = gameState.Room.Height });
-            await Clients.Group(gameState.Room.Guid.ToString()).Snapshot(SnapshotBuilder.Build(gameState, includeFoods: false));
-
-            await Clients.Group(gameState.Room.Guid.ToString()).ConnectedPlayersUpdated(new()
-            {
-                Players = gameState.Players.Values.ToList()
-            });
+            await SendFirstSnapshotAsync(gameState);
         }
+
+        /// <summary>
+        /// The room as it is, to the player that just came in and to nobody else: the others get theirs from the game loop within a
+        /// moment, cut to what they see. Who is in the room is in the snapshots, so no list of players is sent on a join or a leave:
+        /// in a full room that list was tens of kilobytes to every player, and no client read it.
+        /// </summary>
+        private Task SendFirstSnapshotAsync(IGameState gameState)
+            => Clients.Client(Context.ConnectionId).Snapshot(SnapshotBuilder.Build(gameState, includeFoods: false));
 
         /// <summary>
         /// A signed-in player shows the join ticket it was given in the hub address: it plays as its account, under its display name,
@@ -97,18 +100,8 @@ namespace Application.Game.Server.Hubs
             await Groups.AddToGroupAsync(Context.ConnectionId, gameState.Room.Guid.ToString(), Context.ConnectionAborted);
             await Clients.Client(Context.ConnectionId)
                 .RoomDetailsUpdated(new() { Width = gameState.Room.Width, Height = gameState.Room.Height });
-            await Clients.Group(gameState.Room.Guid.ToString()).PlayerJoined(new PlayerJoinedEvent
-            {
-                Player = player,
-            });
-            // Without the foods: each player is told of the foods of its own view by the game loop, and all of them here would stay on
-            // the screens of the players that are only sent a part.
-            await Clients.Group(gameState.Room.Guid.ToString()).Snapshot(SnapshotBuilder.Build(gameState, includeFoods: false));
-
-            await Clients.Group(gameState.Room.Guid.ToString()).ConnectedPlayersUpdated(new()
-            {
-                Players = gameState.Players.Values.ToList()
-            });
+            // Without the foods: each player is told of the foods of its own view by the game loop.
+            await SendFirstSnapshotAsync(gameState);
         }
 
         private string? JoinTicket() => Context.GetHttpContext()?.Request.Query[JoinTicketQuery.Name].ToString();
@@ -135,18 +128,8 @@ namespace Application.Game.Server.Hubs
             if (gameState is null || room is null) return;
             // A connection that joins again starts with no foods on its screen.
             _foodsTold.Forget(Context.ConnectionId);
-            var player = await RunInRoomAsync(room.Guid, new LeaveCommand(Context.ConnectionId), cancellationToken);
-            if (player is null) return;
-            await Clients.Group(room.Guid.ToString()).PlayerLefted(new PlayerLeftedEvent
-            {
-                RoomId = room.Guid,
-                PlayerTrackableId = player.Guid,
-                PlayerId = Context.ConnectionId
-            });
-            await Clients.Group(room.Guid.ToString()).ConnectedPlayersUpdated(new()
-            {
-                Players = gameState.Players.Values.ToList()
-            });
+            // Nobody is told: a snake that left is not in the next snapshot.
+            await RunInRoomAsync(room.Guid, new LeaveCommand(Context.ConnectionId), cancellationToken);
         }
 
         public Task Steer(SteerRequest request)

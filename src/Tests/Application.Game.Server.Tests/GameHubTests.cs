@@ -159,7 +159,7 @@ public sealed class GameHubTests
             .Do(call => _ = call.ArgAt<IPlayerCommand>(1).ExecuteAsync(new CommandContext(_state, _gameStates), CancellationToken.None));
 
     [Fact]
-    public async Task OnDisconnectedAsync_PlayerInRoom_RemovesThePlayerAndTellsTheRoom()
+    public async Task OnDisconnectedAsync_PlayerInRoom_RemovesThePlayerAndSendsTheRoomNothing()
     {
         PlayerIsInRoom();
         RoomLoopRunsCommandsImmediately();
@@ -167,9 +167,8 @@ public sealed class GameHubTests
         await _hub.OnDisconnectedAsync(null);
 
         await _gameStates.Received(1).DisconnectPlayer(_room, _player);
-        await _group.Received(1).PlayerLefted(Arg.Is<PlayerLeftedEvent>(left =>
-            left.PlayerId == ConnectionId && left.PlayerTrackableId == _player.Guid && left.RoomId == _roomGuid));
-        await _group.Received(1).ConnectedPlayersUpdated(Arg.Any<ConnectedPlayersUpdatedEvent>());
+        // A snake that left is not in the next snapshot: no client reads a list of who is in the room, and it was large.
+        Assert.Empty(_group.ReceivedCalls());
     }
 
     [Fact]
@@ -195,7 +194,6 @@ public sealed class GameHubTests
         await _hub.OnDisconnectedAsync(null);
 
         await _gameStates.Received(1).DisconnectPlayer(_room, _player);
-        await _group.Received(1).PlayerLefted(Arg.Any<PlayerLeftedEvent>());
     }
 
     [Fact]
@@ -231,7 +229,7 @@ public sealed class GameHubTests
     }
 
     [Fact]
-    public async Task LeaveRoom_PlayerInRoom_RemovesThePlayerAndTellsTheRoom()
+    public async Task LeaveRoom_PlayerInRoom_RemovesThePlayer()
     {
         PlayerIsInRoom();
         RoomLoopRunsCommandsImmediately();
@@ -239,7 +237,6 @@ public sealed class GameHubTests
         await _hub.LeaveRoom(new LeaveRoomRequest());
 
         await _gameStates.Received(1).DisconnectPlayer(_room, _player);
-        await _group.Received(1).PlayerLefted(Arg.Any<PlayerLeftedEvent>());
     }
 
     [Fact]
