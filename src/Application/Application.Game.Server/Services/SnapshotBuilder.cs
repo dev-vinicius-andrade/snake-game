@@ -111,7 +111,7 @@ public static class SnapshotBuilder
     /// only the cells the view touches are read. The world wraps, so a view over an edge is looked up on both sides of it.
     /// The list is the caller's until it asks again on the same thread.
     /// </summary>
-    private static List<IFood> FoodsToldOf(IGameState gameState, ViewArea? area)
+    internal static List<IFood> FoodsToldOf(IGameState gameState, ViewArea? area)
     {
         var told = _toldFoods ??= new List<IFood>(256);
         told.Clear();
@@ -145,7 +145,7 @@ public static class SnapshotBuilder
     /// A view about as wide or as high as the room sees all of it, and would find the same food from both sides: every food is then
     /// looked at instead. "About": the cells read on the two sides must not touch.
     /// </summary>
-    private static bool CoversTheRoom(ViewArea area)
+    internal static bool CoversTheRoom(ViewArea area)
         => area.RoomWidth <= 0 || area.RoomHeight <= 0
            || (area.HalfWidth + FoodField.Cell) * 2 >= area.RoomWidth || (area.HalfHeight + FoodField.Cell) * 2 >= area.RoomHeight;
 
@@ -294,10 +294,13 @@ public static class SnapshotBuilder
         return percents.All(percent => percent == 100) ? null : percents;
     }
 
-    private static SnapshotFood ToFood(IFood food) => new()
+    private static SnapshotFood ToFood(IFood food) => ToFood(food, food.Position.X, food.Position.Y);
+
+    /// <summary>A food as it is sent, at the place given: the place it lay at when it was added or moved, which it may have left since.</summary>
+    internal static SnapshotFood ToFood(IFood food, double x, double y) => new()
     {
-        X = (int)Math.Round(food.Position.X),
-        Y = (int)Math.Round(food.Position.Y),
+        X = (int)Math.Round(x),
+        Y = (int)Math.Round(y),
         Value = food.Value == 1 ? null : food.Value,
         Kind = food.Kind == FoodKind.Prize ? 1 : null,
         Color = food.Color.FillColor,

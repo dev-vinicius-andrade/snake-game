@@ -214,7 +214,7 @@ public class GameWorkerService : BackgroundService
 
     private void SendFoodsThatChanged(IGameState gameState, IPlayer player, ViewArea? area, bool asChanges)
     {
-        var news = _foodsTold.News(player.Id, SnapshotBuilder.FoodsSignature(gameState, area), () => SnapshotBuilder.FoodsById(gameState, area), asChanges);
+        var news = _foodsTold.NewsOf(player.Id, gameState, area, asChanges);
         if (news is not null) _foods.Send(player.Id, news);
     }
 

@@ -126,6 +126,97 @@ public sealed class FoodFieldTests
         Assert.Contains(other, Near(900, 900, 30));
     }
 
+    private List<FoodChange> Since(long version, out long now)
+    {
+        var changes = new List<FoodChange>();
+        now = _field.ChangesSince(version, changes);
+        return changes;
+    }
+
+    [Fact]
+    public void ChangesSince_TellsWhatWasAddedMovedAndRemoved_InOrder_WithThePlacesOfTheMoment()
+    {
+        var start = _field.Version;
+        var food = Add(100, 100);
+        food.Position = new PointAxis { X = 106, Y = 100 };
+        _field.Moved(food);
+        food.Position = new PointAxis { X = 112, Y = 100 };
+        _field.Moved(food);
+        _field.Remove(food.Guid);
+
+        var changes = Since(start, out var now);
+
+        Assert.Equal(_field.Version, now);
+        Assert.Equal(start + 4, now);
+        Assert.Equal(
+            new[]
+            {
+                new FoodChange(FoodChangeKind.Added, food, 100, 100, 100, 100),
+                new FoodChange(FoodChangeKind.Moved, food, 100, 100, 106, 100),
+                new FoodChange(FoodChangeKind.Moved, food, 106, 100, 112, 100),
+                new FoodChange(FoodChangeKind.Removed, food, 112, 100, 112, 100),
+            },
+            changes);
+        Assert.Empty(Since(now, out _));
+    }
+
+    [Fact]
+    public void Moved_AFoodThatDidNotMove_IsNotAChange()
+    {
+        var food = Add(100, 100);
+        var version = _field.Version;
+
+        _field.Moved(food);
+
+        Assert.Equal(version, _field.Version);
+    }
+
+    [Fact]
+    public void ChangesSince_TooLongAgo_OrBeforeAClear_OrAVersionThatNeverWas_CannotBeTold()
+    {
+        var start = _field.Version;
+        Add(100, 100);
+        _field.Clear();
+        var cleared = _field.Version;
+        Assert.Equal(-1, _field.ChangesSince(start, new List<FoodChange>()));
+        Assert.Equal(cleared, _field.ChangesSince(cleared, new List<FoodChange>()));
+
+        for (var change = 0; change < FoodField.ChangesKept; change++) Add(change, 0);
+        Assert.Equal(FoodField.ChangesKept, Since(cleared, out _).Count);
+        Add(5, 5);
+        Assert.Equal(-1, _field.ChangesSince(cleared, new List<FoodChange>()));
+        Assert.Equal(-1, _field.ChangesSince(_field.Version + 1, new List<FoodChange>()));
+    }
+
+    [Fact]
+    public void Read_GivesTheVersionOfWhatWasRead()
+    {
+        Add(100, 100);
+        var count = 0;
+
+        var version = _field.Read(() => count = _field.Count);
+
+        Assert.Equal(1, count);
+        Assert.Equal(_field.Version, version);
+    }
+
+    [Fact]
+    public void Prizes_AreKeptApart_UntilTheyGo()
+    {
+        var prize = new Food(Guid.NewGuid()) { Position = new PointAxis { X = 5, Y = 5 }, Color = new Color("#fff", "#fff"), Kind = Library.Commons.Game.Domain.Enums.FoodKind.Prize };
+        _field.Add(prize.Guid, prize);
+        Add(100, 100);
+        var prizes = new List<IFood>();
+
+        _field.Prizes(prizes);
+        Assert.Equal(new IFood[] { prize }, prizes);
+
+        _field.Remove(prize.Guid);
+        prizes.Clear();
+        _field.Prizes(prizes);
+        Assert.Empty(prizes);
+    }
+
     [Fact]
     public async Task AddAndRemoveFromSeveralThreads_KeepsTheGridAndTheDictionaryTheSame()
     {

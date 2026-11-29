@@ -1,4 +1,8 @@
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
+using Domain.Game.Entities;
+using Library.Commons.Game.Domain.Enums;
+using Library.Commons.Game.Domain.Interfaces.Entities;
 using Library.Commons.Game.Server.Entities.Hub.Events;
 
 namespace Application.Game.Server.Services;
@@ -31,7 +35,151 @@ public sealed class FoodsTold
         return Changes(before, now) ?? Everything(now);
     }
 
-    public void Forget(string connectionId) => _heard.TryRemove(connectionId, out _);
+    public void Forget(string connectionId)
+    {
+        _heard.TryRemove(connectionId, out _);
+        _seen.TryRemove(connectionId, out _);
+    }
+
+    /// <summary>The foods a connection was told of: those of this view of this room, as they were at this version of its foods.</summary>
+    private sealed record Seen(FoodField Field, long Version, ViewArea Area);
+
+    private readonly ConcurrentDictionary<string, Seen> _seen = new();
+
+    /// <summary>What a food was to a player before the changes it is being told of, and what it is after them.</summary>
+    private struct FoodState
+    {
+        public IFood Food;
+        public bool WasTold;
+        public int WasX, WasY;
+        public bool Exists;
+        public double X, Y;
+    }
+
+    [ThreadStatic] private static List<FoodChange>? _changes;
+    [ThreadStatic] private static Dictionary<Guid, FoodState>? _states;
+
+    /// <summary>
+    /// What to send a connection about the foods of its view, or null when nothing changed for it. The room keeps the changes of its
+    /// foods in order (<see cref="FoodField.ChangesSince"/>): a connection that takes changes is told what those did to its view, so a
+    /// fruit eaten somewhere costs one look per player, not a comparison of every food of every view. When the view moved to another
+    /// place, the foods that came into it and went out of it are told on top. A connection that does not take changes, has no view, or
+    /// sees the whole room goes the older way, by <see cref="News"/>.
+    /// </summary>
+    public FoodsEvent? NewsOf(string connectionId, IGameState gameState, ViewArea? area, bool asChanges)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(connectionId);
+        ArgumentNullException.ThrowIfNull(gameState);
+        if (!asChanges || area is not { } view || gameState.Foods is not FoodField field || SnapshotBuilder.CoversTheRoom(view))
+        {
+            _seen.TryRemove(connectionId, out _);
+            return News(connectionId, SnapshotBuilder.FoodsSignature(gameState, area), () => SnapshotBuilder.FoodsById(gameState, area), asChanges);
+        }
+        if (!_seen.TryGetValue(connectionId, out var seen) || !ReferenceEquals(seen.Field, field)) return EverythingOf(connectionId, gameState, field, view);
+        if (seen.Area == view && seen.Version == field.Version) return null;
+
+        var changes = _changes ??= new List<FoodChange>(64);
+        var states = _states ??= new Dictionary<Guid, FoodState>(64);
+        changes.Clear();
+        states.Clear();
+        long version;
+        if (seen.Area == view)
+        {
+            version = field.ChangesSince(seen.Version, changes);
+            if (version < 0) return EverythingOf(connectionId, gameState, field, view);
+            Apply(changes, seen.Area, states);
+        }
+        else
+        {
+            // The view moved: the changes as the old view saw them, then every food of the old and of the new view, read at one
+            // version of the foods so nothing is told twice or missed.
+            var lost = false;
+            version = field.Read(() =>
+            {
+                if (field.ChangesSince(seen.Version, changes) < 0)
+                {
+                    lost = true;
+                    return;
+                }
+                Apply(changes, seen.Area, states);
+                foreach (var food in SnapshotBuilder.FoodsToldOf(gameState, seen.Area)) NoteAsItIs(states, food, wasTold: true);
+                foreach (var food in SnapshotBuilder.FoodsToldOf(gameState, view)) NoteAsItIs(states, food, wasTold: false);
+            });
+            if (lost) return EverythingOf(connectionId, gameState, field, view);
+        }
+        _seen[connectionId] = new Seen(field, version, view);
+        return ToldFrom(states, view);
+    }
+
+    private FoodsEvent EverythingOf(string connectionId, IGameState gameState, FoodField field, ViewArea view)
+    {
+        var foods = new List<SnapshotFood>();
+        var version = field.Read(() =>
+        {
+            foreach (var food in SnapshotBuilder.FoodsToldOf(gameState, view)) foods.Add(SnapshotBuilder.ToFood(food, food.Position.X, food.Position.Y));
+        });
+        _heard.TryRemove(connectionId, out _);
+        _seen[connectionId] = new Seen(field, version, view);
+        return new FoodsEvent { Foods = foods };
+    }
+
+    private static bool IsTold(ViewArea view, IFood food, double x, double y) => food.Kind == FoodKind.Prize || view.Sees(x, y);
+
+    /// <summary>What the changes did to each food they touched: what it was to the view before the first of them, and where it is after the last.</summary>
+    private static void Apply(List<FoodChange> changes, ViewArea was, Dictionary<Guid, FoodState> states)
+    {
+        foreach (var change in changes)
+        {
+            ref var state = ref CollectionsMarshal.GetValueRefOrAddDefault(states, change.Food.Guid, out var known);
+            if (!known && change.Kind != FoodChangeKind.Added && IsTold(was, change.Food, change.FromX, change.FromY))
+            {
+                state.WasTold = true;
+                state.WasX = (int)Math.Round(change.FromX);
+                state.WasY = (int)Math.Round(change.FromY);
+            }
+            state.Food = change.Food;
+            state.Exists = change.Kind != FoodChangeKind.Removed;
+            state.X = change.ToX;
+            state.Y = change.ToY;
+        }
+    }
+
+    /// <summary>A food no change touched, where it lies now: told before if it was in the old view, not told if it is only in the new one.</summary>
+    private static void NoteAsItIs(Dictionary<Guid, FoodState> states, IFood food, bool wasTold)
+    {
+        ref var state = ref CollectionsMarshal.GetValueRefOrAddDefault(states, food.Guid, out var known);
+        if (known) return;
+        state.Food = food;
+        state.Exists = true;
+        state.X = food.Position.X;
+        state.Y = food.Position.Y;
+        state.WasTold = wasTold;
+        state.WasX = (int)Math.Round(state.X);
+        state.WasY = (int)Math.Round(state.Y);
+    }
+
+    /// <summary>
+    /// The message for what became of each food: gone from where the player has it, there where it is now, or nothing when it is where
+    /// the player has it. Null when no food changed for the player. The client takes away before it adds, so each food is told once.
+    /// </summary>
+    private static FoodsEvent? ToldFrom(Dictionary<Guid, FoodState> states, ViewArea view)
+    {
+        List<SnapshotFood>? add = null;
+        List<int>? del = null;
+        foreach (var (_, state) in states)
+        {
+            var isTold = state.Exists && IsTold(view, state.Food, state.X, state.Y);
+            if (state.WasTold && isTold && state.WasX == (int)Math.Round(state.X) && state.WasY == (int)Math.Round(state.Y)) continue;
+            if (state.WasTold)
+            {
+                del ??= new List<int>();
+                del.Add(state.WasX);
+                del.Add(state.WasY);
+            }
+            if (isTold) (add ??= new List<SnapshotFood>()).Add(SnapshotBuilder.ToFood(state.Food, state.X, state.Y));
+        }
+        return add is null && del is null ? null : new FoodsEvent { Add = add, Del = del };
+    }
 
     /// <summary>
     /// One message that does what <paramref name="waiting"/> and then <paramref name="next"/> would: for a connection too slow to be sent
