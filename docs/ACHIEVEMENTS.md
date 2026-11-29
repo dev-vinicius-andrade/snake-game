@@ -49,9 +49,10 @@ being applied again (`unlocked` empty).
 
 A badge is the icon shown next to the name of a player: on both rankings of the lobby and on the ranking of the room.
 
-- It is the icon of **the achievement the account unlocked that comes last in the list of the game** (`BadgeService`). The built-in list
-  ends with the hardest ones (`warlord`, `no-lifer`, `unstoppable`, `titan`, `myth`), so the rarer the feat the more likely it is the badge;
-  it is not strictly by difficulty all the way, and an achievement an administrator adds goes to the end of the list. An account that unlocked nothing has no badge; a snake without an account (a guest) never has one.
+- It is the icon of **the rarest achievement the account unlocked** (`BadgeService`): the one the fewest accounts have, bot snakes counted
+  (they are players). Between two that are as rare, the one later in the list of the game. So a badge means something without anybody
+  keeping the list in order of difficulty, and it changes by itself as the game is played: a feat many reach stops being a badge to show.
+  Who has what is counted at most once a minute (`IStatsStore.UnlockCounts`, one grouped query over `unlocked_achievements`). An account that unlocked nothing has no badge; a snake without an account (a guest) never has one.
 - Bot snakes play on accounts ([BOTS.md](BOTS.md)), so they unlock achievements and wear badges like anyone.
 - Lobby: `GET /leaderboard` has `badge` (an icon name such as `game-icons:crown`) and `badgeId` (the id of the achievement) on the entries that have one.
 - Pointing at a badge says the name of the achievement and what it is for (`components/game/PlayerBadge.vue`, by `badgeId`, in the language of the site). A row without a badge keeps the place of one, so names stay in line.

@@ -79,7 +79,7 @@ public static class AccountsServiceCollectionExtensions
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IWordFilter>()));
         services.AddSingleton(provider => new BotAccountService(provider.GetRequiredService<IAccountStore>(), provider.GetRequiredService<TimeProvider>()));
-        services.AddSingleton(provider => new BadgeService(provider.GetRequiredService<AchievementService>(), provider.GetRequiredService<IStatsStore>()));
+        services.AddSingleton(provider => new BadgeService(provider.GetRequiredService<AchievementService>(), provider.GetRequiredService<IStatsStore>(), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(provider => new LeaderboardService(
             provider.GetRequiredService<IAccountStore>(),
             provider.GetRequiredService<IStatsStore>(),

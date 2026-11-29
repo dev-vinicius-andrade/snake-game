@@ -192,6 +192,9 @@ public interface IStatsStore
     /// that never reported it, or whose highest is 0, is not in it. Accounts with the same value come in the order of their id.
     /// </summary>
     IReadOnlyList<TopStat> Top(string maximum, int count);
+
+    /// <summary>How many accounts unlocked each achievement, by achievement id. One nobody unlocked is not in it.</summary>
+    IReadOnlyDictionary<string, int> UnlockCounts();
 }
 
 /// <summary>The highest value an account ever reported for one maximum.</summary>

@@ -53,6 +53,14 @@ public sealed class FileStatsStore : IStatsStore
         lock (_lock) return ApplyReport(accountId, report, now, definitions);
     }
 
+    public IReadOnlyDictionary<string, int> UnlockCounts()
+    {
+        IReadOnlyDictionary<Guid, AccountStats> byAccount;
+        lock (_lock) byAccount = _byAccount;
+        return byAccount.Values.SelectMany(stats => stats.Unlocked.Keys).GroupBy(id => id, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+    }
+
     public IReadOnlyList<TopStat> Top(string maximum, int count)
     {
         ArgumentNullException.ThrowIfNull(maximum);

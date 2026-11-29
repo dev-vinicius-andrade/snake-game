@@ -29,7 +29,7 @@ public sealed class BadgeServiceTests
     public BadgeServiceTests()
     {
         _achievements = new AchievementService(_accounts, _stats, _time, Definitions);
-        _badges = new BadgeService(_achievements, _stats);
+        _badges = new BadgeService(_achievements, _stats, _time);
     }
 
     private Guid Account(string username, long bestScore, int games = 1, bool isBot = false)
@@ -43,15 +43,49 @@ public sealed class BadgeServiceTests
     }
 
     [Fact]
-    public void Of_IsTheIconOfTheLastAchievementOfTheListTheAccountUnlocked()
+    public void Of_IsTheRarestAchievementTheAccountUnlocked()
     {
         var beginner = Account("ana", 50);
         var good = Account("bia", 250);
         var best = Account("caio", 1500);
+        // Everyone has first-steps (3), two have high-score, one has champion: the rarer wins.
 
         Assert.Equal(new PlayerBadge("first-steps", "game-icons:snake"), _badges.Of(beginner));
         Assert.Equal(new PlayerBadge("high-score", "game-icons:trophy"), _badges.Of(good));
         Assert.Equal(new PlayerBadge("champion", "game-icons:crown"), _badges.Of(best));
+    }
+
+    [Fact]
+    public void Of_AnEasyAchievementFewHave_WinsOverAHardOneEveryoneHas()
+    {
+        foreach (var number in Enumerable.Range(1, 3)) Account($"champ{number}", 1500, games: 0);
+        var odd = Account("odd", 1500);
+
+        Assert.Equal(new PlayerBadge("first-steps", "game-icons:snake"), _badges.Of(odd));
+    }
+
+    [Fact]
+    public void Of_BetweenTwoAsRare_IsTheOneLaterInTheList()
+    {
+        var only = Account("solo", 1500);
+
+        Assert.Equal(new PlayerBadge("champion", "game-icons:crown"), _badges.Of(only));
+    }
+
+    [Fact]
+    public void Of_CountsWhoHasWhatAgainOnlyAfterAWhile()
+    {
+        var first = Account("ana", 1500, games: 0);
+        Assert.Equal("champion", _badges.Of(first)!.Id);
+        foreach (var number in Enumerable.Range(1, 2)) Account($"late{number}", 1500, games: 0);
+        var odd = Account("odd", 250);
+
+        // odd has first-steps (1 holder) and high-score (4 holders), but the count is the old one, where it is in neither: the later wins.
+        Assert.Equal("high-score", _badges.Of(odd)!.Id);
+
+        _time.Advance(BadgeService.CountsKeptFor);
+
+        Assert.Equal("first-steps", _badges.Of(odd)!.Id);
     }
 
     [Fact]

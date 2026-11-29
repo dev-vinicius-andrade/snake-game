@@ -40,6 +40,15 @@ public sealed class EfStatsStore(IDbContextFactory<SnakeDbContext> factory) : IS
         }
     }
 
+    public IReadOnlyDictionary<string, int> UnlockCounts()
+    {
+        using var context = factory.CreateDbContext();
+        return context.UnlockedAchievements.AsNoTracking()
+            .GroupBy(row => row.AchievementId)
+            .Select(group => new { Id = group.Key, Count = group.Count() })
+            .ToDictionary(row => row.Id, row => row.Count, StringComparer.Ordinal);
+    }
+
     public IReadOnlyList<TopStat> Top(string maximum, int count)
     {
         ArgumentNullException.ThrowIfNull(maximum);

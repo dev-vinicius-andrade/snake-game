@@ -3,24 +3,32 @@ using Library.Commons.Game.Domain.Entities;
 namespace Application.Manager.Api.Accounts;
 
 /// <summary>
-/// The badge of an account (docs/ACHIEVEMENTS.md): the icon shown next to its name on the rankings and in a room. It is the icon of the
-/// achievement it unlocked that comes last in the list of the game, which goes from the first steps to the hardest ones (an administrator
-/// orders the list). An account that unlocked nothing has no badge, and neither has a snake without an account.
+/// The badge of an account (docs/ACHIEVEMENTS.md): the icon shown next to its name on the rankings and in a room. It is **the rarest
+/// achievement the account unlocked**: the one the fewest accounts have (bot snakes count: they are players). Between two that are as
+/// rare, the one that comes later in the list of the game. So a badge means something, and nobody has to keep the list in order of
+/// difficulty. An account that unlocked nothing has no badge, and neither has a snake without an account.
 /// </summary>
 public sealed class BadgeService
 {
     /// <summary>The most accounts looked at in one request; the rest are ignored.</summary>
     public const int MaxAccounts = 500;
 
+    /// <summary>How long the count of who has what is used before it is counted again: rarity moves slowly.</summary>
+    public static readonly TimeSpan CountsKeptFor = TimeSpan.FromSeconds(60);
+
     private readonly AchievementService _achievements;
     private readonly IStatsStore _stats;
+    private readonly TimeProvider _time;
+    private readonly object _lock = new();
+    private (IReadOnlyDictionary<string, int> Counts, DateTimeOffset At)? _counted;
 
-    public BadgeService(AchievementService achievements, IStatsStore stats)
+    public BadgeService(AchievementService achievements, IStatsStore stats, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(achievements);
         ArgumentNullException.ThrowIfNull(stats);
         _achievements = achievements;
         _stats = stats;
+        _time = time ?? TimeProvider.System;
     }
 
     /// <summary>The badge of the account; null when it has none.</summary>
@@ -29,14 +37,35 @@ public sealed class BadgeService
     /// <summary>The badge of each account that has one.</summary>
     public IReadOnlyDictionary<Guid, PlayerBadge> Of(IReadOnlyCollection<Guid>? accountIds)
     {
-        var entries = _achievements.Entries();
         var badges = new Dictionary<Guid, PlayerBadge>();
-        foreach (var accountId in (accountIds ?? []).Distinct().Take(MaxAccounts))
+        var wanted = (accountIds ?? []).Distinct().Take(MaxAccounts).ToArray();
+        if (wanted.Length == 0) return badges;
+        var candidates = _achievements.Entries().Select((entry, place) => new Candidate(entry, place))
+            .Where(candidate => !string.IsNullOrWhiteSpace(candidate.Entry.Icon)).ToArray();
+        var counts = Counts();
+        foreach (var accountId in wanted)
         {
             var unlocked = _stats.Get(accountId).Unlocked;
-            if (entries.LastOrDefault(entry => unlocked.ContainsKey(entry.Id) && !string.IsNullOrWhiteSpace(entry.Icon)) is { } best)
-                badges[accountId] = new PlayerBadge(best.Id, best.Icon);
+            var rarest = candidates.Where(candidate => unlocked.ContainsKey(candidate.Entry.Id))
+                .OrderBy(candidate => counts.GetValueOrDefault(candidate.Entry.Id, 1))
+                .ThenByDescending(candidate => candidate.Place)
+                .FirstOrDefault();
+            if (rarest is not null) badges[accountId] = new PlayerBadge(rarest.Entry.Id, rarest.Entry.Icon);
         }
         return badges;
     }
+
+    private IReadOnlyDictionary<string, int> Counts()
+    {
+        lock (_lock)
+        {
+            var now = _time.GetUtcNow();
+            if (_counted is { } counted && now - counted.At < CountsKeptFor) return counted.Counts;
+            var counts = _stats.UnlockCounts();
+            _counted = (counts, now);
+            return counts;
+        }
+    }
+
+    private sealed record Candidate(AchievementEntry Entry, int Place);
 }

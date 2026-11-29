@@ -85,6 +85,66 @@ public abstract class StatsStoreTopTests
     }
 }
 
+/// <summary>What both stores must answer for how many accounts hold each achievement.</summary>
+public abstract class StatsStoreUnlockCountsTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);
+    private static readonly IReadOnlyList<AchievementDefinition> Definitions =
+        [new("first-steps", "game-icons:snake", StatKeys.Games, 1), new("high-score", "game-icons:trophy", StatKeys.BestScore, 200)];
+
+    protected abstract IStatsStore Store();
+
+    protected virtual void Prepare(Guid account)
+    {
+    }
+
+    private void Report(IStatsStore store, int number, long games, long bestScore)
+    {
+        var account = new Guid($"00000000-0000-0000-0000-{number:D12}");
+        Prepare(account);
+        store.Apply(account, Guid.NewGuid(), new Dictionary<string, long> { [StatKeys.Games] = games },
+            new Dictionary<string, long> { [StatKeys.BestScore] = bestScore }, Now, Definitions);
+    }
+
+    [Fact]
+    public void UnlockCounts_NobodyUnlockedAnything_IsEmpty() => Assert.Empty(Store().UnlockCounts());
+
+    [Fact]
+    public void UnlockCounts_CountsTheAccountsThatHoldEachAchievement()
+    {
+        var store = Store();
+        Report(store, 1, games: 1, bestScore: 50);
+        Report(store, 2, games: 1, bestScore: 250);
+        Report(store, 3, games: 0, bestScore: 10);
+        Report(store, 2, games: 5, bestScore: 900);
+
+        var counts = Store().UnlockCounts();
+
+        Assert.Equal((2, 1), (counts["first-steps"], counts["high-score"]));
+        Assert.Equal(2, counts.Count);
+    }
+}
+
+public sealed class FileStatsStoreUnlockCountsTests : StatsStoreUnlockCountsTests
+{
+    private readonly FileStatsStore _store = new(null);
+
+    protected override IStatsStore Store() => _store;
+}
+
+public sealed class EfStatsStoreUnlockCountsTests : StatsStoreUnlockCountsTests, IDisposable
+{
+    private readonly PersistenceTestHost _host = new();
+
+    public EfStatsStoreUnlockCountsTests()
+        => Application.Manager.Api.Persistence.AchievementCatalog.Sync(_host.Factory,
+            [new("first-steps", "game-icons:snake", StatKeys.Games, 1), new("high-score", "game-icons:trophy", StatKeys.BestScore, 200)]);
+
+    public void Dispose() => _host.Dispose();
+
+    protected override IStatsStore Store() => _host.Stats();
+}
+
 public sealed class FileStatsStoreTopTests : StatsStoreTopTests
 {
     private readonly FileStatsStore _store = new(null);
