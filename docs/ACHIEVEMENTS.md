@@ -49,9 +49,9 @@ being applied again (`unlocked` empty).
 
 A badge is the icon shown next to the name of a player: on both rankings of the lobby and on the ranking of the room.
 
-- It is the icon of **the achievement the account unlocked that comes last in the list of the game** (`BadgeService`). The list goes from the
-  first steps to the hardest ones, and an administrator orders and edits it on the admin page, so the badge is always the best thing the
-  player did. An account that unlocked nothing has no badge; a snake without an account (a guest) never has one.
+- It is the icon of **the achievement the account unlocked that comes last in the list of the game** (`BadgeService`). The built-in list
+  ends with the hardest ones (`warlord`, `no-lifer`, `unstoppable`, `titan`, `myth`), so the rarer the feat the more likely it is the badge;
+  it is not strictly by difficulty all the way, and an achievement an administrator adds goes to the end of the list. An account that unlocked nothing has no badge; a snake without an account (a guest) never has one.
 - Bot snakes play on accounts ([BOTS.md](BOTS.md)), so they unlock achievements and wear badges like anyone.
 - Lobby: `GET /leaderboard` has `badge` (an icon name such as `game-icons:crown`) on the entries that have one.
 - Room: a game server asks `POST /accounts/badges` (API key, `{ accountIds }`, answers `{ badges: [ { accountId, icon } ] }`) every 20 s
