@@ -185,7 +185,7 @@ public sealed class LeaderboardServiceTests
     private void LetTheAnswerExpire() => _time.Advance(LeaderboardService.KeptFor);
 
     [Fact]
-    public void Top_NobodyScored_IsEmpty() => Assert.Empty(_leaderboard.Top());
+    public void Top_NobodyScored_IsEmpty() => Assert.Empty(_leaderboard.Top().Plain());
 
     [Fact]
     public void Top_IsTheHighestScoresFirst_WithRankAndName()
@@ -194,7 +194,7 @@ public sealed class LeaderboardServiceTests
         Player("Bia", 900);
         Player("Caio", 40);
 
-        Assert.Equal(new[] { new LeaderboardEntry(1, "Bia", 900), new LeaderboardEntry(2, "Ana", 120), new LeaderboardEntry(3, "Caio", 40) }, _leaderboard.Top());
+        Assert.Equal(new[] { new LeaderboardEntry(1, "Bia", 900), new LeaderboardEntry(2, "Ana", 120), new LeaderboardEntry(3, "Caio", 40) }, _leaderboard.Top().Plain());
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public sealed class LeaderboardServiceTests
         Player("vini", 500, displayName: "The Snake");
         Player("Ana", 100);
 
-        var top = _leaderboard.Top();
+        var top = _leaderboard.Top().Plain();
 
         Assert.Equal(new[] { "The Snake", "Ana" }, top.Select(entry => entry.Name));
         Assert.DoesNotContain(top, entry => entry.Name.Contains('#'));
@@ -215,7 +215,7 @@ public sealed class LeaderboardServiceTests
         for (var number = 1; number <= LeaderboardService.Size + 3; number++)
             Player($"P{number}", number * 10);
 
-        var top = _leaderboard.Top();
+        var top = _leaderboard.Top().Plain();
 
         Assert.Equal(LeaderboardService.Size, top.Count);
         Assert.Equal(("P13", 130L), (top[0].Name, top[0].Score));
@@ -229,7 +229,7 @@ public sealed class LeaderboardServiceTests
         Player("Bia", 300);
         Player("Caio", 100);
 
-        Assert.Equal(new[] { 1, 1, 3 }, _leaderboard.Top().Select(entry => entry.Rank));
+        Assert.Equal(new[] { 1, 1, 3 }, _leaderboard.Top().Plain().Select(entry => entry.Rank));
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public sealed class LeaderboardServiceTests
         Score(Guid.NewGuid(), 999);
         Player("Ana", 100);
 
-        Assert.Equal(new[] { new LeaderboardEntry(1, "Ana", 100) }, _leaderboard.Top());
+        Assert.Equal(new[] { new LeaderboardEntry(1, "Ana", 100) }, _leaderboard.Top().Plain());
     }
 
     [Fact]
@@ -252,19 +252,19 @@ public sealed class LeaderboardServiceTests
         Assert.Same(first, _leaderboard.Top());
 
         _time.Advance(TimeSpan.FromSeconds(1));
-        Assert.Equal(new[] { new LeaderboardEntry(1, "Ana", 250) }, _leaderboard.Top());
+        Assert.Equal(new[] { new LeaderboardEntry(1, "Ana", 250) }, _leaderboard.Top().Plain());
     }
 
     [Fact]
     public void Top_ANewNameIsShownOnceTheAnswerExpired()
     {
         var id = Player("Ana", 100);
-        _leaderboard.Top();
+        _leaderboard.Top().Plain();
         _accounts.Update(_accounts.Find(id)! with { DisplayName = "Anaconda" });
 
         LetTheAnswerExpire();
 
-        Assert.Equal("Anaconda", Assert.Single(_leaderboard.Top()).Name);
+        Assert.Equal("Anaconda", Assert.Single(_leaderboard.Top().Plain()).Name);
     }
 }
 
@@ -308,7 +308,7 @@ public sealed class LeaderboardControllerTests
         var body = Answer();
         var entry = body.GetProperty("entries")[0];
 
-        Assert.Equal(new[] { "rank", "name", "score" }, entry.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(new[] { "rank", "name", "score", "player" }, entry.EnumerateObject().Select(property => property.Name));
         Assert.DoesNotContain("badge", body.GetRawText());
         Assert.Equal((1, "Vini", 420L), (entry.GetProperty("rank").GetInt32(), entry.GetProperty("name").GetString(), entry.GetProperty("score").GetInt64()));
         Assert.DoesNotContain("9291", body.GetRawText());
@@ -338,6 +338,6 @@ public sealed class LeaderboardControllerTests
         var leaderboard = provider.GetRequiredService<LeaderboardService>();
 
         Assert.Same(leaderboard, provider.GetRequiredService<LeaderboardService>());
-        Assert.Equal(new[] { new LeaderboardEntry(1, "Vini", 77) }, leaderboard.Top());
+        Assert.Equal(new[] { new LeaderboardEntry(1, "Vini", 77) }, leaderboard.Top().Plain());
     }
 }

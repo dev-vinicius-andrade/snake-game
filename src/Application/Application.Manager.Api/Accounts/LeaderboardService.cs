@@ -5,7 +5,8 @@ namespace Application.Manager.Api.Accounts;
 /// <summary>A place on the ranking: the name other players see (never the tag, never the account id) and the score.</summary>
 /// <param name="Badge">The icon of the badge of the account (<see cref="BadgeService"/>); null without one, and for a snake without an account.</param>
 /// <param name="BadgeId">The id of the achievement the badge is, for its name; null without a badge.</param>
-public sealed record LeaderboardEntry(int Rank, string Name, long Score, string? Badge = null, string? BadgeId = null);
+/// <param name="Player">The key the player is looked at by (<see cref="PlayerDirectory.KeyOf"/>); null for a snake without an account.</param>
+public sealed record LeaderboardEntry(int Rank, string Name, long Score, string? Badge = null, string? BadgeId = null, string? Player = null);
 
 /// <summary>
 /// The rankings of the lobby (docs/ACHIEVEMENTS.md), <see cref="Size"/> places each.
@@ -91,7 +92,7 @@ public sealed class LeaderboardService
         {
             var rank = entries.Count > 0 && entries[^1].Score == top.Score ? entries[^1].Rank : entries.Count + 1;
             var badge = top.AccountId is Guid account ? badges?.GetValueOrDefault(account) : null;
-            entries.Add(new LeaderboardEntry(rank, top.Name, top.Score, badge?.Icon, badge?.Id));
+            entries.Add(new LeaderboardEntry(rank, top.Name, top.Score, badge?.Icon, badge?.Id, top.AccountId is Guid id ? PlayerDirectory.KeyOf(id) : null));
         }
         return entries.AsReadOnly();
     }

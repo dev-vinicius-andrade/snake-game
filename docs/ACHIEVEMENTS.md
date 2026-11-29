@@ -45,6 +45,23 @@ The stats call ignores keys it does not know (so a newer game server never break
 report is at most 1 000 000), and is **idempotent per report**: the body also carries `"reportId": "<guid>"` and a report already applied is acknowledged without
 being applied again (`unlocked` empty).
 
+## Players
+
+Anyone can look at the players of the game and at what each did (`/players` and `/players/{key}` on the site, linked from the rankings of
+the lobby; `views/players`, `composables/usePlayers.ts`, `components/players/PlayerRecord.vue`, which the own profile uses too).
+
+| | |
+|---|---|
+| `GET /players?page=1&pageSize=25&q=ana` | no auth. `{ total, page, pageSize, players: [ { key, rank, name, score, achievements, badge?, badgeId? } ] }`: every account that ever scored, best score first; `q` keeps the ones with it in their name (their rank stays the one of the whole list). At most 100 a page |
+| `GET /players/{key}` | no auth. The same of one player with `since`, `stats` (every stat) and `unlocked` (`[ { id, unlockedAt } ]`); `404` for a key of nobody |
+
+- People and bot snakes are on it alike, the bots that stopped playing too, and nothing tells them apart ([BOTS.md](BOTS.md)).
+- A guest is not on it: without an account there is nothing kept but a best score by name.
+- `key` is made from the account id and cannot be turned back into it (`PlayerDirectory.KeyOf`). The account id, the tag and anything to
+  sign in with are never in an answer. **The stats and achievements of an account are public**: the privacy page of the site should say so.
+- The list is the 5000 best scores, kept for 30 s (`PlayerDirectory`), read from what is already stored: no table, no migration.
+- `GET /leaderboard` has `player` (the key) on the entries of accounts, so a name on a ranking opens its player.
+
 ## Feats of events
 
 Some achievements cannot be reached by playing long enough: they take doing something in the events of a room. A life counts them like any

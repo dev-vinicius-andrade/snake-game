@@ -55,7 +55,7 @@ public sealed class AchievementService
             return AccountResult<UnlockedAchievements>.Failure(StatsErrors.UnknownAccount);
         if (reportId is not Guid id)
             return Refuse(accountId, Guid.Empty);
-        var applied = _stats.Apply(accountId, id, account.IsBot ? WithoutPlayTime(counters) : counters, maxima, _time.GetUtcNow(), Definitions);
+        var applied = _stats.Apply(accountId, id, counters, maxima, _time.GetUtcNow(), account.IsBot ? EarnedByBots() : Definitions);
         RetireWhenDone(account);
         return applied.Status == StatsApplyStatus.Rejected ? Refuse(accountId, id) : Unlocked(accountId, applied.Unlocked);
     }
@@ -72,15 +72,15 @@ public sealed class AchievementService
         _logger?.LogInformation("Bot account {AccountId} ended its career", account.Id);
     }
 
-    /// <summary>The stats a bot snake never adds up: the time played. A bot is in a room whenever a person is, so the hours come to it for nothing.</summary>
-    public static IReadOnlyList<string> NotCountedForBots { get; } = [StatKeys.PlaySeconds];
+    /// <summary>The stats a bot snake earns nothing for: the time played. A bot is in a room whenever a person is, so the hours come to it for nothing.</summary>
+    public static IReadOnlyList<string> NotEarnedByBots { get; } = [StatKeys.PlaySeconds];
 
     /// <summary>
     /// A bot plays for hours without wanting to, so an achievement for time played (and the badge it gives) would be unfair next to a
-    /// person who earned it: the time a bot played is not counted at all. Everything it does in a life is, like anyone's.
+    /// person who earned it: a bot never unlocks one. Its time is still counted like anyone's, so its stats read as a player's.
     /// </summary>
-    private static IReadOnlyDictionary<string, long>? WithoutPlayTime(IReadOnlyDictionary<string, long>? counters)
-        => counters?.Where(counter => !NotCountedForBots.Contains(counter.Key)).ToDictionary(StringComparer.Ordinal);
+    private IReadOnlyList<AchievementDefinition> EarnedByBots()
+        => Definitions.Where(definition => !NotEarnedByBots.Contains(definition.Stat)).ToList();
 
     /// <summary>The profile of the account, or null when there is no such account.</summary>
     public AccountProfile? Profile(Guid accountId)

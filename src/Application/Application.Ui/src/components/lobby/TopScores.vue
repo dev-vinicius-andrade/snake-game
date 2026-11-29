@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
+import { RouterLink } from "vue-router";
 import PlayerBadge from "@/components/game/PlayerBadge.vue";
 import { useLeaderboard, type LeaderboardEntry } from "@/composables/useLeaderboard";
 import { getText } from "@/helpers";
@@ -29,12 +30,17 @@ const boards = computed(() => [
     <ol v-else class="lobby-list" :data-test="`${board.id}-list`">
       <li v-for="row in board.rows" :key="row.key" class="lobby-row">
         <span class="rank">{{ row.rank }}</span>
-        <span class="lobby-name"><PlayerBadge :icon="row.badge" :id="row.badgeId" :size="16" />{{ row.name }}</span>
+        <span class="lobby-name">
+          <PlayerBadge :icon="row.badge" :id="row.badgeId" :size="16" />
+          <RouterLink v-if="row.player" :to="{ name: 'player', params: { key: row.player } }" class="player-link">{{ row.name }}</RouterLink>
+          <template v-else>{{ row.name }}</template>
+        </span>
         <span class="lobby-value">{{ row.score }}</span>
       </li>
     </ol>
     <p class="lobby-hint">{{ getText({ key: board.hint }) }}</p>
   </section>
+  <RouterLink class="all-players" :to="{ name: 'players' }" data-test="all-players">{{ getText({ key: "players.link" }) }}</RouterLink>
 </template>
 
 <style scoped src="./lobby.css"></style>
@@ -44,5 +50,12 @@ const boards = computed(() => [
   width: 2ch;
   color: var(--snake-muted);
   text-align: right;
+}
+.player-link,
+.all-players {
+  color: inherit;
+}
+.all-players {
+  font-size: 0.9rem;
 }
 </style>

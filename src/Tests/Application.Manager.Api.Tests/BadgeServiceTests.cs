@@ -89,7 +89,7 @@ public sealed class BadgeServiceTests
     }
 
     [Fact]
-    public void Report_ABot_NeverAddsUpTimePlayed_SoItEarnsNothingForIt_WhileAPersonDoes()
+    public void Report_ABot_EarnsNothingForTimePlayed_WhileAPersonDoes_AndItsTimeIsStillCounted()
     {
         var achievements = new AchievementService(_accounts, _stats, _time, [new("marathon", "game-icons:sands-of-time", StatKeys.PlaySeconds, 3600), .. Definitions]);
         var bot = new Account(Guid.NewGuid(), "luca_07", 901, Application.Manager.Api.Accounts.Account.NoPhrase, _time.GetUtcNow(), [], IsBot: true);
@@ -102,7 +102,7 @@ public sealed class BadgeServiceTests
 
         Assert.Equal(new[] { "first-steps" }, ofBot.Value!.Ids);
         Assert.Equal(new[] { "marathon", "first-steps" }, ofPerson.Value!.Ids);
-        Assert.Equal((0L, 1L, 3L), (_stats.Get(bot.Id).ValueOf(StatKeys.PlaySeconds), _stats.Get(bot.Id).ValueOf(StatKeys.Games), _stats.Get(bot.Id).ValueOf(StatKeys.Kills)));
+        Assert.Equal((5000L, 1L, 3L), (_stats.Get(bot.Id).ValueOf(StatKeys.PlaySeconds), _stats.Get(bot.Id).ValueOf(StatKeys.Games), _stats.Get(bot.Id).ValueOf(StatKeys.Kills)));
         Assert.Equal(5000, _stats.Get(person.Id).ValueOf(StatKeys.PlaySeconds));
     }
 
@@ -218,8 +218,8 @@ public sealed class BadgeServiceTests
 
         Assert.Equal(
             new[] { new LeaderboardEntry(1, "Lucio", 1206, "game-icons:crown", "champion"), new LeaderboardEntry(2, "luca_07", 250, "game-icons:trophy", "high-score"), new LeaderboardEntry(3, "Zeca", 180) },
-            leaderboard.Top());
-        Assert.Equal(new[] { new LeaderboardEntry(1, "Zeca", 180), new LeaderboardEntry(2, "luca_07", 90, "game-icons:trophy", "high-score") }, leaderboard.Today());
+            leaderboard.Top().Plain());
+        Assert.Equal(new[] { new LeaderboardEntry(1, "Zeca", 180), new LeaderboardEntry(2, "luca_07", 90, "game-icons:trophy", "high-score") }, leaderboard.Today().Plain());
     }
 
     [Fact]

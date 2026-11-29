@@ -58,6 +58,12 @@ describe("parseLeaderboard", () => {
     expect(entries).toEqual([{ rank: 1, name: "A", score: 9, badge: "game-icons:crown", badgeId: "champion" }, { rank: 2, name: "B", score: 4 }]);
   });
 
+  it("keeps the key of the player of an entry, which a guest has none of", () => {
+    const entries = parseLeaderboard({ entries: [{ rank: 1, name: "A", score: 9, player: " abc123 " }, { rank: 2, name: "B", score: 4, player: "" }] });
+
+    expect(entries).toEqual([{ rank: 1, name: "A", score: 9, player: "abc123" }, { rank: 2, name: "B", score: 4 }]);
+  });
+
   it("has nobody today when the manager does not tell of today", () => {
     expect(parseLeaderboards({ entries: [] })).toEqual({ allTime: [], today: [] });
   });

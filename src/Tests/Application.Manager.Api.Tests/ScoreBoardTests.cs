@@ -231,7 +231,7 @@ public sealed class LeaderboardBoardsTests
 
         Assert.Equal(
             new[] { new LeaderboardEntry(1, "Lucio", 206), new LeaderboardEntry(2, "Zeca", 180), new LeaderboardEntry(3, "luca_07", 150), new LeaderboardEntry(4, "Mimi", 20) },
-            _leaderboard.Top());
+            _leaderboard.Top().Plain());
     }
 
     [Fact]
@@ -240,8 +240,8 @@ public sealed class LeaderboardBoardsTests
         foreach (var number in Enumerable.Range(1, 8)) Account($"acc{number}", number * 10);
         _intake.Take(Enumerable.Range(1, 8).Select(number => new ReportedScore($"guest{number}", null, number * 10 + 5)).ToList());
 
-        Assert.Equal(LeaderboardService.Size, _leaderboard.Top().Count);
-        Assert.Equal(85, _leaderboard.Top()[0].Score);
+        Assert.Equal(LeaderboardService.Size, _leaderboard.Top().Plain().Count);
+        Assert.Equal(85, _leaderboard.Top().Plain()[0].Score);
     }
 
     [Fact]
@@ -250,8 +250,8 @@ public sealed class LeaderboardBoardsTests
         Account("Lucio", 206);
         _intake.Take([new ReportedScore("lucio", null, 999)]);
 
-        Assert.Equal(new[] { new LeaderboardEntry(1, "Lucio", 206) }, _leaderboard.Top());
-        Assert.Empty(_leaderboard.Today());
+        Assert.Equal(new[] { new LeaderboardEntry(1, "Lucio", 206) }, _leaderboard.Top().Plain());
+        Assert.Empty(_leaderboard.Today().Plain());
     }
 
     [Fact]
@@ -260,12 +260,12 @@ public sealed class LeaderboardBoardsTests
         var lucio = Account("Lucio", 206);
         _intake.Take([new ReportedScore("Lucio", lucio, 60), new ReportedScore("Zeca", null, 90), new ReportedScore("Lucio", lucio, 40)]);
 
-        Assert.Equal(new[] { new LeaderboardEntry(1, "Zeca", 90), new LeaderboardEntry(2, "Lucio", 60) }, _leaderboard.Today());
+        Assert.Equal(new[] { new LeaderboardEntry(1, "Zeca", 90), new LeaderboardEntry(2, "Lucio", 60) }, _leaderboard.Today().Plain());
 
         _time.Advance(TimeSpan.FromDays(1));
 
-        Assert.Empty(_leaderboard.Today());
-        Assert.Equal(2, _leaderboard.Top().Count);
+        Assert.Empty(_leaderboard.Today().Plain());
+        Assert.Equal(2, _leaderboard.Top().Plain().Count);
     }
 
     [Fact]
@@ -273,7 +273,7 @@ public sealed class LeaderboardBoardsTests
     {
         _intake.Take(Enumerable.Range(1, 15).Select(number => new ReportedScore($"guest{number}", null, number)).ToList());
 
-        Assert.Equal(LeaderboardService.Size, _leaderboard.Today().Count);
+        Assert.Equal(LeaderboardService.Size, _leaderboard.Today().Plain().Count);
     }
 
     [Fact]

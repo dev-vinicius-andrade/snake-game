@@ -44,8 +44,9 @@ A bot is a disguise of a player, so it has what a registered player has: an acco
   `xteox`, `juca2012`...), a list without end that is the same on every server. Names given in `BotConfiguration:Names` are never added
   to: when those run out, bots get a name with a number.
 - **A bot earns nothing for time played.** It is in a room whenever a person is, so the hours come to it for nothing, and a badge for them
-  would be unfair next to a person who earned it: the manager drops `playSeconds` from the report of a bot account
-  (`AchievementService.NotCountedForBots`). Everything a bot does in a life counts, like anyone's.
+  would be unfair next to a person who earned it: a bot account never unlocks an achievement on `playSeconds`
+  (`AchievementService.NotEarnedByBots`). The time is still counted, like everything a bot does in a life, so the stats of a bot on its
+  player page read as a player's.
 - Nothing is sent to a bot: no snapshots, scores or events.
 
 ## How a bot decides

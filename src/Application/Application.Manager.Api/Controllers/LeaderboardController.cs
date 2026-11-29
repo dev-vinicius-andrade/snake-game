@@ -22,6 +22,10 @@ public sealed class LeaderboardEntryResponse
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? BadgeId { get; set; }
 
+    /// <summary>What <c>GET /players/{key}</c> is asked with to look at the player; left out for a snake without an account.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Player { get; set; }
+
     public static implicit operator LeaderboardEntryResponse(LeaderboardEntry entry) => new()
     {
         Rank = entry.Rank,
@@ -29,6 +33,7 @@ public sealed class LeaderboardEntryResponse
         Score = entry.Score,
         Badge = entry.Badge,
         BadgeId = entry.BadgeId,
+        Player = entry.Player,
     };
 }
 
