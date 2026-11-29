@@ -77,6 +77,7 @@ public sealed class BotRunner
             await RemoveAsync(gameState, bots);
             return;
         }
+        bots = await RemoveNamesakesAsync(gameState, bots);
         ForgetMindsOfTheGone(room, bots);
         var wanted = _options.BotsWanted(people, _playerRooms.CapacityOf(gameState.Room));
         var staying = await RetireSurplusAsync(gameState, bots, people, wanted);
@@ -96,6 +97,21 @@ public sealed class BotRunner
         foreach (var leaving in bySize.Skip(wanted))
             await _gameStates.DisconnectPlayer(gameState.Room, leaving);
         return bySize.Take(wanted).ToArray();
+    }
+
+    /// <summary>
+    /// A bot never plays under the name of a person in the room: when a person comes in under the name a bot has (case does not
+    /// matter), the bot leaves, and the one that takes its place gets another name. Returns the bots that stay.
+    /// </summary>
+    private async Task<IPlayer[]> RemoveNamesakesAsync(IGameState gameState, IPlayer[] bots)
+    {
+        if (bots.Length == 0) return bots;
+        var people = gameState.Players.Values.Where(player => !BotIdentity.IsBot(player.Id))
+            .Select(player => player.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var namesakes = bots.Where(bot => people.Contains(bot.Name)).ToArray();
+        foreach (var namesake in namesakes)
+            await _gameStates.DisconnectPlayer(gameState.Room, namesake);
+        return namesakes.Length == 0 ? bots : bots.Except(namesakes).ToArray();
     }
 
     /// <summary>Forgets a room that was closed.</summary>

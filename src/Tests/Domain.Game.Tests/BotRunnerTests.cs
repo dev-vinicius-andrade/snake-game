@@ -206,6 +206,21 @@ public sealed class BotRunnerTests
     }
 
     [Fact]
+    public async Task Update_APersonComesInUnderTheNameOfABot_ThatBotLeaves()
+    {
+        AddPerson();
+        var runner = Runner(Options(options => options with { TargetSnakes = 4, Names = ["Fang", "Pixel", "Byte"] }));
+        await PlayAsync(runner, 30);
+        Assert.Contains(Bots(), bot => bot.Name == "Fang");
+
+        AddPerson("fang", 100, 100);
+        await runner.UpdateAsync(_state);
+
+        Assert.DoesNotContain(Bots(), bot => string.Equals(bot.Name, "fang", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(2, Bots().Length);
+    }
+
+    [Fact]
     public async Task Update_WithEveryNameTaken_ABotStillGetsOneOfItsOwn()
     {
         AddPerson("Fang");
