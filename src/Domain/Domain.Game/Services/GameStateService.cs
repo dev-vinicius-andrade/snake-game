@@ -691,7 +691,7 @@ public class GameStateService : IGameStateService
         else gameState.Obstacles.Remove(impact.Shot.Guid);
         if (EffectsOf(gameState, player).Invulnerable) return;
         if (impact.Hit.IsHead)
-            KillByShot(gameState, player, impact);
+            HitHeadByShot(gameState, player, impact);
         else
             DamageBody(gameState, player, impact);
     }
@@ -738,6 +738,49 @@ public class GameStateService : IGameStateService
             if (_bodyShotRules.FindHit(segments, at, headSize, width) is { } hit) return new ShotImpact(shot, hit);
         }
         return null;
+    }
+
+    /// <summary>
+    /// The mass a hit on the head costs a snake, by the length of who hit it; null when the hit kills. A snake with no mass to lose
+    /// dies, and so does one hit by something so much bigger that the hit takes all of it (<see cref="DamageCalculator.HeadShotShare"/>).
+    /// </summary>
+    private long? HeadHitCost(IPlayer player, int hitterLength, double factor = 1)
+    {
+        if (player.Score <= 0) return null;
+        var share = _damageCalculator.HeadShotShare(Math.Max(hitterLength, 1), Math.Max(player.Path.Count, 1));
+        if (share >= 1) return null;
+        share *= factor;
+        return share <= 0 ? 0 : Math.Max(1, (long)Math.Ceiling(player.Score * share));
+    }
+
+    /// <summary>Takes mass off a snake and leaves it as food along its tail, which is the part it loses.</summary>
+    private void LoseMass(IGameState gameState, IPlayer player, long mass)
+    {
+        var lost = Math.Min(mass, player.Score);
+        if (lost <= 0) return;
+        var segments = (int)Math.Clamp(Math.Ceiling(lost / _rulesOptions.MassPerSegment), 1, Math.Max(player.Path.Count - 1, 1));
+        var tail = ToPoints(player.Path).Take(segments).ToArray();
+        player.Score -= lost;
+        foreach (var drop in _deathDropRules.Plan(lost, tail)) AddPellet(gameState, drop, player.BackgroundColor);
+        UpdatePlayer(player);
+    }
+
+    /// <summary>A shot on the head: it kills, or takes a share of the mass of a snake too big for the shooter to kill at once.</summary>
+    private void HitHeadByShot(IGameState gameState, IPlayer player, ShotImpact impact)
+    {
+        var shooter = GetPlayer(gameState, impact.Shot.CreatedyBy);
+        var cost = HeadHitCost(player, shooter?.Path.Count ?? InitialLength, EffectsOf(gameState, player).DamageFactor);
+        if (cost is not { } lost)
+        {
+            KillByShot(gameState, player, impact);
+            return;
+        }
+        var head = player.CurrentPosition;
+        if (shooter is not null) StatsOf(shooter)?.ShotHit(0);
+        if (lost <= 0) return;
+        lost = Math.Min(lost, player.Score);
+        LoseMass(gameState, player, lost);
+        gameState.Hits.Enqueue(new DamageDealt(impact.Shot.CreatedyBy.Guid, player.Guid, head.X, head.Y, lost, DamageKind.Hit));
     }
 
     private void KillByShot(IGameState gameState, IPlayer player, ShotImpact impact)
@@ -885,7 +928,16 @@ public class GameStateService : IGameStateService
         {
             if (EffectsOf(gameState, player).Invulnerable) continue;
             var hit = WorldEventRules.Resolve(ToPoints(player.Path), new Point(x, y), radius, headSize, InitialLength);
-            if (hit.HeadHit)
+            var resisted = kind == WorldStrikeKind.Meteor ? PerkRules.Meteors : PerkRules.Lightning;
+            if (hit.HeadHit && HeadHitCost(player, InitialLength) is { } cost)
+            {
+                // Too big to die of one strike: it loses a share of its mass, as to a shot on the head by a new snake.
+                var lost = Math.Min(Resisted(gameState, player, resisted, cost), player.Score);
+                LoseMass(gameState, player, lost);
+                TellLoss(gameState, player, lost);
+                CountStrike(player, kind, lost);
+            }
+            else if (hit.HeadHit)
             {
                 var mass = player.Score;
                 CountStrike(player, kind, mass);
@@ -896,7 +948,7 @@ public class GameStateService : IGameStateService
             else if (hit.BrokenSegments.Count > 0)
             {
                 var before = player.Score;
-                var broken = Spared(hit.BrokenSegments, EffectsOf(gameState, player).ResistanceTo(kind == WorldStrikeKind.Meteor ? PerkRules.Meteors : PerkRules.Lightning));
+                var broken = Spared(hit.BrokenSegments, EffectsOf(gameState, player).ResistanceTo(resisted));
                 if (broken.Count == 0) continue;
                 BreakSegments(gameState, player, broken);
                 TellLoss(gameState, player, before - player.Score);

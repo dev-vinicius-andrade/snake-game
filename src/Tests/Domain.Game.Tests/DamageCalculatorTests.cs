@@ -56,6 +56,23 @@ public sealed class DamageCalculatorTests
     public void HealAmount_FruitValueGiven_MultipliesHealPerFruit()
         => Assert.Equal(60, _calculator.HealAmount(2));
 
+    [Theory]
+    [InlineData(6, 6, 0.6)]
+    [InlineData(24, 6, 1.0)]
+    [InlineData(60, 6, 1.0)]
+    [InlineData(6, 24, 0.3)]
+    [InlineData(6, 60, 0.1897)]
+    public void HeadShotShare_SizesGiven_IsTheShareOfItsMassTheTargetLoses_AndOneWhenItDies(int shooter, int target, double expected)
+        => Assert.Equal(expected, _calculator.HeadShotShare(shooter, target), 3);
+
+    [Fact]
+    public void HeadShotShare_SetToOneOrMore_AHitByASnakeOfItsLengthKills()
+        => Assert.Equal(1, new DamageCalculator(new DamageModelOptions { HeadShotMassShare = 2 }).HeadShotShare(6, 20), 3);
+
+    [Fact]
+    public void Constructor_AHeadShotShareThatIsNoShare_Throws()
+        => Assert.Throws<ArgumentOutOfRangeException>(() => new DamageCalculator(new DamageModelOptions { HeadShotMassShare = 0 }));
+
     [Fact]
     public void HealAmount_NegativeValue_Throws()
         => Assert.Throws<ArgumentOutOfRangeException>(() => _calculator.HealAmount(-1));

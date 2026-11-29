@@ -25,7 +25,13 @@ public sealed partial class GameStateServiceTests
     private readonly IKnowDirectionsService _knownDirections = Substitute.For<IKnowDirectionsService>();
     private readonly IPlayerRoomService _playerRooms = Substitute.For<IPlayerRoomService>();
     private readonly IRoomsService _roomsService = Substitute.For<IRoomsService>();
-    private readonly DamageCalculator _damage = new(new DamageModelOptions());
+    /// <summary>
+    /// In these tests a hit on the head kills whatever the sizes, which is what most of them need a head shot for. The tests of the
+    /// share a bigger snake loses instead play by the rules as they ship (<see cref="AsShipped"/>).
+    /// </summary>
+    private readonly DamageCalculator _damage = new(new DamageModelOptions { HeadShotMassShare = 1000 });
+
+    private GameStateService AsShipped() => Build(_perks, damage: new DamageCalculator(new DamageModelOptions()));
     private readonly PerkRules _perks = new(new PerkOptions
     {
         ShotSpreadDegrees = 10,
@@ -72,7 +78,7 @@ public sealed partial class GameStateServiceTests
         _service = Build(_perks);
     }
 
-    private GameStateService Build(PerkRules perks, IStatsReporter? statsReporter = null, IScoreReporter? scoreReporter = null)
+    private GameStateService Build(PerkRules perks, IStatsReporter? statsReporter = null, IScoreReporter? scoreReporter = null, DamageCalculator? damage = null)
     {
         var rules = _rules;
         var states = _states;
@@ -96,7 +102,7 @@ public sealed partial class GameStateServiceTests
             new BodyShotRules(),
             new BodyHealthRules(new BodyHealer()),
             new BoostRules(rules),
-            _damage,
+            damage ?? _damage,
             rules,
             new ShotCooldownRules(rules),
             new HeadingRules(rules),
@@ -363,6 +369,87 @@ public sealed partial class GameStateServiceTests
         Assert.False(target.IsAlive);
         Assert.Equal(5, _state.Foods.Count);
         Assert.Equal(5, _state.Foods.Values.Sum(food => food.Value));
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_ShotOnHead_FromASnakeOfItsSize_TakesMostOfItsMass_AndItLives()
+    {
+        var target = AddPlayer("target", 500, 500, length: 11, score: 10);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 11, score: 10);
+        var shot = AddShot(shooter, target.CurrentPosition.X, 500);
+
+        await AsShipped().CheckObstacleCollision(_state, target);
+
+        Assert.True(target.IsAlive);
+        Assert.Equal(4, target.Score);
+        Assert.Equal(6, _state.Foods.Values.Sum(food => food.Value));
+        Assert.DoesNotContain(shot.Guid, _state.Obstacles.Keys);
+        var hit = Assert.Single(_state.Hits);
+        Assert.Equal((shooter.Guid, target.Guid, 6.0, DamageKind.Hit), (hit.ShooterGuid, hit.TargetGuid, hit.Damage, hit.Kind));
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_ShotOnHead_TheMassLostLiesAlongTheTail()
+    {
+        var target = AddPlayer("target", 500, 500, length: 11, score: 10);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 11, score: 10);
+        AddShot(shooter, target.CurrentPosition.X, 500);
+
+        await AsShipped().CheckObstacleCollision(_state, target);
+
+        Assert.All(_state.Foods.Values, food => Assert.True(food.Position.X < target.Path[6].X));
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_ShotOnHead_FromAMuchBiggerSnake_Kills()
+    {
+        var target = AddPlayer("target", 500, 500, length: 11, score: 10);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 40, score: 60);
+        AddShot(shooter, target.CurrentPosition.X, 500);
+
+        await AsShipped().CheckObstacleCollision(_state, target);
+
+        Assert.False(target.IsAlive);
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_ShotOnHead_FromASmallSnake_CostsABigOneLittle()
+    {
+        var target = AddPlayer("target", 800, 500, length: 60, score: 100);
+        var shooter = AddPlayer("shooter", 1500, 100);
+        AddShot(shooter, target.CurrentPosition.X, 500);
+
+        await AsShipped().CheckObstacleCollision(_state, target);
+
+        Assert.True(target.IsAlive);
+        Assert.Equal(81, target.Score);
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_ShotOnHead_OfASnakeWithNoMassToLose_Kills()
+    {
+        var target = AddPlayer("target", 500, 500, length: 11);
+        var shooter = AddPlayer("shooter", 1500, 100);
+        AddShot(shooter, target.CurrentPosition.X, 500);
+
+        await AsShipped().CheckObstacleCollision(_state, target);
+
+        Assert.False(target.IsAlive);
+    }
+
+    [Fact]
+    public void StrikeArea_TheHeadOfASnakeWithMass_TakesAShareOfIt_AndItLives()
+    {
+        var victim = AddPlayer("victim", 500, 500, length: 24, score: 20);
+
+        var died = AsShipped().StrikeArea(_state, Middle(500), Middle(500), 5);
+
+        Assert.Empty(died);
+        Assert.True(victim.IsAlive);
+        Assert.Equal(14, victim.Score);
+        Assert.Equal(6, _state.Foods.Values.Sum(food => food.Value));
+        var lost = Assert.Single(_state.Hits, hit => hit.Kind == DamageKind.Lost);
+        Assert.Equal((victim.Guid, 6.0), (lost.TargetGuid, lost.Damage));
     }
 
     [Fact]

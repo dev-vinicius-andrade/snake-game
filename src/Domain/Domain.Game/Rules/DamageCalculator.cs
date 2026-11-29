@@ -31,6 +31,17 @@ public sealed class DamageCalculator
         return Math.Min(Math.Max(raw, _options.MinShotDamage), cap);
     }
 
+    /// <summary>
+    /// The share of its mass a hit on the head costs the target: min(1, share * (Ls / Lt)^alpha). 1 means the hit kills. A snake is
+    /// not killed by one hit of a much smaller one, and a small one still is by a much bigger one.
+    /// </summary>
+    public double HeadShotShare(int shooterLength, int targetLength)
+    {
+        EnsureValidLength(shooterLength);
+        EnsureValidLength(targetLength);
+        return Math.Min(1, _options.HeadShotMassShare * Math.Pow((double)shooterLength / targetLength, _options.SizeRatioExponent));
+    }
+
     /// <summary>Hits needed to break one full-HP segment.</summary>
     public int ShotsToBreak(int shooterLength, int targetLength)
         => (int)Math.Ceiling(MaxSegmentHp(targetLength) / ShotDamage(shooterLength, targetLength) - 1e-9);
