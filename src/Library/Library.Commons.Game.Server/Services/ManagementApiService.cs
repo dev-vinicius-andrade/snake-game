@@ -128,6 +128,31 @@ internal class ManagementApiService: IManagementApiService
         }
     }
 
+    private sealed record BotAccountResponse(string? Name, Guid AccountId);
+
+    private sealed record BotAccountsResponse(List<BotAccountResponse>? Bots);
+
+    public async Task<IReadOnlyDictionary<string, Guid>?> EnsureBotAccountsAsync(IReadOnlyCollection<string> names)
+    {
+        try
+        {
+            var response = await _httpClient.PostAsync("accounts/bots", JsonContent.Create(new { names }));
+            if (!response.IsSuccessStatusCode) return null;
+            var accounts = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+            foreach (var bot in (await response.Content.ReadFromJsonAsync<BotAccountsResponse>())?.Bots ?? [])
+                if (!string.IsNullOrWhiteSpace(bot.Name)) accounts[bot.Name] = bot.AccountId;
+            return accounts;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Error while asking the management api for the accounts of the bots");
+            return null;
+        }
+    }
+
+    public Task<bool> SendScoresAsync(IReadOnlyCollection<ReportedScore> scores)
+        => PostAsync("scores", new { scores = scores.Select(score => new { name = score.Name, accountId = score.AccountId, score = score.Score }) });
+
     private async Task<bool> PostAsync<T>(string path, T body)
     {
         try

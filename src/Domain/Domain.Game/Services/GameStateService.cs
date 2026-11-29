@@ -73,6 +73,9 @@ public class GameStateService : IGameStateService
     private readonly ConcurrentDictionary<Guid, SnakeLife> _lives = new();
 
     private readonly IStatsReporter? _statsReporter;
+    private readonly IScoreReporter? _scoreReporter;
+    /// <summary>The highest mass each snake still playing has had in its life, people and bots, with or without an account.</summary>
+    private readonly ConcurrentDictionary<Guid, long> _peakScores = new();
     /// <summary>The stats of the lives of signed-in snakes still playing. Guests are never in here.</summary>
     private readonly ConcurrentDictionary<Guid, LifeStats> _lifeStats = new();
     /// <summary>The stats of lives that ended, waiting for the player to be removed to be reported.</summary>
@@ -94,11 +97,13 @@ public class GameStateService : IGameStateService
         BoostRules boostRules, DamageCalculator damageCalculator, SnakeRulesOptions rulesOptions,
         ShotCooldownRules shotCooldownRules, HeadingRules headingRules, PerkRules perkRules,
         TimeProvider? clock = null,
-        IStatsReporter? statsReporter = null)
+        IStatsReporter? statsReporter = null,
+        IScoreReporter? scoreReporter = null)
     {
         _perkRules = perkRules;
         _clock = clock ?? TimeProvider.System;
         _statsReporter = statsReporter;
+        _scoreReporter = scoreReporter;
         _shotCooldownRules = shotCooldownRules;
         _headingRules = headingRules;
         _snakeBodyRules = snakeBodyRules;
@@ -303,6 +308,7 @@ public class GameStateService : IGameStateService
         RegenerateBody(player, perks);
         ContinueBurst(gameState, player, perks);
         StatsOf(player)?.Observe(player.Score, player.Path.Count);
+        ObservePeak(player);
 
         _playerService.Save(player);
     }
@@ -403,6 +409,7 @@ public class GameStateService : IGameStateService
             ForgetLife(player);
             FinishStats(player);
             ReportStats(player);
+            ReportScore(player);
             _playerRoomService.DisconnectPlayer(player, gameState.Room);
             _playerService.Delete(player);
             return true;
@@ -1143,6 +1150,18 @@ public class GameStateService : IGameStateService
         if (player.AccountId is null || !_lifeStats.TryRemove(player.Guid, out var stats)) return;
         stats.Observe(player.Score, player.Path.Count);
         _finishedStats[player.Guid] = stats.Finish(_clock.GetUtcNow(), Guid.NewGuid());
+    }
+
+    private void ObservePeak(IPlayer player)
+    {
+        if (!_peakScores.TryGetValue(player.Guid, out var peak) || player.Score > peak) _peakScores[player.Guid] = player.Score;
+    }
+
+    /// <summary>Tells the best score of the life of a snake that is removed, whoever it is, for the score boards of the lobby.</summary>
+    private void ReportScore(IPlayer player)
+    {
+        _peakScores.TryRemove(player.Guid, out var peak);
+        _scoreReporter?.Report(player.Name, player.AccountId, Math.Max(peak, player.Score));
     }
 
     /// <summary>Sends the report of a life that ended, once: it is forgotten as it goes.</summary>

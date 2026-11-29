@@ -26,9 +26,12 @@ public sealed class LeaderboardResponse
 {
     /// <summary>Highest score first, at most <see cref="LeaderboardService.Size"/>.</summary>
     public List<LeaderboardEntryResponse> Entries { get; set; } = [];
+
+    /// <summary>The same for today (UTC): highest first, at most <see cref="LeaderboardService.Size"/>.</summary>
+    public List<LeaderboardEntryResponse> Today { get; set; } = [];
 }
 
-/// <summary>The highest scores of all time, for the lobby (docs/ACHIEVEMENTS.md). Anyone may read it; nothing can be written through it.</summary>
+/// <summary>The highest scores of all time and of today, for the lobby (docs/ACHIEVEMENTS.md). Anyone may read it; nothing can be written through it.</summary>
 [ApiController]
 [AllowAnonymous]
 [Produces("application/json")]
@@ -39,5 +42,6 @@ public sealed class LeaderboardController(LeaderboardService leaderboard) : Cont
     public IActionResult Top() => Ok(new LeaderboardResponse
     {
         Entries = leaderboard.Top().Select(entry => (LeaderboardEntryResponse)entry).ToList(),
+        Today = leaderboard.Today().Select(entry => (LeaderboardEntryResponse)entry).ToList(),
     });
 }

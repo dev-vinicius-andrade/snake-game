@@ -12,8 +12,11 @@ public sealed record Account(
     DateTimeOffset CreatedAt,
     IReadOnlyList<DeviceToken> Devices,
     string? DisplayName = null,
-    IReadOnlyList<ExternalLogin>? ExternalLogins = null)
+    IReadOnlyList<ExternalLogin>? ExternalLogins = null,
+    bool IsBot = false)
 {
+    // IsBot: the account of a bot snake (docs/BOTS.md). It has stats and achievements like any other and nobody can sign in to it.
+    // It is for the servers only: nothing an api answers to a browser says which accounts are bots.
     /// <summary>The "phrase hash" of an account that signs in with a social account and has no recovery phrase: nothing can match it.</summary>
     public const string NoPhrase = "none";
 
@@ -57,7 +60,11 @@ public interface IAccountStore
     IReadOnlySet<int> TagsOf(string username);
 
     /// <summary>Those of <paramref name="names"/>, as they were given, that are the username or the display name of an account (case does not matter).</summary>
-    IReadOnlySet<string> NamesInUse(IReadOnlyCollection<string> names);
+    /// <param name="includeBots">False: the names of the accounts of bot snakes do not count.</param>
+    IReadOnlySet<string> NamesInUse(IReadOnlyCollection<string> names, bool includeBots = true);
+
+    /// <summary>The accounts of the bot snakes.</summary>
+    IReadOnlyList<Account> Bots();
 
     /// <summary>Adds the account. False, and nothing changes, when the username (any case) and tag are already taken.</summary>
     bool TryAdd(Account account);

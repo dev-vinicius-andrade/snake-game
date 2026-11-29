@@ -235,8 +235,9 @@ public sealed class LeaderboardControllerTests
     {
         var body = Answer();
 
-        Assert.Equal(new[] { "entries" }, body.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(new[] { "entries", "today" }, body.EnumerateObject().Select(property => property.Name));
         Assert.Equal(0, body.GetProperty("entries").GetArrayLength());
+        Assert.Equal(0, body.GetProperty("today").GetArrayLength());
     }
 
     [Fact]

@@ -98,6 +98,24 @@ public sealed class ReservedNames
 }
 
 /// <summary>
+/// The account each bot name plays on (the manager makes them, docs/BOTS.md), so a bot has stats, achievements and a place on the ranking
+/// like a registered player. Case does not matter. Set from a worker and read from the game loops.
+/// </summary>
+public sealed class BotAccounts
+{
+    private volatile Dictionary<string, Guid> _accounts = new(StringComparer.OrdinalIgnoreCase);
+
+    public void Set(IReadOnlyDictionary<string, Guid> accounts)
+    {
+        ArgumentNullException.ThrowIfNull(accounts);
+        _accounts = new Dictionary<string, Guid>(accounts, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The account of the name; null when it has none (yet).</summary>
+    public Guid? IdOf(string name) => _accounts.TryGetValue(name, out var id) ? id : null;
+}
+
+/// <summary>
 /// Tells bots from people. A bot has no connection, so the id a person's connection gives a player is made up for it, with a
 /// prefix no connection id has.
 /// </summary>

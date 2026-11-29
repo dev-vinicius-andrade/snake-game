@@ -17,7 +17,21 @@ Computer players that keep a room alive, so nobody plays alone. They live in the
 
 - **Room capacity**: bots take no place. `MaxPlayersPerRoom` and the host limit count people only, and a person can always join while the room is not full of people, however many bots are in it.
 - **The empty-room sweep**: the count that closes abandoned private rooms is people only. The lobby is told both: the people, and the snakes a person that joins plays with (`BotRunner.BotsFor`), and it shows the snakes ([ROOMS.md](ROOMS.md)).
-- **Account stats**: a bot has no account. A person's kill of a bot is counted for the person.
+- A person's kill of a bot is counted for the person.
+
+## Bot accounts
+
+A bot is a disguise of a player, so it has what a registered player has: an account, with stats, achievements and a place on the rankings
+([ACHIEVEMENTS.md](ACHIEVEMENTS.md)).
+
+- The manager makes one account per bot name the first time a game server asks (`POST accounts/bots`, API key, `BotAccountService`): the
+  name as username, a random tag, no phrase and no device, so nobody can sign in to it.
+- The account is marked `is_bot` in the database. **The mark never leaves the servers**: no api a browser can call says which accounts are
+  bots, and the rankings list them like anyone.
+- The game server asks every five minutes (`BotNamesSyncWorkerService`, with the name check below) and keeps the answer in `BotAccounts`.
+  A bot that comes in under a name with an account plays on it (`AttachAccount`), so its lives are reported like a person's. A bot with no
+  account yet (the manager did not answer, or the name has a number) plays as a guest does and is on the rankings by its name.
+- The name of a bot account does not keep a bot from its own name: the name check counts the accounts of people only.
 - Nothing is sent to a bot: no snapshots, scores or events.
 
 ## How a bot decides

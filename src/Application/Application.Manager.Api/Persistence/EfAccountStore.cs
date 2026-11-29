@@ -48,15 +48,22 @@ public sealed class EfAccountStore(IDbContextFactory<SnakeDbContext> factory) : 
         return context.Accounts.Where(row => row.UsernameKey == key).Select(row => row.Tag).ToHashSet();
     }
 
-    public IReadOnlySet<string> NamesInUse(IReadOnlyCollection<string> names)
+    public IReadOnlyList<Account> Bots()
+    {
+        using var context = factory.CreateDbContext();
+        return context.Accounts.Where(row => row.IsBot).Include(row => row.Devices).Include(row => row.Logins).AsNoTracking().AsSplitQuery()
+            .ToList().Select(ToAccount).ToList().AsReadOnly();
+    }
+
+    public IReadOnlySet<string> NamesInUse(IReadOnlyCollection<string> names, bool includeBots = true)
     {
         ArgumentNullException.ThrowIfNull(names);
         var keys = names.Select(NameKey).Distinct().ToList();
         if (keys.Count == 0) return new HashSet<string>();
         using var context = factory.CreateDbContext();
-        var used = context.Accounts.Where(row => keys.Contains(row.UsernameKey)).Select(row => row.UsernameKey).ToHashSet();
+        var used = context.Accounts.Where(row => (includeBots || !row.IsBot) && keys.Contains(row.UsernameKey)).Select(row => row.UsernameKey).ToHashSet();
         used.UnionWith(context.Accounts
-            .Where(row => row.DisplayName != null && keys.Contains(row.DisplayName.ToLower()))
+            .Where(row => (includeBots || !row.IsBot) && row.DisplayName != null && keys.Contains(row.DisplayName.ToLower()))
             .Select(row => row.DisplayName!.ToLower()));
         return names.Where(name => used.Contains(NameKey(name))).ToHashSet();
     }
@@ -123,6 +130,7 @@ public sealed class EfAccountStore(IDbContextFactory<SnakeDbContext> factory) : 
         current.PhraseHash = replacement.PhraseHash;
         current.DisplayName = replacement.DisplayName;
         current.CreatedAt = replacement.CreatedAt;
+        current.IsBot = replacement.IsBot;
         SyncDevices(context, current, replacement);
         SyncLogins(context, current, replacement);
     }
@@ -172,6 +180,7 @@ public sealed class EfAccountStore(IDbContextFactory<SnakeDbContext> factory) : 
             PhraseHash = account.PhraseHash,
             DisplayName = account.DisplayName,
             CreatedAt = account.CreatedAt,
+            IsBot = account.IsBot,
             Devices = account.Devices.Select(device => new DeviceRow { Hash = device.Hash, AccountId = account.Id, Label = device.Label, CreatedAt = device.CreatedAt }).ToList(),
             Logins = account.Logins
                 .Select(login => new ExternalLoginRow
@@ -195,5 +204,6 @@ public sealed class EfAccountStore(IDbContextFactory<SnakeDbContext> factory) : 
             .Select(device => new DeviceToken(device.Hash, device.CreatedAt, device.Label)).ToList().AsReadOnly(),
         row.DisplayName,
         row.Logins.OrderBy(login => login.LinkedAt).ThenBy(login => login.Provider, StringComparer.Ordinal)
-            .Select(login => new ExternalLogin(login.Provider, login.IdHash, login.LinkedAt)).ToList().AsReadOnly());
+            .Select(login => new ExternalLogin(login.Provider, login.IdHash, login.LinkedAt)).ToList().AsReadOnly(),
+        row.IsBot);
 }

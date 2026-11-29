@@ -10,7 +10,8 @@ public sealed class AccountNamesRequest
 }
 
 /// <summary>
-/// Lets a game server ask which names accounts have, so its bot snakes never play under the name of a real player. It answers only
+/// Lets a game server ask which names the accounts of people have (the accounts of bot snakes do not count), so its bot snakes never play
+/// under the name of a real player. It answers only
 /// about the names it is asked, to the game servers (API key): it is not a way to list accounts.
 /// </summary>
 [Route("accounts/names")]
@@ -25,6 +26,6 @@ public class AccountNamesController(IAccountStore store) : Controller
     public IActionResult InUse([FromBody] AccountNamesRequest request)
     {
         var names = (request?.Names ?? []).Where(name => !string.IsNullOrWhiteSpace(name)).Take(MaxNames).ToArray();
-        return Json(new { inUse = store.NamesInUse(names) });
+        return Json(new { inUse = store.NamesInUse(names, includeBots: false) });
     }
 }

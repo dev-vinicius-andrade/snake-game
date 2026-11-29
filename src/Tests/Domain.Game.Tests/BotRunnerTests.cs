@@ -25,6 +25,7 @@ public sealed class BotRunnerTests
     /// <summary>What the random numbers are: skills, names and the chance of a shot come from it.</summary>
     private double _roll = 0.5;
     private readonly ReservedNames _reserved = new();
+    private readonly BotAccounts _accounts = new();
 
     public BotRunnerTests()
     {
@@ -48,7 +49,7 @@ public sealed class BotRunnerTests
     {
         var inForce = options ?? Options();
         return new BotRunner(inForce, new BotBrain(inForce), _gameStates, _playerRooms, Microsoft.Extensions.Options.Options.Create(new SnakeConfiguration { HeadSize = 15 }),
-            _time, () => _roll, _reserved);
+            _time, () => _roll, _reserved, _accounts);
     }
 
     private Player AddSnake(string id, string name, double x, double y, long score = 0)
@@ -178,6 +179,31 @@ public sealed class BotRunnerTests
         Assert.Equal(2, runner.BotsFor(_room, 1));
         _room.IsPrivate.Returns(true);
         Assert.Equal(0, runner.BotsFor(_room, 0));
+    }
+
+    [Fact]
+    public async Task Update_ABotWhoseNameHasAnAccount_PlaysOnIt()
+    {
+        var account = Guid.NewGuid();
+        _accounts.Set(new Dictionary<string, Guid> { ["fang"] = account });
+        AddPerson();
+        var runner = Runner(Options(options => options with { Names = ["Fang"], TargetSnakes = 2 }));
+
+        await PlayAsync(runner, 5);
+
+        _gameStates.Received(1).AttachAccount(Bots().Single(), account);
+    }
+
+    [Fact]
+    public async Task Update_ABotWhoseNameHasNoAccount_PlaysWithoutOne()
+    {
+        AddPerson();
+        var runner = Runner();
+
+        await PlayAsync(runner, 5);
+
+        Assert.Single(Bots());
+        _gameStates.DidNotReceiveWithAnyArgs().AttachAccount(default!, default);
     }
 
     [Fact]

@@ -69,10 +69,21 @@ public static class AccountsServiceCollectionExtensions
             provider.GetRequiredService<TimeProvider>(),
             logger: provider.GetService<ILogger<AchievementService>>(),
             catalog: provider.GetRequiredService<IAchievementCatalog>()));
+        if (configuration.HasDatabase())
+            services.AddSingleton<IScoreBoardStore, EfScoreBoardStore>();
+        else
+            services.AddSingleton<IScoreBoardStore, MemoryScoreBoardStore>();
+        services.AddSingleton(provider => new ScoreIntake(
+            provider.GetRequiredService<IAccountStore>(),
+            provider.GetRequiredService<IScoreBoardStore>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IWordFilter>()));
+        services.AddSingleton(provider => new BotAccountService(provider.GetRequiredService<IAccountStore>(), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(provider => new LeaderboardService(
             provider.GetRequiredService<IAccountStore>(),
             provider.GetRequiredService<IStatsStore>(),
-            provider.GetRequiredService<TimeProvider>()));
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IScoreBoardStore>()));
         return services;
     }
 }

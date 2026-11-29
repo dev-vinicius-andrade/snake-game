@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AccountCall, AccountReply } from "./useAccount";
-import { LEADERBOARD_INTERVAL_MS, parseLeaderboard, useLeaderboard } from "./useLeaderboard";
+import { LEADERBOARD_INTERVAL_MS, parseLeaderboard, parseLeaderboards, useLeaderboard } from "./useLeaderboard";
 
 const body = {
   entries: [
@@ -44,6 +44,16 @@ describe("parseLeaderboard", () => {
 
   it("is empty when nobody scored", () => {
     expect(parseLeaderboard({ entries: [] })).toEqual([]);
+  });
+
+  it("reads the ranking of today next to the one of all time", () => {
+    const boards = parseLeaderboards({ entries: [{ rank: 1, name: "A", score: 9 }], today: [{ rank: 1, name: " B ", score: 4 }, { name: "" }] });
+
+    expect(boards).toEqual({ allTime: [{ rank: 1, name: "A", score: 9 }], today: [{ rank: 1, name: "B", score: 4 }] });
+  });
+
+  it("has nobody today when the manager does not tell of today", () => {
+    expect(parseLeaderboards({ entries: [] })).toEqual({ allTime: [], today: [] });
   });
 
   it.each([null, "text", {}, { entries: "none" }])("refuses %j", (data) => {

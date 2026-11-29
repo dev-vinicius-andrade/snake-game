@@ -19,4 +19,10 @@ public interface IManagementApiService
 
     /// <summary>Those of <paramref name="names"/> that are the name of an account; null when the manager could not be asked.</summary>
     Task<IReadOnlyCollection<string>?> GetNamesInUseAsync(IReadOnlyCollection<string> names);
+
+    /// <summary>The account each bot name plays on, made by the manager when missing; null when the manager could not be asked.</summary>
+    Task<IReadOnlyDictionary<string, Guid>?> EnsureBotAccountsAsync(IReadOnlyCollection<string> names);
+
+    /// <summary>Sends the best scores of lives that ended, for the score boards of the lobby. False when the manager did not take them.</summary>
+    Task<bool> SendScoresAsync(IReadOnlyCollection<ReportedScore> scores);
 }

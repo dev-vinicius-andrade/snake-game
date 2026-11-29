@@ -32,6 +32,7 @@ public sealed class BotRunner
     private readonly TimeProvider _time;
     private readonly Func<double> _random;
     private readonly ReservedNames _reserved;
+    private readonly BotAccounts _accounts;
     private readonly ConcurrentDictionary<Guid, RoomBots> _rooms = new();
 
     /// <summary>
@@ -51,8 +52,9 @@ public sealed class BotRunner
 
     /// <param name="random">Numbers in [0, 1) for names, skills and wandering; the shared random generator when left out.</param>
     /// <param name="reserved">Names no bot plays under (the ones accounts have); none when left out.</param>
+    /// <param name="accounts">The account each bot name plays on; none when left out, and then bots play as guests do.</param>
     public BotRunner(BotOptions options, BotBrain brain, IGameStateService gameStates, IPlayerRoomService playerRooms,
-        IOptions<SnakeConfiguration> snake, TimeProvider time, Func<double>? random = null, ReservedNames? reserved = null)
+        IOptions<SnakeConfiguration> snake, TimeProvider time, Func<double>? random = null, ReservedNames? reserved = null, BotAccounts? accounts = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(brain);
@@ -68,6 +70,7 @@ public sealed class BotRunner
         _time = time;
         _random = random ?? Random.Shared.NextDouble;
         _reserved = reserved ?? new ReservedNames();
+        _accounts = accounts ?? new BotAccounts();
     }
 
     public async Task UpdateAsync(IGameState gameState, CancellationToken cancellationToken = default)
@@ -191,7 +194,9 @@ public sealed class BotRunner
     private async Task<IPlayer?> SpawnAsync(IGameState gameState, RoomBots room, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var bot = await _gameStates.CreatePlayerInRoom(BotIdentity.NewId(), FreeName(gameState), gameState.Room.Guid, cancellationToken);
-        if (bot is not null) room.Minds[bot.Guid] = NewMind(bot, now);
+        if (bot is null) return null;
+        room.Minds[bot.Guid] = NewMind(bot, now);
+        if (_accounts.IdOf(bot.Name) is Guid account) _gameStates.AttachAccount(bot, account);
         return bot;
     }
 

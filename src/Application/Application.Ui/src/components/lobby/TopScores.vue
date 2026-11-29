@@ -1,31 +1,38 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
-import { useLeaderboard } from "@/composables/useLeaderboard";
+import { useLeaderboard, type LeaderboardEntry } from "@/composables/useLeaderboard";
 import { getText } from "@/helpers";
 
-/** The highest scores of all time. Signed-in players only: a guest's score is not kept. */
-const { status, entries, start } = useLeaderboard();
+/** The highest scores of all time and of today, a card each, ten places at most. One ask feeds both. */
+const { status, entries, today, start } = useLeaderboard();
 onMounted(start);
 
-const rows = computed(() => (entries.value ?? []).map((entry, index) => ({ ...entry, key: index })));
+function rowsOf(list: LeaderboardEntry[] | null) {
+  return (list ?? []).slice(0, 10).map((entry, index) => ({ ...entry, key: index }));
+}
+
+const boards = computed(() => [
+  { id: "top-scores", title: "lobby.scores.title", empty: "lobby.scores.empty", hint: "lobby.scores.hint", rows: rowsOf(entries.value) },
+  { id: "top-scores-today", title: "lobby.scores.todayTitle", empty: "lobby.scores.todayEmpty", hint: "lobby.scores.todayHint", rows: rowsOf(today.value) },
+]);
 </script>
 
 <template>
-  <section class="lobby-block pixel-card" data-test="top-scores" :aria-label="getText({ key: 'lobby.scores.title' })">
-    <h2 class="lobby-title">{{ getText({ key: "lobby.scores.title" }) }}</h2>
+  <section v-for="board in boards" :key="board.id" class="lobby-block pixel-card" :data-test="board.id" :aria-label="getText({ key: board.title })">
+    <h2 class="lobby-title">{{ getText({ key: board.title }) }}</h2>
 
-    <p v-if="status === 'loading'" class="lobby-note" role="status" data-test="top-scores-loading">{{ getText({ key: "lobby.loading" }) }}</p>
-    <p v-else-if="status === 'error'" class="lobby-note" role="status" data-test="top-scores-error">{{ getText({ key: "lobby.unavailable" }) }}</p>
-    <p v-else-if="rows.length === 0" class="lobby-note" data-test="top-scores-empty">{{ getText({ key: "lobby.scores.empty" }) }}</p>
+    <p v-if="status === 'loading'" class="lobby-note" role="status" :data-test="`${board.id}-loading`">{{ getText({ key: "lobby.loading" }) }}</p>
+    <p v-else-if="status === 'error'" class="lobby-note" role="status" :data-test="`${board.id}-error`">{{ getText({ key: "lobby.unavailable" }) }}</p>
+    <p v-else-if="board.rows.length === 0" class="lobby-note" :data-test="`${board.id}-empty`">{{ getText({ key: board.empty }) }}</p>
 
-    <ol v-else class="lobby-list" data-test="top-scores-list">
-      <li v-for="row in rows" :key="row.key" class="lobby-row">
+    <ol v-else class="lobby-list" :data-test="`${board.id}-list`">
+      <li v-for="row in board.rows" :key="row.key" class="lobby-row">
         <span class="rank">{{ row.rank }}</span>
         <span class="lobby-name">{{ row.name }}</span>
         <span class="lobby-value">{{ row.score }}</span>
       </li>
     </ol>
-    <p class="lobby-hint">{{ getText({ key: "lobby.scores.hint" }) }}</p>
+    <p class="lobby-hint">{{ getText({ key: board.hint }) }}</p>
   </section>
 </template>
 

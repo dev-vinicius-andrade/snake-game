@@ -20,6 +20,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
 
     public DbSet<ExternalLoginRow> ExternalLogins => Set<ExternalLoginRow>();
 
+    public DbSet<ScoreRow> Scores => Set<ScoreRow>();
+
     public DbSet<StatsHeadRow> StatsHeads => Set<StatsHeadRow>();
 
     public DbSet<StatValueRow> StatValues => Set<StatValueRow>();
@@ -108,6 +110,14 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
             login.Property(row => row.Provider).HasMaxLength(32);
             login.Property(row => row.IdHash).HasMaxLength(128);
             login.HasIndex(row => new { row.AccountId, row.Provider }).IsUnique();
+        });
+        model.Entity<ScoreRow>(score =>
+        {
+            score.ToTable("scores");
+            score.HasKey(row => new { row.Period, row.Key });
+            score.Property(row => row.Period).HasMaxLength(16);
+            score.Property(row => row.Key).HasMaxLength(80);
+            score.Property(row => row.Name).HasMaxLength(MaxName).IsRequired();
         });
         model.Entity<StatsHeadRow>(head =>
         {

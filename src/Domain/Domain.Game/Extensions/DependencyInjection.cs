@@ -57,11 +57,12 @@ public static class DependencyInjection
         services.AddSingleton(botOptions ?? new BotOptions());
         services.AddSingleton<BotBrain>();
         services.AddSingleton<ReservedNames>();
+        services.AddSingleton<BotAccounts>();
         services.AddSingleton<BotRunner>(provider => new BotRunner(
             provider.GetRequiredService<BotOptions>(), provider.GetRequiredService<BotBrain>(), provider.GetRequiredService<IGameStateService>(),
             provider.GetRequiredService<IPlayerRoomService>(),
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Library.Commons.Game.Domain.Entities.Configurations.SnakeConfiguration>>(),
-            provider.GetService<TimeProvider>() ?? TimeProvider.System, reserved: provider.GetRequiredService<ReservedNames>()));
+            provider.GetService<TimeProvider>() ?? TimeProvider.System, reserved: provider.GetRequiredService<ReservedNames>(), accounts: provider.GetRequiredService<BotAccounts>()));
         services.AddSingleton<DamageCalculator>();
         services.AddSingleton<BodyHealer>();
         services.AddSingleton<BodyHealthRules>();

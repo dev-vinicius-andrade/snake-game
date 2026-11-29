@@ -17,6 +17,9 @@ public sealed class AccountRow
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>The account of a bot snake. Never told to a browser.</summary>
+    public bool IsBot { get; set; }
+
     public List<DeviceRow> Devices { get; set; } = [];
 
     public List<ExternalLoginRow> Logins { get; set; } = [];
@@ -116,6 +119,23 @@ public sealed class AchievementTextRow
     public string Name { get; set; } = "";
 
     public string Description { get; set; } = "";
+}
+
+/// <summary>
+/// A place on a score board (docs/ACHIEVEMENTS.md): the best score under one key in one period. The period is <c>all</c> or a UTC day
+/// (<c>2026-11-29</c>); the key is <c>a:</c> and an account id, or <c>n:</c> and the lowered name of a snake without an account.
+/// </summary>
+public sealed class ScoreRow
+{
+    public string Period { get; set; } = "";
+
+    public string Key { get; set; } = "";
+
+    public string Name { get; set; } = "";
+
+    public long Score { get; set; }
+
+    public DateTimeOffset ReachedAt { get; set; }
 }
 
 public sealed class UnlockedAchievementRow

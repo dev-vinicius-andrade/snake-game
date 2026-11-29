@@ -72,7 +72,7 @@ public sealed partial class GameStateServiceTests
         _service = Build(_perks);
     }
 
-    private GameStateService Build(PerkRules perks, IStatsReporter? statsReporter = null)
+    private GameStateService Build(PerkRules perks, IStatsReporter? statsReporter = null, IScoreReporter? scoreReporter = null)
     {
         var rules = _rules;
         var states = _states;
@@ -102,7 +102,8 @@ public sealed partial class GameStateServiceTests
             new HeadingRules(rules),
             perks,
             _clock,
-            statsReporter);
+            statsReporter,
+            scoreReporter);
     }
 
     private IPointAxis At(double x, double y)
@@ -1936,6 +1937,32 @@ public sealed partial class GameStateServiceTests
     }
 
     private static LifeStatsReport ReportOf(List<Reported> reports, Guid accountId) => Assert.Single(reports, sent => sent.AccountId == accountId).Report;
+
+    [Fact]
+    public async Task DisconnectPlayer_TellsTheBestScoreOfTheLife_OfASnakeWithoutAnAccountToo()
+    {
+        var scores = Substitute.For<IScoreReporter>();
+        var service = Build(_perks, scoreReporter: scores);
+        var guest = AddPlayer("zeca", 500, 500, InitialLength, 30);
+        await service.MovePlayer(_state, guest);
+        guest.Score = 12;
+
+        await service.DisconnectPlayer(_room, guest);
+
+        scores.Received(1).Report("zeca", null, 30);
+    }
+
+    [Fact]
+    public async Task DisconnectPlayer_TellsTheScoreOfASnakeOnAnAccount_WithItsAccount()
+    {
+        var scores = Substitute.For<IScoreReporter>();
+        var service = Build(_perks, scoreReporter: scores);
+        var player = AddAccountPlayer(service, AccountA, "vini", 500, 500, score: 44);
+
+        await service.DisconnectPlayer(_room, player);
+
+        scores.Received(1).Report("vini", AccountA, 44);
+    }
 
     [Fact]
     public void AttachAccount_TagsThePlayerWithItsAccount()

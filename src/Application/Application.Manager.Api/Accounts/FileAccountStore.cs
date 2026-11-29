@@ -75,12 +75,17 @@ public sealed class FileAccountStore : IAccountStore
         lock (_lock) return _index.TagsOf(NameKey.Normalize(username));
     }
 
-    public IReadOnlySet<string> NamesInUse(IReadOnlyCollection<string> names)
+    public IReadOnlyList<Account> Bots()
+    {
+        lock (_lock) return _index.All.Where(account => account.IsBot).ToList().AsReadOnly();
+    }
+
+    public IReadOnlySet<string> NamesInUse(IReadOnlyCollection<string> names, bool includeBots = true)
     {
         ArgumentNullException.ThrowIfNull(names);
         lock (_lock)
         {
-            var used = _index.All.SelectMany(account => new[] { account.Username, account.DisplayName })
+            var used = _index.All.Where(account => includeBots || !account.IsBot).SelectMany(account => new[] { account.Username, account.DisplayName })
                 .Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => NameKey.Normalize(name!)).ToHashSet();
             return names.Where(name => used.Contains(NameKey.Normalize(name))).ToHashSet();
         }
@@ -314,15 +319,15 @@ public sealed class FileAccountStore : IAccountStore
 
     private sealed record StoredDocument(int Version, List<StoredAccount?>? Accounts);
 
-    private sealed record StoredAccount(Guid Id, string Username, int Tag, string PhraseHash, DateTimeOffset CreatedAt, List<StoredDevice?>? Devices, string? DisplayName = null, List<StoredLogin?>? ExternalLogins = null)
+    private sealed record StoredAccount(Guid Id, string Username, int Tag, string PhraseHash, DateTimeOffset CreatedAt, List<StoredDevice?>? Devices, string? DisplayName = null, List<StoredLogin?>? ExternalLogins = null, bool IsBot = false)
     {
         public static StoredAccount From(Account account) =>
             new(account.Id, account.Username, account.Tag, account.PhraseHash, account.CreatedAt, account.Devices.Select(StoredDevice.From).ToList<StoredDevice?>(), account.DisplayName,
-                account.Logins.Count == 0 ? null : account.Logins.Select(StoredLogin.From).ToList<StoredLogin?>());
+                account.Logins.Count == 0 ? null : account.Logins.Select(StoredLogin.From).ToList<StoredLogin?>(), account.IsBot);
 
         public Account ToAccount() =>
             new(Id, Username, Tag, PhraseHash, CreatedAt, (Devices ?? throw new InvalidDataException($"Account {Id} has no device list.")).Select(ToDevice).ToList().AsReadOnly(), DisplayName,
-                (ExternalLogins ?? []).Select(login => login?.ToLogin() ?? throw new InvalidDataException($"Account {Id} has an empty social login.")).ToList().AsReadOnly());
+                (ExternalLogins ?? []).Select(login => login?.ToLogin() ?? throw new InvalidDataException($"Account {Id} has an empty social login.")).ToList().AsReadOnly(), IsBot);
 
         private DeviceToken ToDevice(StoredDevice? device) =>
             device?.ToDevice() ?? throw new InvalidDataException($"Account {Id} has an empty device.");

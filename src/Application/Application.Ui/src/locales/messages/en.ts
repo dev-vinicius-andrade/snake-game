@@ -124,8 +124,11 @@ export const messages = {
     },
     scores: {
       title: "Top scores of all time",
-      empty: "Nobody is on the ranking yet. Sign in and be the first.",
-      hint: "Scores of signed-in players. A guest's score is not kept.",
+      empty: "Nobody is on the ranking yet. Play and be the first.",
+      hint: "The best score of each player, ever.",
+      todayTitle: "Top scores today",
+      todayEmpty: "Nobody scored today yet. Play and be the first.",
+      todayHint: "The best score of each player today. The day turns at 00:00 UTC.",
     },
   },
   gameplayPicker: {

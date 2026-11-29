@@ -124,8 +124,11 @@ export const messages = {
     },
     scores: {
       title: "Maiores pontuações de todos os tempos",
-      empty: "Ninguém no ranking ainda. Entre na sua conta e seja o primeiro.",
-      hint: "Pontuações de jogadores com conta. A pontuação de um convidado não é guardada.",
+      empty: "Ninguém no ranking ainda. Jogue e seja o primeiro.",
+      hint: "A melhor pontuação de cada jogador, de todos os tempos.",
+      todayTitle: "Maiores pontuações de hoje",
+      todayEmpty: "Ninguém pontuou hoje ainda. Jogue e seja o primeiro.",
+      todayHint: "A melhor pontuação de cada jogador hoje. O dia vira às 00:00 UTC.",
     },
   },
   gameplayPicker: {

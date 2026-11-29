@@ -509,7 +509,9 @@ public sealed class AccountServiceTests
 
         public IReadOnlySet<int> TagsOf(string username) => _inner.TagsOf(username);
 
-        public IReadOnlySet<string> NamesInUse(IReadOnlyCollection<string> names) => _inner.NamesInUse(names);
+        public IReadOnlySet<string> NamesInUse(IReadOnlyCollection<string> names, bool includeBots = true) => _inner.NamesInUse(names, includeBots);
+
+        public IReadOnlyList<Account> Bots() => _inner.Bots();
 
         public bool TryAdd(Account account)
         {

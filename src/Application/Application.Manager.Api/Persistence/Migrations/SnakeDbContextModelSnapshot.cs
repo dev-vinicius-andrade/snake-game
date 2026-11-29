@@ -58,6 +58,10 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("display_name");
 
+                    b.Property<bool>("IsBot")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_bot");
+
                     b.Property<string>("PhraseHash")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -1000,6 +1004,38 @@ namespace Application.Manager.Api.Persistence.Migrations
                         {
                             Name = "admin"
                         });
+                });
+
+            modelBuilder.Entity("Application.Manager.Api.Persistence.ScoreRow", b =>
+                {
+                    b.Property<string>("Period")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("period");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("ReachedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reached_at");
+
+                    b.Property<long>("Score")
+                        .HasColumnType("bigint")
+                        .HasColumnName("score");
+
+                    b.HasKey("Period", "Key")
+                        .HasName("pk_scores");
+
+                    b.ToTable("scores", (string)null);
                 });
 
             modelBuilder.Entity("Application.Manager.Api.Persistence.StatValueRow", b =>

@@ -36,6 +36,14 @@ not running. A store never answers "no such account" for a database it could not
 | `achievements` | the catalog: id, icon, stat, threshold, sort order, `enabled`. Filled from the code when the manager starts (only the ones that are not there yet), then **changed from the admin page** (docs/ACHIEVEMENTS.md) | id |
 | `achievement_texts` | the name and description an administrator wrote, by language. A built-in achievement has none: the site has its words | achievement + language |
 | `unlocked_achievements` | which achievement, and when; points at `achievements` | account + achievement |
+| `scores` | the score boards of the lobby (docs/ACHIEVEMENTS.md): the best score under one key in one period. `period` is `all` or a UTC day (`2026-11-29`); `key` is `a:` and an account id, or `n:` and the lowered name of a snake without an account | period + key |
+
+`accounts.is_bot` marks the account of a bot snake (docs/BOTS.md). It is for the servers only: no api tells it to a browser.
+
+The migration `ScoreBoardsAndBotAccounts` adds `accounts.is_bot` (false for every account there is) and creates `scores`. It only adds: an
+older manager keeps working on the new schema. Ready, **not applied**: run `dotnet dotnet-ef database update --project src/Application/Application.Manager.Api`
+as the admin user before a manager that has this change goes live, and let the user the manager runs as read and write the new table
+(`GRANT SELECT, INSERT, UPDATE, DELETE ON scores TO <write user>;` unless default privileges already do).
 
 Tables and columns are snake_case. Times are stored as UTC (`timestamptz` refuses any other offset). The model uses plain types only (no
 `jsonb`, no arrays), so the same model also runs on SQLite, which is what the store tests use.

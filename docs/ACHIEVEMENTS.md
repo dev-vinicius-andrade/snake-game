@@ -37,7 +37,8 @@ An achievement is `{ id, icon, stat, threshold }`: unlocked when the stat is at 
 | `POST /accounts/{id}/stats` | api key (like the other game server calls) | `{ "counters": { "kills": 3 }, "maxima": { "bestScore": 120 } }` | `200 { "unlocked": ["first-blood"] }`, `404` unknown account |
 | `GET /accounts/me/profile` | bearer | | `200 { account: { id, username, tag, display, createdAt }, stats: { kills: 3, ... all keys, 0 when none }, achievements: [ { id, unlockedAt } ] }`, `401 invalidToken` |
 | `GET /achievements` | none | | `200 [ { id, icon, stat, threshold } ]` |
-| `GET /leaderboard` | none | | `200 { entries: [ { rank, name, score } ] }`, see [Leaderboard](#leaderboard) |
+| `GET /leaderboard` | none | | `200 { entries: [ { rank, name, score } ], today: [ ... ] }`, see [Leaderboard](#leaderboard) |
+| `POST /scores` | API key | `{ scores: [ { name, accountId?, score } ] }` | `200 { taken }`: a game server tells the best score of the lives that ended |
 
 The stats call ignores keys it does not know (so a newer game server never breaks an older manager), refuses negative or absurd values (a counter of one
 report is at most 1 000 000), and is **idempotent per report**: the body also carries `"reportId": "<guid>"` and a report already applied is acknowledged without
@@ -45,19 +46,30 @@ being applied again (`unlocked` empty).
 
 ## Leaderboard
 
-The home screen of the Vue app shows the highest scores of all time (`components/lobby/TopScores.vue`, `composables/useLeaderboard.ts`).
+The home screen of the Vue app shows two cards, ten places each at most (`components/lobby/TopScores.vue`, `composables/useLeaderboard.ts`):
+the highest scores **of all time** and the highest scores **of today**.
 
-`GET /leaderboard`, no auth, read only: the 10 accounts with the highest `bestScore`, highest first.
+`GET /leaderboard`, no auth, read only:
 
 ```json
-{ "entries": [ { "rank": 1, "name": "Bia", "score": 900 }, { "rank": 2, "name": "Ana", "score": 120 } ] }
+{
+  "entries": [ { "rank": 1, "name": "Bia", "score": 900 }, { "rank": 2, "name": "Ana", "score": 120 } ],
+  "today":   [ { "rank": 1, "name": "zeca", "score": 80 } ]
+}
 ```
 
-- It is built from what is already kept: the `bestScore` maximum of each account (`IStatsStore.Top`). No new table, column or file.
-- **Signed-in players only.** A guest's score is not stored anywhere (a game server reports a life only for a player with an account), and a bot
-  snake has no account, so neither can be on it.
+- **Everyone is on it**: people with an account, guests, and bot snakes. Nothing in the answer tells a bot from a person.
+- `entries` (all time) is the `bestScore` maximum of each account (`IStatsStore.Top`; bots play on accounts of their own, [BOTS.md](BOTS.md))
+  together with the best score of each snake that played without an account, by its name (case does not matter).
+- `today` is the best score of the day of every snake, with or without an account. The day is the UTC day: the card starts empty at 00:00 UTC.
+- A game server tells the best mass of every life that ends (`IScoreReporter`, sent in batches every 15 s by `ScoreReportWorkerService`
+  to `POST /scores`; lives under 10 are not sent). The manager keeps them as score boards (`ScoreBoard`, `ScoreIntake`): one board of all
+  time for the snakes without an account, and one per day for everyone. A board keeps its best 100; the board of a day is dropped two
+  days later. With Postgres they are the table `scores`; without, memory only (gone at restart).
+- A snake without an account is not listed under a name an account has (nobody gets on the ranking as someone else by typing their name),
+  nor under a name longer than 32 characters or one the word filter blocks.
 - `name` is the name other players see (the display name, else the username). The tag and the account id are never in the answer.
-- One entry per account, with its best life. Accounts with the same score share a rank (1, 1, 3). An account whose best is 0 is not listed.
+- One entry per account or name, with its best life. The same score shares a rank (1, 1, 3). A best of 0 is not listed.
 - The manager keeps the answer for 30 s (`LeaderboardService.KeptFor`), so the store is read at most that often however many lobbies are open; a new
   record or a changed display name shows up within that time. The page asks every 60 s, and not at all while its tab is hidden.
 - With Postgres it is one query over `stat_values` (kind maximum, key `bestScore`, ordered by value). There is no index on the value: fine for the

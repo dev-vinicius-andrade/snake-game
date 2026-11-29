@@ -4,11 +4,12 @@ using Library.Commons.Game.Domain.Interfaces.Services;
 namespace Application.Game.Server.Workers;
 
 /// <summary>
-/// Asks the manager, at the start and every few minutes, which of the names bots play under are the name of an account, and keeps
-/// them in <see cref="ReservedNames"/>: a bot never plays under the name of a real player. While the manager does not answer, what
-/// was known stays.
+/// Asks the manager, at the start and every few minutes, which of the names bots play under are the name of the account of a person, and
+/// keeps them in <see cref="ReservedNames"/>: a bot never plays under the name of a real player. For the other names it asks for the
+/// accounts bots play on (<see cref="BotAccounts"/>), which the manager makes when missing. While the manager does not answer, what was
+/// known stays.
 /// </summary>
-public class BotNamesSyncWorkerService(IManagementApiService management, BotOptions options, ReservedNames reserved, Serilog.ILogger logger) : BackgroundService
+public class BotNamesSyncWorkerService(IManagementApiService management, BotOptions options, ReservedNames reserved, Serilog.ILogger logger, BotAccounts? accounts = null) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
 
@@ -26,8 +27,12 @@ public class BotNamesSyncWorkerService(IManagementApiService management, BotOpti
     {
         try
         {
-            var inUse = await management.GetNamesInUseAsync(options.NamesInForce().ToArray());
+            var names = options.NamesInForce().ToArray();
+            var inUse = await management.GetNamesInUseAsync(names);
             if (inUse is not null) reserved.Set(inUse);
+            if (accounts is null) return;
+            var played = await management.EnsureBotAccountsAsync(names.Where(name => !reserved.Contains(name)).ToArray());
+            if (played is not null) accounts.Set(played);
         }
         catch (Exception exception)
         {
