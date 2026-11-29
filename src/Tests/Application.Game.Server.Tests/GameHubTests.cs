@@ -53,7 +53,7 @@ public sealed class GameHubTests
             .Do(call => _enqueued.Add((call.ArgAt<Guid>(0), call.ArgAt<IPlayerCommand>(1))));
 
         _hub = new GameHub(_players, _playerRooms, _rooms, Substitute.For<ITrackableIdGeneratorService>(), _gameStates, _queue, _logger,
-            _tickets, _accountConnections, _views, _foodsTold)
+            _tickets, _accountConnections, _views, _foodsTold, _snakesTold)
         {
             Context = _context,
             Clients = clients,
@@ -65,6 +65,7 @@ public sealed class GameHubTests
     private readonly AccountConnections _accountConnections = new();
     private readonly PlayerViews _views = new();
     private readonly FoodsTold _foodsTold = new();
+    private readonly SnakesTold _snakesTold = new();
 
     private sealed class HttpContextFeature : IHttpContextFeature
     {
@@ -354,6 +355,27 @@ public sealed class GameHubTests
         await _hub.SetView(new SetViewRequest(1200, 700, FoodChanges: true));
 
         Assert.Equal(new ViewSize(1200, 700, FoodChanges: true), _views.Of(ConnectionId));
+    }
+
+    [Fact]
+    public async Task SetView_KeepsThatTheConnectionKeepsWhatSeldomChangesOfASnake()
+    {
+        await _hub.SetView(new SetViewRequest(1200, 700, FoodChanges: true, SnakeChanges: true));
+
+        Assert.Equal(new ViewSize(1200, 700, FoodChanges: true, SnakeChanges: true), _views.Of(ConnectionId));
+    }
+
+    [Fact]
+    public async Task Disconnecting_ForgetsTheSnakesTheConnectionWasToldOf()
+    {
+        var snake = new SnapshotSnake { Guid = Guid.NewGuid(), Id = "other", Name = "Ana" };
+        List<SnapshotSnake> Told() => _snakesTold.For(ConnectionId, [snake], new Dictionary<Guid, SnapshotSnake>(), owned: true);
+        Told();
+        Assert.True(SnakesTold.IsLean(Told().Single()));
+
+        await _hub.OnDisconnectedAsync(null);
+
+        Assert.Same(snake, Told().Single());
     }
 
     [Fact]

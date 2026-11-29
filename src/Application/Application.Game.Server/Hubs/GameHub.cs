@@ -23,15 +23,17 @@ namespace Application.Game.Server.Hubs
         private readonly AccountConnections _accountConnections;
         private readonly PlayerViews _views;
         private readonly FoodsTold _foodsTold;
+        private readonly SnakesTold _snakesTold;
         private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(3);
 
         public GameHub(IPlayerService playerService, IPlayerRoomService playerRoomService, IRoomsService roomsService, ITrackableIdGeneratorService trackableIdGeneratorService, IGameStateService gameStateService, IRoomInputQueue roomInputQueue, Serilog.ILogger logger,
-            JoinTickets joinTickets, AccountConnections accountConnections, PlayerViews views, FoodsTold foodsTold)
+            JoinTickets joinTickets, AccountConnections accountConnections, PlayerViews views, FoodsTold foodsTold, SnakesTold snakesTold)
         {
             ArgumentNullException.ThrowIfNull(views);
             ArgumentNullException.ThrowIfNull(foodsTold);
             _views = views;
             _foodsTold = foodsTold;
+            _snakesTold = snakesTold;
             ArgumentNullException.ThrowIfNull(joinTickets);
             ArgumentNullException.ThrowIfNull(accountConnections);
             _roomInputQueue = roomInputQueue;
@@ -128,6 +130,7 @@ namespace Application.Game.Server.Hubs
             if (gameState is null || room is null) return;
             // A connection that joins again starts with no foods on its screen.
             _foodsTold.Forget(Context.ConnectionId);
+            _snakesTold.Forget(Context.ConnectionId);
             // Nobody is told: a snake that left is not in the next snapshot.
             await RunInRoomAsync(room.Guid, new LeaveCommand(Context.ConnectionId), cancellationToken);
         }
@@ -142,7 +145,7 @@ namespace Application.Game.Server.Hubs
 
         public Task SetView(SetViewRequest request)
         {
-            _views.Set(Context.ConnectionId, request.Width, request.Height, request.FoodChanges);
+            _views.Set(Context.ConnectionId, request.Width, request.Height, request.FoodChanges, request.SnakeChanges);
             return Task.CompletedTask;
         }
 
@@ -218,6 +221,7 @@ namespace Application.Game.Server.Hubs
             _accountConnections.Remove(Context.ConnectionId);
             _views.Remove(Context.ConnectionId);
             _foodsTold.Forget(Context.ConnectionId);
+            _snakesTold.Forget(Context.ConnectionId);
             await base.OnDisconnectedAsync(exception);
         }
     }

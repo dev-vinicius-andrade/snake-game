@@ -233,17 +233,22 @@ public record SnapshotRoom
     public int Height { get; set; }
 }
 
+/// <summary>
+/// A snake. What seldom changes of it (<c>id</c>, <c>name</c>, <c>color</c>, <c>direction</c>, <c>perks</c>, <c>pt</c>) is left out, all
+/// of it together, of the snapshots of a client that said it keeps them (SetViewRequest.SnakeChanges): such a client is told them when
+/// the snake comes into its snapshots and when one changes. A snake without <c>id</c> is one of those: the rest is as last told.
+/// </summary>
 public record SnapshotSnake
 {
     [JsonPropertyName("guid")]
     public Guid Guid { get; set; }
 
-    /// <summary>Connection id of the owner.</summary>
+    /// <summary>Connection id of the owner. Null: this snake comes without what seldom changes.</summary>
     [JsonPropertyName("id")]
-    public string Id { get; set; } = string.Empty;
+    public string? Id { get; set; } = string.Empty;
 
     [JsonPropertyName("name")]
-    public string Name { get; set; } = string.Empty;
+    public string? Name { get; set; } = string.Empty;
 
     [JsonPropertyName("dead"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Dead { get; set; }
@@ -262,10 +267,10 @@ public record SnapshotSnake
 
     /// <summary>Fill colour, for example #aa5500.</summary>
     [JsonPropertyName("color")]
-    public string Color { get; set; } = string.Empty;
+    public string? Color { get; set; } = string.Empty;
 
     [JsonPropertyName("direction")]
-    public string Direction { get; set; } = string.Empty;
+    public string? Direction { get; set; } = string.Empty;
 
     [JsonPropertyName("perks")]
     public List<string>? Perks { get; set; }

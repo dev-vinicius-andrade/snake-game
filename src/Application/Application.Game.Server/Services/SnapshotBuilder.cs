@@ -352,5 +352,19 @@ public static class SnapshotBuilder
     private static double Tenth(double value) => Math.Round(value, 1, MidpointRounding.AwayFromZero);
 
     /// <summary>The names the client knows: left, up, right, down, angular.</summary>
-    private static string DirectionName(Direction direction) => char.ToLowerInvariant(direction.ToString()[0]) + direction.ToString()[1..];
+    private static string DirectionName(Direction direction)
+        => (uint)direction < (uint)DirectionNames.Length ? DirectionNames[(int)direction] : NameOf(direction);
+
+    private static string NameOf(Direction direction) => char.ToLowerInvariant(direction.ToString()[0]) + direction.ToString()[1..];
+
+    /// <summary>The names, made once: a snapshot names the direction of every snake, 30 times a second.</summary>
+    private static readonly string[] DirectionNames = NamesByValue();
+
+    private static string[] NamesByValue()
+    {
+        var values = Enum.GetValues<Direction>();
+        var names = new string[values.Length == 0 ? 0 : values.Max(value => (int)value) + 1];
+        for (var index = 0; index < names.Length; index++) names[index] = NameOf((Direction)index);
+        return names;
+    }
 }

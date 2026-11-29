@@ -51,6 +51,7 @@ namespace Application.Game.Server
             services.AddJoinTickets();
             services.AddSingleton<PlayerViews>();
             services.AddSingleton<FoodsTold>();
+            services.AddSingleton<SnakesTold>();
             services.AddAccountStats(appSettings.ManagementApiConfiguration);
 
             return services;

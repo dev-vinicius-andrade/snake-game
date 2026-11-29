@@ -53,6 +53,8 @@ public class GameWorkerService : BackgroundService
     /// <summary>The foods are not in every snapshot: a player is sent them when they differ from the ones it last heard of.</summary>
     private readonly LatestOnlySender<FoodsEvent> _foods;
     private readonly FoodsTold _foodsTold;
+    /// <summary>What seldom changes of a snake is not in every snapshot either: a player that keeps it is sent it when it is new or changed.</summary>
+    private readonly SnakesTold _snakesTold;
     private readonly LatestOnlySender<IList<IScore>> _rankings;
 
     public GameWorkerService(
@@ -75,8 +77,11 @@ public class GameWorkerService : BackgroundService
         BotRunner bots,
         TimeProvider time,
         PlayerViews views,
-        FoodsTold foodsTold)
+        FoodsTold foodsTold,
+        SnakesTold snakesTold)
     {
+        ArgumentNullException.ThrowIfNull(snakesTold);
+        _snakesTold = snakesTold;
         ArgumentNullException.ThrowIfNull(views);
         ArgumentNullException.ThrowIfNull(foodsTold);
         ArgumentNullException.ThrowIfNull(bots);
@@ -85,7 +90,8 @@ public class GameWorkerService : BackgroundService
         _foodsTold = foodsTold;
         _snapshots = new LatestOnlySender<SnapshotEvent>(
             (connectionId, snapshot) => gameHub.Clients.Client(connectionId).Snapshot(snapshot),
-            (connectionId, failure) => logger.Warning(failure, "Could not send a snapshot to {ConnectionId}", connectionId));
+            (connectionId, failure) => logger.Warning(failure, "Could not send a snapshot to {ConnectionId}", connectionId),
+            SnakesTold.Merged);
         _scores = new LatestOnlySender<long>(
             (connectionId, score) => gameHub.Clients.Client(connectionId).PlayerScoreUpdated(score),
             (connectionId, failure) => logger.Warning(failure, "Could not send a score to {ConnectionId}", connectionId));
@@ -202,14 +208,24 @@ public class GameWorkerService : BackgroundService
         await SendRankingAsync(roomId, gameState);
         SendPlayerScores(gameState);
         var snapshot = SnapshotBuilder.Build(gameState, _time.GetUtcNow(), includeFoods: false);
+        var lean = new Dictionary<Guid, SnapshotSnake>();
         foreach (var player in PeopleOf(gameState))
         {
             // Each player is sent its part of the room; one that never said what its screen shows is sent all of it.
             var view = _views.Of(player.Id);
             var area = ViewArea.Of(player, view, gameState.Room);
             SendFoodsThatChanged(gameState, player, area?.SnappedTo(FoodCell), view?.FoodChanges == true);
-            _snapshots.Send(player.Id, area is { } seen ? SnapshotBuilder.ForViewer(snapshot, gameState, player, seen) : snapshot);
+            var mine = area is { } seen ? SnapshotBuilder.ForViewer(snapshot, gameState, player, seen) : snapshot;
+            if (view?.SnakeChanges == true) mine = WithoutWhatItHeard(player.Id, mine, lean, shared: ReferenceEquals(mine, snapshot));
+            _snapshots.Send(player.Id, mine);
         }
+    }
+
+    /// <summary>The snapshot of a player with its snakes as <see cref="SnakesTold"/> has them for it. The snapshot of the room is never changed.</summary>
+    private SnapshotEvent WithoutWhatItHeard(string connectionId, SnapshotEvent mine, Dictionary<Guid, SnapshotSnake> lean, bool shared)
+    {
+        var snakes = _snakesTold.For(connectionId, mine.Snakes, lean, owned: !shared);
+        return shared ? mine with { Snakes = snakes } : mine;
     }
 
     private void SendFoodsThatChanged(IGameState gameState, IPlayer player, ViewArea? area, bool asChanges)
@@ -252,6 +268,7 @@ public class GameWorkerService : BackgroundService
         {
             _lastScores.TryRemove(player.Id, out _);
             _foodsTold.Forget(player.Id);
+            _snakesTold.Forget(player.Id);
             await _gameStateService.DisconnectPlayer(gameState.Room, player);
         }
     }

@@ -4,7 +4,8 @@ namespace Application.Game.Server.Services;
 
 /// <summary>How much of the world a screen shows, in world units.</summary>
 /// <param name="FoodChanges">The client takes the foods as changes instead of the whole list each time.</param>
-public readonly record struct ViewSize(double Width, double Height, bool FoodChanges = false);
+/// <param name="SnakeChanges">The client keeps what seldom changes of each snake and takes it only when it is new or changed (<see cref="SnakesTold"/>).</param>
+public readonly record struct ViewSize(double Width, double Height, bool FoodChanges = false, bool SnakeChanges = false);
 
 /// <summary>
 /// What each connection said its screen shows. The game loop sends a player the snakes, shots and foods in that part of the world, so a
@@ -20,11 +21,11 @@ public sealed class PlayerViews
 
     private readonly ConcurrentDictionary<string, ViewSize> _views = new();
 
-    public void Set(string connectionId, double width, double height, bool foodChanges = false)
+    public void Set(string connectionId, double width, double height, bool foodChanges = false, bool snakeChanges = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(connectionId);
         if (!double.IsFinite(width) || !double.IsFinite(height)) return;
-        _views[connectionId] = new ViewSize(Math.Clamp(width, Smallest, Largest), Math.Clamp(height, Smallest, Largest), foodChanges);
+        _views[connectionId] = new ViewSize(Math.Clamp(width, Smallest, Largest), Math.Clamp(height, Smallest, Largest), foodChanges, snakeChanges);
     }
 
     public ViewSize? Of(string connectionId)
