@@ -260,6 +260,52 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
+    public async Task CheckObstacleCollision_AfterTheSnakeMoved_AShotOnItsBodyStillHits_AndOneBesideItDoesNot()
+    {
+        // Once a snake has moved its body is kept as points with a box around them, and shots outside the box are not looked at.
+        var target = AddPlayer("target", 500, 500);
+        var shooter = AddPlayer("shooter", 1500, 100);
+        await _service.MovePlayer(_state, target);
+        Assert.IsType<PointPath>(target.Path);
+        var beside = AddShot(shooter, target.Path[2].X, 500 + HeadSize * 3);
+        var above = AddShot(shooter, target.Path[2].X, 500 - HeadSize * 3);
+        var ahead = AddShot(shooter, target.Path[^1].X + HeadSize * 3, 500);
+
+        await _service.CheckObstacleCollision(_state, target);
+
+        Assert.Equal(1.0, target.SegmentHealth[2]);
+        Assert.Equal(new[] { beside.Guid, above.Guid, ahead.Guid }.Order(), _state.Obstacles.Keys.Order());
+
+        var onBody = AddShot(shooter, target.Path[2].X - 0.1, 500);
+        await _service.CheckObstacleCollision(_state, target);
+
+        Assert.True(target.SegmentHealth[2] < 1);
+        Assert.DoesNotContain(onBody.Guid, _state.Obstacles.Keys);
+    }
+
+    [Fact]
+    public async Task MovePlayer_KeepsTheHealthOfEachSegment_WhenTheBodyGrowsAndWhenItShrinks()
+    {
+        var player = AddPlayer("a", 500, 500, score: 1);
+        player.SegmentHealth[^2] = 0.4;
+
+        await _service.MovePlayer(_state, player);
+
+        // One more segment, at the tail and in full health; the hurt one is still the one behind the head.
+        Assert.Equal(InitialLength + 1, player.Path.Count);
+        Assert.Equal(player.Path.Count, player.SegmentHealth.Count);
+        Assert.Equal(1.0, player.SegmentHealth[0]);
+        Assert.Equal(0.4, player.SegmentHealth[^2]);
+
+        player.Score = 0;
+        await _service.MovePlayer(_state, player);
+
+        Assert.Equal(InitialLength, player.Path.Count);
+        Assert.Equal(player.Path.Count, player.SegmentHealth.Count);
+        Assert.Equal(0.4, player.SegmentHealth[^2]);
+    }
+
+    [Fact]
     public async Task CheckObstacleCollision_BiggerShooter_HitsHarder()
     {
         var target = AddPlayer("target", 500, 500);

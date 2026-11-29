@@ -14,27 +14,55 @@ public sealed class SnakeBodyRules
         EnsurePositive(targetLength, nameof(targetLength));
         EnsurePositive(spacing, nameof(spacing));
 
-        var trail = ExtendTrail(body, newHead, world);
+        var trail = Trail.Extended(body, newHead, world);
         var count = Math.Max(body.Segments.Count, 1);
-        var segments = PlaceAlongTrail(trail, count, spacing, world);
-        var health = AlignHealth(body.Health, segments.Length);
-        var resized = Resize(segments, health, targetLength);
-        return resized with { Trail = Trim(trail, Math.Max(count, targetLength) + 1, spacing, world) };
+        var placed = PlaceAlongTrail(trail, count, spacing, world);
+        var (segments, health) = Resize(placed, body.Health, targetLength);
+        return new BodyState(segments, health, Trim(trail, Math.Max(count, targetLength) + 1, spacing, world));
     }
 
-    /// <summary>The trail plus the new head. A snake that has no trail yet starts from its segments.</summary>
-    private static List<Point> ExtendTrail(BodyState body, Point newHead, WorldBounds world)
+    /// <summary>
+    /// The trail plus the new head, without copying it: a snake moves every tick and its trail has several points per segment.
+    /// A snake that has no trail yet starts from its segments.
+    /// </summary>
+    private readonly struct Trail
     {
-        var trail = new List<Point>(body.Trail.Count > 0 ? body.Trail : body.Segments);
-        if (trail.Count == 0 || Distance(trail[^1], newHead, world) > 0) trail.Add(newHead);
-        return trail;
+        private readonly IReadOnlyList<Point> _points;
+        private readonly Point _head;
+        private readonly bool _withHead;
+
+        private Trail(IReadOnlyList<Point> points, Point head, bool withHead)
+        {
+            _points = points;
+            _head = head;
+            _withHead = withHead;
+            Count = points.Count + (withHead ? 1 : 0);
+        }
+
+        public static Trail Extended(BodyState body, Point newHead, WorldBounds world)
+        {
+            var points = body.Trail.Count > 0 ? body.Trail : body.Segments;
+            return new Trail(points, newHead, points.Count == 0 || Distance(points[points.Count - 1], newHead, world) > 0);
+        }
+
+        public int Count { get; }
+
+        public Point this[int index] => _withHead && index == _points.Count ? _head : _points[index];
+
+        /// <summary>The points from <paramref name="start"/> to the head, as an array of their own.</summary>
+        public Point[] From(int start)
+        {
+            var kept = new Point[Count - start];
+            for (var index = 0; index < kept.Length; index++) kept[index] = this[start + index];
+            return kept;
+        }
     }
 
     /// <summary>Segment positions, tail to head: the head at the end of the trail, the rest at multiples of the spacing along it.</summary>
-    private static Point[] PlaceAlongTrail(IReadOnlyList<Point> trail, int count, double spacing, WorldBounds world)
+    private static Point[] PlaceAlongTrail(Trail trail, int count, double spacing, WorldBounds world)
     {
         var placed = new Point[count];
-        placed[count - 1] = trail[^1];
+        placed[count - 1] = trail[trail.Count - 1];
         var index = trail.Count - 1;
         var travelled = 0.0;
         for (var behind = 1; behind < count; behind++)
@@ -53,16 +81,16 @@ public sealed class SnakeBodyRules
     }
 
     /// <summary>Keeps only the part of the trail the body can still reach, plus one older point to interpolate toward.</summary>
-    private static IReadOnlyList<Point> Trim(List<Point> trail, int segments, double spacing, WorldBounds world)
+    private static Point[] Trim(Trail trail, int segments, double spacing, WorldBounds world)
     {
         var needed = segments * spacing;
         var travelled = 0.0;
         for (var index = trail.Count - 1; index > 0; index--)
         {
             travelled += Distance(trail[index], trail[index - 1], world);
-            if (travelled >= needed) return trail.GetRange(index - 1, trail.Count - index + 1);
+            if (travelled >= needed) return trail.From(index - 1);
         }
-        return trail;
+        return trail.From(0);
     }
 
     private static Point Interpolate(Point from, Point to, double fraction, WorldBounds world)
@@ -88,19 +116,24 @@ public sealed class SnakeBodyRules
     private static double Wrap(double value, double size)
         => (value % size + size) % size;
 
-    private static double[] AlignHealth(IReadOnlyList<double> health, int segmentCount)
+    /// <summary>
+    /// The body at its new length, with a health for each segment. A body shorter than it should be grows by one segment, stacked on the
+    /// tail and in full health; a longer one loses its tail. The health is matched from the head: a missing one is full health, an
+    /// extra one at the tail is dropped.
+    /// </summary>
+    private static (IReadOnlyList<Point> Segments, IReadOnlyList<double> Health) Resize(Point[] placed, IReadOnlyList<double> health, int targetLength)
     {
-        var missing = Math.Max(0, segmentCount - health.Count);
-        return Enumerable.Repeat(1.0, missing).Concat(health).TakeLast(segmentCount).ToArray();
-    }
-
-    private static BodyState Resize(Point[] segments, double[] health, int targetLength)
-    {
-        if (segments.Length < targetLength)
-            return new BodyState(segments.Prepend(segments[0]).ToArray(), health.Prepend(1.0).ToArray());
-
-        var excess = segments.Length - targetLength;
-        return new BodyState(segments.Skip(excess).ToArray(), health.Skip(excess).ToArray());
+        var length = placed.Length < targetLength ? placed.Length + 1 : targetLength;
+        // How far a segment moves down the list: one when the body grows, less than nothing when it loses its tail.
+        var shift = length - placed.Length;
+        var healthShift = length - health.Count;
+        var segments = shift == 0 ? placed : new Point[length];
+        if (shift != 0)
+            for (var index = 0; index < length; index++) segments[index] = placed[Math.Max(index - shift, 0)];
+        if (healthShift == 0) return (segments, health);
+        var aligned = new double[length];
+        for (var index = 0; index < length; index++) aligned[index] = index - healthShift < 0 ? 1.0 : health[index - healthShift];
+        return (segments, aligned);
     }
 
     private static void EnsurePositive(double value, string name)

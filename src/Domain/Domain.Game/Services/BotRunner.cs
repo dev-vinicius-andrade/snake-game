@@ -251,7 +251,13 @@ public sealed class BotRunner
             .Where(threat => IsNear(gameState.Room, head, threat))
             .ToArray();
 
-    private IEnumerable<BotThreat> BodyOf(IPlayer snake) => snake.Path.Select(segment => new BotThreat(ToPoint(segment), WidthOf(snake)));
+    private IEnumerable<BotThreat> BodyOf(IPlayer snake)
+    {
+        var width = WidthOf(snake);
+        return snake.Path is Entities.PointPath path
+            ? path.Points.Select(point => new BotThreat(point, width))
+            : snake.Path.Select(segment => new BotThreat(ToPoint(segment), width));
+    }
 
     private IEnumerable<BotThreat> WayOf(IPlayer snake)
     {

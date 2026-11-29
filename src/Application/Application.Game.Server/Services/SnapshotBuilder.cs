@@ -1,3 +1,4 @@
+using Domain.Game.Entities;
 using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Enums;
 using Library.Commons.Game.Domain.Interfaces.Entities;
@@ -57,8 +58,14 @@ public static class SnapshotBuilder
 
     private static bool IsInView(IPlayer player, ViewArea area)
     {
-        foreach (var segment in player.Path)
-            if (area.Sees(segment.X, segment.Y)) return true;
+        if (player.Path is not PointPath path)
+        {
+            foreach (var segment in player.Path)
+                if (area.Sees(segment.X, segment.Y)) return true;
+            return false;
+        }
+        foreach (var point in path.Points)
+            if (area.Sees(point.X, point.Y)) return true;
         return false;
     }
 
@@ -242,10 +249,22 @@ public static class SnapshotBuilder
     };
 
     /// <summary>The tail in tenths, then the step to each next segment, so every number after the first two is small.</summary>
-    private static List<int> PathInSteps(IEnumerable<IPointAxis> path)
+    private static List<int> PathInSteps(IList<IPointAxis> path)
     {
-        var steps = new List<int>();
+        var steps = new List<int>(path.Count * 2);
         int previousX = 0, previousY = 0;
+        if (path is PointPath points)
+        {
+            foreach (var point in points.Points)
+            {
+                int x = InTenths(point.X), y = InTenths(point.Y);
+                steps.Add(x - previousX);
+                steps.Add(y - previousY);
+                previousX = x;
+                previousY = y;
+            }
+            return steps;
+        }
         foreach (var point in path)
         {
             int x = InTenths(point.X), y = InTenths(point.Y);

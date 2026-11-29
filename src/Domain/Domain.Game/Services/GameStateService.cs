@@ -719,13 +719,23 @@ public class GameStateService : IGameStateService
     private ShotImpact? FindShotImpact(IGameState gameState, IPlayer player)
     {
         Point[]? segments = null;
+        PathBounds? bounds = null;
         var headSize = _snakeConfiguration.Value.HeadSize;
         var width = WidthOf(player);
+        // A shot farther than this from a segment, on either axis, does not touch it (see HitBox).
+        var reach = (width + headSize) / 2.0;
         foreach (var (_, shot) in gameState.Obstacles)
         {
             if (IsOwnShot(shot, player) || shot.HitPlayers.Contains(player.Guid)) continue;
-            segments ??= ToPoints(player.Path);
-            if (_bodyShotRules.FindHit(segments, ToPoint(shot.CurrentPosition), headSize, width) is { } hit) return new ShotImpact(shot, hit);
+            if (segments is null)
+            {
+                segments = ToPoints(player.Path);
+                bounds = (player.Path as PointPath)?.Bounds;
+            }
+            // Most shots are nowhere near most snakes: the box around the body tells without a look at each segment.
+            var at = ToPoint(shot.CurrentPosition);
+            if (bounds is not null && !bounds.IsWithin(at.X, at.Y, reach)) continue;
+            if (_bodyShotRules.FindHit(segments, at, headSize, width) is { } hit) return new ShotImpact(shot, hit);
         }
         return null;
     }
@@ -1013,9 +1023,10 @@ public class GameStateService : IGameStateService
 
     private void ApplyBody(IPlayer player, BodyState body)
     {
-        player.Path = body.Segments.Select(point => ToAxis(player.CurrentPosition, point)).ToList();
-        player.Trail = body.Trail.Select(point => ToAxis(player.CurrentPosition, point)).ToList();
-        player.SegmentHealth = body.Health.ToList();
+        // The points as the rules worked them out, not a position object for each: see PointPath.
+        player.Path = new PointPath(body.Segments as Point[] ?? body.Segments.ToArray());
+        player.Trail = new PointPath(body.Trail as Point[] ?? body.Trail.ToArray());
+        player.SegmentHealth = body.Health as double[] ?? body.Health.ToArray();
     }
 
     private IPointAxis ToAxis(IPointAxis template, Point point)
@@ -1027,7 +1038,7 @@ public class GameStateService : IGameStateService
     }
 
     private static BodyState ToBodyState(IPlayer player)
-        => new(ToPoints(player.Path), player.SegmentHealth.ToArray(), ToPoints(player.Trail));
+        => new(ToPoints(player.Path), player.SegmentHealth as IReadOnlyList<double> ?? player.SegmentHealth.ToArray(), ToPoints(player.Trail));
 
     private static Point ToPoint(IPointAxis axis) => new(axis.X, axis.Y);
 
@@ -1172,8 +1183,9 @@ public class GameStateService : IGameStateService
     private static SnakeBody ToSnakeBody(IPlayer player)
         => new(player.Guid, ToPoints(player.Path));
 
+    /// <summary>The points of a path, to read: the path's own array when it has one, which is not to be changed.</summary>
     private static Point[] ToPoints(IEnumerable<IPointAxis> path)
-        => path.Select(ToPoint).ToArray();
+        => path is PointPath points ? points.Points : path.Select(ToPoint).ToArray();
 
     /// <summary>Kills the snake, unless a life saves it. True when it died.</summary>
     private bool KillPlayer(IGameState gameState, IPlayer player)
