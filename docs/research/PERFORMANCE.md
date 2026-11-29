@@ -108,8 +108,30 @@ The grid is not used yet by the two other things that walk every food: the foods
 Where the full room stands against the first baseline of this document: 619 to 108 ms of CPU and 512 to 40 MB of garbage per second,
 tick p50 10.3 to 1.7 ms. The typical room (1 person, 7 bots): 94 to about 41 ms and 67 to 6.5 MB.
 
-What is left of the tick in a crowded room is the work per person per snapshot (the food changes above, the view cut, the JSON), then
-shot hits and snake collisions (S11). In a room of bots it is the body move, the snake collisions and the bots themselves (S10).
+### Then: the food changes of a player from the changes of the room
+
+- **What.** The `FoodField` keeps its last 4096 changes in order (a food added, removed, or moved from one place to another) and a
+  version that goes up with each (`FoodField.ChangesSince`, `Version`, `Read`). `FoodsTold.NewsOf` keeps, per connection, the view and
+  the version it was last told at, and tells it what the changes since did to its view: nothing to do when the version and the view
+  are the same, else one look per change. Several changes of one food between two messages are told as one (from where the player has
+  it to where it is), because the client takes away before it adds. When the view moves to another cell, the foods of the old and of
+  the new view are read once, at one version, and the difference is told on top. When too much happened since the last message, or
+  the foods were all cleared, every food of the view is sent again. A connection that does not take changes, has no view yet, or sees
+  the whole room goes the older way (`FoodsTold.News`). What goes over the wire is the same messages as before.
+- **Measured** (against the run before it), the "foods signature/diff" part per tick: 29 to 5 us (1 person + 7 bots), 154 to 15 (10
+  people), 485 to 75 (30 people, score 40), 462 to 89 (score 200); its garbage in the full room 133 to 14 KB per tick. The whole tick
+  of the full room: 108 to 87 ms/s, p99 4.8 to 3.8 ms. The food messages are as many and as large as before.
+- Tests: `Application.Game.Server.Tests` 267 pass (10 new; one plays a client through 3000 rounds of foods added, eaten, pulled and
+  cleared, a view that runs over the edges of the room and messages merged as for a slow connection, and checks after each that the
+  client has exactly the foods of its view), `Domain.Game.Tests` 1407 (5 new, on the changes kept), `Application.Manager.Api.Tests` 1090.
+- **To know.** A food whose position is changed without `FoodField.Moved` is not told to anyone (the older way caught it by the
+  signature). Only the magnet moves foods, and it tells.
+
+Where the full room stands against the first baseline of this document: 619 to 87 ms of CPU and 512 to 34 MB of garbage per second,
+tick p50 10.3 to 1.2 ms.
+
+What is left of the tick in a crowded room: the view cut and the JSON of each player's snapshot, shot hits, snake collisions (S11) and
+the body move. In a room of bots: the body move, the snake collisions and the bots themselves (S10).
 
 ## How it was measured
 
