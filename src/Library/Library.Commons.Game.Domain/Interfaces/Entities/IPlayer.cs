@@ -16,6 +16,12 @@ public interface IPlayer : IId, ITrackableId
     /// <summary>The id of the achievement the badge is; null without a badge.</summary>
     [JsonIgnore]
     string? BadgeId { get; set; }
+
+    /// <summary>The id of the skin the snake wears (docs/COSMETICS.md); null for none. Only drawn: no rule reads it.</summary>
+    string? Skin { get; set; }
+
+    /// <summary>The id of the glow around the snake; null for none. Only drawn: no rule reads it.</summary>
+    string? Glow { get; set; }
     IPointAxis CurrentPosition { get; set; }
     Direction CurrentDirection { get; set; }
     IMovementDirection Direction { get; set; }

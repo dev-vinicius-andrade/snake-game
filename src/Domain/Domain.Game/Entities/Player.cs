@@ -13,6 +13,10 @@ internal record Player(Guid Guid, string Name) : IPlayer
     public string? Badge { get; set; }
     [JsonIgnore]
     public string? BadgeId { get; set; }
+
+    public string? Skin { get; set; }
+
+    public string? Glow { get; set; }
     public IPointAxis CurrentPosition { get; set; } = null!;
     public Direction CurrentDirection { get; set; } 
     public bool IsConnected { get; set; }

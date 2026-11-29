@@ -197,6 +197,7 @@ public sealed class BotRunner
         if (bot is null) return null;
         room.Minds[bot.Guid] = NewMind(bot, now);
         if (_accounts.IdOf(bot.Name) is Guid account) _gameStates.AttachAccount(bot, account);
+        if (_accounts.LookOf(bot.Name) is { } look) (bot.Skin, bot.Glow) = (look.Skin, look.Glow);
         return bot;
     }
 

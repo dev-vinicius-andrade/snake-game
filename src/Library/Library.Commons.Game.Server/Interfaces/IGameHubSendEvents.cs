@@ -21,6 +21,7 @@ public interface IGameHubSendEvents
     Task RoomClosed(RoomClosedEvent eventArgs);
     Task DamageDealt(DamageDealtEvent eventArgs);
     Task AchievementsUnlocked(AchievementsUnlockedEvent eventArgs);
+    Task CoinsEarned(CoinsEarnedEvent eventArgs);
     Task ScoreUpdated(IList<IScore> score);
     Task PlayerScoreUpdated(long score=0);
 }

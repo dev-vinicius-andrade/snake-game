@@ -23,6 +23,15 @@ public sealed class StatsReportBody
 public sealed class StatsAnswerBody
 {
     public List<string>? Unlocked { get; set; }
+
+    /// <summary>The coins the report gave (docs/COSMETICS.md). A manager that does not know coins leaves it out.</summary>
+    public CoinsAnswerBody? Coins { get; set; }
+}
+
+public sealed class CoinsAnswerBody
+{
+    public long Earned { get; set; }
+    public long Balance { get; set; }
 }
 
 /// <summary>
@@ -53,20 +62,22 @@ public sealed class ManagerAccountStatsClient(IHttpClientFactory clients) : IAcc
     private static async Task<StatsDelivery> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (response.IsSuccessStatusCode)
-            return StatsDelivery.Accepted(await UnlockedAsync(response, cancellationToken));
+            return await AcceptedAsync(response, cancellationToken);
         return IsRefusedForGood(response.StatusCode) ? StatsDelivery.Refused : StatsDelivery.Failed;
     }
 
-    private static async Task<IReadOnlyList<string>> UnlockedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<StatsDelivery> AcceptedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         try
         {
             var answer = await response.Content.ReadFromJsonAsync<StatsAnswerBody>(WebJson, cancellationToken);
-            return answer?.Unlocked?.Where(id => !string.IsNullOrWhiteSpace(id)).ToList() ?? [];
+            return StatsDelivery.Accepted(
+                answer?.Unlocked?.Where(id => !string.IsNullOrWhiteSpace(id)).ToList() ?? [],
+                answer?.Coins is { } coins ? new CoinsGiven(coins.Earned, coins.Balance) : null);
         }
         catch (JsonException)
         {
-            return [];
+            return StatsDelivery.Accepted([]);
         }
     }
 

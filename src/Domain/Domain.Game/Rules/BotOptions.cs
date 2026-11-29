@@ -1,3 +1,5 @@
+using Library.Commons.Game.Domain.Entities;
+
 namespace Domain.Game.Rules;
 
 /// <summary>Tunable bot snakes: the computer players that keep a room alive. See docs/BOTS.md. Bound from the <c>BotConfiguration</c> section.</summary>
@@ -154,12 +156,15 @@ public sealed class BotAccounts
 {
     private volatile Dictionary<string, Guid> _accounts = new(StringComparer.OrdinalIgnoreCase);
     private volatile IReadOnlyList<string> _names = [];
+    private volatile Dictionary<string, PlayerLook> _looks = new(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="names">The names bots play under now; left out, the ones of the settings stay.</param>
-    public void Set(IReadOnlyDictionary<string, Guid> accounts, IReadOnlyList<string>? names = null)
+    /// <param name="looks">What the bots that wear something wear, by name; left out, none wears anything.</param>
+    public void Set(IReadOnlyDictionary<string, Guid> accounts, IReadOnlyList<string>? names = null, IReadOnlyDictionary<string, PlayerLook>? looks = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         _accounts = new Dictionary<string, Guid>(accounts, StringComparer.OrdinalIgnoreCase);
+        _looks = new Dictionary<string, PlayerLook>(looks ?? new Dictionary<string, PlayerLook>(), StringComparer.OrdinalIgnoreCase);
         if (names is not null) _names = names.ToArray();
     }
 
@@ -168,6 +173,9 @@ public sealed class BotAccounts
 
     /// <summary>The account of the name; null when it has none (yet).</summary>
     public Guid? IdOf(string name) => _accounts.TryGetValue(name, out var id) ? id : null;
+
+    /// <summary>What the bot of the name bought with its coins and wears (docs/COSMETICS.md); null when it wears nothing.</summary>
+    public PlayerLook? LookOf(string name) => _looks.GetValueOrDefault(name);
 }
 
 /// <summary>

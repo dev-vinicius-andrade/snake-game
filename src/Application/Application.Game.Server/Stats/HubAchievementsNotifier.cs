@@ -19,4 +19,13 @@ public sealed class HubAchievementsNotifier(IHubContext<GameHub, IGameHubSendEve
             return Task.CompletedTask;
         return hub.Clients.Clients(targets).AchievementsUnlocked(new AchievementsUnlockedEvent { Ids = achievementIds.ToArray() });
     }
+
+    public Task NotifyCoinsAsync(Guid accountId, CoinsGiven coins, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(coins);
+        var targets = connections.Of(accountId);
+        if (coins.Earned <= 0 || targets.Count == 0)
+            return Task.CompletedTask;
+        return hub.Clients.Clients(targets).CoinsEarned(new CoinsEarnedEvent { Earned = coins.Earned, Balance = coins.Balance });
+    }
 }

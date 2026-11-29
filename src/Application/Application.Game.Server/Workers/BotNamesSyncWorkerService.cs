@@ -37,7 +37,7 @@ public class BotNamesSyncWorkerService(IManagementApiService management, BotOpti
             if (roster is null) return;
             // The name of a bot that stopped is never played under again: it is the name of a player that quit.
             reserved.Set((inUse ?? []).Concat(roster.Retired));
-            accounts.Set(roster.Accounts, names);
+            accounts.Set(roster.Accounts, names, roster.Looks);
             _usedUp = roster.Retired.Count;
         }
         catch (Exception exception)

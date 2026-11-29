@@ -91,7 +91,7 @@ namespace Application.Game.Server.Hubs
         {
             var account = _joinTickets.Redeem(JoinTicket(), request.RoomId);
             var player = await RunInRoomAsync(request.RoomId,
-                new JoinNewPlayerCommand(Context.ConnectionId, account?.DisplayName ?? request.Nickname, request.RoomId, account?.AccountId),
+                new JoinNewPlayerCommand(Context.ConnectionId, account?.DisplayName ?? request.Nickname, request.RoomId, account?.AccountId, account?.Look),
                 Context.ConnectionAborted);
             if (player is null)
                 return;

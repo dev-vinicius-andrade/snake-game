@@ -5,7 +5,7 @@ namespace Application.Game.Server.Services;
 
 /// <summary>
 /// What each connection was last told about the snakes of its view. Most of what a snapshot says of a snake besides its body seldom
-/// changes: whose it is, its name, its colour, its perks. That was more than 500 bytes per snake, 30 times a second. A connection that
+/// changes: whose it is, its name, its colour, its perks, the cosmetics it wears. That was more than 500 bytes per snake, 30 times a second. A connection that
 /// asked for it (<see cref="ViewSize.SnakeChanges"/>) is told those of a snake when the snake comes into its snapshots and when one of
 /// them changes; in between the snake goes out without them (<see cref="Lean"/>) and the client keeps what it heard.
 /// </summary>
@@ -66,7 +66,7 @@ public sealed class SnakesTold
     public static SnapshotSnake Lean(SnapshotSnake snake)
     {
         ArgumentNullException.ThrowIfNull(snake);
-        return snake with { Id = null, Name = null, Color = null, Direction = null, Perks = null, PerkTiers = null };
+        return snake with { Id = null, Name = null, Color = null, Direction = null, Perks = null, PerkTiers = null, Skin = null, Glow = null };
     }
 
     public static bool IsLean(SnapshotSnake snake)
@@ -78,6 +78,7 @@ public sealed class SnakesTold
     /// <summary>Whether two snapshots of a snake say the same in what <see cref="Lean"/> leaves out.</summary>
     private static bool SaysTheSame(SnapshotSnake was, SnapshotSnake now)
         => was.Id == now.Id && was.Name == now.Name && was.Color == now.Color && was.Direction == now.Direction
+           && was.Skin == now.Skin && was.Glow == now.Glow
            && Same(was.Perks, now.Perks) && Same(was.PerkTiers, now.PerkTiers);
 
     private static bool Same<T>(List<T>? one, List<T>? other)
@@ -109,7 +110,8 @@ public sealed class SnakesTold
             if (said is null || IsLean(said)) continue;
             snakes[index] = snake with
             {
-                Id = said.Id, Name = said.Name, Color = said.Color, Direction = said.Direction, Perks = said.Perks, PerkTiers = said.PerkTiers
+                Id = said.Id, Name = said.Name, Color = said.Color, Direction = said.Direction, Perks = said.Perks, PerkTiers = said.PerkTiers,
+                Skin = said.Skin, Glow = said.Glow
             };
         }
         return next;

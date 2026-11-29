@@ -14,14 +14,17 @@ public enum StatsDeliveryOutcome
     Failed,
 }
 
-/// <summary>What became of one sending of a report, and on acceptance the achievements it unlocked.</summary>
-public sealed record StatsDelivery(StatsDeliveryOutcome Outcome, IReadOnlyList<string> Unlocked)
+/// <summary>The coins a report gave an account and what it now has (docs/COSMETICS.md).</summary>
+public sealed record CoinsGiven(long Earned, long Balance);
+
+/// <summary>What became of one sending of a report, and on acceptance the achievements it unlocked and the coins it gave.</summary>
+public sealed record StatsDelivery(StatsDeliveryOutcome Outcome, IReadOnlyList<string> Unlocked, CoinsGiven? Coins = null)
 {
     public static StatsDelivery Refused { get; } = new(StatsDeliveryOutcome.Refused, []);
 
     public static StatsDelivery Failed { get; } = new(StatsDeliveryOutcome.Failed, []);
 
-    public static StatsDelivery Accepted(IReadOnlyList<string> unlocked) => new(StatsDeliveryOutcome.Accepted, unlocked);
+    public static StatsDelivery Accepted(IReadOnlyList<string> unlocked, CoinsGiven? coins = null) => new(StatsDeliveryOutcome.Accepted, unlocked, coins);
 }
 
 /// <summary>Sends one report to the manager: <c>POST /accounts/{id}/stats</c> (docs/ACHIEVEMENTS.md). Never throws but on cancellation.</summary>
@@ -34,6 +37,9 @@ public interface IAccountStatsClient
 public interface IAchievementsNotifier
 {
     Task NotifyAsync(Guid accountId, IReadOnlyList<string> achievementIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Tells the player the coins its life gave. Players already gone are skipped.</summary>
+    Task NotifyCoinsAsync(Guid accountId, CoinsGiven coins, CancellationToken cancellationToken = default);
 }
 
 /// <summary>How reports wait and are tried again.</summary>

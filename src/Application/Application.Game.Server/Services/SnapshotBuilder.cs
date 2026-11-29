@@ -278,6 +278,8 @@ public static class SnapshotBuilder
         Direction = DirectionName(player.CurrentDirection),
         Perks = player.Perks.Count == 0 ? null : player.Perks.ToList(),
         PerkTiers = player.PerkTiers.Any(tier => tier > 1) ? player.PerkTiers.ToList() : null,
+        Skin = string.IsNullOrEmpty(player.Skin) ? null : player.Skin,
+        Glow = string.IsNullOrEmpty(player.Glow) ? null : player.Glow,
         Lives = player.LivesLeft,
         Protected = player.ProtectedUntil is { } until ? MillisecondsUntil(until, now) : 0,
         Width = WidthPercent(player.WidthScale),

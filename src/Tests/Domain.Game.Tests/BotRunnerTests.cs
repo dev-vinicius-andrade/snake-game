@@ -1,6 +1,7 @@
 using Domain.Game.Entities;
 using Domain.Game.Rules;
 using Domain.Game.Services;
+using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Entities.Configurations;
 using Library.Commons.Game.Domain.Interfaces.Entities;
 using Library.Commons.Game.Domain.Interfaces.Services;
@@ -192,6 +193,20 @@ public sealed class BotRunnerTests
         await PlayAsync(runner, 5);
 
         _gameStates.Received(1).AttachAccount(Bots().Single(), account);
+    }
+
+    [Fact]
+    public async Task Update_ABotThatBoughtCosmetics_WearsThem_AndOneThatDidNotIsPlain()
+    {
+        _accounts.Set(new Dictionary<string, Guid> { ["fang"] = Guid.NewGuid() }, looks: new Dictionary<string, PlayerLook> { ["FANG"] = new("skin-gold", "glow-fire") });
+        AddPerson();
+        var runner = Runner(Options(options => options with { Names = ["Fang", "Pixel"], TargetSnakes = 3 }));
+
+        await PlayAsync(runner, 12);
+
+        var bots = Bots().ToDictionary(bot => bot.Name);
+        Assert.Equal(("skin-gold", "glow-fire"), (bots["Fang"].Skin, bots["Fang"].Glow));
+        Assert.Equal(((string?)null, (string?)null), (bots["Pixel"].Skin, bots["Pixel"].Glow));
     }
 
     [Fact]

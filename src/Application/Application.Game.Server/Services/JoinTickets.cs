@@ -1,10 +1,12 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using Library.Commons.Game.Domain.Entities;
 
 namespace Application.Game.Server.Services;
 
 /// <summary>A signed-in player this server accepted into a room, that has not connected to the game hub yet.</summary>
-public sealed record PendingAccount(Guid AccountId, string DisplayName, Guid RoomId);
+/// <param name="Look">What the account wears (docs/COSMETICS.md); null when it wears nothing.</param>
+public sealed record PendingAccount(Guid AccountId, string DisplayName, Guid RoomId, PlayerLook? Look = null);
 
 /// <summary>
 /// One-time tickets that carry a signed-in player from the join (the manager checked its token, see JoinRequestHandler) to its
@@ -22,12 +24,12 @@ public sealed class JoinTickets(TimeProvider time)
 
     private readonly ConcurrentDictionary<string, Ticket> _pending = new();
 
-    public string Issue(Guid accountId, string displayName, Guid roomId)
+    public string Issue(Guid accountId, string displayName, Guid roomId, PlayerLook? look = null)
     {
         ArgumentNullException.ThrowIfNull(displayName);
         MakeRoom();
         var ticket = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
-        _pending[ticket] = new Ticket(new PendingAccount(accountId, displayName, roomId), time.GetUtcNow() + Lifetime);
+        _pending[ticket] = new Ticket(new PendingAccount(accountId, displayName, roomId, look), time.GetUtcNow() + Lifetime);
         return ticket;
     }
 

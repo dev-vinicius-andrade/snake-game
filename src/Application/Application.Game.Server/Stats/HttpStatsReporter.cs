@@ -99,7 +99,7 @@ public sealed class HttpStatsReporter : IStatsReporter
     private Task ConcludeAsync(QueuedReport queued, StatsDelivery delivery, CancellationToken cancellationToken)
     {
         if (delivery.Outcome == StatsDeliveryOutcome.Accepted)
-            return NotifyAsync(queued, delivery.Unlocked, cancellationToken);
+            return NotifyAsync(queued, delivery, cancellationToken);
         LogUndelivered(queued, delivery.Outcome);
         return Task.CompletedTask;
     }
@@ -113,13 +113,14 @@ public sealed class HttpStatsReporter : IStatsReporter
                 queued.Report.ReportId, queued.AccountId, _options.MaxAttempts);
     }
 
-    private async Task NotifyAsync(QueuedReport queued, IReadOnlyList<string> unlocked, CancellationToken cancellationToken)
+    private async Task NotifyAsync(QueuedReport queued, StatsDelivery delivery, CancellationToken cancellationToken)
     {
-        if (unlocked.Count == 0)
-            return;
         try
         {
-            await _notifier.NotifyAsync(queued.AccountId, unlocked, cancellationToken);
+            if (delivery.Unlocked.Count > 0)
+                await _notifier.NotifyAsync(queued.AccountId, delivery.Unlocked, cancellationToken);
+            if (delivery.Coins is { Earned: > 0 } coins)
+                await _notifier.NotifyCoinsAsync(queued.AccountId, coins, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {

@@ -279,6 +279,14 @@ public record SnapshotSnake
     [JsonPropertyName("pt")]
     public List<int>? PerkTiers { get; set; }
 
+    /// <summary>The id of the skin the snake wears (docs/COSMETICS.md). Left out when it wears none. Among what seldom changes.</summary>
+    [JsonPropertyName("skin"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Skin { get; set; }
+
+    /// <summary>The id of the glow around the snake. Left out when it has none. Among what seldom changes.</summary>
+    [JsonPropertyName("glow"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Glow { get; set; }
+
     /// <summary>Extra lives the snake can still be saved with. Left out while it has none.</summary>
     [JsonPropertyName("lives"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Lives { get; set; }
