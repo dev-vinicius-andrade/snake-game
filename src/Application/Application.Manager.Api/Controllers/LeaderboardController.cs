@@ -1,0 +1,43 @@
+using Application.Manager.Api.Accounts;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Application.Manager.Api.Controllers;
+
+public sealed class LeaderboardEntryResponse
+{
+    /// <summary>1 for the highest score; players with the same score have the same rank.</summary>
+    public int Rank { get; set; }
+
+    /// <summary>The name other players see. Never the tag.</summary>
+    public string Name { get; set; } = null!;
+
+    public long Score { get; set; }
+
+    public static implicit operator LeaderboardEntryResponse(LeaderboardEntry entry) => new()
+    {
+        Rank = entry.Rank,
+        Name = entry.Name,
+        Score = entry.Score,
+    };
+}
+
+public sealed class LeaderboardResponse
+{
+    /// <summary>Highest score first, at most <see cref="LeaderboardService.Size"/>.</summary>
+    public List<LeaderboardEntryResponse> Entries { get; set; } = [];
+}
+
+/// <summary>The highest scores of all time, for the lobby (docs/ACHIEVEMENTS.md). Anyone may read it; nothing can be written through it.</summary>
+[ApiController]
+[AllowAnonymous]
+[Produces("application/json")]
+public sealed class LeaderboardController(LeaderboardService leaderboard) : Controller
+{
+    [HttpGet("leaderboard")]
+    [ProducesResponseType(typeof(LeaderboardResponse), StatusCodes.Status200OK)]
+    public IActionResult Top() => Ok(new LeaderboardResponse
+    {
+        Entries = leaderboard.Top().Select(entry => (LeaderboardEntryResponse)entry).ToList(),
+    });
+}

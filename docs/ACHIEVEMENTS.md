@@ -37,10 +37,31 @@ An achievement is `{ id, icon, stat, threshold }`: unlocked when the stat is at 
 | `POST /accounts/{id}/stats` | api key (like the other game server calls) | `{ "counters": { "kills": 3 }, "maxima": { "bestScore": 120 } }` | `200 { "unlocked": ["first-blood"] }`, `404` unknown account |
 | `GET /accounts/me/profile` | bearer | | `200 { account: { id, username, tag, display, createdAt }, stats: { kills: 3, ... all keys, 0 when none }, achievements: [ { id, unlockedAt } ] }`, `401 invalidToken` |
 | `GET /achievements` | none | | `200 [ { id, icon, stat, threshold } ]` |
+| `GET /leaderboard` | none | | `200 { entries: [ { rank, name, score } ] }`, see [Leaderboard](#leaderboard) |
 
 The stats call ignores keys it does not know (so a newer game server never breaks an older manager), refuses negative or absurd values (a counter of one
 report is at most 1 000 000), and is **idempotent per report**: the body also carries `"reportId": "<guid>"` and a report already applied is acknowledged without
 being applied again (`unlocked` empty).
+
+## Leaderboard
+
+The home screen of the Vue app shows the highest scores of all time (`components/lobby/TopScores.vue`, `composables/useLeaderboard.ts`).
+
+`GET /leaderboard`, no auth, read only: the 10 accounts with the highest `bestScore`, highest first.
+
+```json
+{ "entries": [ { "rank": 1, "name": "Bia", "score": 900 }, { "rank": 2, "name": "Ana", "score": 120 } ] }
+```
+
+- It is built from what is already kept: the `bestScore` maximum of each account (`IStatsStore.Top`). No new table, column or file.
+- **Signed-in players only.** A guest's score is not stored anywhere (a game server reports a life only for a player with an account), and a bot
+  snake has no account, so neither can be on it.
+- `name` is the name other players see (the display name, else the username). The tag and the account id are never in the answer.
+- One entry per account, with its best life. Accounts with the same score share a rank (1, 1, 3). An account whose best is 0 is not listed.
+- The manager keeps the answer for 30 s (`LeaderboardService.KeptFor`), so the store is read at most that often however many lobbies are open; a new
+  record or a changed display name shows up within that time. The page asks every 60 s, and not at all while its tab is hidden.
+- With Postgres it is one query over `stat_values` (kind maximum, key `bestScore`, ordered by value). There is no index on the value: fine for the
+  few thousand accounts this is meant for, and an index would be a migration ([DATABASE.md](DATABASE.md)).
 
 ## Game hub event
 

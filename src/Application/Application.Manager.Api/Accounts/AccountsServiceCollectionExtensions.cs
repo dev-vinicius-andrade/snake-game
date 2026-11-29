@@ -69,6 +69,10 @@ public static class AccountsServiceCollectionExtensions
             provider.GetRequiredService<TimeProvider>(),
             logger: provider.GetService<ILogger<AchievementService>>(),
             catalog: provider.GetRequiredService<IAchievementCatalog>()));
+        services.AddSingleton(provider => new LeaderboardService(
+            provider.GetRequiredService<IAccountStore>(),
+            provider.GetRequiredService<IStatsStore>(),
+            provider.GetRequiredService<TimeProvider>()));
         return services;
     }
 }

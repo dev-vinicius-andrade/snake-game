@@ -46,6 +46,23 @@ public class RoomsController(RoomCreationService creation, RoomRegistry registry
         return Ok(new { id = summary.Id, code = summary.Code, name = summary.Name, players = summary.Players, maxPlayers = summary.MaxPlayers, gameplay = summary.Gameplay });
     }
 
+    /// <summary>
+    /// What the lobby shows of the open rooms: how many, how many people, and the public rooms with their player count. Read only, and nothing
+    /// in it can be used to join: no id, no code, no server, and private rooms are in the totals only.
+    /// </summary>
+    [HttpGet("summary")]
+    [AllowAnonymous]
+    public IActionResult Summary()
+    {
+        var summary = OpenRoomsSummary.From(registry.List());
+        return Ok(new
+        {
+            rooms = summary.Rooms,
+            players = summary.Players,
+            list = summary.List.Select(room => new { name = room.Name, players = room.Players, maxPlayers = room.MaxPlayers }),
+        });
+    }
+
     [HttpPost("{requesterId}/created")]
     [ApiKeyAuth]
     public async Task<IActionResult> Created(string requesterId, RoomCreatedRequest request, CancellationToken cancellationToken = default)

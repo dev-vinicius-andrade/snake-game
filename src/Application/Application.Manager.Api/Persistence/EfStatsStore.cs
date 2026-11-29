@@ -40,6 +40,23 @@ public sealed class EfStatsStore(IDbContextFactory<SnakeDbContext> factory) : IS
         }
     }
 
+    public IReadOnlyList<TopStat> Top(string maximum, int count)
+    {
+        ArgumentNullException.ThrowIfNull(maximum);
+        using var context = factory.CreateDbContext();
+        return context.StatValues
+            .AsNoTracking()
+            .Where(row => row.Kind == StatKind.Maximum && row.Key == maximum && row.Value > 0)
+            .OrderByDescending(row => row.Value)
+            .ThenBy(row => row.AccountId)
+            .Take(Math.Max(0, count))
+            .Select(row => new { row.AccountId, row.Value })
+            .AsEnumerable()
+            .Select(row => new TopStat(row.AccountId, row.Value))
+            .ToList()
+            .AsReadOnly();
+    }
+
     private StatsApplyResult ApplyOnce(Guid accountId, StatsReport report, DateTimeOffset now, IReadOnlyList<AchievementDefinition> definitions)
     {
         using var context = factory.CreateDbContext();

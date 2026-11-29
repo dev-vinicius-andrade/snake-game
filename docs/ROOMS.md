@@ -27,6 +27,7 @@ room, which can also start an event in it. See [WORLD_EVENTS.md](WORLD_EVENTS.md
 | Manager to game servers | RabbitMQ `room-create-request` (`RoomCreatePayload`), first server with capacity takes it |
 | Game server answers | `POST /rooms/{requesterId}/created` or `/failed` (API key), manager hub event `onRoomCreated` / `onRoomCreateFailed` |
 | Invite preview | `GET /rooms/code/{code}` (404 when unknown) |
+| Lobby summary | `GET /rooms/summary` (no auth, read only), see [Open rooms on the lobby](#open-rooms-on-the-lobby) |
 | Join by code | `POST /join/code/{code} { id, nickname }`, then the usual `onJoinedRoom` |
 | Join refused | game server calls `POST /player/{id}/join-failed`, manager hub event `onJoinFailed { reason }` |
 | Room registry | game servers send `POST /rooms/heartbeat` (API key) every 5 s with all their rooms; the manager forgets rooms of a server silent for 20 s |
@@ -34,6 +35,24 @@ room, which can also start an event in it. See [WORLD_EVENTS.md](WORLD_EVENTS.md
 
 Room joins by id (`POST /join/room/{id}`) answer 404 when the registry does not know the room.
 Join requests for a room another server owns are requeued until the owner takes them.
+
+## Open rooms on the lobby
+
+The home screen of the Vue app shows how many rooms are open and how many people play in them (`components/lobby/OpenRooms.vue`,
+`composables/useRoomsSummary.ts`). It is information only: a row is plain text, and nothing in it can be used to join a room.
+
+`GET /rooms/summary`, no auth:
+
+```json
+{ "rooms": 3, "players": 9, "list": [ { "name": "Arena", "players": 7, "maxPlayers": 20 }, { "name": null, "players": 2, "maxPlayers": 20 } ] }
+```
+
+- `rooms` and `players` are totals over every room the registry knows, **private rooms included**.
+- `list` has the **public** rooms only, fullest first (then oldest), at most 20. A private room is never in it: its name and its invite code
+  are not given to anyone who does not have the invite. No room id, code or game server address is in the answer.
+- `players` are people: a game server leaves its bot snakes out of the count it sends ([BOTS.md](BOTS.md)).
+- It is read from the registry in memory, so it is as fresh as the heartbeats (5 s). The page asks every 10 s, and not at all while its tab is
+  hidden; when one ask fails it keeps showing the last answer.
 
 ## Administration
 

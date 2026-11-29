@@ -111,6 +111,23 @@ export const messages = {
   home: {
     tagline: "Multiplayer pixel snake. Eat, grow, shoot, or play with just your face.",
   },
+  lobby: {
+    loading: "Loading...",
+    unavailable: "Not available right now.",
+    rooms: {
+      title: "Open rooms",
+      rooms: "Rooms",
+      players: "Players",
+      empty: "No room is open right now. Play and open the first one.",
+      unnamed: "Room {number}",
+      playersIn: "{players} players",
+    },
+    scores: {
+      title: "Top scores of all time",
+      empty: "Nobody is on the ranking yet. Sign in and be the first.",
+      hint: "Scores of signed-in players. A guest's score is not kept.",
+    },
+  },
   gameplayPicker: {
     title: "Gameplay of this room",
     hint: "Everything is as the administrator set it unless you change it here. You can only switch on or off what the administrator made.",

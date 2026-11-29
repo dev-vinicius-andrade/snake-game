@@ -186,4 +186,13 @@ public interface IStatsStore
     /// </summary>
     StatsApplyResult Apply(Guid accountId, Guid reportId, IReadOnlyDictionary<string, long>? counters, IReadOnlyDictionary<string, long>? maxima,
         DateTimeOffset now, IReadOnlyList<AchievementDefinition> definitions);
+
+    /// <summary>
+    /// The accounts with the highest value of a <see cref="StatKeys"/> maximum, highest first, at most <paramref name="count"/>. An account
+    /// that never reported it, or whose highest is 0, is not in it. Accounts with the same value come in the order of their id.
+    /// </summary>
+    IReadOnlyList<TopStat> Top(string maximum, int count);
 }
+
+/// <summary>The highest value an account ever reported for one maximum.</summary>
+public readonly record struct TopStat(Guid AccountId, long Value);

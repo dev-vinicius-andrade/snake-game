@@ -111,6 +111,23 @@ export const messages = {
   home: {
     tagline: "Cobrinha multiplayer em pixel art. Coma, cresça, atire, ou jogue só com o rosto.",
   },
+  lobby: {
+    loading: "Carregando...",
+    unavailable: "Indisponível no momento.",
+    rooms: {
+      title: "Salas abertas",
+      rooms: "Salas",
+      players: "Jogadores",
+      empty: "Nenhuma sala aberta agora. Jogue e abra a primeira.",
+      unnamed: "Sala {number}",
+      playersIn: "{players} jogadores",
+    },
+    scores: {
+      title: "Maiores pontuações de todos os tempos",
+      empty: "Ninguém no ranking ainda. Entre na sua conta e seja o primeiro.",
+      hint: "Pontuações de jogadores com conta. A pontuação de um convidado não é guardada.",
+    },
+  },
   gameplayPicker: {
     title: "Jogabilidade desta sala",
     hint: "Tudo fica como o administrador definiu, a menos que você mude aqui. Você só pode ligar ou desligar o que o administrador criou.",

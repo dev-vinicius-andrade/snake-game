@@ -53,6 +53,21 @@ public sealed class FileStatsStore : IStatsStore
         lock (_lock) return ApplyReport(accountId, report, now, definitions);
     }
 
+    public IReadOnlyList<TopStat> Top(string maximum, int count)
+    {
+        ArgumentNullException.ThrowIfNull(maximum);
+        IReadOnlyDictionary<Guid, AccountStats> byAccount;
+        lock (_lock) byAccount = _byAccount;
+        return byAccount
+            .Select(entry => new TopStat(entry.Key, entry.Value.Maxima.GetValueOrDefault(maximum)))
+            .Where(top => top.Value > 0)
+            .OrderByDescending(top => top.Value)
+            .ThenBy(top => top.AccountId)
+            .Take(Math.Max(0, count))
+            .ToList()
+            .AsReadOnly();
+    }
+
     private StatsApplyResult ApplyReport(Guid accountId, StatsReport report, DateTimeOffset now, IReadOnlyList<AchievementDefinition> definitions)
     {
         var current = _byAccount.GetValueOrDefault(accountId) ?? AccountStats.Empty;

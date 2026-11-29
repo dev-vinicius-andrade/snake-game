@@ -5,6 +5,8 @@ import { useRouter } from "vue-router";
 import LanguageSwitcher from "@/components/brand/LanguageSwitcher.vue";
 import SiteFooter from "@/components/brand/SiteFooter.vue";
 import SnakeLogo from "@/components/brand/SnakeLogo.vue";
+import OpenRooms from "@/components/lobby/OpenRooms.vue";
+import TopScores from "@/components/lobby/TopScores.vue";
 import RoomActions from "@/components/rooms/RoomActions.vue";
 import { tokenRejected, useAccount } from "@/composables/useAccount";
 import { isGuestNicknameAllowed } from "@/game/accountName";
@@ -71,6 +73,9 @@ function playNow() {
     </section>
 
     <RouterLink v-if="!signedIn" class="account-link" :to="{ name: 'account' }">{{ getText({ key: "account.link" }) }}</RouterLink>
+
+    <OpenRooms />
+    <TopScores />
 
     <LanguageSwitcher />
     <EyeSetup />
