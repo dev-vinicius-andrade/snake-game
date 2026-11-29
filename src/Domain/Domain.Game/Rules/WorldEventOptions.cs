@@ -184,16 +184,16 @@ public sealed record TurretOptions
     public int LifetimeSeconds { get; init; } = 90;
 
     /// <summary>Shots it takes to bring it down.</summary>
-    public int HitPoints { get; init; } = 40;
+    public int HitPoints { get; init; } = 20;
 
     /// <summary>Side of its square, in world units. A snake segment is 15.</summary>
     public int Size { get; init; } = 60;
 
     /// <summary>Milliseconds between two volleys.</summary>
-    public int FireIntervalMilliseconds { get; init; } = 900;
+    public int FireIntervalMilliseconds { get; init; } = 1400;
 
     /// <summary>Shots in a volley, evenly spread round it.</summary>
-    public int Arms { get; init; } = 6;
+    public int Arms { get; init; } = 4;
 
     /// <summary>Degrees the volley turns by every time it fires.</summary>
     public double SpinDegrees { get; init; } = 11;
