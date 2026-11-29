@@ -531,9 +531,27 @@ public class GameStateService : IGameStateService
         // The food is as large as a new head; the head is as wide as the snake has grown, around the same middle.
         var reach = (WidthOf(player) + _snakeConfiguration.Value.HeadSize) / 2;
         var (headX, headY) = (player.CurrentPosition.X, player.CurrentPosition.Y);
-        foreach (var (_, food) in gameState.Foods)
+        if (gameState.Foods is not FoodField field)
+        {
+            foreach (var (_, food) in gameState.Foods)
+                if (Math.Abs(headX - food.Position.X) <= reach && Math.Abs(headY - food.Position.Y) <= reach) return food;
+            return null;
+        }
+        var near = NearBuffer();
+        field.Near(headX, headY, reach, near);
+        foreach (var food in near)
             if (Math.Abs(headX - food.Position.X) <= reach && Math.Abs(headY - food.Position.Y) <= reach) return food;
         return null;
+    }
+
+    /// <summary>Where the foods near a head are gathered. One per thread, emptied for each look: the looks do not wait for anything.</summary>
+    [ThreadStatic] private static List<IFood>? _nearFoods;
+
+    private static List<IFood> NearBuffer()
+    {
+        var buffer = _nearFoods ??= new List<IFood>(64);
+        buffer.Clear();
+        return buffer;
     }
 
     public async Task<IList<IScore>> GetScore(IGameState gameState, int skip = 0, int take = 10)
@@ -603,21 +621,32 @@ public class GameStateService : IGameStateService
     {
         var radius = EffectsOf(gameState, player).MagnetRadius;
         if (radius <= 0) return;
-        // The foods are walked as they are: asking a concurrent dictionary for its values copies them all, for every snake, every tick.
-        foreach (var (_, food) in gameState.Foods)
-            if (food.Kind != FoodKind.Prize) PullToward(food, player.CurrentPosition, radius);
+        var head = player.CurrentPosition;
+        if (gameState.Foods is not FoodField field)
+        {
+            // The foods are walked as they are: asking a concurrent dictionary for its values copies them all, for every snake, every tick.
+            foreach (var (_, food) in gameState.Foods)
+                if (food.Kind != FoodKind.Prize) PullToward(food, head, radius);
+            return;
+        }
+        var near = NearBuffer();
+        field.Near(head.X, head.Y, radius, near);
+        foreach (var food in near)
+            if (food.Kind != FoodKind.Prize && PullToward(food, head, radius)) field.Moved(food);
     }
 
-    private void PullToward(IFood food, IPointAxis head, double radius)
+    /// <summary>True when the food was moved.</summary>
+    private bool PullToward(IFood food, IPointAxis head, double radius)
     {
         var dx = head.X - food.Position.X;
         var dy = head.Y - food.Position.Y;
         var distance = Math.Sqrt(dx * dx + dy * dy);
-        if (distance > radius || distance < 1e-9) return;
+        if (distance > radius || distance < 1e-9) return false;
         var step = Math.Min(MagnetPullPerTick, distance);
         food.Position = _pointAxisServices.Create(
             (int)Math.Round(food.Position.X + dx / distance * step),
             (int)Math.Round(food.Position.Y + dy / distance * step));
+        return true;
     }
 
     private int ReloadTicks(PerkEffects perks)

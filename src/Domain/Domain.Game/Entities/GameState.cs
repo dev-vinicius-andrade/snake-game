@@ -12,7 +12,7 @@ internal record GameState:IGameState
         Room = room;
         Players = new ConcurrentDictionary<Guid, IPlayer>();
         Colors = new ConcurrentDictionary<string, IColor>();
-        Foods = new ConcurrentDictionary<Guid, IFood>();
+        Foods = new FoodField();
         Obstacles = new ConcurrentDictionary<Guid, IObstacle>();
     }
 
