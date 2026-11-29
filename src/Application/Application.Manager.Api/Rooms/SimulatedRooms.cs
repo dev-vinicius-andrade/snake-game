@@ -2,7 +2,9 @@ namespace Application.Manager.Api.Rooms;
 
 /// <summary>
 /// Made-up rooms the lobby adds to the real ones, so the game does not read as empty to a visitor (docs/ROOMS.md). Bound from the
-/// <c>LobbyConfiguration:SimulatedRooms</c> section. Nobody can join one: the lobby only shows numbers.
+/// <c>LobbyConfiguration:SimulatedRooms</c> section. Nobody can join one: the lobby only shows numbers. They read as rooms that are full
+/// or nearly so: a game fills a room before it opens the next, so a few full rooms and one filling up (the real one, where the visitor
+/// goes) is what a busy game looks like, and many rooms with a few players each is not.
 /// </summary>
 public sealed record SimulatedRoomsOptions
 {
@@ -12,16 +14,16 @@ public sealed record SimulatedRoomsOptions
     public bool Enabled { get; init; }
 
     /// <summary>The fewest made-up rooms shown at a time.</summary>
-    public int MinRooms { get; init; } = 3;
+    public int MinRooms { get; init; } = 1;
 
     /// <summary>The most made-up rooms shown at a time.</summary>
-    public int MaxRooms { get; init; } = 6;
+    public int MaxRooms { get; init; } = 3;
 
     /// <summary>The fewest players a made-up room shows.</summary>
-    public int MinPlayers { get; init; } = 4;
+    public int MinPlayers { get; init; } = 24;
 
-    /// <summary>The most players a made-up room shows. Keep it at what a real room plays with (<c>TargetSnakes</c> of the bots).</summary>
-    public int MaxPlayers { get; init; } = 8;
+    /// <summary>The most players a made-up room shows; not above <see cref="RoomCapacity"/>.</summary>
+    public int MaxPlayers { get; init; } = 30;
 
     /// <summary>The capacity a made-up room shows.</summary>
     public int RoomCapacity { get; init; } = 30;

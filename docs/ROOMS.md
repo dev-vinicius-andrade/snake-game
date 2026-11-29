@@ -54,8 +54,9 @@ The home screen of the Vue app shows how many rooms are open and how many people
   with each room in its heartbeat, next to `players` (people only, which is what the capacity and the invite page go by). A public room
   nobody is in shows the bots it gets the moment someone joins.
 - **Made-up rooms.** With `LobbyConfiguration:SimulatedRooms:Enabled` on in the manager, the totals and the list also hold rooms that do not
-  exist, so the game does not read as empty to a visitor: `MinRooms` to `MaxRooms` of them (3 to 6), each showing `MinPlayers` to `MaxPlayers`
-  (4 to 8, keep it at the `TargetSnakes` of the bots, so a room plays as full as the lobby says) of `RoomCapacity` (30). The numbers come from
+  exist, so the game does not read as empty to a visitor: `MinRooms` to `MaxRooms` of them (1 to 3), each showing `MinPlayers` to `MaxPlayers`
+  (24 to 30) of `RoomCapacity` (30). They are full or nearly so on purpose: a game fills a room before it opens the next, so a few full
+  rooms and one filling up (the real one, where **Play now** takes the visitor, with its bots) is what a busy game looks like. The numbers come from
   the clock alone (`SimulatedRooms`): every visitor sees the same ones, and they drift a player at a time. Nobody can join one: the lobby only
   shows numbers, and **Play now** goes to a real room. Switch it off with `LobbyConfiguration__SimulatedRooms__Enabled=false`.
 - It is read from the registry in memory, so it is as fresh as the heartbeats (5 s). The page asks every 10 s, and not at all while its tab is
