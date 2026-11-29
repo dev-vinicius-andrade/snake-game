@@ -45,15 +45,16 @@ public static class SnapshotBuilder
         ArgumentNullException.ThrowIfNull(gameState);
         ArgumentNullException.ThrowIfNull(viewer);
         var wanted = gameState.Bounty?.Target;
-        var seen = gameState.Players.Values
-            .Where(player => player.Guid == viewer.Guid || player.Guid == wanted || IsInView(player, area))
-            .Select(player => player.Guid)
-            .ToHashSet();
-        return whole with
+        var snakes = new List<SnapshotSnake>();
+        foreach (var snake in whole.Snakes)
         {
-            Snakes = whole.Snakes.Where(snake => seen.Contains(snake.Guid)).ToList(),
-            Shots = whole.Shots.Where(shot => area.Sees(shot.X, shot.Y)).ToList(),
-        };
+            if (snake.Guid == viewer.Guid || snake.Guid == wanted
+                || (gameState.Players.TryGetValue(snake.Guid, out var player) && IsInView(player, area))) snakes.Add(snake);
+        }
+        var shots = new List<SnapshotShot>();
+        foreach (var shot in whole.Shots)
+            if (area.Sees(shot.X, shot.Y)) shots.Add(shot);
+        return whole with { Snakes = snakes, Shots = shots };
     }
 
     private static bool IsInView(IPlayer player, ViewArea area)
@@ -64,6 +65,9 @@ public static class SnapshotBuilder
                 if (area.Sees(segment.X, segment.Y)) return true;
             return false;
         }
+        // The box around the body tells of most snakes that they are nowhere near, without a look at each segment.
+        if (path.Bounds is not { } bounds || !bounds.IsWithin(area.CenterX, area.CenterY, area.HalfWidth, area.HalfHeight, area.RoomWidth, area.RoomHeight))
+            return false;
         foreach (var point in path.Points)
             if (area.Sees(point.X, point.Y)) return true;
         return false;
