@@ -1,0 +1,170 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import CosmeticPreview from "@/components/shop/CosmeticPreview.vue";
+import { parseColorList, type AdminCosmetic, type useAdminCosmetics } from "@/composables/useAdminCosmetics";
+import { cosmeticName } from "@/composables/useCosmetics";
+import { useLocale } from "@/composables/useLocale";
+import { COSMETIC_TEXTS } from "@/game/cosmeticTexts";
+import { getText } from "@/helpers";
+import { parseCosmetics, type Cosmetic } from "@/render/cosmetics";
+
+/**
+ * The cosmetics of the game (docs/COSMETICS.md): the kind, price and colours of each, its names, and whether it is in the shop. Changes
+ * are saved at once. A built-in cosmetic can be changed too; its name is the site's until one is written here.
+ */
+const props = defineProps<{ cosmetics: ReturnType<typeof useAdminCosmetics> }>();
+
+const LOCALES = ["en", "pt"] as const;
+const { locale } = useLocale();
+
+/** The form: the cosmetic, with its colours as the one line of text they are typed in. */
+const editing = ref<(AdminCosmetic & { colorText: string }) | null>(null);
+const isNew = ref(false);
+const confirmingDelete = ref<AdminCosmetic | null>(null);
+const busy = ref(false);
+
+const entries = computed(() => props.cosmetics.entries.value);
+const writable = computed(() => props.cosmetics.writable.value);
+const errorText = computed(() => {
+  const code = props.cosmetics.error.value;
+  return code ? getText({ key: `admin.cosmetics.errors.${code}` }) : "";
+});
+
+const nameOf = (entry: AdminCosmetic) => cosmeticName(entry, locale.value);
+const kindLabel = (kind: string) => getText({ key: `shop.kinds.${kind}` });
+
+/** The cosmetic as the renderer would draw it; null while what is typed cannot be drawn. */
+const drawn = (entry: AdminCosmetic): Cosmetic | null => parseCosmetics([entry])[0] ?? null;
+const formPreview = computed(() => (editing.value ? drawn({ ...editing.value, id: editing.value.id || "preview", colors: parseColorList(editing.value.colorText) }) : null));
+
+/** The names of the form: what is written here, else the site's own, so saving a built-in one keeps them. */
+function formNames(entry: AdminCosmetic): Record<string, string> {
+  return Object.fromEntries(LOCALES.map((code) => [code, entry.names[code] ?? COSMETIC_TEXTS[code]?.[entry.id] ?? ""]));
+}
+
+function add() {
+  isNew.value = true;
+  editing.value = { id: "", kind: props.cosmetics.kinds.value[0] ?? "skin", price: 100, colors: [], colorText: "#ffffff", step: 1, enabled: true, names: { en: "", pt: "" } };
+}
+
+function edit(entry: AdminCosmetic) {
+  isNew.value = false;
+  editing.value = { ...entry, colorText: entry.colors.join(", "), names: formNames(entry) };
+}
+
+async function save() {
+  if (!editing.value) return;
+  busy.value = true;
+  const { colorText, ...entry } = editing.value;
+  const saved = await props.cosmetics.save({ ...entry, id: entry.id.trim(), price: Number(entry.price), step: Number(entry.step), colors: parseColorList(colorText) });
+  busy.value = false;
+  if (saved) editing.value = null;
+}
+
+async function toggle(entry: AdminCosmetic) {
+  await props.cosmetics.save({ ...entry, enabled: !entry.enabled, names: formNames(entry) });
+}
+
+async function confirmDelete() {
+  const target = confirmingDelete.value;
+  confirmingDelete.value = null;
+  if (target) await props.cosmetics.remove(target.id);
+}
+
+onMounted(() => void props.cosmetics.load());
+</script>
+
+<template>
+  <div data-test="cosmetics-editor">
+    <VAlert v-if="!writable" type="info" variant="tonal" class="mb-3" data-test="cosmetics-readonly">{{ getText({ key: "admin.cosmetics.readOnly" }) }}</VAlert>
+    <div v-if="errorText && !editing" class="text-error mb-2" role="alert" data-test="cosmetics-error">{{ errorText }}</div>
+
+    <div class="d-flex align-center mb-2">
+      <div class="text-caption">{{ getText({ key: "admin.cosmetics.hint" }) }}</div>
+      <VSpacer />
+      <VBtn size="small" color="primary" :disabled="!writable" data-test="cosmetic-add" @click="add">{{ getText({ key: "admin.cosmetics.add" }) }}</VBtn>
+    </div>
+
+    <VTable density="compact">
+      <thead>
+        <tr>
+          <th>{{ getText({ key: "admin.cosmetics.colLook" }) }}</th>
+          <th>{{ getText({ key: "admin.cosmetics.colName" }) }}</th>
+          <th>{{ getText({ key: "admin.cosmetics.colKind" }) }}</th>
+          <th>{{ getText({ key: "admin.cosmetics.colPrice" }) }}</th>
+          <th>{{ getText({ key: "admin.cosmetics.colOn" }) }}</th>
+          <th />
+          <th />
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="entry in entries" :key="entry.id" :class="{ off: !entry.enabled }" :data-test="`cosmetic-${entry.id}`">
+          <td class="look"><CosmeticPreview v-if="drawn(entry)" :cosmetic="drawn(entry)!" /></td>
+          <td>
+            <div>{{ nameOf(entry) }}</div>
+            <div class="text-caption id">{{ entry.id }}</div>
+          </td>
+          <td>{{ kindLabel(entry.kind) }}</td>
+          <td>{{ entry.price }}</td>
+          <td>
+            <VSwitch :model-value="entry.enabled" :disabled="!writable" density="compact" hide-details :aria-label="getText({ key: 'admin.cosmetics.colOn' })" @update:model-value="toggle(entry)" />
+          </td>
+          <td><VBtn size="small" :disabled="!writable" :data-test="`cosmetic-edit-${entry.id}`" @click="edit(entry)">{{ getText({ key: "admin.cosmetics.edit" }) }}</VBtn></td>
+          <td><VBtn size="small" color="error" :disabled="!writable" :data-test="`cosmetic-delete-${entry.id}`" @click="confirmingDelete = entry">{{ getText({ key: "admin.delete" }) }}</VBtn></td>
+        </tr>
+      </tbody>
+    </VTable>
+
+    <VDialog :model-value="editing !== null" max-width="640" scrollable @update:model-value="editing = null">
+      <VCard v-if="editing" :title="getText({ key: isNew ? 'admin.cosmetics.addTitle' : 'admin.cosmetics.editTitle' })" data-test="cosmetic-form">
+        <VCardText>
+          <VTextField v-model="editing.id" :disabled="!isNew" :label="getText({ key: 'admin.cosmetics.id' })" :hint="getText({ key: 'admin.cosmetics.idHint' })" persistent-hint density="compact" class="mb-3" data-test="cosmetic-id" />
+          <div class="rule mb-3">
+            <VSelect v-model="editing.kind" :disabled="!isNew" :items="cosmetics.kinds.value.map((kind) => ({ title: kindLabel(kind), value: kind }))" :label="getText({ key: 'admin.cosmetics.kind' })" density="compact" hide-details data-test="cosmetic-kind" />
+            <VTextField v-model.number="editing.price" type="number" min="0" :label="getText({ key: 'admin.cosmetics.price' })" density="compact" hide-details data-test="cosmetic-price" />
+          </div>
+          <VTextField v-model="editing.colorText" :label="getText({ key: 'admin.cosmetics.colors' })" :hint="getText({ key: `admin.cosmetics.colorHints.${editing.kind}` })" persistent-hint density="compact" class="mb-3" data-test="cosmetic-colors" />
+          <VTextField v-if="editing.kind === 'skin'" v-model.number="editing.step" type="number" min="1" max="20" :label="getText({ key: 'admin.cosmetics.step' })" density="compact" hide-details class="mb-3" />
+          <CosmeticPreview v-if="formPreview" :cosmetic="formPreview" class="mb-3" />
+          <VSwitch v-model="editing.enabled" :label="getText({ key: 'admin.cosmetics.enabled' })" density="compact" hide-details class="mb-2" />
+          <VTextField v-for="code in LOCALES" :key="code" v-model="editing.names[code]" maxlength="40" :label="`${getText({ key: 'admin.cosmetics.name' })} (${code.toUpperCase()})`" density="compact" hide-details class="mb-2" />
+          <div v-if="errorText" class="text-error mt-2" role="alert" data-test="cosmetic-form-error">{{ errorText }}</div>
+        </VCardText>
+        <VCardActions>
+          <VSpacer />
+          <VBtn @click="editing = null">{{ getText({ key: "buttons.cancel" }) }}</VBtn>
+          <VBtn color="primary" :loading="busy" data-test="cosmetic-save" @click="save">{{ getText({ key: "admin.cosmetics.save" }) }}</VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
+
+    <VDialog :model-value="confirmingDelete !== null" max-width="420" @update:model-value="confirmingDelete = null">
+      <VCard :title="getText({ key: 'admin.delete' })">
+        <VCardText>{{ getText({ key: "admin.cosmetics.confirmDelete" }) }}</VCardText>
+        <VCardActions>
+          <VSpacer />
+          <VBtn @click="confirmingDelete = null">{{ getText({ key: "buttons.cancel" }) }}</VBtn>
+          <VBtn color="error" data-test="cosmetic-confirm-delete" @click="confirmDelete">{{ getText({ key: "admin.delete" }) }}</VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
+  </div>
+</template>
+
+<style scoped>
+.off {
+  opacity: 0.55;
+}
+.id {
+  opacity: 0.7;
+}
+.look {
+  width: 140px;
+  padding-block: 4px;
+}
+.rule {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 8px;
+}
+</style>

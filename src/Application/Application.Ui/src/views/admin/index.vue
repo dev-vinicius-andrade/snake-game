@@ -8,6 +8,8 @@ import TopBar from "@/components/brand/TopBar.vue";
 import { adminAccess } from "@/composables/adminAccess";
 import { useAccount } from "@/composables/useAccount";
 import AchievementsEditor from "@/components/admin/AchievementsEditor.vue";
+import CosmeticsEditor from "@/components/admin/CosmeticsEditor.vue";
+import { useAdminCosmetics } from "@/composables/useAdminCosmetics";
 import { useAdminAchievements } from "@/composables/useAdminAchievements";
 import { useAdminGameplay } from "@/composables/useAdminGameplay";
 import { useAdminRooms, type AdminRoom } from "@/composables/useAdminRooms";
@@ -19,9 +21,10 @@ const accounts = useAccount();
 /** One gameplay editor for the Gameplay tab and for the configuration of a room, which lists what the Gameplay tab made. */
 const gameplay = useAdminGameplay();
 const achievements = useAdminAchievements();
+const cosmetics = useAdminCosmetics();
 const configOf = ref<AdminRoom | null>(null);
 const keyInput = ref("");
-const tab = ref<"rooms" | "gameplay" | "achievements">("rooms");
+const tab = ref<"rooms" | "gameplay" | "achievements" | "cosmetics">("rooms");
 const confirming = ref<AdminRoom | null>(null);
 
 /** A refresh (status "loading") must not put the sign-in form back: the page would lose what is being edited. */
@@ -110,6 +113,7 @@ onMounted(async () => {
             <VTab value="rooms">{{ getText({ key: "admin.tabRooms" }) }}</VTab>
             <VTab value="gameplay">{{ getText({ key: "admin.tabGameplay" }) }}</VTab>
             <VTab value="achievements" data-test="tab-achievements">{{ getText({ key: "admin.tabAchievements" }) }}</VTab>
+            <VTab value="cosmetics" data-test="tab-cosmetics">{{ getText({ key: "admin.tabCosmetics" }) }}</VTab>
           </VTabs>
 
           <VCardText v-if="signedIn && tab === 'gameplay'">
@@ -118,6 +122,9 @@ onMounted(async () => {
 
           <VCardText v-else-if="signedIn && tab === 'achievements'">
             <AchievementsEditor :achievements="achievements" />
+          </VCardText>
+          <VCardText v-else-if="signedIn && tab === 'cosmetics'">
+            <CosmeticsEditor :cosmetics="cosmetics" />
           </VCardText>
 
           <VCardText v-else-if="signedIn">
