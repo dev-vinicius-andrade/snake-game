@@ -219,7 +219,7 @@ public sealed class BotRunner
         if (now < mind.NextThinkAt) return;
         var wander = mind.Wander + (_random() - 0.5) * WanderTurn;
         room.Minds[bot.Guid] = mind with { NextThinkAt = now.AddMilliseconds(mind.Skill.ReactionMilliseconds), Wander = wander };
-        await ActAsync(gameState, bot, mind.Skill, _brain.Decide(ViewOf(gameState, bot, wander), mind.Skill));
+        await ActAsync(gameState, bot, mind.Skill, _brain.Decide(ViewOf(gameState, bot, wander, mind.Skill), mind.Skill));
     }
 
     private async Task ActAsync(IGameState gameState, IPlayer bot, BotSkill skill, BotDecision decision)
@@ -230,13 +230,13 @@ public sealed class BotRunner
             await _gameStates.Shoot(gameState, gameState.Room, bot);
     }
 
-    private BotView ViewOf(IGameState gameState, IPlayer bot, double wander)
+    private BotView ViewOf(IGameState gameState, IPlayer bot, double wander, BotSkill skill)
     {
         var head = ToPoint(bot.CurrentPosition);
         var room = gameState.Room;
         return new BotView(
             head, bot.Heading, bot.Score, WidthOf(bot), room.Width, room.Height, wander,
-            gameState.Foods.Values.Select(food => new BotFood(ToPoint(food.Position), food.Value)).ToArray(),
+            FoodsNear(gameState, head, skill.SenseRadius),
             SnakesNear(gameState, bot, head),
             HazardsNear(gameState, bot, head),
             gameState.Zone is { } zone ? new BotZone(new Point(zone.X, zone.Y), zone.Radius) : null);
@@ -244,19 +244,81 @@ public sealed class BotRunner
 
     private double WidthOf(IPlayer player) => _snake.Value.HeadSize * Math.Max(1, player.WidthScale);
 
-    private BotThreat[] SnakesNear(IGameState gameState, IPlayer bot, Point head)
-        => gameState.Players.Values
-            .Where(other => other.IsAlive && other.Guid != bot.Guid)
-            .SelectMany(other => BodyOf(other).Concat(WayOf(other)))
-            .Where(threat => IsNear(gameState.Room, head, threat))
-            .ToArray();
+    [ThreadStatic] private static List<IFood>? _foodsNear;
+    [ThreadStatic] private static List<BotThreat>? _threatsNear;
 
-    private IEnumerable<BotThreat> BodyOf(IPlayer snake)
+    /// <summary>
+    /// The foods a bot can sense, and some a little farther (the brain measures): read from the cells around its head, on both sides
+    /// of an edge of the world when it is near one, instead of every food of the room for every thought of every bot.
+    /// </summary>
+    private static BotFood[] FoodsNear(IGameState gameState, Point head, double radius)
     {
-        var width = WidthOf(snake);
-        return snake.Path is Entities.PointPath path
-            ? path.Points.Select(point => new BotThreat(point, width))
-            : snake.Path.Select(segment => new BotThreat(ToPoint(segment), width));
+        var room = gameState.Room;
+        var foods = _foodsNear ??= new List<IFood>(128);
+        foods.Clear();
+        if (gameState.Foods is not Entities.FoodField field || room.Width <= 0 || room.Height <= 0
+            || (radius + Entities.FoodField.Cell) * 2 >= room.Width || (radius + Entities.FoodField.Cell) * 2 >= room.Height)
+        {
+            foreach (var (_, food) in gameState.Foods) foods.Add(food);
+        }
+        else
+        {
+            for (var sideX = 0; sideX < 3; sideX++)
+            {
+                if (!Shift(sideX, head.X, radius, room.Width, out var shiftX)) continue;
+                for (var sideY = 0; sideY < 3; sideY++)
+                    if (Shift(sideY, head.Y, radius, room.Height, out var shiftY)) field.Near(head.X + shiftX, head.Y + shiftY, radius, foods);
+            }
+        }
+        var seen = new BotFood[foods.Count];
+        for (var index = 0; index < seen.Length; index++) seen[index] = new BotFood(ToPoint(foods[index].Position), foods[index].Value);
+        return seen;
+    }
+
+    /// <summary>Where to look on one axis: where the head is (side 0), and one world further (1) or back (2) when it is that near the edge.</summary>
+    private static bool Shift(int side, double center, double radius, double size, out double shift)
+    {
+        shift = side switch { 1 => size, 2 => -size, _ => 0 };
+        return side switch
+        {
+            1 => center - radius < Entities.FoodField.Cell,
+            2 => center + radius > size - Entities.FoodField.Cell,
+            _ => true
+        };
+    }
+
+    private BotThreat[] SnakesNear(IGameState gameState, IPlayer bot, Point head)
+    {
+        var room = gameState.Room;
+        var near = _threatsNear ??= new List<BotThreat>(128);
+        near.Clear();
+        foreach (var (_, other) in gameState.Players)
+        {
+            if (!other.IsAlive || other.Guid == bot.Guid) continue;
+            var width = WidthOf(other);
+            var reach = SightRadius + width;
+            if (other.Path is Entities.PointPath path)
+            {
+                // The box around the body tells of most snakes that no part of them is near, without a look at each segment.
+                if (path.Bounds is { } bounds && bounds.IsWithin(head.X, head.Y, reach, reach, room.Width, room.Height))
+                    foreach (var point in path.Points)
+                    {
+                        var threat = new BotThreat(point, width);
+                        if (IsNear(room, head, threat)) near.Add(threat);
+                    }
+            }
+            else
+            {
+                foreach (var segment in other.Path)
+                {
+                    var threat = new BotThreat(ToPoint(segment), width);
+                    if (IsNear(room, head, threat)) near.Add(threat);
+                }
+            }
+            foreach (var threat in WayOf(other))
+                if (IsNear(room, head, threat)) near.Add(threat);
+        }
+        return near.ToArray();
     }
 
     private IEnumerable<BotThreat> WayOf(IPlayer snake)

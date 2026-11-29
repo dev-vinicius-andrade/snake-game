@@ -10,6 +10,25 @@ public sealed record PathBounds(double MinX, double MinY, double MaxX, double Ma
     /// <summary>False when the point is farther than <paramref name="reach"/> from the box on either axis, so from every point of the path.</summary>
     public bool IsWithin(double x, double y, double reach)
         => x >= MinX - reach && x <= MaxX + reach && y >= MinY - reach && y <= MaxY + reach;
+
+    /// <summary>
+    /// The same in a world that wraps, where far is measured the short way round: false when the point is farther than the reach
+    /// from the box on either axis, whichever way round. A box as wide as the world is near everything on that axis.
+    /// </summary>
+    public bool IsWithin(double x, double y, double reachX, double reachY, double worldWidth, double worldHeight)
+        => Apart(MinX, MaxX, x, worldWidth) <= reachX && Apart(MinY, MaxY, y, worldHeight) <= reachY;
+
+    /// <summary>How far a point is from a stretch of one axis, the short way round a world of this size (0 or less: it does not wrap).</summary>
+    private static double Apart(double from, double to, double point, double size)
+    {
+        var apart = Outside(from, to, point);
+        if (size <= 0 || apart == 0) return apart;
+        if (to - from >= size) return 0;
+        return Math.Min(apart, Math.Min(Outside(from, to, point + size), Outside(from, to, point - size)));
+    }
+
+    private static double Outside(double from, double to, double point)
+        => point < from ? from - point : point > to ? point - to : 0;
 }
 
 /// <summary>

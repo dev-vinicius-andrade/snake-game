@@ -32,19 +32,52 @@ public sealed class SnakeCollisionRules
         if (hitSize <= 0) throw new ArgumentOutOfRangeException(nameof(hitSize), hitSize, "Must be greater than zero.");
 
         var collisions = new Dictionary<Guid, Guid>();
-        foreach (var snake in snakes.Where(snake => snake.Segments.Count > 0))
-            if (SnakeRunInto(snake, snakes, hitSize) is { } other)
-                collisions[snake.Id] = other;
+        if (snakes.Count < 2) return collisions;
+        // The box around each body, once: a head is tested against the segments of a snake only when it is at its box.
+        var boxes = new Box[snakes.Count];
+        for (var index = 0; index < snakes.Count; index++) boxes[index] = Box.Around(snakes[index].Segments);
+        for (var index = 0; index < snakes.Count; index++)
+        {
+            var snake = snakes[index];
+            if (snake.Segments.Count > 0 && SnakeRunInto(snake, snakes, boxes, hitSize) is { } other) collisions[snake.Id] = other;
+        }
         return collisions;
     }
 
-    private static Guid? SnakeRunInto(SnakeBody snake, IEnumerable<SnakeBody> snakes, double hitSize)
+    private readonly record struct Box(double MinX, double MinY, double MaxX, double MaxY)
+    {
+        public static Box Around(IReadOnlyList<Point> points)
+        {
+            if (points.Count == 0) return new Box(double.PositiveInfinity, double.PositiveInfinity, double.NegativeInfinity, double.NegativeInfinity);
+            double minX = points[0].X, maxX = minX, minY = points[0].Y, maxY = minY;
+            for (var index = 1; index < points.Count; index++)
+            {
+                var point = points[index];
+                if (point.X < minX) minX = point.X; else if (point.X > maxX) maxX = point.X;
+                if (point.Y < minY) minY = point.Y; else if (point.Y > maxY) maxY = point.Y;
+            }
+            return new Box(minX, minY, maxX, maxY);
+        }
+
+        public bool IsWithin(Point point, double reach)
+            => point.X >= MinX - reach && point.X <= MaxX + reach && point.Y >= MinY - reach && point.Y <= MaxY + reach;
+    }
+
+    private static Guid? SnakeRunInto(SnakeBody snake, IReadOnlyList<SnakeBody> snakes, Box[] boxes, double hitSize)
     {
         var head = snake.Segments[^1];
-        return snakes
-            .Where(other => other.Id != snake.Id)
-            .Where(other => other.Segments.Any(segment => HitBox.Overlaps(head, snake.WidthOr(hitSize), segment, other.WidthOr(hitSize))))
-            .Select(other => (Guid?)other.Id)
-            .FirstOrDefault();
+        var width = snake.WidthOr(hitSize);
+        for (var index = 0; index < snakes.Count; index++)
+        {
+            var other = snakes[index];
+            if (other.Id == snake.Id) continue;
+            var otherWidth = other.WidthOr(hitSize);
+            // Squares overlap while their middles are at most half of both sizes apart (see HitBox).
+            if (!boxes[index].IsWithin(head, (width + otherWidth) / 2)) continue;
+            var segments = other.Segments;
+            for (var segment = 0; segment < segments.Count; segment++)
+                if (HitBox.Overlaps(head, width, segments[segment], otherWidth)) return other.Id;
+        }
+        return null;
     }
 }

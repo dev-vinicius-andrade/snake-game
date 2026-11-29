@@ -92,16 +92,30 @@ public sealed class BotBrain
 
     private static BotFood? BestFood(BotView view, BotSkill skill)
     {
-        var seen = view.Foods.Where(food => Length(Delta(view, food.At)) <= skill.SenseRadius).ToArray();
-        return seen.Length == 0 ? null : seen.MaxBy(food => food.Value / (Length(Delta(view, food.At)) + FoodDistanceBias));
+        BotFood? best = null;
+        var bestWorth = double.NegativeInfinity;
+        // The first of the best, as the foods are listed.
+        for (var index = 0; index < view.Foods.Count; index++)
+        {
+            var food = view.Foods[index];
+            var distance = Length(Delta(view, food.At));
+            if (distance > skill.SenseRadius) continue;
+            var worth = food.Value / (distance + FoodDistanceBias);
+            if (best is not null && !(worth > bestWorth)) continue;
+            best = food;
+            bestWorth = worth;
+        }
+        return best;
     }
 
     /// <summary>0 when the way is clear as far as the bot sees; else from <see cref="DangerAtSight"/> to 1 the closer the nearest thing in it is.</summary>
     private static double Danger(BotView view, BotSkill skill, double angle)
-        => view.Snakes.Concat(view.Hazards)
-            .Select(threat => Closeness(view, threat, angle, skill.Lookahead))
-            .DefaultIfEmpty(0)
-            .Max();
+    {
+        var danger = 0.0;
+        for (var index = 0; index < view.Snakes.Count; index++) danger = Math.Max(danger, Closeness(view, view.Snakes[index], angle, skill.Lookahead));
+        for (var index = 0; index < view.Hazards.Count; index++) danger = Math.Max(danger, Closeness(view, view.Hazards[index], angle, skill.Lookahead));
+        return danger;
+    }
 
     private static double Closeness(BotView view, BotThreat threat, double angle, double lookahead)
     {
@@ -115,7 +129,14 @@ public sealed class BotBrain
     private bool IsShotLinedUp(BotView view, BotSkill skill)
         => skill.Aggression > 0
            && view.Score >= _options.MinScoreToShoot
-           && view.Snakes.Any(segment => IsAhead(view, segment, ShotRange));
+           && AnyAhead(view);
+
+    private static bool AnyAhead(BotView view)
+    {
+        for (var index = 0; index < view.Snakes.Count; index++)
+            if (IsAhead(view, view.Snakes[index], ShotRange)) return true;
+        return false;
+    }
 
     private static bool IsAhead(BotView view, BotThreat segment, double range)
     {

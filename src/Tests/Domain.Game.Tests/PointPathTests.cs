@@ -69,4 +69,33 @@ public sealed class PointPathTests
     {
         Assert.Equal(expected, new PathBounds(0, 0, 10, 10).IsWithin(x, y, reach));
     }
+
+    [Theory]
+    [InlineData(50, 50, 10, true)]      // inside the box
+    [InlineData(120, 50, 20, true)]     // 20 to the right of it
+    [InlineData(121, 50, 20, false)]
+    [InlineData(990, 50, 20, true)]     // 20 to the left of it, round the edge of a world 1000 wide
+    [InlineData(970, 50, 20, false)]
+    [InlineData(50, 990, 20, true)]     // and round the edge of a world 1000 high
+    [InlineData(50, 500, 20, false)]
+    public void IsWithin_InAWorldThatWraps_MeasuresTheShortWayRound(double x, double y, double reach, bool expected)
+    {
+        Assert.Equal(expected, new PathBounds(10, 10, 100, 100).IsWithin(x, y, reach, reach, 1000, 1000));
+    }
+
+    [Fact]
+    public void IsWithin_ABoxAsWideAsTheWorld_IsNearEverythingOnThatAxis()
+    {
+        // A snake that lies over the edge has points on both sides of the world: its box spans all of it.
+        var bounds = new PathBounds(0, 400, 1000, 420);
+
+        Assert.True(bounds.IsWithin(500, 410, 5, 5, 1000, 1000));
+        Assert.False(bounds.IsWithin(500, 600, 5, 5, 1000, 1000));
+    }
+
+    [Fact]
+    public void IsWithin_InAWorldThatDoesNotWrap_IsThePlainDistance()
+    {
+        Assert.False(new PathBounds(10, 10, 100, 100).IsWithin(990, 50, 20, 20, 0, 0));
+    }
 }
