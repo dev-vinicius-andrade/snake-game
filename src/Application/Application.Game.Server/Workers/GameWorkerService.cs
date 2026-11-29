@@ -221,7 +221,7 @@ public class GameWorkerService : BackgroundService
     private async Task SendRankingAsync(Guid roomId, IGameState gameState)
     {
         var ranking = await _gameStateService.GetScore(gameState);
-        var signature = string.Join('|', ranking.Select(entry => $"{entry.Nickname}:{entry.CurrentScore}"));
+        var signature = string.Join('|', ranking.Select(entry => $"{entry.Nickname}:{entry.CurrentScore}:{entry.Badge}"));
         if (_lastRanking.TryGetValue(roomId, out var last) && last == signature) return;
         _lastRanking[roomId] = signature;
         foreach (var player in PeopleOf(gameState)) _rankings.Send(player.Id, ranking);

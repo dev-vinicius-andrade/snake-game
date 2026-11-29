@@ -101,6 +101,7 @@ namespace Application.Game.Server
             services.AddSingleton<Stats.ScoreReports>();
             services.AddSingleton<Library.Commons.Game.Domain.Interfaces.Services.IScoreReporter>(provider => provider.GetRequiredService<Stats.ScoreReports>());
             services.AddHostedService<ScoreReportWorkerService>();
+            services.AddHostedService<BadgeSyncWorkerService>();
             services.AddHostedService<FoodGeneratorWorkerService>();
             services.AddSingleton<JoinRequestHandler>();
             services.AddSingleton<RoomCreateRequestHandler>();

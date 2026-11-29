@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
+import GameIcon from "@/components/game/GameIcon.vue";
 import { useLeaderboard, type LeaderboardEntry } from "@/composables/useLeaderboard";
 import { getText } from "@/helpers";
 
@@ -28,7 +29,7 @@ const boards = computed(() => [
     <ol v-else class="lobby-list" :data-test="`${board.id}-list`">
       <li v-for="row in board.rows" :key="row.key" class="lobby-row">
         <span class="rank">{{ row.rank }}</span>
-        <span class="lobby-name">{{ row.name }}</span>
+        <span class="lobby-name"><GameIcon v-if="row.badge" :name="row.badge" :size="16" class="badge" data-test="score-badge" />{{ row.name }}</span>
         <span class="lobby-value">{{ row.score }}</span>
       </li>
     </ol>
@@ -43,5 +44,9 @@ const boards = computed(() => [
   width: 2ch;
   color: var(--snake-muted);
   text-align: right;
+}
+.badge {
+  margin-right: 6px;
+  color: var(--snake-amber);
 }
 </style>

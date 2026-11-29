@@ -3,7 +3,8 @@ using Library.Commons.Game.Domain.Entities;
 namespace Application.Manager.Api.Accounts;
 
 /// <summary>A place on the ranking: the name other players see (never the tag, never the account id) and the score.</summary>
-public sealed record LeaderboardEntry(int Rank, string Name, long Score);
+/// <param name="Badge">The icon of the badge of the account (<see cref="BadgeService"/>); null without one, and for a snake without an account.</param>
+public sealed record LeaderboardEntry(int Rank, string Name, long Score, string? Badge = null);
 
 /// <summary>
 /// The rankings of the lobby (docs/ACHIEVEMENTS.md), <see cref="Size"/> places each.
@@ -26,12 +27,14 @@ public sealed class LeaderboardService
     private readonly IAccountStore _accounts;
     private readonly IStatsStore _stats;
     private readonly IScoreBoardStore? _scores;
+    private readonly BadgeService? _badges;
     private readonly TimeProvider _time;
     private readonly object _lock = new();
     private Kept? _kept;
 
     /// <param name="scores">The score boards; left out, the rankings are the accounts of all time only and nobody of today.</param>
-    public LeaderboardService(IAccountStore accounts, IStatsStore stats, TimeProvider time, IScoreBoardStore? scores = null)
+    /// <param name="badges">Where the badges come from; left out, nobody has one.</param>
+    public LeaderboardService(IAccountStore accounts, IStatsStore stats, TimeProvider time, IScoreBoardStore? scores = null, BadgeService? badges = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(stats);
@@ -40,6 +43,7 @@ public sealed class LeaderboardService
         _stats = stats;
         _time = time;
         _scores = scores;
+        _badges = badges;
     }
 
     /// <summary>The top <see cref="Size"/> scores of all time, highest first; players with the same score share its rank.</summary>
@@ -64,7 +68,7 @@ public sealed class LeaderboardService
         foreach (var top in _stats.Top(StatKeys.BestScore, Size))
         {
             // Stats of an account that is gone have no name to show.
-            if (_accounts.Find(top.AccountId) is { } account) yield return new Scored(account.PublicName, top.Value);
+            if (_accounts.Find(top.AccountId) is { } account) yield return new Scored(account.PublicName, top.Value, top.AccountId);
         }
     }
 
@@ -74,21 +78,24 @@ public sealed class LeaderboardService
         var board = _scores?.Top(period, ScoreBoard.Kept) ?? [];
         var nameless = board.Where(entry => !ScoreBoard.IsOfAccount(entry)).Select(entry => entry.Name).ToList();
         var taken = nameless.Count == 0 ? [] : _accounts.NamesInUse(nameless).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return board.Where(entry => ScoreBoard.IsOfAccount(entry) || !taken.Contains(entry.Name)).Select(entry => new Scored(entry.Name, entry.Score));
+        return board.Where(entry => ScoreBoard.IsOfAccount(entry) || !taken.Contains(entry.Name)).Select(entry => new Scored(entry.Name, entry.Score, ScoreBoard.AccountOf(entry)));
     }
 
-    private static IReadOnlyList<LeaderboardEntry> Ranked(IEnumerable<Scored> scored)
+    private IReadOnlyList<LeaderboardEntry> Ranked(IEnumerable<Scored> scored)
     {
+        var best = scored.OrderByDescending(entry => entry.Score).Take(Size).ToList();
+        var badges = _badges?.Of(best.Where(entry => entry.AccountId is not null).Select(entry => entry.AccountId!.Value).ToList());
         var entries = new List<LeaderboardEntry>(Size);
-        foreach (var top in scored.OrderByDescending(entry => entry.Score).Take(Size))
+        foreach (var top in best)
         {
             var rank = entries.Count > 0 && entries[^1].Score == top.Score ? entries[^1].Rank : entries.Count + 1;
-            entries.Add(new LeaderboardEntry(rank, top.Name, top.Score));
+            var badge = top.AccountId is Guid account ? badges?.GetValueOrDefault(account) : null;
+            entries.Add(new LeaderboardEntry(rank, top.Name, top.Score, badge));
         }
         return entries.AsReadOnly();
     }
 
-    private readonly record struct Scored(string Name, long Score);
+    private readonly record struct Scored(string Name, long Score, Guid? AccountId = null);
 
     private sealed record Kept(IReadOnlyList<LeaderboardEntry> AllTime, IReadOnlyList<LeaderboardEntry> Today, DateTimeOffset At);
 }

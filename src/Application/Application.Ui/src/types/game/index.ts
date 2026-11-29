@@ -213,6 +213,8 @@ export interface GameSnapshot {
 export interface LeaderboardEntry {
   nickname: string;
   currentScore: number;
+  /** The icon of the badge of the snake (an achievement of its account); left out without one. */
+  badge?: string;
 }
 
 /** What the manager api tells the browser once a game server accepted the player. */

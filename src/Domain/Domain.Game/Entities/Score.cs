@@ -11,4 +11,6 @@ internal record Score():IScore
     public long CurrentScore { get; set; }=0;
     [JsonPropertyName("nickname")]
     public string Nickname { get; set; } = null!;
+    [JsonPropertyName("badge")]
+    public string? Badge { get; set; }
 }

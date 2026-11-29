@@ -38,11 +38,26 @@ An achievement is `{ id, icon, stat, threshold }`: unlocked when the stat is at 
 | `GET /accounts/me/profile` | bearer | | `200 { account: { id, username, tag, display, createdAt }, stats: { kills: 3, ... all keys, 0 when none }, achievements: [ { id, unlockedAt } ] }`, `401 invalidToken` |
 | `GET /achievements` | none | | `200 [ { id, icon, stat, threshold } ]` |
 | `GET /leaderboard` | none | | `200 { entries: [ { rank, name, score } ], today: [ ... ] }`, see [Leaderboard](#leaderboard) |
+| `POST /accounts/badges` | API key | `{ accountIds: [ ... ] }` | `200 { badges: [ { accountId, icon } ] }`, see [Badges](#badges) |
 | `POST /scores` | API key | `{ scores: [ { name, accountId?, score } ] }` | `200 { taken }`: a game server tells the best score of the lives that ended |
 
 The stats call ignores keys it does not know (so a newer game server never breaks an older manager), refuses negative or absurd values (a counter of one
 report is at most 1 000 000), and is **idempotent per report**: the body also carries `"reportId": "<guid>"` and a report already applied is acknowledged without
 being applied again (`unlocked` empty).
+
+## Badges
+
+A badge is the icon shown next to the name of a player: on both rankings of the lobby and on the ranking of the room.
+
+- It is the icon of **the achievement the account unlocked that comes last in the list of the game** (`BadgeService`). The list goes from the
+  first steps to the hardest ones, and an administrator orders and edits it on the admin page, so the badge is always the best thing the
+  player did. An account that unlocked nothing has no badge; a snake without an account (a guest) never has one.
+- Bot snakes play on accounts ([BOTS.md](BOTS.md)), so they unlock achievements and wear badges like anyone.
+- Lobby: `GET /leaderboard` has `badge` (an icon name such as `game-icons:crown`) on the entries that have one.
+- Room: a game server asks `POST /accounts/badges` (API key, `{ accountIds }`, answers `{ badges: [ { accountId, icon } ] }`) every 20 s
+  for the accounts playing on it (`BadgeSyncWorkerService`) and sends the icon with the ranking of the room (`ScoreUpdated`, field `badge`).
+  A badge earned while playing shows up within that time.
+- Not yet: the badge over the snake itself (names in the arena are drawn on the canvas), and letting a player choose which achievement to wear.
 
 ## Leaderboard
 

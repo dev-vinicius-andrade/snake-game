@@ -52,6 +52,12 @@ describe("parseLeaderboard", () => {
     expect(boards).toEqual({ allTime: [{ rank: 1, name: "A", score: 9 }], today: [{ rank: 1, name: "B", score: 4 }] });
   });
 
+  it("keeps the badge of an entry that has one", () => {
+    const entries = parseLeaderboard({ entries: [{ rank: 1, name: "A", score: 9, badge: " game-icons:crown " }, { rank: 2, name: "B", score: 4, badge: "" }] });
+
+    expect(entries).toEqual([{ rank: 1, name: "A", score: 9, badge: "game-icons:crown" }, { rank: 2, name: "B", score: 4 }]);
+  });
+
   it("has nobody today when the manager does not tell of today", () => {
     expect(parseLeaderboards({ entries: [] })).toEqual({ allTime: [], today: [] });
   });

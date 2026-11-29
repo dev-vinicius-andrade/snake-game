@@ -14,11 +14,16 @@ public sealed class LeaderboardEntryResponse
 
     public long Score { get; set; }
 
+    /// <summary>The icon of the badge of the player (docs/ACHIEVEMENTS.md); left out without one.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Badge { get; set; }
+
     public static implicit operator LeaderboardEntryResponse(LeaderboardEntry entry) => new()
     {
         Rank = entry.Rank,
         Name = entry.Name,
         Score = entry.Score,
+        Badge = entry.Badge,
     };
 }
 

@@ -23,6 +23,9 @@ public interface IManagementApiService
     /// <summary>The account each bot name plays on, made by the manager when missing; null when the manager could not be asked.</summary>
     Task<IReadOnlyDictionary<string, Guid>?> EnsureBotAccountsAsync(IReadOnlyCollection<string> names);
 
+    /// <summary>The icon of the badge of each of the accounts that has one; null when the manager could not be asked.</summary>
+    Task<IReadOnlyDictionary<Guid, string>?> GetBadgesAsync(IReadOnlyCollection<Guid> accountIds);
+
     /// <summary>Sends the best scores of lives that ended, for the score boards of the lobby. False when the manager did not take them.</summary>
     Task<bool> SendScoresAsync(IReadOnlyCollection<ReportedScore> scores);
 }

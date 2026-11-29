@@ -9,6 +9,8 @@ internal record Player(Guid Guid, string Name) : IPlayer
 {
     [JsonIgnore]
     public Guid? AccountId { get; set; }
+    [JsonIgnore]
+    public string? Badge { get; set; }
     public IPointAxis CurrentPosition { get; set; } = null!;
     public Direction CurrentDirection { get; set; } 
     public bool IsConnected { get; set; }

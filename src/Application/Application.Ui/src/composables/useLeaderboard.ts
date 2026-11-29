@@ -9,6 +9,8 @@ export interface LeaderboardEntry {
   /** The name other players see. */
   name: string;
   score: number;
+  /** The icon of the badge of the player (an achievement of its account); left out without one. */
+  badge?: string;
 }
 
 /** The two rankings of the lobby, ten places each at most. */
@@ -32,9 +34,11 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function parseEntries(entries: unknown[]): LeaderboardEntry[] {
   return entries.flatMap((raw, index): LeaderboardEntry[] => {
-    const { rank, name, score } = asRecord(raw);
+    const { rank, name, score, badge } = asRecord(raw);
     if (typeof name !== "string" || name.trim() === "" || typeof score !== "number" || !Number.isFinite(score)) return [];
-    return [{ rank: typeof rank === "number" && rank >= 1 ? Math.floor(rank) : index + 1, name: name.trim(), score }];
+    const entry: LeaderboardEntry = { rank: typeof rank === "number" && rank >= 1 ? Math.floor(rank) : index + 1, name: name.trim(), score };
+    if (typeof badge === "string" && badge.trim() !== "") entry.badge = badge.trim();
+    return [entry];
   });
 }
 

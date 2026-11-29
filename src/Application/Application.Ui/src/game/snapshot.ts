@@ -285,5 +285,9 @@ export function parseLeaderboard(raw: unknown): LeaderboardEntry[] {
   return raw
     .filter((entry): entry is Dictionary => isDictionary(entry))
     .filter((entry) => typeof entry.nickname === "string" && isFinite(entry.currentScore))
-    .map((entry) => ({ nickname: entry.nickname as string, currentScore: entry.currentScore as number }));
+    .map((entry) => ({
+      nickname: entry.nickname as string,
+      currentScore: entry.currentScore as number,
+      ...(typeof entry.badge === "string" && entry.badge !== "" ? { badge: entry.badge } : {}),
+    }));
 }

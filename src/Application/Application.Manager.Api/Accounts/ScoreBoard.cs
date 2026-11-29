@@ -32,6 +32,10 @@ public static class ScoreBoard
 
     public static bool IsOfAccount(ScoreEntry entry) => entry.Key.StartsWith(AccountPrefix, StringComparison.Ordinal);
 
+    /// <summary>The account of the entry; null for a snake that played without one.</summary>
+    public static Guid? AccountOf(ScoreEntry entry)
+        => IsOfAccount(entry) && Guid.TryParseExact(entry.Key.AsSpan(AccountPrefix.Length), "N", out var id) ? id : null;
+
     /// <summary>The name as it is listed, or null for one that cannot be: empty, or longer than <see cref="MaxNameLength"/>.</summary>
     public static string? Clean(string? name)
     {

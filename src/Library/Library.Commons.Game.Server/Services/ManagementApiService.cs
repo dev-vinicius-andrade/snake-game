@@ -151,6 +151,28 @@ internal class ManagementApiService: IManagementApiService
         }
     }
 
+    private sealed record BadgeResponse(Guid AccountId, string? Icon);
+
+    private sealed record BadgesResponse(List<BadgeResponse>? Badges);
+
+    public async Task<IReadOnlyDictionary<Guid, string>?> GetBadgesAsync(IReadOnlyCollection<Guid> accountIds)
+    {
+        try
+        {
+            var response = await _httpClient.PostAsync("accounts/badges", JsonContent.Create(new { accountIds }));
+            if (!response.IsSuccessStatusCode) return null;
+            var badges = new Dictionary<Guid, string>();
+            foreach (var badge in (await response.Content.ReadFromJsonAsync<BadgesResponse>())?.Badges ?? [])
+                if (!string.IsNullOrWhiteSpace(badge.Icon)) badges[badge.AccountId] = badge.Icon;
+            return badges;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Error while asking the management api for the badges of the accounts");
+            return null;
+        }
+    }
+
     public Task<bool> SendScoresAsync(IReadOnlyCollection<ReportedScore> scores)
         => PostAsync("scores", new { scores = scores.Select(score => new { name = score.Name, accountId = score.AccountId, score = score.Score }) });
 

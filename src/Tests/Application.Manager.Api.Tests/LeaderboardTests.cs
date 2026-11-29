@@ -249,6 +249,7 @@ public sealed class LeaderboardControllerTests
         var entry = body.GetProperty("entries")[0];
 
         Assert.Equal(new[] { "rank", "name", "score" }, entry.EnumerateObject().Select(property => property.Name));
+        Assert.DoesNotContain("badge", body.GetRawText());
         Assert.Equal((1, "Vini", 420L), (entry.GetProperty("rank").GetInt32(), entry.GetProperty("name").GetString(), entry.GetProperty("score").GetInt64()));
         Assert.DoesNotContain("9291", body.GetRawText());
         Assert.DoesNotContain(account.Id.ToString(), body.GetRawText(), StringComparison.OrdinalIgnoreCase);

@@ -1,0 +1,118 @@
+using Application.Manager.Api.Accounts;
+using Application.Manager.Api.Controllers;
+using Library.Commons.Api.Attributes.Filters;
+using Library.Commons.Game.Domain.Entities;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Time.Testing;
+using System.Reflection;
+using System.Text.Json;
+
+namespace Application.Manager.Api.Tests;
+
+public sealed class BadgeServiceTests
+{
+    private static readonly IReadOnlyList<AchievementDefinition> Definitions =
+    [
+        new("first-steps", "game-icons:snake", StatKeys.Games, 1),
+        new("high-score", "game-icons:trophy", StatKeys.BestScore, 200),
+        new("champion", "game-icons:crown", StatKeys.BestScore, 1000),
+    ];
+
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero));
+    private readonly FileAccountStore _accounts = new(null);
+    private readonly FileStatsStore _stats = new(null);
+    private readonly MemoryScoreBoardStore _boards = new();
+    private readonly AchievementService _achievements;
+    private readonly BadgeService _badges;
+    private int _nextTag = 1;
+
+    public BadgeServiceTests()
+    {
+        _achievements = new AchievementService(_accounts, _stats, _time, Definitions);
+        _badges = new BadgeService(_achievements, _stats);
+    }
+
+    private Guid Account(string username, long bestScore, int games = 1, bool isBot = false)
+    {
+        var account = new Account(Guid.NewGuid(), username, _nextTag++, Application.Manager.Api.Accounts.Account.NoPhrase, _time.GetUtcNow(), [], IsBot: isBot);
+        Assert.True(_accounts.TryAdd(account));
+        var report = _achievements.Report(account.Id, Guid.NewGuid(), new Dictionary<string, long> { [StatKeys.Games] = games },
+            new Dictionary<string, long> { [StatKeys.BestScore] = bestScore });
+        Assert.True(report.Succeeded);
+        return account.Id;
+    }
+
+    [Fact]
+    public void Of_IsTheIconOfTheLastAchievementOfTheListTheAccountUnlocked()
+    {
+        var beginner = Account("ana", 50);
+        var good = Account("bia", 250);
+        var best = Account("caio", 1500);
+
+        Assert.Equal("game-icons:snake", _badges.Of(beginner));
+        Assert.Equal("game-icons:trophy", _badges.Of(good));
+        Assert.Equal("game-icons:crown", _badges.Of(best));
+    }
+
+    [Fact]
+    public void Of_AnAccountThatUnlockedNothing_OrThatIsNotThere_HasNoBadge()
+    {
+        var idle = Account("ana", 0, games: 0);
+
+        Assert.Null(_badges.Of(idle));
+        Assert.Null(_badges.Of(Guid.NewGuid()));
+        Assert.Empty(_badges.Of((IReadOnlyCollection<Guid>?)null));
+    }
+
+    [Fact]
+    public void Of_Many_GivesOnlyTheAccountsWithABadge()
+    {
+        var idle = Account("ana", 0, games: 0);
+        var good = Account("bia", 250);
+
+        var badges = _badges.Of([idle, good, good]);
+
+        Assert.Equal(new[] { KeyValuePair.Create(good, "game-icons:trophy") }, badges);
+    }
+
+    [Fact]
+    public void Leaderboard_ShowsTheBadgeOfAccounts_BotsToo_AndNoneForAGuest()
+    {
+        var person = Account("Lucio", 1206);
+        var bot = Account("luca_07", 250, isBot: true);
+        new ScoreIntake(_accounts, _boards, _time).Take([new ReportedScore("Zeca", null, 180), new ReportedScore("luca_07", bot, 90)]);
+        var leaderboard = new LeaderboardService(_accounts, _stats, _time, _boards, _badges);
+
+        Assert.Equal(
+            new[] { new LeaderboardEntry(1, "Lucio", 1206, "game-icons:crown"), new LeaderboardEntry(2, "luca_07", 250, "game-icons:trophy"), new LeaderboardEntry(3, "Zeca", 180) },
+            leaderboard.Top());
+        Assert.Equal(new[] { new LeaderboardEntry(1, "Zeca", 180), new LeaderboardEntry(2, "luca_07", 90, "game-icons:trophy") }, leaderboard.Today());
+    }
+
+    [Fact]
+    public void Leaderboard_Answer_HasTheBadgeOnlyWhereThereIsOne()
+    {
+        Account("Lucio", 1206);
+        new ScoreIntake(_accounts, _boards, _time).Take([new ReportedScore("Zeca", null, 180)]);
+        var controller = new LeaderboardController(new LeaderboardService(_accounts, _stats, _time, _boards, _badges));
+
+        var result = Assert.IsType<OkObjectResult>(controller.Top());
+        var entries = JsonSerializer.SerializeToElement(result.Value, result.Value!.GetType(), new JsonSerializerOptions(JsonSerializerDefaults.Web)).GetProperty("entries");
+
+        Assert.Equal("game-icons:crown", entries[0].GetProperty("badge").GetString());
+        Assert.False(entries[1].TryGetProperty("badge", out _));
+    }
+
+    [Fact]
+    public void Controller_IsForGameServersOnly_AndAnswersAccountAndIcon()
+    {
+        var good = Account("bia", 250);
+
+        var result = Assert.IsType<JsonResult>(new BadgesController(_badges).Of(new BadgesRequest { AccountIds = [good, Guid.NewGuid()] }));
+        var badges = JsonSerializer.SerializeToElement(result.Value, result.Value!.GetType()).GetProperty("badges");
+
+        Assert.NotNull(typeof(BadgesController).GetMethod(nameof(BadgesController.Of))!.GetCustomAttribute<ApiKeyAuth>());
+        Assert.Equal(1, badges.GetArrayLength());
+        Assert.Equal((good, "game-icons:trophy"), (badges[0].GetProperty("accountId").GetGuid(), badges[0].GetProperty("icon").GetString()));
+    }
+}

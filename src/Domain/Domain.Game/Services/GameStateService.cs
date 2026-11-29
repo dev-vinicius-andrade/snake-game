@@ -524,7 +524,8 @@ public class GameStateService : IGameStateService
             new Score
             {
                 CurrentScore = p.Score,
-                Nickname = p.Name
+                Nickname = p.Name,
+                Badge = p.Badge
 
             } as IScore).ToList();
         return scores;

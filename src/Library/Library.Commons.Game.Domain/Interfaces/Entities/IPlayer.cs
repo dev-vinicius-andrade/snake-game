@@ -10,6 +10,9 @@ public interface IPlayer : IId, ITrackableId
     /// <summary>The account of a signed-in player; null for a guest. Its stats are counted only when set. Never sent to clients.</summary>
     [JsonIgnore]
     Guid? AccountId { get; set; }
+    /// <summary>The icon of the badge of its account (the manager tells, docs/ACHIEVEMENTS.md); null without one. Shown next to its name.</summary>
+    [JsonIgnore]
+    string? Badge { get; set; }
     IPointAxis CurrentPosition { get; set; }
     Direction CurrentDirection { get; set; }
     IMovementDirection Direction { get; set; }
