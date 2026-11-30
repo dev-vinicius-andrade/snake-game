@@ -44,6 +44,22 @@ public sealed class ObstacleServiceTests
         Assert.Equal(50, shot.EndPosition.Y, 6);
     }
 
+    [Fact]
+    public void IsOnEndPosition_AShotWithARange_EndsWhenItHasFlownThatFar_WhereverItIs()
+    {
+        var shot = _service.Create(
+            new TrackableId(Guid.NewGuid()), _room, At(1800, 50), new MovementDirection(Direction.Right, At(1, 0)),
+            15, new TrackableId(Guid.NewGuid()), range: 900);
+
+        // It went round the edge of the world: where it is says nothing of how far it flew.
+        shot.CurrentPosition = At(300, 50);
+        shot.Travelled = 420;
+        Assert.False(_service.IsOnEndPosition(shot));
+
+        shot.Travelled = 900;
+        Assert.True(_service.IsOnEndPosition(shot));
+    }
+
     [Theory]
     [InlineData(Direction.Right, 1, 0, 1920, 50)]
     [InlineData(Direction.Left, -1, 0, 0, 50)]

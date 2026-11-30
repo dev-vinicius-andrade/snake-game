@@ -137,13 +137,14 @@ public sealed partial class GameStateServiceTests
         return player;
     }
 
-    private Obstacle AddShot(IPlayer shooter, double x, double y)
+    private Obstacle AddShot(IPlayer shooter, double x, double y, double range = double.PositiveInfinity)
     {
         var shot = new Obstacle(Guid.NewGuid(), HeadSize, _room, shooter)
         {
             InitialPosition = At(x, y),
             CurrentPosition = At(x, y),
             EndPosition = At(5000, 5000),
+            Range = range,
             Direction = new MovementDirection(Direction.Right, At(1, 0))
         };
         _state.Obstacles.Add(shot.Guid, shot);
@@ -1099,6 +1100,20 @@ public sealed partial class GameStateServiceTests
         await service.Shoot(_state, _room, player);
 
         Assert.Equal(2.0, Assert.Single(_state.Obstacles.Values).SpeedFactor);
+    }
+
+    [Fact]
+    public async Task MoveObstacles_AShotWithARange_GoesRoundTheEdgeOfTheWorld_AndCountsHowFarItFlew()
+    {
+        var shot = AddShot(AddPlayer("a", 500, 500), 1918, 700, range: 900);
+
+        await _service.MoveObstacles(_state);
+
+        // 7.5 units a tick: 1918 + 7.5 is 5.5 past the edge of a room 1920 wide.
+        Assert.Equal(5.5, shot.CurrentPosition.X, 3);
+        Assert.Equal(700, shot.CurrentPosition.Y, 3);
+        Assert.Equal(7.5, shot.Travelled, 3);
+        Assert.Contains(shot.Guid, _state.Obstacles.Keys);
     }
 
     [Fact]

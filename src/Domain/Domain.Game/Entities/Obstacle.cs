@@ -14,6 +14,10 @@ public record Obstacle(Guid Guid, long Size, IRoom Room, ITrackableId CreatedyBy
     [JsonPropertyName("currentPosition")]
     public IPointAxis CurrentPosition { get; set; } = null!;
     public IPointAxis EndPosition { get; init; } = null!;
+    [JsonIgnore]
+    public double Range { get; init; } = double.PositiveInfinity;
+    [JsonIgnore]
+    public double Travelled { get; set; }
     public IMovementDirection Direction { get; init; } = null!;
     public long Size { get; } = Size;
     public double SpeedFactor { get; set; } = 1.0;

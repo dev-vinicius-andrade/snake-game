@@ -1457,6 +1457,9 @@ public class GameStateService : IGameStateService
                 continue;
             }
 
+            obstacle.Travelled += Math.Sqrt(
+                Math.Pow(newCurrentPosition.X - obstacle.CurrentPosition.X, 2) + Math.Pow(newCurrentPosition.Y - obstacle.CurrentPosition.Y, 2));
+            if (!double.IsInfinity(obstacle.Range)) GoRoundTheEdge(newCurrentPosition, gameState.Room);
             obstacle.CurrentPosition = newCurrentPosition;
             if (_obstacleService.IsOnEndPosition(obstacle))
                 toRemove.Add(id); 
@@ -1466,6 +1469,13 @@ public class GameStateService : IGameStateService
 
         return Task.CompletedTask;
 
+    }
+
+    /// <summary>The world wraps for a shot as it does for a snake: one that leaves on a side comes back on the other.</summary>
+    private static void GoRoundTheEdge(IPointAxis position, IRoom room)
+    {
+        var wrapped = ShotRangeRules.Wrapped(new Point(position.X, position.Y), room.Width, room.Height);
+        (position.X, position.Y) = (wrapped.X, wrapped.Y);
     }
 
     private bool PlayerCurrentPositionCollideWithObstacle(IObstacle obstacle, IPlayer player)

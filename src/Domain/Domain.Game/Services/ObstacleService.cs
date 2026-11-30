@@ -30,11 +30,15 @@ internal class ObstacleService: IObstacleService
             InitialPosition = _pointAxisServices.CreateWith(initialPosition),
             CurrentPosition = _pointAxisServices.CreateWith(initialPosition),
             Direction = direction,
-            EndPosition = endPosition
+            EndPosition = endPosition,
+            Range = range
         };
     }
 
     public bool IsOnEndPosition(IObstacle obstacle)
+        => double.IsInfinity(obstacle.Range) ? AtTheEdge(obstacle) : obstacle.Travelled >= obstacle.Range - 1e-9;
+
+    private bool AtTheEdge(IObstacle obstacle)
         => _shotRangeRules.HasReachedEnd(ToPoint(obstacle.InitialPosition), ToPoint(obstacle.CurrentPosition), ToPoint(obstacle.EndPosition));
 
     private static Point ToPoint(IPointAxis axis) => new(axis.X, axis.Y);

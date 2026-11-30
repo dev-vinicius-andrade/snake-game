@@ -100,11 +100,33 @@ public sealed class ShotRangeRulesTests
     }
 
     [Fact]
-    public void EndPoint_WithARangeLongerThanTheWayToTheEdge_StillEndsAtTheEdge()
+    public void EndPoint_WithARangeLongerThanTheWayToTheEdge_GoesOnPastTheEdge_BecauseTheWorldWraps()
     {
-        var end = _rules.EndPoint(new Point(100, 50), new Point(1, 0), Width, Height, range: 5000);
+        var end = _rules.EndPoint(new Point(1800, 50), new Point(1, 0), Width, Height, range: 900);
 
-        Assert.Equal(1920, end.X, 6);
+        Assert.Equal(2700, end.X, 6);
+    }
+
+    [Fact]
+    public void EndPoint_WithARange_AShotFiredFromTheVeryEdgeStillFlies()
+    {
+        var end = _rules.EndPoint(new Point(1920, 50), new Point(1, 0), Width, Height, range: 900);
+
+        Assert.Equal(2820, end.X, 6);
+    }
+
+    [Theory]
+    [InlineData(1925, 50, 5, 50)]
+    [InlineData(-5, 50, 1915, 50)]
+    [InlineData(100, 1085, 100, 5)]
+    [InlineData(100, -5, 100, 1075)]
+    [InlineData(100, 50, 100, 50)]
+    public void Wrapped_APointPastAnEdgeComesBackOnTheOtherSide(double x, double y, double wrappedX, double wrappedY)
+    {
+        var point = ShotRangeRules.Wrapped(new Point(x, y), Width, Height);
+
+        Assert.Equal(wrappedX, point.X, 6);
+        Assert.Equal(wrappedY, point.Y, 6);
     }
 
     [Fact]
