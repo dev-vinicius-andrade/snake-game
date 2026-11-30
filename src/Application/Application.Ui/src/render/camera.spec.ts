@@ -56,6 +56,18 @@ describe("viewLayout", () => {
       expect(viewLayout(1920, 1080, { world })!.scale).toBe(9);
     });
 
+    it.each([
+      [3840, 2160, 1],
+      [3840, 2160, 3],
+      [2560, 1080, 2],
+      [375, 812, 3],
+    ])("never shows more than the map of a room for two (2280 x 1320) on a %i x %i screen, zoomed out %i times", (cssWidth, cssHeight, zoom) => {
+      const layout = viewLayout(cssWidth, cssHeight, { world: { width: 2280, height: 1320 }, zoom })!;
+
+      expect(layout.worldWidth).toBeLessThanOrEqual(2280);
+      expect(layout.worldHeight).toBeLessThanOrEqual(1320);
+    });
+
     it("works with a small world", () => {
       const layout = viewLayout(800, 600, { world: { width: 400, height: 300 } })!;
 

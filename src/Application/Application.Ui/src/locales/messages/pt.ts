@@ -188,6 +188,7 @@ export const messages = {
     createTitle: "Criar uma sala privada",
     name: "Nome da sala (opcional)",
     maxPlayers: "Máximo de jogadores",
+    maxPlayersHint: "O mapa é feito para esse número de jogadores: quanto menos, menor o mapa.",
     anyPlayers: "Padrão do servidor",
     creating: "Criando a sala...",
     createFailed: "Não foi possível criar a sala",

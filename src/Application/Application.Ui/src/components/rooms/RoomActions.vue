@@ -84,7 +84,13 @@ function close() {
     <VCard :title="getText({ key: 'rooms.createTitle' })">
       <VCardText class="dialog-body">
         <VTextField v-model="roomName" :label="getText({ key: 'rooms.name' })" maxlength="32" />
-        <VSelect v-model="maxPlayers" :items="playerChoices" :label="getText({ key: 'rooms.maxPlayers' })" />
+        <VSelect
+          v-model="maxPlayers"
+          :items="playerChoices"
+          :label="getText({ key: 'rooms.maxPlayers' })"
+          :hint="getText({ key: 'rooms.maxPlayersHint' })"
+          persistent-hint
+        />
         <VExpansionPanels variant="accordion">
           <VExpansionPanel>
             <VExpansionPanelTitle>{{ getText({ key: "gameplayPicker.title" }) }}</VExpansionPanelTitle>

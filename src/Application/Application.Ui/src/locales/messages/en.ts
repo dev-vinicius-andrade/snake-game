@@ -188,6 +188,7 @@ export const messages = {
     createTitle: "Create a private room",
     name: "Room name (optional)",
     maxPlayers: "Max players",
+    maxPlayersHint: "The map is made for this many players: the fewer, the smaller the map.",
     anyPlayers: "Server default",
     creating: "Creating the room...",
     createFailed: "Could not create the room",
