@@ -110,15 +110,27 @@ public sealed class RoomAdminService(RoomRegistry registry, IGameServerClient se
 {
     public IReadOnlyList<RegisteredRoom> List() => registry.List();
 
-    /// <summary>Changes what a room does with the gameplay. The game server is told first; what is kept is only what it understands.</summary>
+    /// <summary>
+    /// Changes what a room does with the gameplay. The game server is told first; what is kept is only what it understands. Choices that say
+    /// nothing of bots keep the bots the host asked for (docs/BOTS.md): the admin page does not show them, and saving it must not send them away.
+    /// </summary>
     public async Task<AdminRoomResult> SetGameplayAsync(Guid roomId, IReadOnlyDictionary<string, string> choices, CancellationToken cancellationToken = default)
     {
         var room = registry.Get(roomId);
         if (room is null) return AdminRoomResult.NotFound;
-        var understood = RoomGameplay.FromMap(choices).ToMap().ToDictionary(pair => pair.Key, pair => pair.Value);
+        var understood = RoomGameplay.FromMap(WithBotsKept(choices, room.Summary.Gameplay)).ToMap().ToDictionary(pair => pair.Key, pair => pair.Value);
         var result = Result(await servers.SetGameplayAsync(room.BaseUrl, roomId, understood, cancellationToken));
         if (result == AdminRoomResult.Done) registry.SetGameplay(roomId, understood);
         return result;
+    }
+
+    private static IReadOnlyDictionary<string, string> WithBotsKept(IReadOnlyDictionary<string, string> choices, IReadOnlyDictionary<string, string>? now)
+    {
+        bool Says(IReadOnlyDictionary<string, string> map, string key) => map.Keys.Any(name => string.Equals(name, key, StringComparison.OrdinalIgnoreCase));
+        if (now is null || Says(choices, RoomGameplay.BotsKey) || !Says(now, RoomGameplay.BotsKey)) return choices;
+        var kept = new Dictionary<string, string>(choices);
+        foreach (var (key, value) in now.Where(pair => pair.Key is RoomGameplay.BotsKey or RoomGameplay.BotDifficultyKey)) kept[key] = value;
+        return kept;
     }
 
     /// <summary>Starts a world event (lightning, meteors, turret, zone) in a room now.</summary>

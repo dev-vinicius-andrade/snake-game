@@ -6,12 +6,16 @@ namespace Application.Manager.Api.Accounts;
 /// <summary>Who asks to join a game: a signed-in account (<see cref="AccountId"/> set, the nickname is its public name, never the tag) or a guest.</summary>
 public sealed record JoinIdentity(Guid? AccountId, string Nickname);
 
-/// <summary>A guest may not pose as an account: no nickname ending in '#' and digits (as the client's isGuestNicknameAllowed).</summary>
+/// <summary>
+/// A guest may not pose as an account: no nickname ending in '#' and digits; nor as an open bot: no nickname starting with <c>BOT_</c>
+/// (as the client's isGuestNicknameAllowed).
+/// </summary>
 public static partial class GuestNicknames
 {
     public const string InvalidNickname = "invalidNickname";
 
-    public static bool IsAllowed(string? nickname) => !LooksLikeAnAccount().IsMatch((nickname ?? string.Empty).Trim());
+    public static bool IsAllowed(string? nickname)
+        => !LooksLikeAnAccount().IsMatch((nickname ?? string.Empty).Trim()) && !Domain.Game.Rules.OpenBots.HasName(nickname);
 
     [GeneratedRegex("#[0-9]+\\z", RegexOptions.CultureInvariant)]
     private static partial Regex LooksLikeAnAccount();

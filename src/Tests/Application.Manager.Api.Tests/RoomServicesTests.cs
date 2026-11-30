@@ -161,6 +161,18 @@ public sealed class RoomGameplayPassingTests
     }
 
     [Fact]
+    public void Request_CarriesTheBotsTheHostAskedFor_AndTheirDifficulty()
+    {
+        var service = new RoomCreationService(_registry, new InviteCodeGenerator(), _publisher);
+
+        service.Request("c1", "Friends", 6, new Dictionary<string, string> { ["bots"] = "3", ["botDifficulty"] = "hard", ["turret"] = "off" });
+
+        _publisher.Received(1).Publish(Arg.Is<RoomCreatePayload>(payload =>
+            payload.Gameplay!.Bots == 3 && payload.Gameplay.BotDifficulty == Library.Commons.Game.Domain.Entities.BotDifficulty.Hard
+            && payload.Gameplay.Turret == Library.Commons.Game.Domain.Entities.FeaturePreset.Off));
+    }
+
+    [Fact]
     public void Request_AHostCannotSendAHugeListOfToggles()
     {
         var service = new RoomCreationService(_registry, new InviteCodeGenerator(), _publisher);
@@ -282,6 +294,32 @@ public sealed class RoomAdminServiceTests
         Assert.Equal("wild", kept["zone"]);
         Assert.Equal("inherit", kept["turret"]);
         Assert.False(kept.ContainsKey("weather"));
+    }
+
+    [Fact]
+    public async Task SetGameplayAsync_ChoicesThatSayNothingOfBots_KeepTheBotsTheHostAskedFor()
+    {
+        _registry.SetGameplay(_id, new Dictionary<string, string> { ["zone"] = "off", ["bots"] = "3", ["botDifficulty"] = "easy" });
+        IReadOnlyDictionary<string, string>? sent = null;
+        _servers.SetGameplayAsync(Arg.Any<string>(), _id, Arg.Do<IReadOnlyDictionary<string, string>>(choices => sent = choices), Arg.Any<CancellationToken>())
+            .Returns(ServerCall.Done);
+
+        await _service.SetGameplayAsync(_id, new Dictionary<string, string> { ["turret"] = "off" });
+
+        Assert.Equal(("3", "easy"), (sent!["bots"], sent["botDifficulty"]));
+        var kept = _registry.Get(_id)!.Summary.Gameplay!;
+        Assert.Equal(("3", "easy", "off", "inherit"), (kept["bots"], kept["botDifficulty"], kept["turret"], kept["zone"]));
+    }
+
+    [Fact]
+    public async Task SetGameplayAsync_CanChangeTheBots()
+    {
+        _registry.SetGameplay(_id, new Dictionary<string, string> { ["bots"] = "3", ["botDifficulty"] = "easy" });
+        _servers.SetGameplayAsync(Arg.Any<string>(), _id, Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>()).Returns(ServerCall.Done);
+
+        await _service.SetGameplayAsync(_id, new Dictionary<string, string> { ["bots"] = "0" });
+
+        Assert.False(_registry.Get(_id)!.Summary.Gameplay!.ContainsKey("bots"));
     }
 
     [Fact]

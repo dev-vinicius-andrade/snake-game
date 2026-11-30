@@ -191,4 +191,16 @@ public sealed class GuestNicknamesTests
     {
         Assert.Equal(allowed, GuestNicknames.IsAllowed(nickname));
     }
+
+    [Theory]
+    [InlineData("BOT_ana", false)]
+    [InlineData("bot_ana", false)]
+    [InlineData("  Bot_x", false)]
+    [InlineData("ROBOT_ana", true)]
+    [InlineData("bot", true)]
+    [InlineData("Botafogo", true)]
+    public void IsAllowed_MirrorsTheClient_NoNicknameOfAnOpenBot(string nickname, bool allowed)
+    {
+        Assert.Equal(allowed, GuestNicknames.IsAllowed(nickname));
+    }
 }

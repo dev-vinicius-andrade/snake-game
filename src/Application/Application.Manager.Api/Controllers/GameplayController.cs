@@ -35,6 +35,7 @@ public class GameplayController(IGameplayConfigStore store) : Controller
     /// <summary>
     /// What a room can switch on or off: the perks, prizes, rewards and world events the administrator made, by id and name, and whether each is
     /// on in a room that changes nothing. This is what the room page lists; a host can only choose among these. No scripts, no room names.
+    /// <c>bots</c> tells that a host may ask for bots in a private room, of which difficulties (docs/BOTS.md); a site that is not told offers none.
     /// </summary>
     [HttpGet("toggles")]
     [AllowAnonymous]
@@ -60,6 +61,7 @@ public class GameplayController(IGameplayConfigStore store) : Controller
             worldEventsEnabled = events.Enabled,
             perks, prizes, rewards,
             events = kinds.Select(kind => new { id = kind.Id, onByDefault = kind.On, intensity = kind.Intensity }),
+            bots = new { difficulties = BotDifficulties.Names, defaultDifficulty = "normal", max = Library.Commons.Game.Domain.Entities.RoomGameplay.MaxBots },
         });
     }
 

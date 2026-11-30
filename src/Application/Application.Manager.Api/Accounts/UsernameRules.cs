@@ -81,7 +81,8 @@ public sealed record UsernameResult
 
 /// <summary>
 /// The rules of a username (docs/ACCOUNTS.md): trimmed, runs of spaces collapsed, 2 to 20 characters of letters (any language), digits,
-/// space, '_', '-', '.'; never '#', never a control character, nothing the word filter blocks.
+/// space, '_', '-', '.'; never '#', never a control character, nothing the word filter blocks, and never a name that starts with
+/// <c>BOT_</c>, which is how the bots a host asks for in a private room are named (docs/BOTS.md).
 /// </summary>
 public static partial class UsernameRules
 {
@@ -93,7 +94,7 @@ public static partial class UsernameRules
     public static UsernameResult Validate(string? raw, IWordFilter? filter = null)
     {
         var cleaned = Normalize(raw);
-        if (!HasAllowedShape(cleaned))
+        if (!HasAllowedShape(cleaned) || Domain.Game.Rules.OpenBots.HasName(cleaned))
             return UsernameResult.Invalid(InvalidUsername);
         if ((filter ?? SimpleWordFilter.Default).IsBlocked(cleaned))
             return UsernameResult.Invalid(InvalidUsername);

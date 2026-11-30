@@ -163,6 +163,27 @@ public sealed class UsernameRulesTests
         Assert.Equal("Some Name", filter.Seen);
     }
 
+    [Theory]
+    [InlineData("BOT_ana")]
+    [InlineData("bot_ana")]
+    [InlineData("  Bot_x ")]
+    [InlineData("BOT_")]
+    public void Validate_TheNameOfAnOpenBot_IsInvalid(string raw)
+    {
+        var result = UsernameRules.Validate(raw, NoFilter);
+
+        Assert.False(result.IsValid);
+        Assert.Equal(UsernameRules.InvalidUsername, result.Error);
+    }
+
+    [Theory]
+    [InlineData("Robot_ana")]
+    [InlineData("bot")]
+    [InlineData("Botafogo")]
+    [InlineData("ana_BOT_")]
+    public void Validate_ANameWithBotElsewhere_IsFine(string raw)
+        => Assert.True(UsernameRules.Validate(raw, NoFilter).IsValid);
+
     [Fact]
     public void Validate_InvalidShape_DoesNotAskTheFilter()
     {

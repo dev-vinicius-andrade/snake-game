@@ -41,6 +41,17 @@ public sealed class GameplayControllerTests
     }
 
     [Fact]
+    public void Toggles_TellsTheHostThatItMayAskForBots_AndTheDifficultiesToPickFrom()
+    {
+        var result = Assert.IsType<JsonResult>(new GameplayController(new GameplayConfigStore()).Toggles());
+        var bots = JsonDocument.Parse(JsonSerializer.Serialize(result.Value, GameplayConfig.Json)).RootElement.GetProperty("bots");
+
+        Assert.Equal(["easy", "normal", "hard"], bots.GetProperty("difficulties").EnumerateArray().Select(entry => entry.GetString()));
+        Assert.Equal("normal", bots.GetProperty("defaultDifficulty").GetString());
+        Assert.Equal(Library.Commons.Game.Domain.Entities.RoomGameplay.MaxBots, bots.GetProperty("max").GetInt32());
+    }
+
+    [Fact]
     public void Perks_ShowsThePlayersTheTiersOfAPerk_WithoutTheFirstOne()
     {
         var config = GameplayConfig.Defaults with
