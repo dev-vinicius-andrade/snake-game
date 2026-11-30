@@ -41,15 +41,16 @@ public class RoomsService : IRoomsService
             roomId = Guid.NewGuid();
         var maxPlayers = LimitMaxPlayers(options?.MaxPlayers ?? 0);
         var size = MapFor(maxPlayers);
+        var isPrivate = options?.IsPrivate ?? false;
         var room = new Room(roomId)
         {
             Width = size.Width,
             Height = size.Height,
             Name = options?.Name,
             Code = code,
-            IsPrivate = options?.IsPrivate ?? false,
+            IsPrivate = isPrivate,
             MaxPlayers = maxPlayers,
-            Gameplay = options?.Gameplay ?? new RoomGameplay(),
+            Gameplay = WithBotsItHolds(options?.Gameplay ?? new RoomGameplay(), isPrivate, maxPlayers),
         };
 
         var added = _rooms.TryAdd(roomId, room);
@@ -67,6 +68,18 @@ public class RoomsService : IRoomsService
         var settings = _serverConfiguration.Value.RoomsConfiguration;
         return RoomSizeRules.For(maxPlayers, settings?.Width ?? RoomDefaultValues.Width, settings?.Height ?? RoomDefaultValues.Height,
             settings?.MaxPlayersPerRoom ?? 0);
+    }
+
+    /// <summary>
+    /// The bots a host asked for (docs/BOTS.md): only a private room has them, and never more than leave the place of the host, so up to
+    /// its capacity minus one.
+    /// </summary>
+    private RoomGameplay WithBotsItHolds(RoomGameplay gameplay, bool isPrivate, int maxPlayers)
+    {
+        if (gameplay.Bots <= 0) return gameplay;
+        var capacity = maxPlayers > 0 ? maxPlayers : _serverConfiguration.Value.RoomsConfiguration.MaxPlayersPerRoom;
+        var bots = isPrivate ? Math.Clamp(gameplay.Bots, 0, Math.Max(0, capacity - 1)) : 0;
+        return bots == gameplay.Bots ? gameplay : gameplay with { Bots = bots };
     }
 
     private int LimitMaxPlayers(int requested) =>

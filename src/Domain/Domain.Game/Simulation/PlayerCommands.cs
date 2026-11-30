@@ -67,13 +67,15 @@ public sealed class LeaveCommand(string connectionId) : PlayerCommand<IPlayer?>
 
 /// <summary>
 /// Completes with the created player, or null when the room refused. A signed-in player (<paramref name="accountId"/>) is tagged with
-/// its account, so the stats of its life are counted, and wears its <paramref name="look"/>.
+/// its account, so the stats of its life are counted, and wears its <paramref name="look"/>. A person never plays under the name of an
+/// open bot: a <c>BOT_</c> in front of its name is taken off (<see cref="Domain.Game.Rules.OpenBots.PersonName"/>).
 /// </summary>
 public sealed class JoinNewPlayerCommand(string connectionId, string nickname, Guid roomId, Guid? accountId = null, PlayerLook? look = null) : PlayerCommand<IPlayer?>
 {
     protected override async Task<IPlayer?> RunAsync(CommandContext context, CancellationToken cancellationToken)
     {
-        var player = await context.GameStateService.CreatePlayerInRoom(connectionId, nickname, roomId, cancellationToken);
+        var name = Domain.Game.Rules.OpenBots.PersonName(nickname);
+        var player = await context.GameStateService.CreatePlayerInRoom(connectionId, name, roomId, cancellationToken);
         if (player is not null && accountId is Guid account)
             context.GameStateService.AttachAccount(player, account);
         if (player is not null && look is not null)

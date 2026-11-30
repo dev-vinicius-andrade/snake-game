@@ -169,6 +169,33 @@ public sealed class PlayerRoomCapacityTests
         players.RemoveRoom(Guid.NewGuid());
     }
 
+    [Theory]
+    [InlineData(4, 2, 2)]
+    [InlineData(4, 9, 3)]
+    [InlineData(0, 9, 3)]
+    [InlineData(2, 5, 1)]
+    public void CreateRoom_APrivateRoom_KeepsTheBotsItsHostAskedFor_LeavingThePlaceOfTheHost(int maxPlayers, int asked, int expected)
+    {
+        var (_, rooms) = Create();
+        var room = rooms.CreateRoom(new RoomOptions
+        {
+            IsPrivate = true, MaxPlayers = maxPlayers, Gameplay = new RoomGameplay { Bots = asked, BotDifficulty = BotDifficulty.Hard }
+        });
+
+        Assert.Equal(expected, room.Gameplay.Bots);
+        Assert.Equal(BotDifficulty.Hard, room.Gameplay.BotDifficulty);
+    }
+
+    [Fact]
+    public void CreateRoom_APublicRoom_HasNoBotsAskedFor()
+    {
+        var (_, rooms) = Create();
+        var room = rooms.CreateRoom(new RoomOptions { Gameplay = new RoomGameplay { Bots = 3, Turret = FeaturePreset.Off } });
+
+        Assert.Equal(0, room.Gameplay.Bots);
+        Assert.Equal(FeaturePreset.Off, room.Gameplay.Turret);
+    }
+
     [Fact]
     public void CreateRoom_APublicRoom_HasTheFullMapAsConfigured()
     {

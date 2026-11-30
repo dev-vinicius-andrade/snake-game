@@ -155,6 +155,21 @@ public sealed class PlayerCommandsTests
         _service.Received(1).AttachAccount(created, accountId);
     }
 
+    [Theory]
+    [InlineData("BOT_ana", "ana")]
+    [InlineData("bot_Luca", "Luca")]
+    [InlineData("ana", "ana")]
+    public async Task JoinNewPlayer_APersonNeverPlaysUnderTheNameOfAnOpenBot(string nickname, string playsAs)
+    {
+        var roomId = Guid.NewGuid();
+        _service.CreatePlayerInRoom(default!, default!, default, default).ReturnsForAnyArgs(Substitute.For<IPlayer>());
+        var command = new JoinNewPlayerCommand(ConnectionId, nickname, roomId);
+
+        await command.ExecuteAsync(_context, CancellationToken.None);
+
+        await _service.Received(1).CreatePlayerInRoom(ConnectionId, playsAs, roomId, Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task JoinNewPlayer_AGuest_IsNotTagged()
     {

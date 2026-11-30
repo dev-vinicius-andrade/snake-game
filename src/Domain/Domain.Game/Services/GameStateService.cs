@@ -1417,10 +1417,14 @@ public class GameStateService : IGameStateService
         if (!_peakScores.TryGetValue(player.Guid, out var peak) || player.Score > peak) _peakScores[player.Guid] = player.Score;
     }
 
-    /// <summary>Tells the best score of the life of a snake that is removed, whoever it is, for the score boards of the lobby.</summary>
+    /// <summary>
+    /// Tells the best score of the life of a snake that is removed, for the score boards of the lobby: people and the bots that pass for
+    /// them, never a bot that plays openly as one (<see cref="OpenBots"/>), which is in its room only.
+    /// </summary>
     private void ReportScore(IPlayer player)
     {
         _peakScores.TryRemove(player.Guid, out var peak);
+        if (OpenBots.IsOpenBot(player)) return;
         _scoreReporter?.Report(player.Name, player.AccountId, Math.Max(peak, player.Score));
     }
 

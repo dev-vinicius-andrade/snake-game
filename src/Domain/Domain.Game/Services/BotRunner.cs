@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Domain.Game.Rules;
+using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Entities.Configurations;
 using Library.Commons.Game.Domain.Interfaces.Entities;
 using Library.Commons.Game.Domain.Interfaces.Services;
@@ -132,7 +133,14 @@ public sealed class BotRunner
         return MayHaveBots(room) ? Wanted(room, people) : 0;
     }
 
-    private int Wanted(IRoom room, int people) => _options.BotsWanted(people, _playerRooms.CapacityOf(room), _playerRooms.ServerCapacity);
+    /// <summary>
+    /// The bots the room should hold: the ones its host asked for in a private room (<see cref="OpenBots"/>), else the ones the settings
+    /// fill it with.
+    /// </summary>
+    private int Wanted(IRoom room, int people)
+        => OpenBots.Asked(room) is > 0 and var asked
+            ? OpenBots.Wanted(asked, people, _playerRooms.CapacityOf(room))
+            : _options.BotsWanted(people, _playerRooms.CapacityOf(room), _playerRooms.ServerCapacity);
 
     /// <summary>Forgets a room that was closed.</summary>
     public void Forget(Guid roomId) => _rooms.TryRemove(roomId, out _);
@@ -143,7 +151,8 @@ public sealed class BotRunner
         foreach (var gone in room.Minds.Keys.Where(id => !here.Contains(id)).ToArray()) room.Minds.Remove(gone);
     }
 
-    private bool MayHaveBots(IRoom room) => _options.Enabled && (!room.IsPrivate || _options.InPrivateRooms);
+    /// <summary>A public room, a private one when the settings say so, and a private one whose host asked for bots. None with bots off.</summary>
+    private bool MayHaveBots(IRoom room) => _options.Enabled && (!room.IsPrivate || _options.InPrivateRooms || OpenBots.Asked(room) > 0);
 
     private bool HasLingered(RoomBots room, DateTimeOffset now)
         => room.EmptySince is { } since && now - since >= TimeSpan.FromSeconds(_options.LingerSeconds);
@@ -195,22 +204,47 @@ public sealed class BotRunner
 
     private async Task<IPlayer?> SpawnAsync(IGameState gameState, RoomBots room, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var bot = await _gameStates.CreatePlayerInRoom(BotIdentity.NewId(), FreeName(gameState), gameState.Room.Guid, cancellationToken);
+        var open = OpenBots.Asked(gameState.Room) > 0;
+        var name = open ? FreeOpenName(gameState) : FreeName(gameState);
+        var bot = await _gameStates.CreatePlayerInRoom(BotIdentity.NewId(), name, gameState.Room.Guid, cancellationToken);
         if (bot is null) return null;
-        room.Minds[bot.Guid] = NewMind(bot, now);
+        room.Minds[bot.Guid] = NewMind(gameState.Room, bot, now);
+        // A bot that plays openly as one is in this room only: no account, so nothing it does is counted anywhere, and nothing bought.
+        if (open) return bot;
         if (_accounts.IdOf(bot.Name) is Guid account) _gameStates.AttachAccount(bot, account);
         if (_accounts.LookOf(bot.Name) is { } look) (bot.Skin, bot.Glow, bot.Wears) = (look.Skin, look.Glow, look.Wears);
         return bot;
     }
 
-    private BotMind NewMind(IPlayer bot, DateTimeOffset now) => new(BotSkill.From(_random(), _random(), _random()), now, bot.Heading);
+    /// <summary>A mind for a new bot: of the difficulty the host picked for its open bots, else as varied as any.</summary>
+    private BotMind NewMind(IRoom room, IPlayer bot, DateTimeOffset now)
+    {
+        var skill = OpenBots.Asked(room) > 0
+            ? BotDifficulties.SkillFor(room.GameplayOf().BotDifficulty, _random(), _random(), _random())
+            : BotSkill.From(_random(), _random(), _random());
+        return new BotMind(skill, now, bot.Heading);
+    }
 
-    /// <summary>A name no snake of the room plays under and no account has; with all of them taken, one of them with a number.</summary>
+    /// <summary>
+    /// A name no snake of the room plays under and no account has; with all of them taken, one of them with a number. Never one of an open
+    /// bot: these bots pass for people.
+    /// </summary>
     private string FreeName(IGameState gameState)
     {
         var taken = gameState.Players.Values.Select(player => player.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var names = _accounts.Names.Count > 0 ? _accounts.Names : _options.NamesInForce();
+        var names = (_accounts.Names.Count > 0 ? _accounts.Names : _options.NamesInForce()).Where(name => !OpenBots.HasName(name)).ToArray();
+        if (names.Length == 0) names = BotNames.Default.ToArray();
         var free = names.Where(name => !taken.Contains(name) && !_reserved.Contains(name)).ToArray();
+        return free.Length > 0 ? Pick(free) : $"{Pick(names)} {taken.Count + 1}";
+    }
+
+    /// <summary>The name of an open bot (<c>BOT_</c> and a name of the pool) no snake of the room plays under; with all taken, one with a number.</summary>
+    private string FreeOpenName(IGameState gameState)
+    {
+        var taken = gameState.Players.Values.Select(player => player.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var names = _options.NamesInForce().Where(name => !OpenBots.HasName(name)).Select(OpenBots.NameFor).ToArray();
+        if (names.Length == 0) names = BotNames.Default.Select(OpenBots.NameFor).ToArray();
+        var free = names.Where(name => !taken.Contains(name)).ToArray();
         return free.Length > 0 ? Pick(free) : $"{Pick(names)} {taken.Count + 1}";
     }
 
@@ -218,7 +252,7 @@ public sealed class BotRunner
 
     private async Task ThinkWhenDueAsync(IGameState gameState, RoomBots room, IPlayer bot, DateTimeOffset now)
     {
-        var mind = room.Minds.GetValueOrDefault(bot.Guid) ?? NewMind(bot, now);
+        var mind = room.Minds.GetValueOrDefault(bot.Guid) ?? NewMind(gameState.Room, bot, now);
         if (now < mind.NextThinkAt) return;
         var wander = mind.Wander + (_random() - 0.5) * WanderTurn;
         room.Minds[bot.Guid] = mind with { NextThinkAt = now.AddMilliseconds(mind.Skill.ReactionMilliseconds), Wander = wander };

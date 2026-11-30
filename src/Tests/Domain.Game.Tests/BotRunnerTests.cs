@@ -434,6 +434,124 @@ public sealed class BotRunnerTests
         Assert.Equal(2, Bots().Length);
     }
 
+    private void HostAskedFor(int bots, BotDifficulty difficulty = BotDifficulty.Normal, bool isPrivate = true)
+    {
+        _room.IsPrivate.Returns(isPrivate);
+        _room.Gameplay.Returns(new RoomGameplay { Bots = bots, BotDifficulty = difficulty });
+    }
+
+    [Fact]
+    public async Task Update_APrivateRoomWhoseHostAskedForBots_GetsThem_UnderOpenNames()
+    {
+        HostAskedFor(2);
+        AddPerson();
+        var runner = Runner(Options(options => options with { Names = ["Fang", "Pixel", "Byte"] }));
+
+        await PlayAsync(runner, 30);
+
+        var names = Bots().Select(bot => bot.Name).ToArray();
+        Assert.Equal(2, names.Length);
+        Assert.All(names, name => Assert.Contains(name, new[] { "BOT_Fang", "BOT_Pixel", "BOT_Byte" }));
+        Assert.Equal(2, names.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Update_AsManyOpenBotsAsAsked_EvenAboveWhatFillsAPublicRoom()
+    {
+        HostAskedFor(6);
+        _playerRooms.CapacityOf(_room).Returns(10);
+        AddPerson();
+        var runner = Runner(Options(options => options with { FillAtOnce = true, TargetSnakes = 3, MaxBotsPerRoom = 2 }));
+
+        await runner.UpdateAsync(_state);
+
+        Assert.Equal(6, Bots().Length);
+        Assert.All(Bots(), bot => Assert.True(OpenBots.HasName(bot.Name)));
+    }
+
+    [Fact]
+    public async Task Update_OpenBots_NeverFillTheRoomBeyondItsCapacity_APersonTakesThePlaceOfOne()
+    {
+        HostAskedFor(5);
+        _playerRooms.CapacityOf(_room).Returns(4);
+        AddPerson("ana");
+        var runner = Runner(Options(options => options with { FillAtOnce = true }));
+        await runner.UpdateAsync(_state);
+        Assert.Equal(3, Bots().Length);
+
+        AddPerson("bo");
+        await PassAsync(runner, 0.01);
+
+        Assert.Equal(2, Bots().Length);
+    }
+
+    [Fact]
+    public async Task Update_OpenBots_PlayOnNoAccount_AndWearNothing()
+    {
+        HostAskedFor(2);
+        _accounts.Set(new Dictionary<string, Guid> { ["Fang"] = Guid.NewGuid(), ["BOT_Fang"] = Guid.NewGuid() }, ["Fang"],
+            new Dictionary<string, PlayerLook> { ["Fang"] = new("gold", null, null) });
+        AddPerson();
+        var runner = Runner(Options(options => options with { FillAtOnce = true, Names = ["Fang"] }));
+
+        await runner.UpdateAsync(_state);
+
+        Assert.NotEmpty(Bots());
+        _gameStates.DidNotReceiveWithAnyArgs().AttachAccount(default!, default);
+        Assert.All(Bots(), bot => Assert.True(string.IsNullOrEmpty(bot.Skin)));
+    }
+
+    [Fact]
+    public async Task Update_APublicRoom_NeverHasOpenBots_WhateverItsGameplaySays()
+    {
+        HostAskedFor(3, isPrivate: false);
+        AddPerson();
+        var runner = Runner(Options(options => options with { Names = ["Fang", "Pixel", "Byte"] }));
+
+        await PlayAsync(runner, 30);
+
+        Assert.Equal(2, Bots().Length);
+        Assert.All(Bots(), bot => Assert.False(OpenBots.HasName(bot.Name)));
+    }
+
+    [Fact]
+    public async Task Update_TheBotsThatPassForPeople_NeverTakeTheNameOfAnOpenBot()
+    {
+        AddPerson();
+        var runner = Runner(Options(options => options with { Names = ["BOT_Fang", "bot_pixel", "Byte", "Noodle"] }));
+
+        await PlayAsync(runner, 30);
+
+        Assert.Equal(["Byte", "Noodle"], Bots().Select(bot => bot.Name).Order());
+    }
+
+    [Theory]
+    [InlineData(BotDifficulty.Easy, 8, 12)]
+    [InlineData(BotDifficulty.Normal, 11, 15)]
+    [InlineData(BotDifficulty.Hard, 18, 22)]
+    public async Task Update_AnOpenBot_ThinksAsOftenAsItsDifficultyLetsIt(BotDifficulty difficulty, int least, int most)
+    {
+        HostAskedFor(1, difficulty);
+        AddPerson();
+        var runner = Runner(Options(options => options with { FillAtOnce = true }));
+        await runner.UpdateAsync(_state);
+        _gameStates.ClearReceivedCalls();
+
+        foreach (var _ in Enumerable.Range(0, 300)) await PassAsync(runner, 0.01);
+
+        var thoughts = _gameStates.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IGameStateService.SteerByPlayerId));
+        Assert.InRange(thoughts, least, most);
+    }
+
+    [Fact]
+    public void BotsFor_APrivateRoomWhoseHostAskedForBots_CountsThem()
+    {
+        HostAskedFor(3);
+        _playerRooms.CapacityOf(_room).Returns(8);
+
+        Assert.Equal(3, Runner().BotsFor(_room, 1));
+    }
+
     [Fact]
     public async Task Update_SwitchedOff_NoBotComes_AndTheOnesThereLeave()
     {
