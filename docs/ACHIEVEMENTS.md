@@ -20,7 +20,10 @@ Counters (the manager adds): `games` (1 per life that began), `deaths`, `kills`,
 `shotsFired` (every shot of a volley), `shotsHit` (shots that hit another snake, head or body), `damageDealt` (whole points of damage shots did to
 other snakes' bodies; a head hit kills and adds none), `segmentsBroken` (body segments its shots broke off) and `boostSeconds` (time spent boosting).
 Maxima (the manager keeps the highest): `bestScore` (peak mass of one life), `longestSnake` (peak number of segments), `bestKillsInLife`,
-`longestLife` (seconds of the longest life) and `bestFoodsInLife` (foods eaten in one life).
+`longestLife` (seconds of the longest life), `bestFoodsInLife` (foods eaten in one life), and the best of one life for the hard
+achievements: `bestKillsIn30s` (the most kills that fell within 30 seconds from the first to the last, a window that slides:
+`LifeStats.KillRun`), `bestBossKillsInLife` (turrets brought down), `bestPrizesInLife`, `bestBountiesInLife`, `bestSnakesEatenInLife`,
+`bestSegmentsBrokenInLife` and `bestShotsHitInLife`.
 
 Reports from a game server that does not know a newer stat just leave it out, and a manager ignores a stat it does not know, so the two can be
 deployed in any order.
@@ -28,7 +31,11 @@ deployed in any order.
 ## Achievements (`Achievements.Defaults`)
 
 An achievement is `{ id, icon, stat, threshold }`: unlocked when the stat is at least the threshold. Names and descriptions are in the client by id
-(en and pt). The list is in `Library.Commons.Game.Domain/Entities/Achievements.cs`.
+(en and pt). The list is in `Library.Commons.Game.Domain/Entities/Achievements.cs`. The last ones of the list are the hard ones, about what one
+life did and how fast: for example `one-snake-army` (10 kills within 30 seconds) and `turret-crusher` (10 turrets in one life). A new
+default needs its id in `src/game/achievementIds.json`, its texts in `src/game/achievementTexts.ts` (en and pt), and its icon in
+`src/game/gameIconNames.json` followed by `npm run icons`; a new stat also needs its key in `STAT_KEYS` (`src/game/achievements.ts`) and
+its label in both languages (`profile.stats`).
 
 ## HTTP
 

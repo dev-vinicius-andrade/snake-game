@@ -12,6 +12,9 @@ public sealed class LifeStats
     /// <summary>The most a report may carry for one key; the manager refuses more.</summary>
     public const long MaxReportedValue = 1_000_000;
 
+    /// <summary>How close together kills must be to count as one run (<see cref="StatKeys.BestKillsIn30s"/>).</summary>
+    public static readonly TimeSpan KillRun = TimeSpan.FromSeconds(30);
+
     private readonly DateTimeOffset _startedAt;
     private bool _died;
     private long _kills;
@@ -31,6 +34,9 @@ public sealed class LifeStats
     private long _zonesSurvived;
     private long _snakesEaten;
     private TimeSpan _boosted;
+    /// <summary>When the kills of the run going on were made, oldest first.</summary>
+    private readonly Queue<DateTimeOffset> _recentKills = new();
+    private long _bestKillRun;
 
     private LifeStats(DateTimeOffset startedAt) => _startedAt = startedAt;
 
@@ -49,7 +55,14 @@ public sealed class LifeStats
         if (kind == FoodKind.Prize) _prizes++;
     }
 
-    public void Killed() => _kills++;
+    /// <summary>The snake killed another at <paramref name="at"/>. Kills less than <see cref="KillRun"/> apart from first to last are a run.</summary>
+    public void Killed(DateTimeOffset at)
+    {
+        _kills++;
+        _recentKills.Enqueue(at);
+        while (at - _recentKills.Peek() >= KillRun) _recentKills.Dequeue();
+        _bestKillRun = Math.Max(_bestKillRun, _recentKills.Count);
+    }
 
     /// <summary>The snake killed the wanted snake and took the bounty.</summary>
     public void ClaimedBounty() => _bounties++;
@@ -129,6 +142,13 @@ public sealed class LifeStats
             [StatKeys.BestKillsInLife] = _kills,
             [StatKeys.LongestLife] = (long)(endedAt - _startedAt).TotalSeconds,
             [StatKeys.BestFoodsInLife] = _foods,
+            [StatKeys.BestKillsIn30s] = _bestKillRun,
+            [StatKeys.BestBossKillsInLife] = _bossKills,
+            [StatKeys.BestPrizesInLife] = _prizes,
+            [StatKeys.BestBountiesInLife] = _bounties,
+            [StatKeys.BestSnakesEatenInLife] = _snakesEaten,
+            [StatKeys.BestSegmentsBrokenInLife] = _segmentsBroken,
+            [StatKeys.BestShotsHitInLife] = _shotsHit,
         };
         return new LifeStatsReport(reportId, Capped(counters), Capped(maxima));
     }

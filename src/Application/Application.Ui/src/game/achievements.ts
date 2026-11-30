@@ -57,6 +57,13 @@ export const STAT_KEYS = [
   "snakesEaten",
   "longestLife",
   "bestFoodsInLife",
+  "bestKillsIn30s",
+  "bestBossKillsInLife",
+  "bestPrizesInLife",
+  "bestBountiesInLife",
+  "bestSnakesEatenInLife",
+  "bestSegmentsBrokenInLife",
+  "bestShotsHitInLife",
 ] as const;
 
 /** The stats that count seconds, which the profile shows as a time. */

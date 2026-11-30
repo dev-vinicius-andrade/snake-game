@@ -33,11 +33,24 @@ public static class StatKeys
     public const string BestKillsInLife = "bestKillsInLife";
     public const string LongestLife = "longestLife";
     public const string BestFoodsInLife = "bestFoodsInLife";
+    /// <summary>The most kills of one life that fell within half a minute of each other.</summary>
+    public const string BestKillsIn30s = "bestKillsIn30s";
+    /// <summary>Turrets brought down in one life.</summary>
+    public const string BestBossKillsInLife = "bestBossKillsInLife";
+    public const string BestPrizesInLife = "bestPrizesInLife";
+    public const string BestBountiesInLife = "bestBountiesInLife";
+    public const string BestSnakesEatenInLife = "bestSnakesEatenInLife";
+    public const string BestSegmentsBrokenInLife = "bestSegmentsBrokenInLife";
+    public const string BestShotsHitInLife = "bestShotsHitInLife";
 
     public static IReadOnlyList<string> Counters { get; } =
         [Games, Deaths, Kills, Foods, Prizes, BossKills, LightningHits, MeteorHits, PlaySeconds, ShotsFired, ShotsHit, DamageDealt, SegmentsBroken, BoostSeconds, Bounties, MazePrizes, ZonesSurvived, SnakesEaten];
 
-    public static IReadOnlyList<string> Maxima { get; } = [BestScore, LongestSnake, BestKillsInLife, LongestLife, BestFoodsInLife];
+    public static IReadOnlyList<string> Maxima { get; } =
+    [
+        BestScore, LongestSnake, BestKillsInLife, LongestLife, BestFoodsInLife, BestKillsIn30s, BestBossKillsInLife, BestPrizesInLife,
+        BestBountiesInLife, BestSnakesEatenInLife, BestSegmentsBrokenInLife, BestShotsHitInLife,
+    ];
 
     public static bool IsCounter(string key) => Counters.Contains(key);
 
@@ -122,5 +135,18 @@ public static class Achievements
         new("labyrinth-lord", "game-icons:bolt-shield", StatKeys.MazePrizes, 20),
         new("last-one-standing", "game-icons:shield-reflect", StatKeys.ZonesSurvived, 25),
         new("devourer", "mdi-skull-crossbones", StatKeys.SnakesEaten, 25),
+        // The hard ones: what one life did, and how fast.
+        new("blitz", "game-icons:striking-arrows", StatKeys.BestKillsIn30s, 3),
+        new("killing-spree", "game-icons:spinning-sword", StatKeys.BestKillsIn30s, 5),
+        new("one-snake-army", "game-icons:grim-reaper", StatKeys.BestKillsIn30s, 10),
+        new("exterminator", "game-icons:death-skull", StatKeys.BestKillsInLife, 50),
+        new("siege-breaker", "game-icons:broken-wall", StatKeys.BestBossKillsInLife, 3),
+        new("turret-crusher", "game-icons:tower-fall", StatKeys.BestBossKillsInLife, 10),
+        new("lucky-streak", "game-icons:clover", StatKeys.BestPrizesInLife, 5),
+        new("manhunt", "game-icons:wanted-reward", StatKeys.BestBountiesInLife, 3),
+        new("feast", "game-icons:shark-jaws", StatKeys.BestSnakesEatenInLife, 5),
+        new("meat-grinder", "game-icons:meat-cleaver", StatKeys.BestSegmentsBrokenInLife, 50),
+        new("gunslinger", "game-icons:crossed-pistols", StatKeys.BestShotsHitInLife, 200),
+        new("deathless", "game-icons:crenulated-shield", StatKeys.LongestLife, 3600),
     ];
 }

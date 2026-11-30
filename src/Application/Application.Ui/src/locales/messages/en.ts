@@ -423,6 +423,13 @@ export const messages = {
       snakesEaten: "Dead snakes eaten whole",
       longestLife: "Longest life",
       bestFoodsInLife: "Most fruits in one life",
+      bestKillsIn30s: "Most kills within 30 seconds",
+      bestBossKillsInLife: "Most turrets destroyed in one life",
+      bestPrizesInLife: "Most prizes in one life",
+      bestBountiesInLife: "Most bounties in one life",
+      bestSnakesEatenInLife: "Most whole snakes eaten in one life",
+      bestSegmentsBrokenInLife: "Most segments broken in one life",
+      bestShotsHitInLife: "Most shots on target in one life",
     },
   },
   perkEffects: {

@@ -74,11 +74,72 @@ public sealed class LifeStatsTests
     {
         var stats = LifeStats.Begin(Start, 0, 6);
 
-        stats.Killed();
-        stats.Killed();
+        stats.Killed(Start);
+        stats.Killed(Start);
 
         var report = Finish(stats);
         Assert.Equal((2L, 2L), (report.Counters[StatKeys.Kills], report.Maxima[StatKeys.BestKillsInLife]));
+    }
+
+    [Fact]
+    public void Killed_TheBestOfHalfAMinute_IsTheMostKillsWithin30Seconds()
+    {
+        var stats = LifeStats.Begin(Start, 0, 6);
+
+        // Three within half a minute, a pause, then two.
+        foreach (var second in new[] { 0, 10, 29, 100, 120 }) stats.Killed(Start.AddSeconds(second));
+
+        var report = Finish(stats, 200);
+        Assert.Equal(3, report.Maxima[StatKeys.BestKillsIn30s]);
+        Assert.Equal(5, report.Maxima[StatKeys.BestKillsInLife]);
+    }
+
+    [Fact]
+    public void Killed_AKillHalfAMinuteAfterAnother_IsNotInItsHalfMinute()
+    {
+        var stats = LifeStats.Begin(Start, 0, 6);
+
+        stats.Killed(Start);
+        stats.Killed(Start.AddSeconds(30));
+        stats.Killed(Start.AddSeconds(59.9));
+
+        Assert.Equal(2, Finish(stats, 60).Maxima[StatKeys.BestKillsIn30s]);
+    }
+
+    [Fact]
+    public void Killed_TheHalfMinuteSlides_SoTheBestRunNeedNotStartAtTheFirstKill()
+    {
+        var stats = LifeStats.Begin(Start, 0, 6);
+
+        foreach (var second in new[] { 0, 25, 35, 40, 50 }) stats.Killed(Start.AddSeconds(second));
+
+        Assert.Equal(4, Finish(stats, 60).Maxima[StatKeys.BestKillsIn30s]);
+    }
+
+    [Fact]
+    public void Finish_ALifeWithNoKill_HasNoBestHalfMinute()
+        => Assert.Equal(0, Finish(LifeStats.Begin(Start, 0, 6)).Maxima[StatKeys.BestKillsIn30s]);
+
+    [Fact]
+    public void Finish_TheBestOfOneLife_IsWhatTheLifeDid()
+    {
+        var stats = LifeStats.Begin(Start, 0, 6);
+        for (var i = 0; i < 3; i++) stats.BroughtDownBoss();
+        stats.Ate(FoodKind.Prize);
+        stats.Ate(FoodKind.Prize);
+        stats.ClaimedBounty();
+        for (var i = 0; i < 4; i++) stats.AteWholeSnake();
+        for (var i = 0; i < 5; i++) stats.SegmentBroken();
+        for (var i = 0; i < 6; i++) stats.ShotHit(2);
+
+        var maxima = Finish(stats).Maxima;
+
+        Assert.Equal(3, maxima[StatKeys.BestBossKillsInLife]);
+        Assert.Equal(2, maxima[StatKeys.BestPrizesInLife]);
+        Assert.Equal(1, maxima[StatKeys.BestBountiesInLife]);
+        Assert.Equal(4, maxima[StatKeys.BestSnakesEatenInLife]);
+        Assert.Equal(5, maxima[StatKeys.BestSegmentsBrokenInLife]);
+        Assert.Equal(6, maxima[StatKeys.BestShotsHitInLife]);
     }
 
     [Fact]
