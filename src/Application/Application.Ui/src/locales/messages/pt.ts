@@ -110,6 +110,15 @@ export const messages = {
   },
   home: {
     tagline: "Cobrinha multiplayer em pixel art. Coma, cresça, atire, ou jogue só com o rosto.",
+    nav: {
+      label: "Mais do jogo",
+      accountHint: "Guarde moedas, insígnias e níveis",
+      profileHint: "Estatísticas e nível",
+      shopHint: "Skins, olhos, rastros",
+      badgesHint: "Todas elas",
+      players: "Jogadores",
+      playersHint: "Rankings",
+    },
   },
   lobby: {
     loading: "Carregando...",

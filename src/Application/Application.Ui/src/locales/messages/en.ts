@@ -110,6 +110,15 @@ export const messages = {
   },
   home: {
     tagline: "Multiplayer pixel snake. Eat, grow, shoot, or play with just your face.",
+    nav: {
+      label: "More of the game",
+      accountHint: "Keep coins, badges and levels",
+      profileHint: "Stats and level",
+      shopHint: "Skins, eyes, trails",
+      badgesHint: "All of them",
+      players: "Players",
+      playersHint: "Rankings",
+    },
   },
   lobby: {
     loading: "Loading...",

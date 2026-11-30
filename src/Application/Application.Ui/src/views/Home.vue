@@ -79,12 +79,38 @@ function playNow() {
       <RoomActions :disabled="!isPlayerNameValid" />
     </section>
 
-    <RouterLink v-if="!signedIn" class="account-link" :to="{ name: 'account' }">{{ getText({ key: "account.link" }) }}</RouterLink>
+    <!-- What there is besides playing, as buttons one cannot miss: the account, the shop, the badges, the players. -->
+    <nav class="home-nav" :aria-label="getText({ key: 'home.nav.label' })" data-test="home-nav">
+      <button v-if="signedIn" type="button" class="home-tile pixel-card" data-test="home-profile" @click="openProfile()">
+        <VIcon size="28" aria-hidden="true">mdi-account-circle</VIcon>
+        <span class="home-tile-title">{{ getText({ key: "profile.link" }) }}</span>
+        <span class="home-tile-hint">{{ getText({ key: "home.nav.profileHint" }) }}</span>
+      </button>
+      <RouterLink v-else class="home-tile pixel-card is-call" :to="{ name: 'account' }" data-test="account-link">
+        <VIcon size="28" aria-hidden="true">mdi-account-plus</VIcon>
+        <span class="home-tile-title">{{ getText({ key: "account.link" }) }}</span>
+        <span class="home-tile-hint">{{ getText({ key: "home.nav.accountHint" }) }}</span>
+      </RouterLink>
 
-    <RouterLink class="shop-link" :to="{ name: 'shop' }" data-test="shop-link">
-      {{ getText({ key: "shop.link" }) }}
-      <CoinBalance v-if="coins !== null" :coins="coins" />
-    </RouterLink>
+      <RouterLink class="home-tile pixel-card" :to="{ name: 'shop' }" data-test="shop-link">
+        <VIcon size="28" aria-hidden="true">mdi-storefront</VIcon>
+        <span class="home-tile-title">{{ getText({ key: "shop.link" }) }}</span>
+        <span v-if="coins !== null" class="home-tile-hint"><CoinBalance :coins="coins" /></span>
+        <span v-else class="home-tile-hint">{{ getText({ key: "home.nav.shopHint" }) }}</span>
+      </RouterLink>
+
+      <RouterLink class="home-tile pixel-card" :to="{ name: 'badges' }" data-test="badges-link">
+        <VIcon size="28" aria-hidden="true">mdi-medal</VIcon>
+        <span class="home-tile-title">{{ getText({ key: "badges.title" }) }}</span>
+        <span class="home-tile-hint">{{ getText({ key: "home.nav.badgesHint" }) }}</span>
+      </RouterLink>
+
+      <RouterLink class="home-tile pixel-card" :to="{ name: 'players' }" data-test="players-link">
+        <VIcon size="28" aria-hidden="true">mdi-podium</VIcon>
+        <span class="home-tile-title">{{ getText({ key: "home.nav.players" }) }}</span>
+        <span class="home-tile-hint">{{ getText({ key: "home.nav.playersHint" }) }}</span>
+      </RouterLink>
+    </nav>
 
     <OpenRooms />
     <TopScores />
@@ -106,16 +132,49 @@ function playNow() {
   padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
-.shop-link {
+.home-nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  width: 100%;
+  max-width: 440px;
+}
+.home-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 6px;
+  color: var(--snake-text);
+  font: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.home-tile:hover,
+.home-tile:focus-visible {
+  border-color: var(--snake-green);
+}
+/* A guest is asked to make an account: it is what the coins, the badges and the levels need. */
+.home-tile.is-call {
+  border-color: var(--snake-amber);
+}
+.home-tile-title {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.home-tile-hint {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  color: var(--snake-text);
-  font-size: 0.95rem;
-}
-.account-link {
+  min-height: 1.3em;
   color: var(--snake-muted);
-  font-size: 0.95rem;
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+@media (max-width: 420px) {
+  .home-nav {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 .signed-in {
   display: flex;
