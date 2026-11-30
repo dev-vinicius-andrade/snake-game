@@ -1,6 +1,6 @@
 import { shallowRef } from "vue";
 import { resolveManagerUrl } from "@/config/env";
-import type { AchievementDefinition, AchievementUnlock } from "@/game/achievements";
+import { parseTier, type AchievementDefinition, type AchievementUnlock } from "@/game/achievements";
 import { parseStanding, type Standing } from "@/game/progress";
 import {
   axiosHttp,
@@ -58,9 +58,14 @@ function parseTexts(raw: unknown): AchievementDefinition["texts"] {
 export function parseDefinitions(data: unknown): AchievementDefinition[] {
   if (!Array.isArray(data)) throw new Error("Invalid achievements answer");
   return data.flatMap((raw) => {
-    const { id, icon, stat, threshold, texts } = asRecord(raw);
+    const { id, icon, stat, threshold, texts, tier, title } = asRecord(raw);
     if (typeof id !== "string" || typeof stat !== "string" || typeof threshold !== "number") return [];
-    return [{ id, icon: typeof icon === "string" ? icon : "", stat, threshold, texts: parseTexts(texts) }];
+    const definition: AchievementDefinition = { id, icon: typeof icon === "string" ? icon : "", stat, threshold, texts: parseTexts(texts) };
+    // Left out when the manager does not say them, so an older manager reads as before.
+    const known = parseTier(tier);
+    if (known) definition.tier = known;
+    if (title === true) definition.title = true;
+    return [definition];
   });
 }
 

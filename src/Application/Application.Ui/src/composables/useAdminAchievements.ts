@@ -1,6 +1,7 @@
 import axios from "axios";
 import { shallowRef } from "vue";
 import { resolveManagerUrl } from "@/config/env";
+import type { AchievementTier } from "@/game/achievements";
 import { adminHeaders, isRejected } from "./adminAuth";
 import { ADMIN_KEY_STORAGE_KEY, type KeyStorage } from "./useAdminRooms";
 
@@ -18,12 +19,20 @@ export interface AdminAchievement {
   threshold: number;
   enabled: boolean;
   texts: Record<string, AchievementText>;
+  /** How hard it is: one of `tiers` of the payload. Missing from a manager that has no tiers yet. */
+  tier?: AchievementTier;
+  /** For the unique tier, on one of `titleStats`: it belongs to whoever has the record. */
+  title?: boolean;
 }
 
 export interface AchievementsPayload {
   achievements: AdminAchievement[];
   /** The stats that can unlock an achievement. */
   stats: string[];
+  /** The tiers an achievement can have, easiest first. Missing from a manager that has none yet. */
+  tiers?: AchievementTier[];
+  /** The stats a title can be for: the ones that keep a record. */
+  titleStats?: string[];
   /** False when the manager has no database: the achievements are the code's and cannot be changed. */
   writable: boolean;
 }
@@ -98,6 +107,8 @@ export function useAdminAchievements(options: UseAdminAchievementsOptions = {}) 
   const error = shallowRef<string | null>(null);
   const entries = shallowRef<AdminAchievement[]>([]);
   const stats = shallowRef<string[]>([]);
+  const tiers = shallowRef<AchievementTier[]>([]);
+  const titleStats = shallowRef<string[]>([]);
   const writable = shallowRef(true);
 
   function key(): string | null {
@@ -130,6 +141,8 @@ export function useAdminAchievements(options: UseAdminAchievementsOptions = {}) 
       if (!isPayload(data)) throw new Error("Unexpected answer");
       entries.value = data.achievements;
       stats.value = data.stats;
+      tiers.value = Array.isArray(data.tiers) ? data.tiers : [];
+      titleStats.value = Array.isArray(data.titleStats) ? data.titleStats : [];
       writable.value = data.writable;
       status.value = "ready";
     } catch (failure) {
@@ -147,7 +160,11 @@ export function useAdminAchievements(options: UseAdminAchievementsOptions = {}) 
         .map(([locale, text]) => [locale, { name: text.name.trim(), description: text.description.trim() }])
     );
     try {
-      await http.put(`${base}/${encodeURIComponent(entry.id)}`, credential, { icon: entry.icon, stat: entry.stat, threshold: entry.threshold, enabled: entry.enabled, texts });
+      const body: Record<string, unknown> = { icon: entry.icon, stat: entry.stat, threshold: entry.threshold, enabled: entry.enabled, texts };
+      // Only a unique one can be a title; a tier left out keeps the one the game has for the id.
+      if (entry.tier) body.tier = entry.tier;
+      if (entry.tier === "unique" && entry.title) body.title = true;
+      await http.put(`${base}/${encodeURIComponent(entry.id)}`, credential, body);
     } catch (failure) {
       failWith(failure);
       return false;
@@ -170,5 +187,5 @@ export function useAdminAchievements(options: UseAdminAchievementsOptions = {}) 
     return true;
   }
 
-  return { status, error, entries, stats, writable, load, save, remove };
+  return { status, error, entries, stats, tiers, titleStats, writable, load, save, remove };
 }
