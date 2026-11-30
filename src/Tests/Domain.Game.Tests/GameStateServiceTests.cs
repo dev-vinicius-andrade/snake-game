@@ -324,22 +324,39 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
-    public async Task CheckObstacleCollision_LethalHitOnMassBackedSegment_BreaksItAndDropsAPellet()
+    public async Task CheckObstacleCollision_LethalHitOnMassBackedSegment_CutsTheSnakeThere_AndWhatFellLiesAsFood()
     {
-        var target = AddPlayer("target", 500, 500, length: 8, score: 2);
-        target.SegmentHealth[2] = 0.05;
-        var brokenAt = target.Path[2];
+        var target = AddPlayer("target", 500, 500, length: 12, score: 6);
+        target.SegmentHealth[3] = 0.05;
+        var brokenAt = target.Path[3];
         var shooter = AddPlayer("shooter", 1500, 100);
         AddShot(shooter, brokenAt.X - 0.1, 500);
 
         await _service.CheckObstacleCollision(_state, target);
 
-        Assert.Equal(7, target.Path.Count);
-        Assert.Equal(7, target.SegmentHealth.Count);
-        Assert.Equal(1, target.Score);
-        var pellet = Assert.Single(_state.Foods.Values);
-        Assert.Equal(1, pellet.Value);
-        Assert.Equal(brokenAt.X, pellet.Position.X);
+        Assert.Equal(8, target.Path.Count);
+        Assert.Equal(8, target.SegmentHealth.Count);
+        Assert.Equal(2, target.Score);
+        Assert.Equal(4, _state.Foods.Values.Sum(food => food.Value));
+        Assert.All(_state.Foods.Values, food => Assert.True(food.Position.X <= brokenAt.X));
+        Assert.All(target.Path, point => Assert.True(point.X > brokenAt.X));
+        Assert.Equal(DamageKind.Broke, Assert.Single(_state.Hits).Kind);
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_LethalHitNearTheHeadOfAShortSnake_KeepsItAtItsStartingLength()
+    {
+        var target = AddPlayer("target", 500, 500, length: 8, score: 2);
+        target.SegmentHealth[5] = 0.05;
+        var shooter = AddPlayer("shooter", 1500, 100);
+        AddShot(shooter, target.Path[5].X - 0.1, 500);
+
+        await _service.CheckObstacleCollision(_state, target);
+
+        Assert.Equal(6, target.Path.Count);
+        Assert.Equal(0, target.Score);
+        Assert.All(target.SegmentHealth, health => Assert.Equal(1, health));
+        Assert.Equal(2, _state.Foods.Values.Sum(food => food.Value));
     }
 
     [Fact]
@@ -382,6 +399,8 @@ public sealed partial class GameStateServiceTests
 
         Assert.True(target.IsAlive);
         Assert.Equal(4, target.Score);
+        Assert.Equal(0.4, target.SegmentHealth[^1], 6);
+        Assert.All(target.SegmentHealth.SkipLast(1), health => Assert.Equal(1, health));
         Assert.Equal(6, _state.Foods.Values.Sum(food => food.Value));
         Assert.DoesNotContain(shot.Guid, _state.Obstacles.Keys);
         var hit = Assert.Single(_state.Hits);
@@ -447,6 +466,7 @@ public sealed partial class GameStateServiceTests
         Assert.Empty(died);
         Assert.True(victim.IsAlive);
         Assert.Equal(14, victim.Score);
+        Assert.Equal(0.7, victim.SegmentHealth[^1], 6);
         Assert.Equal(6, _state.Foods.Values.Sum(food => food.Value));
         var lost = Assert.Single(_state.Hits, hit => hit.Kind == DamageKind.Lost);
         Assert.Equal((victim.Guid, 6.0), (lost.TargetGuid, lost.Damage));

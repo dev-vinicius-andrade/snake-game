@@ -1,10 +1,10 @@
 namespace Domain.Game.Rules;
 
-/// <summary>Spends a heal pool on the most damaged segments first.</summary>
+/// <summary>Spends a heal pool on the head first, then on the most damaged segments.</summary>
 public sealed class BodyHealer
 {
     /// <summary>
-    /// Heals the segment with the lowest HP ratio (ties: closest to head, lowest index).
+    /// Heals the head (the last segment) first when it is hurt, then the segment with the lowest HP ratio (ties: lowest index).
     /// Leftover flows to the next most damaged segment. Input is not mutated.
     /// </summary>
     public IReadOnlyList<SegmentHealth> Heal(IReadOnlyList<SegmentHealth> segments, double amount)
@@ -14,6 +14,7 @@ public sealed class BodyHealer
 
         var healed = segments.ToArray();
         var remaining = amount;
+        if (remaining > 0 && healed.Length > 0 && healed[^1].IsDamaged) remaining -= HealSegment(healed, healed.Length - 1, remaining);
         while (remaining > 0 && TryFindMostDamaged(healed, out var index))
             remaining -= HealSegment(healed, index, remaining);
         return healed;

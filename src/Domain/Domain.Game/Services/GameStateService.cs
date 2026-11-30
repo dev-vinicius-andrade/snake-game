@@ -779,8 +779,21 @@ public class GameStateService : IGameStateService
         if (shooter is not null) StatsOf(shooter)?.ShotHit(0);
         if (lost <= 0) return;
         lost = Math.Min(lost, player.Score);
+        HurtHead(player, lost);
         LoseMass(gameState, player, lost);
         gameState.Hits.Enqueue(new DamageDealt(impact.Shot.CreatedyBy.Guid, player.Guid, head.X, head.Y, lost, DamageKind.Hit));
+    }
+
+    /// <summary>
+    /// A hit on the head that did not kill leaves its mark: the head loses the share of its health that the snake lost of its mass.
+    /// It changes no rule; players see a hurt head, and food heals it before the body (<see cref="BodyHealer"/>).
+    /// </summary>
+    private static void HurtHead(IPlayer player, long massLost)
+    {
+        if (massLost <= 0 || player.Score <= 0 || player.SegmentHealth.Count == 0) return;
+        var health = player.SegmentHealth.ToArray();
+        health[^1] = Math.Max(0, health[^1] - Math.Min(1, (double)massLost / player.Score));
+        player.SegmentHealth = health;
     }
 
     private void KillByShot(IGameState gameState, IPlayer player, ShotImpact impact)
@@ -802,13 +815,22 @@ public class GameStateService : IGameStateService
         var hitAt = player.Path[impact.Hit.SegmentIndex];
         var hpBefore = player.SegmentHealth[impact.Hit.SegmentIndex] * maxHp;
         var outcome = _bodyShotRules.ApplyDamage(ToBodyState(player), impact.Hit.SegmentIndex, damage,
-            maxHp, canBreak: targetLength > InitialLength);
+            maxHp, canBreak: targetLength > InitialLength, keep: InitialLength);
         RecordDamage(gameState, impact, player, hitAt, Math.Min(damage, hpBefore), outcome.SegmentBroken);
         CountBodyShot(shooter, Math.Min(damage, hpBefore), outcome.SegmentBroken);
         ApplyBody(player, outcome.Body);
-        if (outcome.BrokenAt.HasValue)
-            DropBrokenSegment(gameState, player, outcome.BrokenAt.Value);
+        DropCutTail(gameState, player, outcome.Fallen);
         UpdatePlayer(player);
+    }
+
+    /// <summary>The part of its body a break cut off a snake: it lies as food where it was, and the snake loses its mass.</summary>
+    private void DropCutTail(IGameState gameState, IPlayer player, IReadOnlyList<Point> fallen)
+    {
+        if (fallen.Count == 0) return;
+        var lost = Math.Min(player.Score, (long)Math.Ceiling(fallen.Count * _rulesOptions.MassPerSegment));
+        if (lost <= 0) return;
+        player.Score -= lost;
+        foreach (var drop in _deathDropRules.Plan(lost, fallen)) AddPellet(gameState, drop, player.BackgroundColor);
     }
 
     /// <summary>A shot of a signed-in snake that hurt another snake's body: it counts as a hit, with the damage it did, and a segment broken off.</summary>
@@ -933,6 +955,7 @@ public class GameStateService : IGameStateService
             {
                 // Too big to die of one strike: it loses a share of its mass, as to a shot on the head by a new snake.
                 var lost = Math.Min(Resisted(gameState, player, resisted, cost), player.Score);
+                HurtHead(player, lost);
                 LoseMass(gameState, player, lost);
                 TellLoss(gameState, player, lost);
                 CountStrike(player, kind, lost);

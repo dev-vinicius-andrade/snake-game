@@ -9,9 +9,9 @@ public sealed class BodyHealthRulesTests
     [Fact]
     public void Heal_MostDamagedSegment_GetsTheHp()
     {
-        var healed = _rules.Heal(new[] { 1.0, 0.2, 0.6 }, maxHp: 100, amount: 30);
+        var healed = _rules.Heal(new[] { 1.0, 0.2, 0.6, 1.0 }, maxHp: 100, amount: 30);
 
-        Assert.Equal(new[] { 1.0, 0.5, 0.6 }, healed.Select(ratio => Math.Round(ratio, 6)));
+        Assert.Equal(new[] { 1.0, 0.5, 0.6, 1.0 }, healed.Select(ratio => Math.Round(ratio, 6)));
     }
 
     [Fact]

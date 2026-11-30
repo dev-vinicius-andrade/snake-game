@@ -71,15 +71,31 @@ public sealed class BodyShotRulesTests
     }
 
     [Fact]
-    public void ApplyDamage_Lethal_RemovesTheSegmentAndReportsWhere()
+    public void ApplyDamage_Lethal_CutsTheSnakeThere_AndReportsWhereAndWhatFell()
     {
-        var outcome = _rules.ApplyDamage(Body(4, 1.0, 0.2, 1.0, 1.0), 1, 25, 100, canBreak: true);
+        var outcome = _rules.ApplyDamage(Body(4, 0.5, 0.2, 0.9, 1.0), 1, 25, 100, canBreak: true);
 
         Assert.True(outcome.SegmentBroken);
         Assert.Equal(new Point(100, 0), outcome.BrokenAt);
-        Assert.Equal(new[] { new Point(0, 0), new Point(200, 0), new Point(300, 0) }, outcome.Body.Segments);
-        Assert.Equal(new[] { 1.0, 1.0, 1.0 }, outcome.Body.Health);
+        Assert.Equal(new[] { new Point(200, 0), new Point(300, 0) }, outcome.Body.Segments);
+        Assert.Equal(new[] { 0.9, 1.0 }, outcome.Body.Health);
+        Assert.Equal(new[] { new Point(0, 0), new Point(100, 0) }, outcome.Fallen);
     }
+
+    [Fact]
+    public void ApplyDamage_Lethal_NeverLeavesFewerSegmentsThanTheSnakeKeeps_AndTheBrokenOneIsWholeAgain()
+    {
+        var outcome = _rules.ApplyDamage(Body(5, 1.0, 1.0, 0.8, 0.1, 1.0), 3, 25, 100, canBreak: true, keep: 3);
+
+        Assert.True(outcome.SegmentBroken);
+        Assert.Equal(new[] { new Point(200, 0), new Point(300, 0), new Point(400, 0) }, outcome.Body.Segments);
+        Assert.Equal(new[] { 0.8, 1.0, 1.0 }, outcome.Body.Health);
+        Assert.Equal(new[] { new Point(0, 0), new Point(100, 0) }, outcome.Fallen);
+    }
+
+    [Fact]
+    public void ApplyDamage_NotLethal_NothingFalls()
+        => Assert.Empty(_rules.ApplyDamage(Body(4), 1, 25, 100, canBreak: true).Fallen);
 
     [Fact]
     public void ApplyDamage_LethalButCannotBreak_LeavesSegmentAtZeroHp()

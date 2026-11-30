@@ -11,31 +11,51 @@ public sealed class BodyHealerTests
     [Fact]
     public void Heal_MostDamagedSegment_ReceivesHealFirst()
     {
-        var body = new[] { Seg(100), Seg(80), Seg(20), Seg(60) };
+        var body = new[] { Seg(100), Seg(80), Seg(20), Seg(60), Seg(100) };
 
         var healed = _healer.Heal(body, 30);
 
-        Assert.Equal(new double[] { 100, 80, 50, 60 }, healed.Select(s => s.Hp));
+        Assert.Equal(new double[] { 100, 80, 50, 60, 100 }, healed.Select(s => s.Hp));
     }
 
     [Fact]
     public void Heal_Overflow_FlowsToNextMostDamaged()
     {
-        var body = new[] { Seg(100), Seg(80), Seg(20), Seg(60) };
+        var body = new[] { Seg(100), Seg(80), Seg(20), Seg(60), Seg(100) };
 
         var healed = _healer.Heal(body, 100);
 
-        Assert.Equal(new double[] { 100, 80, 100, 80 }, healed.Select(s => s.Hp));
+        Assert.Equal(new double[] { 100, 80, 100, 80, 100 }, healed.Select(s => s.Hp));
     }
 
     [Fact]
-    public void Heal_TieOnRatio_ClosestToHeadWins()
+    public void Heal_TieOnRatio_LowestIndexWins()
     {
-        var body = new[] { Seg(100), Seg(50), Seg(50) };
+        var body = new[] { Seg(100), Seg(50), Seg(50), Seg(100) };
 
         var healed = _healer.Heal(body, 10);
 
-        Assert.Equal(new double[] { 100, 60, 50 }, healed.Select(s => s.Hp));
+        Assert.Equal(new double[] { 100, 60, 50, 100 }, healed.Select(s => s.Hp));
+    }
+
+    [Fact]
+    public void Heal_HurtHead_IsHealedBeforeAMoreDamagedSegment()
+    {
+        var body = new[] { Seg(100), Seg(20), Seg(60) };
+
+        var healed = _healer.Heal(body, 30);
+
+        Assert.Equal(new double[] { 100, 20, 90 }, healed.Select(s => s.Hp));
+    }
+
+    [Fact]
+    public void Heal_MoreThanTheHeadNeeds_TheRestGoesToTheMostDamagedSegment()
+    {
+        var body = new[] { Seg(70), Seg(20), Seg(90) };
+
+        var healed = _healer.Heal(body, 30);
+
+        Assert.Equal(new double[] { 70, 40, 100 }, healed.Select(s => s.Hp));
     }
 
     [Fact]
