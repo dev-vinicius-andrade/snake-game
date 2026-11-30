@@ -294,6 +294,10 @@ public record SnapshotSnake
     [JsonPropertyName("glow"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Glow { get; set; }
 
+    /// <summary>The ids of what else the snake wears (eyes, a trail, a burst), separated by commas. Left out when none. Among what seldom changes.</summary>
+    [JsonPropertyName("wears"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Wears { get; set; }
+
     /// <summary>Extra lives the snake can still be saved with. Left out while it has none.</summary>
     [JsonPropertyName("lives"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Lives { get; set; }

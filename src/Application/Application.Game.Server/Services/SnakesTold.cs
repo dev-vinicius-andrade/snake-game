@@ -66,7 +66,7 @@ public sealed class SnakesTold
     public static SnapshotSnake Lean(SnapshotSnake snake)
     {
         ArgumentNullException.ThrowIfNull(snake);
-        return snake with { Id = null, Name = null, Color = null, Direction = null, Perks = null, PerkTiers = null, Skin = null, Glow = null };
+        return snake with { Id = null, Name = null, Color = null, Direction = null, Perks = null, PerkTiers = null, Skin = null, Glow = null, Wears = null };
     }
 
     public static bool IsLean(SnapshotSnake snake)
@@ -78,7 +78,7 @@ public sealed class SnakesTold
     /// <summary>Whether two snapshots of a snake say the same in what <see cref="Lean"/> leaves out.</summary>
     private static bool SaysTheSame(SnapshotSnake was, SnapshotSnake now)
         => was.Id == now.Id && was.Name == now.Name && was.Color == now.Color && was.Direction == now.Direction
-           && was.Skin == now.Skin && was.Glow == now.Glow
+           && was.Skin == now.Skin && was.Glow == now.Glow && was.Wears == now.Wears
            && Same(was.Perks, now.Perks) && Same(was.PerkTiers, now.PerkTiers);
 
     private static bool Same<T>(List<T>? one, List<T>? other)
@@ -111,7 +111,7 @@ public sealed class SnakesTold
             snakes[index] = snake with
             {
                 Id = said.Id, Name = said.Name, Color = said.Color, Direction = said.Direction, Perks = said.Perks, PerkTiers = said.PerkTiers,
-                Skin = said.Skin, Glow = said.Glow
+                Skin = said.Skin, Glow = said.Glow, Wears = said.Wears
             };
         }
         return next;

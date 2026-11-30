@@ -22,6 +22,9 @@ public interface IPlayer : IId, ITrackableId
 
     /// <summary>The id of the glow around the snake; null for none. Only drawn: no rule reads it.</summary>
     string? Glow { get; set; }
+
+    /// <summary>The ids of what else the snake wears (eyes, a trail, a burst), separated by commas; null for none. Only drawn: no rule reads it.</summary>
+    string? Wears { get; set; }
     IPointAxis CurrentPosition { get; set; }
     Direction CurrentDirection { get; set; }
     IMovementDirection Direction { get; set; }

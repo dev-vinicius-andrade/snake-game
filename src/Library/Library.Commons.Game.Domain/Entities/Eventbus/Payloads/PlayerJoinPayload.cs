@@ -10,4 +10,6 @@ public class PlayerJoinPayload
     /// <summary>The ids of the skin and the glow the account wears (docs/COSMETICS.md); null for none, and for a guest.</summary>
     public string? Skin { get; set; }
     public string? Glow { get; set; }
+    /// <summary>The ids of what else the account wears that others see (eyes, a trail, a burst), separated by commas; null for none.</summary>
+    public string? Wears { get; set; }
 }

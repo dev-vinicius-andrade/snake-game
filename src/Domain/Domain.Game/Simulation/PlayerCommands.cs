@@ -77,7 +77,7 @@ public sealed class JoinNewPlayerCommand(string connectionId, string nickname, G
         if (player is not null && accountId is Guid account)
             context.GameStateService.AttachAccount(player, account);
         if (player is not null && look is not null)
-            (player.Skin, player.Glow) = (look.Skin, look.Glow);
+            (player.Skin, player.Glow, player.Wears) = (look.Skin, look.Glow, look.Wears);
         return player;
     }
 }

@@ -285,6 +285,7 @@ public static class SnapshotBuilder
         PerkTiers = player.PerkTiers.Any(tier => tier > 1) ? player.PerkTiers.ToList() : null,
         Skin = string.IsNullOrEmpty(player.Skin) ? null : player.Skin,
         Glow = string.IsNullOrEmpty(player.Glow) ? null : player.Glow,
+        Wears = string.IsNullOrEmpty(player.Wears) ? null : player.Wears,
         Lives = player.LivesLeft,
         Protected = player.ProtectedUntil is { } until ? MillisecondsUntil(until, now) : 0,
         Width = WidthPercent(player.WidthScale),

@@ -43,7 +43,7 @@ public sealed class JoinRequestHandler(IRoomJoinRouter router, IManagementApiSer
     }
 
     private string? TicketFor(PlayerJoinPayload payload, IRoom room)
-        => payload.AccountId is Guid accountId ? tickets.Issue(accountId, payload.Nickname, room.Guid, PlayerLook.Of(payload.Skin, payload.Glow)) : null;
+        => payload.AccountId is Guid accountId ? tickets.Issue(accountId, payload.Nickname, room.Guid, PlayerLook.Of(payload.Skin, payload.Glow, payload.Wears)) : null;
 }
 
 /// <summary>Makes the private room a player asked for, when this server has room for one.</summary>

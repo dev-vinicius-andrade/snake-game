@@ -129,7 +129,7 @@ internal class ManagementApiService: IManagementApiService
         }
     }
 
-    private sealed record BotAccountResponse(string? Name, Guid AccountId, string? Skin = null, string? Glow = null);
+    private sealed record BotAccountResponse(string? Name, Guid AccountId, string? Skin = null, string? Glow = null, string? Wears = null);
 
     private sealed record BotAccountsResponse(List<BotAccountResponse>? Bots, List<string>? Retired);
 
@@ -146,7 +146,7 @@ internal class ManagementApiService: IManagementApiService
             {
                 if (string.IsNullOrWhiteSpace(bot.Name)) continue;
                 accounts[bot.Name] = bot.AccountId;
-                if (PlayerLook.Of(bot.Skin, bot.Glow) is { } look) looks[bot.Name] = look;
+                if (PlayerLook.Of(bot.Skin, bot.Glow, bot.Wears) is { } look) looks[bot.Name] = look;
             }
             return new BotRoster(accounts, (answer?.Retired ?? []).Where(name => !string.IsNullOrWhiteSpace(name)).ToList(), looks);
         }

@@ -22,8 +22,43 @@ public sealed class CosmeticsOnTheWireTests
 {
     private const string Connection = "c1";
 
-    private static SnapshotSnake Snake(Guid guid, string? skin = null, string? glow = null, long score = 0)
-        => new() { Guid = guid, Id = "connection", Name = "Ana", Color = "#aa5500", Direction = "angular", Skin = skin, Glow = glow, Score = score, Path = [10, 20] };
+    private static SnapshotSnake Snake(Guid guid, string? skin = null, string? glow = null, long score = 0, string? wears = null)
+        => new() { Guid = guid, Id = "connection", Name = "Ana", Color = "#aa5500", Direction = "angular", Skin = skin, Glow = glow, Wears = wears, Score = score, Path = [10, 20] };
+
+    [Fact]
+    public void ALook_TakesTheOtherThingsWorn_AndDropsAListTooLong()
+    {
+        Assert.Equal(new PlayerLook(null, null, "eyes-one,trail-fire"), PlayerLook.Of(null, null, "eyes-one,trail-fire"));
+        Assert.Null(PlayerLook.Of(null, null, new string('x', PlayerLook.MaxWearsLength + 1)));
+    }
+
+    [Fact]
+    public void ASnapshot_SaysTheOtherThingsASnakeWears_Once_AndAgainWhenTheyChange()
+    {
+        var told = new SnakesTold();
+        var guid = Guid.NewGuid();
+        var json = GameJsonOptions.Create();
+
+        var first = Tell(told, Snake(guid, wears: "eyes-one")).Single();
+        var same = Tell(told, Snake(guid, wears: "eyes-one", score: 2)).Single();
+        var changed = Tell(told, Snake(guid, wears: "eyes-one,trail-fire", score: 2)).Single();
+
+        Assert.Equal("eyes-one", JsonSerializer.SerializeToElement(first, json).GetProperty("wears").GetString());
+        Assert.True(SnakesTold.IsLean(same));
+        Assert.False(JsonSerializer.SerializeToElement(same, json).TryGetProperty("wears", out _));
+        Assert.Equal("eyes-one,trail-fire", changed.Wears);
+        Assert.False(JsonSerializer.SerializeToElement(Snake(Guid.NewGuid()), json).TryGetProperty("wears", out _));
+    }
+
+    [Fact]
+    public void ASnapshotThatIsSkipped_DoesNotTakeTheOtherThingsWornWithIt()
+    {
+        var guid = Guid.NewGuid();
+        var waiting = new SnapshotEvent { Snakes = [Snake(guid, wears: "trail-fire")] };
+        var next = new SnapshotEvent { Snakes = [SnakesTold.Lean(Snake(guid, wears: "trail-fire", score: 9))] };
+
+        Assert.Equal("trail-fire", SnakesTold.Merged(waiting, next).Snakes.Single().Wears);
+    }
 
     private static List<SnapshotSnake> Tell(SnakesTold told, params SnapshotSnake[] snakes)
         => told.For(Connection, [.. snakes], new Dictionary<Guid, SnapshotSnake>(), owned: true);
