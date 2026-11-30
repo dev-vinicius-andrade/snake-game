@@ -31,6 +31,12 @@ export interface RewardConfig {
   bonusMass: number;
   /** Heals the whole body. */
   mend: boolean;
+  /** The effect of the power-up it gives for a while (see POWER_UP_EFFECTS). Left out or empty: none, and the two below are not read. */
+  powerUpEffect?: string | null;
+  /** How strong the power-up is, read like a perk's amount of the same effect: a share is above 0 and below 1, a switch does not read it. */
+  powerUpAmount: number;
+  /** Seconds the power-up lasts, 1 to 120. */
+  powerUpSeconds: number;
 }
 
 /** A reward with a name, kept in the catalog. Prizes, the turret, the bounty and the maze pick from the catalog by `id` and give every one they picked. */
@@ -41,15 +47,30 @@ export interface RewardEntry {
 }
 
 /** Nothing given. What a reward is when a config from before rewards says nothing. */
-export const EMPTY_REWARD: RewardConfig = { grantsRandomPerk: false, extraLives: 0, tierSurgeMin: 0, tierSurgeMax: 0, bonusMass: 0, mend: false };
+export const EMPTY_REWARD: RewardConfig = {
+  grantsRandomPerk: false,
+  extraLives: 0,
+  tierSurgeMin: 0,
+  tierSurgeMax: 0,
+  bonusMass: 0,
+  mend: false,
+  powerUpAmount: 0,
+  powerUpSeconds: 0,
+};
 
 const completeReward = (reward?: Partial<RewardConfig> | null): RewardConfig => ({ ...EMPTY_REWARD, ...reward });
 
-/** A reward as it is sent: a blank perk to lift is left out. */
+/** A reward as it is sent: a blank perk to lift is left out, and so is a power-up with no effect, its amount and seconds at 0. */
 function cleanReward(reward: RewardConfig): RewardConfig {
   const copy = { ...reward };
   if (!copy.tierSurgePerk?.trim()) delete copy.tierSurgePerk;
   else copy.tierSurgePerk = copy.tierSurgePerk.trim();
+  if (copy.powerUpEffect?.trim()) copy.powerUpEffect = copy.powerUpEffect.trim();
+  else {
+    delete copy.powerUpEffect;
+    copy.powerUpAmount = 0;
+    copy.powerUpSeconds = 0;
+  }
   return copy;
 }
 

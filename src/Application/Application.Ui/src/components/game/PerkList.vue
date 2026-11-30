@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { shallowRef, watch } from "vue";
 import type { CatalogPerk } from "@/composables/usePerkCatalog";
-import type { AbilitySnapshot } from "@/types/game";
+import type { AbilitySnapshot, PowerUpSnapshot } from "@/types/game";
 import { perkLabel } from "@/game/perks";
 import { cooldownKey, cooldownOf as cooldownFrom, perksKey, type Cooldown } from "@/game/perkList";
 import { perkIcon, perkIconOf, perkParams, perkTooltipKey, tierInfo, tierLabel } from "@/game/perkInfo";
+import { powerUpsKey, powerUpsShown, type ShownPowerUp } from "@/game/powerUps";
 import GameIcon from "@/components/game/GameIcon.vue";
 import { getText } from "@/helpers";
 
@@ -17,6 +18,8 @@ const props = defineProps<{
   catalog: CatalogPerk[];
   /** The cooldown perks of the snake, with the time left to recharge and to run out. */
   abilities?: AbilitySnapshot[];
+  /** The power-ups a reward gave the snake, with the time each has left. */
+  powerUps?: PowerUpSnapshot[];
   /** Extra lives the snake can still be saved with. */
   lives?: number;
 }>();
@@ -85,10 +88,29 @@ watch(
   },
   { immediate: true }
 );
+
+interface ShownPowerUpItem extends ShownPowerUp {
+  title: string;
+  line: string;
+}
+
+/** The power-ups, worked out again only when one comes or goes or a whole second goes by. */
+const shownPowerUps = shallowRef<ShownPowerUpItem[]>([]);
+watch(
+  () => powerUpsKey(props.powerUps),
+  () => {
+    shownPowerUps.value = powerUpsShown(props.powerUps).map((powerUp) => ({
+      ...powerUp,
+      title: powerUp.nameKey ? getText({ key: powerUp.nameKey }) : powerUp.effect,
+      line: getText({ key: "game.powerUpLeft", params: { seconds: powerUp.seconds } }),
+    }));
+  },
+  { immediate: true }
+);
 </script>
 
 <template>
-  <section v-if="shown.length > 0 || (lives ?? 0) > 0" class="perk-list" :aria-label="getText({ key: 'game.perks' })">
+  <section v-if="shown.length > 0 || shownPowerUps.length > 0 || (lives ?? 0) > 0" class="perk-list" :aria-label="getText({ key: 'game.perks' })">
     <span v-if="(lives ?? 0) > 0" class="lives" role="img" :aria-label="`${getText({ key: 'game.lives' })}: ${lives}`">
       <GameIcon name="game-icons:heart-plus" :size="18" />
       <span class="lives-count" aria-hidden="true">{{ lives }}</span>
@@ -109,6 +131,16 @@ watch(
       </template>
       <div class="perk-title">{{ perk.title }}</div>
       <div v-for="line in perk.lines" :key="line">{{ line }}</div>
+    </VTooltip>
+    <VTooltip v-for="powerUp in shownPowerUps" :key="`power-up-${powerUp.effect}`" location="top">
+      <template #activator="{ props: activator }">
+        <span class="perk perk-active" tabindex="0" data-power-up :aria-label="`${powerUp.title}. ${powerUp.line}`" v-bind="activator">
+          <GameIcon :name="powerUp.icon" :size="18" />
+          <span class="perk-seconds" aria-hidden="true">{{ powerUp.seconds }}</span>
+        </span>
+      </template>
+      <div class="perk-title">{{ powerUp.title }}</div>
+      <div>{{ powerUp.line }}</div>
     </VTooltip>
   </section>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { RewardConfig } from "@/composables/useAdminGameplay";
+import { POWER_UP_EFFECTS, powerUpAmountRule, powerUpNameKey } from "@/game/powerUps";
 import { getText } from "@/helpers";
 
 /** The fields of one reward of the catalog: what it gives besides mass and foods. Everything off gives nothing. */
@@ -12,6 +13,16 @@ const props = defineProps<{
 }>();
 
 const surgePerks = computed(() => [{ id: "", name: getText({ key: "admin.gameplay.rewardSurgeRandom" }) }, ...props.perks]);
+
+const powerUpEffects = computed(() => [
+  { id: "", name: getText({ key: "admin.gameplay.rewardPowerUpNone" }) },
+  ...POWER_UP_EFFECTS.map((effect) => ({ id: effect, name: getText({ key: powerUpNameKey(effect) }) })),
+]);
+
+const hasPowerUp = computed(() => !!props.reward.powerUpEffect?.trim());
+
+const AMOUNT_LABELS = { share: "admin.gameplay.rewardPowerUpAmountShare", strength: "admin.gameplay.rewardPowerUpAmount", switch: "admin.gameplay.rewardPowerUpAmountSwitch" } as const;
+const amountLabel = computed(() => getText({ key: AMOUNT_LABELS[powerUpAmountRule(props.reward.powerUpEffect ?? "")] }));
 </script>
 
 <template>
@@ -37,6 +48,41 @@ const surgePerks = computed(() => [{ id: "", name: getText({ key: "admin.gamepla
           density="compact"
           hide-details
           :label="getText({ key: 'admin.gameplay.rewardSurgePerk' })"
+        />
+      </div>
+    </div>
+    <div class="reward-surge" data-power-up>
+      <div class="reward-surge-title">{{ getText({ key: "admin.gameplay.rewardPowerUp" }) }}</div>
+      <div class="reward-group">
+        <VSelect
+          v-model="reward.powerUpEffect"
+          :items="powerUpEffects"
+          item-title="name"
+          item-value="id"
+          density="compact"
+          :label="getText({ key: 'admin.gameplay.rewardPowerUpEffect' })"
+          :hint="getText({ key: 'admin.gameplay.rewardPowerUpHelp' })"
+          persistent-hint
+        />
+        <VTextField
+          v-model.number="reward.powerUpAmount"
+          type="number"
+          min="0"
+          step="any"
+          density="compact"
+          hide-details
+          :disabled="!hasPowerUp"
+          :label="amountLabel"
+        />
+        <VTextField
+          v-model.number="reward.powerUpSeconds"
+          type="number"
+          min="1"
+          max="120"
+          density="compact"
+          hide-details
+          :disabled="!hasPowerUp"
+          :label="getText({ key: 'admin.gameplay.rewardPowerUpSeconds' })"
         />
       </div>
     </div>

@@ -1174,6 +1174,36 @@ describe("useAdminGameplay rewards and cooldown perks", () => {
     expect(sent[2].reward.tierSurgePerk).toBe("twin");
   });
 
+  it("reads a reward from a server from before power-ups as giving none", async () => {
+    const old = structuredClone(config()) as any;
+    old.rewards = [{ id: "life", name: "Life", reward: { extraLives: 1 } }];
+    http.get.mockResolvedValue({ ...payload, current: { revision: "r1", config: old } });
+    const gameplay = create();
+
+    await gameplay.load();
+
+    const reward = gameplay.draft.value!.rewards[0].reward;
+    expect(reward.powerUpEffect ?? "").toBe("");
+    expect([reward.powerUpAmount, reward.powerUpSeconds]).toEqual([0, 0]);
+  });
+
+  it("sends the power-up of a reward, and one with no effect picked as none at all", async () => {
+    const gameplay = create();
+    await gameplay.load();
+    gameplay.addReward();
+    gameplay.addReward();
+    const [rush, plain] = gameplay.draft.value!.rewards;
+    Object.assign(rush.reward, { powerUpEffect: " ShotSpeed ", powerUpAmount: 0.5, powerUpSeconds: 20 });
+    Object.assign(plain.reward, { powerUpEffect: "", powerUpAmount: 3, powerUpSeconds: 9 });
+
+    await gameplay.save();
+
+    const sent = (http.put.mock.calls[0][2] as GameplayConfig).rewards;
+    expect(sent[0].reward).toMatchObject({ powerUpEffect: "ShotSpeed", powerUpAmount: 0.5, powerUpSeconds: 20 });
+    expect("powerUpEffect" in sent[1].reward).toBe(false);
+    expect([sent[1].reward.powerUpAmount, sent[1].reward.powerUpSeconds]).toEqual([0, 0]);
+  });
+
   it("clears the old room lists of a perk, a prize or an event, and nothing else of it", async () => {
     const gameplay = create();
     await gameplay.load();

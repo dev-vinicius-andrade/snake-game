@@ -22,6 +22,7 @@ import { useGameConnection } from "@/composables/useGameConnection";
 import { usePerkCatalog } from "@/composables/usePerkCatalog";
 import { useStableValue } from "@/composables/useStableValue";
 import { cooldownKey, perksKey } from "@/game/perkList";
+import { powerUpsKey } from "@/game/powerUps";
 import { useGazeControls } from "@/composables/useGazeControls";
 import { useGameSounds } from "@/composables/useGameSounds";
 import { useManagerJoin } from "@/composables/useManagerJoin";
@@ -75,6 +76,7 @@ const ownSnake = computed(() => game.snapshot.value?.snakes.find((snake) => snak
 const ownPerks = useStableValue(() => ownSnake.value?.perks ?? [], (perks) => perksKey(perks, undefined));
 const ownTiers = useStableValue(() => ownSnake.value?.perkTiers, (tiers) => (tiers ?? []).join(","));
 const ownAbilities = useStableValue(() => ownSnake.value?.abilities, cooldownKey);
+const ownPowerUps = useStableValue(() => ownSnake.value?.powerUps, powerUpsKey);
 const compass = computed(() => (game.snapshot.value ? prizeCompass(game.snapshot.value, game.self.value?.guid) : null));
 const boss = computed(() => (game.snapshot.value ? bossCompass(game.snapshot.value, game.self.value?.guid) : null));
 const zone = computed(() => (game.snapshot.value ? zoneWarning(game.snapshot.value, game.self.value?.guid) : null));
@@ -234,6 +236,7 @@ onBeforeUnmount(() => {
       :tiers="ownTiers"
       :catalog="perkCatalog.perks.value"
       :abilities="ownAbilities"
+      :power-ups="ownPowerUps"
       :lives="ownSnake?.lives"
     />
     <template v-if="perfSwitches.hints">
