@@ -527,6 +527,18 @@ function drawGlow(painter: Painter, snake: SnakeSnapshot, glow: Cosmetic, basePi
   });
 }
 
+/** How dark the crack on a hurt head is, against the colour of the head. */
+const HEAD_CRACK_SHADE = 0.4;
+
+/**
+ * The mark of a head that was hit and has not healed: a crack down its middle, one pixel wide, a step to the side on every other
+ * row. Together with the head fading to the damage colour it tells every player the snake was hit on the head.
+ */
+function drawHeadCrack(painter: Painter, color: string, head: GamePoint, segmentPixels: number) {
+  const middle = Math.floor(segmentPixels / 2);
+  for (let row = 0; row < segmentPixels; row++) painter.pixel(color, head, segmentPixels, row % 2 === 0 ? middle : Math.max(0, middle - 1), row);
+}
+
 function drawSnake(
   painter: Painter,
   snake: SnakeSnapshot,
@@ -548,8 +560,11 @@ function drawSnake(
   if (headIndex < 0) return;
 
   const head = at(snake.path[headIndex]);
-  const headColorValue = headColor(skin ? skinColorAt(skin, 0) : plain);
+  // The head has a health of its own: a hit that did not kill lowers it, and food heals it before the body.
+  const headHealth = snake.segmentHealth[headIndex] ?? 1;
+  const headColorValue = segmentColor(headColor(skin ? skinColorAt(skin, 0) : plain), headHealth, damageColor);
   painter.block(headColorValue, head, segmentPixels);
+  if (headHealth < 1) drawHeadCrack(painter, shadeColor(headColorValue, HEAD_CRACK_SHADE), head, segmentPixels);
   const facing = facingOf(snake.path, dimensions);
   if (!facing) return;
   const eye = contrastColor(headColorValue);

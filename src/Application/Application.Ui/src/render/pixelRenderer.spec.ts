@@ -147,6 +147,23 @@ describe("drawFrame", () => {
     expect(styles).toEqual([segmentColor("#00ff00", 0.2), shadeColor("#00ff00", 0.82), headColor("#00ff00")]);
   });
 
+  it("shows a hurt head: it fades to the damage colour and has a crack down its middle", () => {
+    drawFrame(ctx, snapshot({ snakes: [snake({ segmentHealth: [1, 1, 0.4] })] }));
+
+    const hurt = segmentColor(headColor("#00ff00"), 0.4);
+    const head = ctx.calls.findIndex((call) => call.w === 3 && call.style === hurt);
+    expect(head).toBeGreaterThan(0);
+    const crack = ctx.calls.slice(head + 1).filter((call) => call.w === 1 && call.style === shadeColor(hurt, 0.4));
+    expect(crack.map((call) => call.x - ctx.calls[head].x)).toEqual([1, 0, 1]);
+    expect(crack.map((call) => call.y - ctx.calls[head].y)).toEqual([0, 1, 2]);
+  });
+
+  it("draws no crack on a head in full health", () => {
+    drawFrame(ctx, snapshot({ snakes: [snake({ segmentHealth: [0.2, 1, 1] })] }));
+
+    expect(ctx.calls.filter((call) => call.style === shadeColor(headColor("#00ff00"), 0.4))).toEqual([]);
+  });
+
   it("makes the head differ from the body even when the server sends the same fill and border", () => {
     drawFrame(ctx, snapshot({ snakes: [snake({ color: { fillColor: "#3366ff", border: "#3366ff" } })] }));
 
