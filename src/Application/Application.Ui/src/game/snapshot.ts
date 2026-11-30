@@ -90,7 +90,7 @@ function parseAbilities(raw: unknown): AbilitySnapshot[] | undefined {
 }
 
 /**
- * What the server last said of each snake in what seldom changes (`id`, `name`, `color`, `direction`, `perks`, `pt`, `skin`, `glow`), by the guid of
+ * What the server last said of each snake in what seldom changes (`id`, `name`, `color`, `direction`, `perks`, `pt`, `skin`, `glow`, `wears`), by the guid of
  * the snake. The server sends those when a snake comes into the snapshots and when one changes (`snakeChanges` in `SetView` asks for
  * it); in between a snake comes without them, which shows in that it has no `id`.
  */
@@ -109,6 +109,16 @@ function aboutOf(player: Dictionary, heard: SnakesHeard | undefined, seen: Set<s
     return player;
   }
   return heard.get(guid) ?? player;
+}
+
+/** The most ids read of what a snake wears besides its skin and glow: there are few kinds. */
+const MAX_WEARS = 8;
+
+/** What else a snake wears, sent as ids separated by commas. Nothing for none, or for something that is not a text. */
+function parseWears(raw: unknown): string[] | undefined {
+  if (typeof raw !== "string" || raw === "") return undefined;
+  const ids = raw.split(",").filter((id) => id !== "").slice(0, MAX_WEARS);
+  return ids.length > 0 ? ids : undefined;
 }
 
 function parseSnake(player: unknown, heard?: SnakesHeard, seen?: Set<string>): SnakeSnapshot | null {
@@ -139,6 +149,7 @@ function parseSnake(player: unknown, heard?: SnakesHeard, seen?: Set<string>): S
     abilities: parseAbilities(player.ab),
     skin: asString(about.skin) || undefined,
     glow: asString(about.glow) || undefined,
+    wears: parseWears(about.wears),
   };
 }
 

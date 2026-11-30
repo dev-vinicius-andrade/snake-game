@@ -9,6 +9,7 @@ import { perfSwitches } from "@/render/perfSwitches";
 import { sinceArrival, timed } from "@/render/perfTiming";
 import { useCanvasRenderer } from "@/composables/useCanvasRenderer";
 import { followCamera, viewLayout, type Camera } from "@/render/camera";
+import { BurstTracker } from "@/render/bursts";
 import { MineTracker } from "@/render/mines";
 import { StrikeTracker } from "@/render/strikes";
 import { DEFAULT_HEAD_SIZE } from "@/render/pixelRenderer";
@@ -26,7 +27,7 @@ const props = defineProps<{
   /** Finds the skin and the glow a snake says it wears (docs/COSMETICS.md). Left out: every snake is drawn plain. */
   cosmetics?: CosmeticLookup;
   /** The floor the player chose for its own screen. Left out: the floor of the game. */
-  floor?: { backgroundColor?: string; gridColor?: string };
+  floor?: { backgroundColor?: string; gridColor?: string; gridStyle?: string };
 }>();
 
 const emit = defineEmits<{
@@ -112,6 +113,8 @@ onBeforeUnmount(() => {
 const strikeTracker = new StrikeTracker();
 /** Mines too: a mine that is gone from the newest snapshot blows up at once. */
 const mineTracker = new MineTracker();
+/** And the burst of a snake that wears one, where it died (docs/COSMETICS.md). */
+const burstTracker = new BurstTracker();
 watch(
   () => props.snapshot,
   (snapshot) => {
@@ -126,11 +129,13 @@ watch(
       );
       timed("stage strikes", () => strikeTracker.observeFrame(snapshot, performance.now()));
       timed("stage mines", () => mineTracker.observe(snapshot.mines ?? [], performance.now()));
+      burstTracker.observe(snapshot, performance.now());
     } else {
       buffer.clear();
       perf.idle();
       strikeTracker.clear();
       mineTracker.clear();
+      burstTracker.clear();
     }
   },
   { immediate: true }
@@ -195,6 +200,8 @@ useCanvasRenderer(
       cosmetics: props.cosmetics,
       backgroundColor: props.floor?.backgroundColor,
       gridColor: props.floor?.gridColor,
+      gridStyle: props.floor?.gridStyle,
+      bursts: burstTracker.view(performance.now(), props.cosmetics),
     },
   };
   },

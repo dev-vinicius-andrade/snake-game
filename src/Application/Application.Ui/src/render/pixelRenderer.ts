@@ -7,7 +7,19 @@ import { isMineNear, type MineBlast, type MineMark, type MineView } from "./mine
 import { discPoints, discRows, ringPoints, splashParticles, type StrikeRing, type StrikeFlash, type StrikeSplash, type StrikeView } from "./strikes";
 import { DAMAGE_COLOR, contrastColor, headColor, lightenColor, segmentColor, shadeColor } from "./segmentColor";
 import { widenedCorner, widthPixels, widthScaleOf } from "./snakeWidth";
-import { glowColorAt, skinColorAt, type Cosmetic, type CosmeticLookup } from "./cosmetics";
+import {
+  TRAIL_BOOST_LENGTH,
+  TRAIL_LENGTH,
+  eyeColorOn,
+  glowColorAt,
+  skinColorAt,
+  trailColorAt,
+  trailPoints,
+  wornOf,
+  type Cosmetic,
+  type CosmeticLookup,
+} from "./cosmetics";
+import { burstSparks, type Burst } from "./bursts";
 
 /** The 2D canvas methods the renderer needs, so it can be tested without a browser. */
 export interface PixelContext {
@@ -31,8 +43,12 @@ export interface RenderOptions {
   backgroundColor?: string;
   /** The dots of the floor. */
   gridColor?: string;
-  /** Finds the skin and the glow a snake says it wears. Without it every snake is drawn plain. */
+  /** The shape of the marks of the floor: `lines`, `cross`, or `none` for a bare floor. Left out: dots. */
+  gridStyle?: string;
+  /** Finds what a snake says it wears. Without it every snake is drawn plain. */
   cosmetics?: CosmeticLookup;
+  /** The bursts of snakes that just died. Drawn under the food, the shots and the snakes. */
+  bursts?: Burst[];
   damageColor?: string;
   /** The player's own snake is drawn last so it is never hidden. */
   selfGuid?: string | null;
@@ -122,19 +138,29 @@ function createPainter(ctx: PixelContext, pixelSize: number, origin: GamePoint, 
   };
 }
 
-/** One dot per grid point that is on the canvas. The grid repeats with the world, so it needs no wrapping. */
-function drawGrid(ctx: PixelContext, view: { width: number; height: number }, origin: GamePoint, pixelSize: number, color: string) {
+/**
+ * The marks of the floor at every grid point that is on the canvas: a dot, or by `style` a small cross, or lines through the points,
+ * or nothing. The grid repeats with the world, so it needs no wrapping.
+ */
+function drawGrid(ctx: PixelContext, view: { width: number; height: number }, origin: GamePoint, pixelSize: number, color: string, style?: string) {
+  if (style === "none") return;
   const first = { x: Math.ceil(origin.x / GRID_SPACING), y: Math.ceil(origin.y / GRID_SPACING) };
   const last = { x: Math.floor((origin.x + view.width * pixelSize) / GRID_SPACING), y: Math.floor((origin.y + view.height * pixelSize) / GRID_SPACING) };
+  const left = (column: number) => Math.floor((column * GRID_SPACING - origin.x) / pixelSize + PIXEL_BIAS);
+  const top = (row: number) => Math.floor((row * GRID_SPACING - origin.y) / pixelSize + PIXEL_BIAS);
   ctx.fillStyle = color;
+  if (style === "lines") {
+    for (let column = first.x; column <= last.x; column++) ctx.fillRect(left(column), 0, 1, view.height);
+    for (let row = first.y; row <= last.y; row++) ctx.fillRect(0, top(row), view.width, 1);
+    return;
+  }
   for (let column = first.x; column <= last.x; column++)
-    for (let row = first.y; row <= last.y; row++)
-      ctx.fillRect(
-        Math.floor((column * GRID_SPACING - origin.x) / pixelSize + PIXEL_BIAS),
-        Math.floor((row * GRID_SPACING - origin.y) / pixelSize + PIXEL_BIAS),
-        1,
-        1
-      );
+    for (let row = first.y; row <= last.y; row++) {
+      if (style === "cross") {
+        ctx.fillRect(left(column) - 1, top(row), 3, 1);
+        ctx.fillRect(left(column), top(row) - 1, 1, 3);
+      } else ctx.fillRect(left(column), top(row), 1, 1);
+    }
 }
 
 const PRIZE_PIXELS = 5;
@@ -474,9 +500,17 @@ function facingOf(path: readonly GamePoint[], dimensions: RoomDimensions): Facin
   return dy > 0 ? "down" : "up";
 }
 
-/** The two eyes, as pixel offsets inside the head block, on the side it faces. */
-function eyeOffsets(facing: Facing, pixels: number): Array<[number, number]> {
+/**
+ * The eyes, as pixel offsets inside the head block, on the side it faces: two in the corners, or by `style` one in the middle
+ * (`cyclops`) or a bar across (`visor`). Always inside the head, so no eyes make a head look larger than it is.
+ */
+function eyeOffsets(facing: Facing, pixels: number, style?: string): Array<[number, number]> {
   const far = pixels - 1;
+  if (style === "cyclops" || style === "visor") {
+    const across = style === "cyclops" ? [Math.floor(far / 2)] : Array.from({ length: pixels }, (_, index) => index);
+    const front = facing === "right" || facing === "down" ? far : 0;
+    return across.map((at) => (facing === "right" || facing === "left" ? [front, at] : [at, front]));
+  }
   switch (facing) {
     case "right":
       return [[far, 0], [far, far]];
@@ -546,15 +580,18 @@ function drawSnake(
   pixelSize: number,
   damageColor: string,
   dimensions: RoomDimensions,
-  skin?: Cosmetic
+  look: { skin?: Cosmetic; eyes?: Cosmetic } = {},
+  timeMs = 0
 ) {
   const { pixels: segmentPixels, at } = blockOf(snake, basePixels, pixelSize);
   const headIndex = snake.path.length - 1;
   const plain = snake.color.fillColor;
+  const { skin, eyes } = look;
+  const length = snake.path.length;
   snake.path.forEach((point, index) => {
     if (index === headIndex) return;
     // A skin only replaces the colour: a hurt segment still fades to red, and every other segment is still a little darker.
-    const health = segmentColor(skin ? skinColorAt(skin, headIndex - index) : plain, snake.segmentHealth[index] ?? 1, damageColor);
+    const health = segmentColor(skin ? skinColorAt(skin, headIndex - index, timeMs, length) : plain, snake.segmentHealth[index] ?? 1, damageColor);
     painter.block((headIndex - index) % 2 === 1 ? shadeColor(health, ALTERNATE_SHADE) : health, at(point), segmentPixels);
   });
   if (headIndex < 0) return;
@@ -562,13 +599,24 @@ function drawSnake(
   const head = at(snake.path[headIndex]);
   // The head has a health of its own: a hit that did not kill lowers it, and food heals it before the body.
   const headHealth = snake.segmentHealth[headIndex] ?? 1;
-  const headColorValue = segmentColor(headColor(skin ? skinColorAt(skin, 0) : plain), headHealth, damageColor);
+  const headColorValue = segmentColor(headColor(skin ? skinColorAt(skin, 0, timeMs, length) : plain), headHealth, damageColor);
   painter.block(headColorValue, head, segmentPixels);
   if (headHealth < 1) drawHeadCrack(painter, shadeColor(headColorValue, HEAD_CRACK_SHADE), head, segmentPixels);
   const facing = facingOf(snake.path, dimensions);
   if (!facing) return;
-  const eye = contrastColor(headColorValue);
-  eyeOffsets(facing, segmentPixels).forEach(([dx, dy]) => painter.pixel(eye, head, segmentPixels, dx, dy));
+  // Eyes a snake wears are drawn over the crack, inside the head; ones that would not show on it give way to the eyes of the game.
+  const eye = (eyes && eyeColorOn(eyes, headColorValue, timeMs)) ?? contrastColor(headColorValue);
+  eyeOffsets(facing, segmentPixels, eyes?.style).forEach(([dx, dy]) => painter.pixel(eye, head, segmentPixels, dx, dy));
+}
+
+/**
+ * Blocks that go dark behind the tail of a snake that wears a trail, more of them while it boosts. Drawn with the glow, before
+ * everything else on the floor, so it is never over anything.
+ */
+function drawTrail(painter: Painter, snake: SnakeSnapshot, trail: Cosmetic, basePixels: number, pixelSize: number, dimensions: RoomDimensions) {
+  const { pixels, at } = blockOf(snake, basePixels, pixelSize);
+  const count = snake.isBoosting ? TRAIL_BOOST_LENGTH : TRAIL_LENGTH;
+  trailPoints(snake.path, count, dimensions).forEach((point, index) => painter.block(trailColorAt(trail, index, count), at(point), pixels));
 }
 
 /** Draws one frame: background, food, shots, other snakes, then the own snake on top. */
@@ -586,14 +634,17 @@ export function drawFrame(ctx: PixelContext, snapshot: GameSnapshot, options: Re
 
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, options.view?.width ?? room.width, options.view?.height ?? room.height);
-  if (options.view) drawGrid(ctx, options.view, origin, pixelSize, options.gridColor ?? GRID_COLOR);
+  if (options.view) drawGrid(ctx, options.view, origin, pixelSize, options.gridColor ?? GRID_COLOR, options.gridStyle);
   const living = snapshot.snakes.filter((snake) => snake.isAlive);
   const worn = options.cosmetics;
   if (worn)
     for (const snake of living) {
+      const trail = wornOf(worn, snake, "trail");
+      if (trail) drawTrail(painter, snake, trail, segmentPixels, pixelSize, snapshot.room);
       const glow = worn(snake.glow, "glow");
       if (glow) drawGlow(painter, snake, glow, segmentPixels, pixelSize, options.timeMs ?? 0);
     }
+  options.bursts?.forEach((burst) => burstSparks(burst).forEach((spark) => painter.block(spark.color, spark.at, 1)));
 
   if (snapshot.maze) {
     const clip = options.view
@@ -609,7 +660,18 @@ export function drawFrame(ctx: PixelContext, snapshot: GameSnapshot, options: Re
   snapshot.shots.forEach((shot) => drawShot(painter, shot, snapshot.boss?.guid));
   const others = living.filter((snake) => snake.guid !== options.selfGuid);
   const own = living.filter((snake) => snake.guid === options.selfGuid);
-  [...others, ...own].forEach((snake) => drawSnake(painter, snake, segmentPixels, pixelSize, damageTint, snapshot.room, worn?.(snake.skin, "skin")));
+  [...others, ...own].forEach((snake) =>
+    drawSnake(
+      painter,
+      snake,
+      segmentPixels,
+      pixelSize,
+      damageTint,
+      snapshot.room,
+      worn ? { skin: worn(snake.skin, "skin"), eyes: wornOf(worn, snake, "eyes") } : undefined,
+      options.timeMs ?? 0
+    )
+  );
   living.filter((snake) => (snake.protectedMs ?? 0) > 0 && snake.path.length > 0).forEach((snake) => {
     const block = blockOf(snake, segmentPixels, pixelSize);
     drawShield(painter, block.at(snake.path[snake.path.length - 1]), block.pixels, options.timeMs ?? 0);
