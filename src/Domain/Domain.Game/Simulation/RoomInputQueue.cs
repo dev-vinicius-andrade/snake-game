@@ -13,6 +13,12 @@ public interface IRoomInputQueue
 
     /// <summary>Runs, in order, the commands queued for the room before this call. Later ones wait for the next drain.</summary>
     Task DrainAsync(IGameState gameState, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Drops what is queued for a room that is gone, releasing whoever waits for an answer, and says how many commands that was.
+    /// Without it a command for a room that no longer exists would wait forever, and the loop would come back to that room every frame.
+    /// </summary>
+    int Abandon(Guid roomId);
 }
 
 /// <summary>A command that only matters while it is the newest of its kind, such as "face left".</summary>
@@ -50,6 +56,18 @@ public sealed class RoomInputQueue : IRoomInputQueue
 
     public IReadOnlyCollection<Guid> RoomsWithPendingCommands()
         => _queues.Where(entry => !entry.Value.IsEmpty).Select(entry => entry.Key).ToArray();
+
+    public int Abandon(Guid roomId)
+    {
+        if (!_queues.TryRemove(roomId, out var queue)) return 0;
+        var dropped = 0;
+        while (queue.TryDequeue(out var command))
+        {
+            command.Abandon();
+            dropped++;
+        }
+        return dropped;
+    }
 
     public async Task DrainAsync(IGameState gameState, CancellationToken cancellationToken = default)
     {

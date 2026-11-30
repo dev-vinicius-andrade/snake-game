@@ -199,6 +199,39 @@ public sealed class RoomInputQueueTests
         Assert.Empty(queue.RoomsWithPendingCommands());
     }
 
+    [Fact]
+    public async Task Abandon_ARoomThatIsGone_DropsItsCommandsAndReleasesWhoeverWaits()
+    {
+        var queue = CreateQueue();
+        var executed = new List<string>();
+        var waiting = new RecordingCommand("join", executed);
+        queue.Enqueue(_roomId, waiting);
+        queue.Enqueue(_roomId, new RecordingCommand("steer", executed));
+
+        var dropped = queue.Abandon(_roomId);
+
+        Assert.Equal(2, dropped);
+        Assert.Empty(queue.RoomsWithPendingCommands());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.Completion);
+        Assert.Empty(executed);
+    }
+
+    [Fact]
+    public void Abandon_LeavesTheOtherRoomsAlone()
+    {
+        var queue = CreateQueue();
+        var other = Guid.NewGuid();
+        queue.Enqueue(other, new RecordingCommand("x", new List<string>()));
+
+        queue.Abandon(_roomId);
+
+        Assert.Equal(new[] { other }, queue.RoomsWithPendingCommands());
+    }
+
+    [Fact]
+    public void Abandon_ARoomWithNothingQueued_DropsNothing()
+        => Assert.Equal(0, CreateQueue().Abandon(Guid.NewGuid()));
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using Library.Commons.Game.Domain.Exceptions;
 using System.Diagnostics;
 using Application.Game.Server.Hubs;
 using Application.Game.Server.Services;
@@ -173,6 +174,12 @@ public class GameWorkerService : BackgroundService
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (RoomNotFoundException)
+        {
+            // Somebody spoke to a room that is gone (a page left open over a restart of the server): what it asked is dropped, once.
+            var dropped = _roomInputQueue.Abandon(roomId);
+            _logger.Warning("Room {RoomId} is gone: {Dropped} commands for it were dropped", roomId, dropped);
         }
         catch (Exception exception)
         {
