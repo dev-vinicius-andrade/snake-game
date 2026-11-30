@@ -18,6 +18,8 @@ public interface IPlayerRoomService
     bool IsRoomFull(IRoom room);
     /// <summary>The most people the room takes: the limit of its host, never above the limit of the server.</summary>
     int CapacityOf(IRoom room);
+    /// <summary>The most people any room of this server takes: the capacity of a public room. Zero when not known.</summary>
+    int ServerCapacity { get; }
     IReadOnlyDictionary<Guid, IList<IPlayer>> GetRoomsPlayers();
 
     ITrackableId? GetRoomTrackableId(IPlayer player);

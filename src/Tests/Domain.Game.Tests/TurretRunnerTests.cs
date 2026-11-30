@@ -71,6 +71,17 @@ public sealed class TurretRunnerTests
     }
 
     [Fact]
+    public void Update_ARoomUnderTwiceTheSizeOfTheTurret_GetsNone_EvenWhenAsked()
+    {
+        // The room is 500 high: a turret of 300 must stand 150 from each edge, which leaves no room.
+        var options = Options(turret => turret with { Size = 300 });
+        var runner = Appeared(options);
+
+        Assert.Null(_state.Boss);
+        Assert.False(runner.Trigger(_state));
+    }
+
+    [Fact]
     public void Update_BeforeTheFirstInterval_HasNoBoss()
     {
         var runner = Runner();

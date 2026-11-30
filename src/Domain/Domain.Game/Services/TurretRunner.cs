@@ -40,7 +40,7 @@ public sealed class TurretRunner
         ArgumentNullException.ThrowIfNull(gameState);
         var room = gameState.Room;
         var options = _rules.OptionsFor(room);
-        if (gameState.Players.Count == 0 || !options.Enabled || !options.Turret.AppliesTo(room)) return false;
+        if (gameState.Players.Count == 0 || !CanHappen(room, options)) return false;
         if (_states.GetValueOrDefault(room.Guid, TurretState.None).IsActive) return false;
         _states[room.Guid] = TurretState.None with { NextSpawnAt = _time.GetUtcNow() };
         _asked[room.Guid] = true;
@@ -53,7 +53,7 @@ public sealed class TurretRunner
         ArgumentNullException.ThrowIfNull(gameState);
         var room = gameState.Room;
         var options = _rules.OptionsFor(room);
-        if (gameState.Players.Count == 0 || !options.Enabled || !options.Turret.AppliesTo(room))
+        if (gameState.Players.Count == 0 || !CanHappen(room, options))
         {
             _states.TryRemove(room.Guid, out _);
             _asked.TryRemove(room.Guid, out _);
@@ -70,6 +70,13 @@ public sealed class TurretRunner
         _states[room.Guid] = step.State;
         Act(gameState, options.Turret, step);
     }
+
+    /// <summary>
+    /// On in the room, and the room fits a turret: it stands at least half its size from the edges, so a room under twice its size
+    /// has no place for one (<see cref="RoomSizeRules.Holds"/> with its size as the radius).
+    /// </summary>
+    private static bool CanHappen(IRoom room, WorldEventOptions options)
+        => options.Enabled && options.Turret.AppliesTo(room) && RoomSizeRules.Holds(room.Width, room.Height, options.Turret.Size);
 
     private void Act(IGameState gameState, TurretOptions turret, TurretStep step)
     {

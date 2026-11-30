@@ -46,6 +46,13 @@ public abstract class ScheduledEventRunner
     /// <summary>Whether an event that is going on ended by itself since the last frame (the wanted snake died).</summary>
     protected virtual bool IsOver(IGameState gameState) => false;
 
+    /// <summary>How far around a spot the event reaches, in world units; 0 for one that has no area (the room always holds it).</summary>
+    protected virtual double Reach(WorldEventOptions options) => 0;
+
+    /// <summary>On in the room, and the room holds its area (<see cref="RoomSizeRules.Holds"/>): an event too big for a room is not started there.</summary>
+    private bool CanHappen(IRoom room, WorldEventOptions options)
+        => options.Enabled && SettingsOf(options).AppliesTo(room) && RoomSizeRules.Holds(room.Width, room.Height, Reach(options));
+
     /// <summary>
     /// Starts the event in the room now, even with fewer players than it asks for. False when it is off in the room, nobody is in it,
     /// or one is already going on.
@@ -55,7 +62,7 @@ public abstract class ScheduledEventRunner
         ArgumentNullException.ThrowIfNull(gameState);
         var room = gameState.Room;
         var options = _rules.OptionsFor(room);
-        if (gameState.Players.Count == 0 || !options.Enabled || !SettingsOf(options).AppliesTo(room)) return false;
+        if (gameState.Players.Count == 0 || !CanHappen(room, options)) return false;
         if (_states.GetValueOrDefault(room.Guid, EventWindow.None).IsActive) return false;
         _states[room.Guid] = EventWindow.None with { NextAt = _time.GetUtcNow() };
         _asked[room.Guid] = true;
@@ -69,7 +76,7 @@ public abstract class ScheduledEventRunner
         var room = gameState.Room;
         var options = _rules.OptionsFor(room);
         var settings = SettingsOf(options);
-        if (gameState.Players.Count == 0 || !options.Enabled || !settings.AppliesTo(room))
+        if (gameState.Players.Count == 0 || !CanHappen(room, options))
         {
             _states.TryRemove(room.Guid, out _);
             _asked.TryRemove(room.Guid, out _);

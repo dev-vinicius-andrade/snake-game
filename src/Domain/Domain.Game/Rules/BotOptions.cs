@@ -62,14 +62,20 @@ public sealed record BotOptions
     public IReadOnlyList<string> NamePool(int more) => Names.Count > 0 ? Names : BotNames.Pool(BotNames.Default.Count + Math.Max(0, more));
 
     /// <summary>
-    /// Bots the room should hold with this many people in it: fewer the more people there are, and none once it is full of them.
+    /// Bots the room should hold with this many people in it: fewer the more people there are, and none once it is full of them. A room
+    /// for fewer people than the server's rooms (<paramref name="fullCapacity"/>) has a smaller map (<see cref="RoomSizeRules"/>), and is
+    /// filled up to a share of <see cref="TargetSnakes"/> in proportion, rounded up.
     /// </summary>
     /// <param name="capacity">The most people the room takes; zero or less when it has no limit.</param>
-    public int BotsWanted(int people, int capacity = 0)
+    /// <param name="fullCapacity">The most people a room of the server takes; zero or less when not known, and the room is filled up to the target.</param>
+    public int BotsWanted(int people, int capacity = 0, int fullCapacity = 0)
     {
-        var snakes = capacity > 0 ? Math.Min(TargetSnakes, capacity) : TargetSnakes;
+        var snakes = capacity <= 0 ? TargetSnakes : Math.Min(capacity, TargetFor(capacity, fullCapacity));
         return Math.Clamp(snakes - people, 0, Math.Max(0, MaxBotsPerRoom));
     }
+
+    private int TargetFor(int capacity, int fullCapacity)
+        => fullCapacity <= 0 || capacity >= fullCapacity ? TargetSnakes : (int)Math.Ceiling((double)TargetSnakes * capacity / fullCapacity);
 }
 
 /// <summary>

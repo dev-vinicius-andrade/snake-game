@@ -76,6 +76,16 @@ public sealed class ZoneRunnerTests
     }
 
     [Fact]
+    public void Update_ARoomTooSmallForTheSafeCircleAtTheEnd_GetsNoZone_EvenWhenAsked()
+    {
+        // The room is 500 high: a safe circle 600 across cannot close inside it.
+        var runner = Begun(Options(zone => zone with { FinalRadius = 300 }));
+
+        Assert.Null(_state.Zone);
+        Assert.False(runner.Trigger(_state));
+    }
+
+    [Fact]
     public void Update_WhenTheZoneRunsItsCourse_TheSnakesAliveAreCountedAsHavingLivedThroughIt_Once()
     {
         var runner = Begun();

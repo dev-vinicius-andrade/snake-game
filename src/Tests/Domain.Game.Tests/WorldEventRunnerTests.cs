@@ -72,6 +72,17 @@ public sealed class WorldEventRunnerTests
     }
 
     [Fact]
+    public void Update_ARoomTooSmallForAStrike_GetsNoStorm_EvenWhenAsked()
+    {
+        // The room is 500 high: a strike 600 across does not fit it.
+        AddPlayer();
+        var runner = Stormy(Options(lightning => lightning with { Radius = 300 }));
+
+        Assert.Empty(_state.Strikes);
+        Assert.False(runner.Trigger(_state, WorldEventKind.Lightning));
+    }
+
+    [Fact]
     public void Update_BeforeTheFirstInterval_ShowsNothing()
     {
         AddPlayer();

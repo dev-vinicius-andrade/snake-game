@@ -407,6 +407,18 @@ public sealed class ScheduledEventRunnerTests
         => new(Rules(Quiet(o => o with { Mines = options ?? Field })), new EventSchedule(() => 0.5), _gameStates, _time);
 
     [Fact]
+    public void Mines_ARoomTooSmallForTheirBlast_GetsNoField_EvenWhenAsked()
+    {
+        // The room is 500 high: a blast 600 across does not fit it.
+        var runner = Fields(Field with { Radius = 300 });
+        runner.Update(_state);
+        Pass(runner.Update, 30);
+
+        Assert.Empty(_state.Mines);
+        Assert.False(runner.Trigger(_state));
+    }
+
+    [Fact]
     public void Mines_WhenDue_ALayerOfMinesAppearsInsideTheRoomAndIsArmedLater()
     {
         var runner = Fields();

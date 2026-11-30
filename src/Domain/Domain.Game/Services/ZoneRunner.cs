@@ -40,7 +40,7 @@ public sealed class ZoneRunner
         ArgumentNullException.ThrowIfNull(gameState);
         var room = gameState.Room;
         var options = _rules.OptionsFor(room);
-        if (gameState.Players.Count == 0 || !options.Enabled || !options.Zone.AppliesTo(room)) return false;
+        if (gameState.Players.Count == 0 || !CanHappen(room, options)) return false;
         if (_states.GetValueOrDefault(room.Guid, ZoneState.None).IsActive) return false;
         _states[room.Guid] = ZoneState.None with { NextAt = _time.GetUtcNow() };
         _asked[room.Guid] = true;
@@ -53,7 +53,7 @@ public sealed class ZoneRunner
         ArgumentNullException.ThrowIfNull(gameState);
         var room = gameState.Room;
         var options = _rules.OptionsFor(room);
-        if (gameState.Players.Count == 0 || !options.Enabled || !options.Zone.AppliesTo(room))
+        if (gameState.Players.Count == 0 || !CanHappen(room, options))
         {
             _states.TryRemove(room.Guid, out _);
             _asked.TryRemove(room.Guid, out _);
@@ -77,6 +77,10 @@ public sealed class ZoneRunner
             ? _gameStates.ApplyZoneDamage(gameState, state.X, state.Y, step.Radius, options.Zone.DamageMass)
             : [];
     }
+
+    /// <summary>On in the room, and its safe circle at the end fits the room: a zone that cannot close inside it is not started (<see cref="RoomSizeRules.Holds"/>).</summary>
+    private static bool CanHappen(IRoom room, WorldEventOptions options)
+        => options.Enabled && options.Zone.AppliesTo(room) && RoomSizeRules.Holds(room.Width, room.Height, options.Zone.FinalRadius);
 
     private static WorldZonePhase ToPhase(ZonePhase phase) => phase switch
     {

@@ -57,7 +57,7 @@ public sealed class WorldEventRunner
         ArgumentNullException.ThrowIfNull(gameState);
         var room = gameState.Room;
         var options = _rules.OptionsFor(room);
-        if (gameState.Players.Count == 0 || !options.Enabled || !options.Of(kind).AppliesTo(room)) return false;
+        if (gameState.Players.Count == 0 || !CanHappen(room, options, kind)) return false;
         var storm = _storms.GetOrAdd((room.Guid, kind), _ => new Storm());
         if (storm.State.InProgress) return false;
         storm.State = new StormState(_time.GetUtcNow(), [], []);
@@ -68,7 +68,7 @@ public sealed class WorldEventRunner
     {
         var room = gameState.Room;
         var options = _rules.OptionsFor(room);
-        if (gameState.Players.Count == 0 || !options.Enabled || !options.Of(kind).AppliesTo(room))
+        if (gameState.Players.Count == 0 || !CanHappen(room, options, kind))
         {
             Forget(gameState, kind);
             return [];
@@ -81,6 +81,10 @@ public sealed class WorldEventRunner
         foreach (var strike in step.Started) Mark(gameState, storm, strike, kind);
         return step.Fired.SelectMany(strike => Strike(gameState, storm, strike, kind)).ToList();
     }
+
+    /// <summary>On in the room, and a strike fits it: in a room too small for one (<see cref="RoomSizeRules.Holds"/>) the storm is not started.</summary>
+    private static bool CanHappen(IRoom room, WorldEventOptions options, WorldEventKind kind)
+        => options.Enabled && options.Of(kind).AppliesTo(room) && RoomSizeRules.Holds(room.Width, room.Height, options.Of(kind).Radius);
 
     private static void Mark(IGameState gameState, Storm storm, StormStrike strike, WorldEventKind kind)
     {

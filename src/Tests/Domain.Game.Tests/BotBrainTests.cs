@@ -250,6 +250,20 @@ public sealed class BotBrainTests
     public void Options_BotsWanted_ARoomIsNeverFilledBeyondThePeopleItHolds(int people, int capacity, int expected)
         => Assert.Equal(expected, new BotOptions { TargetSnakes = 8, MaxBotsPerRoom = 8 }.BotsWanted(people, capacity));
 
+    [Theory]
+    [InlineData(1, 30, 7)]
+    [InlineData(1, 16, 4)]
+    [InlineData(1, 8, 2)]
+    [InlineData(1, 4, 1)]
+    [InlineData(1, 2, 0)]
+    [InlineData(3, 8, 0)]
+    public void Options_BotsWanted_ASmallerRoomIsFilledInProportionToThePeopleItIsFor(int people, int capacity, int expected)
+        => Assert.Equal(expected, new BotOptions { TargetSnakes = 8, MaxBotsPerRoom = 8 }.BotsWanted(people, capacity, fullCapacity: 30));
+
+    [Fact]
+    public void Options_BotsWanted_WithoutTheFullCapacity_FillsUpToWhatTheRoomHolds()
+        => Assert.Equal(1, new BotOptions { TargetSnakes = 8, MaxBotsPerRoom = 8 }.BotsWanted(1, 2, fullCapacity: 0));
+
     [Fact]
     public void Options_BotsWanted_NeverMoreThanTheMost()
         => Assert.Equal(2, new BotOptions { TargetSnakes = 8, MaxBotsPerRoom = 2 }.BotsWanted(1));

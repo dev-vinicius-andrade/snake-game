@@ -288,6 +288,19 @@ public sealed class BotRunnerTests
     }
 
     [Fact]
+    public async Task Update_ARoomForFewerPeopleThanTheServerTakes_IsFilledInProportion()
+    {
+        _playerRooms.CapacityOf(_room).Returns(8);
+        _playerRooms.ServerCapacity.Returns(30);
+        AddPerson();
+        var runner = Runner(Options(options => options with { TargetSnakes = 8, MaxBotsPerRoom = 8, FillAtOnce = true }));
+
+        await runner.UpdateAsync(_state);
+
+        Assert.Equal(2, Bots().Length);
+    }
+
+    [Fact]
     public async Task Update_ARoomAtItsCapacityOfPeople_HasNoBot_HoweverHighTheTarget()
     {
         _playerRooms.CapacityOf(_room).Returns(2);

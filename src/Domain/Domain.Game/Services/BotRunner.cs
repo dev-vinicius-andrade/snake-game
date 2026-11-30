@@ -87,7 +87,7 @@ public sealed class BotRunner
         }
         bots = await RemoveNamesakesAsync(gameState, bots);
         ForgetMindsOfTheGone(room, bots);
-        var wanted = _options.BotsWanted(people, _playerRooms.CapacityOf(gameState.Room));
+        var wanted = Wanted(gameState.Room, people);
         var staying = await RetireSurplusAsync(gameState, bots, people, wanted);
         await SpawnWhenDueAsync(gameState, room, staying.Count, people, wanted, now, cancellationToken);
         foreach (var bot in staying.Where(bot => bot.IsAlive))
@@ -129,8 +129,10 @@ public sealed class BotRunner
     public int BotsFor(IRoom room, int people)
     {
         ArgumentNullException.ThrowIfNull(room);
-        return MayHaveBots(room) ? _options.BotsWanted(people, _playerRooms.CapacityOf(room)) : 0;
+        return MayHaveBots(room) ? Wanted(room, people) : 0;
     }
+
+    private int Wanted(IRoom room, int people) => _options.BotsWanted(people, _playerRooms.CapacityOf(room), _playerRooms.ServerCapacity);
 
     /// <summary>Forgets a room that was closed.</summary>
     public void Forget(Guid roomId) => _rooms.TryRemove(roomId, out _);

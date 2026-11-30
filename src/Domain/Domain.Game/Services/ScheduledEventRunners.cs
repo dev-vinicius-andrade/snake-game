@@ -93,6 +93,9 @@ public sealed class MineFieldRunner(WorldEventRules rules, EventSchedule schedul
 
     protected override int DurationSeconds(WorldEventOptions options) => 0;
 
+    /// <summary>The blast of a mine: a room it does not fit gets no mine field.</summary>
+    protected override double Reach(WorldEventOptions options) => options.Mines.Radius;
+
     protected override void Begin(IGameState gameState, WorldEventOptions options, DateTimeOffset now)
     {
         var mines = options.Mines;
