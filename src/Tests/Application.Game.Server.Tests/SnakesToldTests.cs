@@ -136,6 +136,20 @@ public sealed class SnakesToldTests
     }
 
     [Fact]
+    public void ALeanSnake_KeepsItsPowerUpsAndCooldowns_WhichChangeWithEverySnapshot()
+    {
+        var snake = Snake(Guid.NewGuid()) with
+        {
+            PowerUps = [new SnapshotPowerUp { Effect = "Magnet", Left = 4000 }], Abilities = [new SnapshotAbility { Id = "dash", Ready = 900 }]
+        };
+
+        var lean = SnakesTold.Lean(snake);
+
+        Assert.Same(snake.PowerUps, lean.PowerUps);
+        Assert.Same(snake.Abilities, lean.Abilities);
+    }
+
+    [Fact]
     public void ALeanSnake_IsWrittenWithoutWhatSeldomChanges()
     {
         var guid = Guid.NewGuid();

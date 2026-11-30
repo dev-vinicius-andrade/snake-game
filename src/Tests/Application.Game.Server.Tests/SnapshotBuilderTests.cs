@@ -244,6 +244,33 @@ public sealed class SnapshotBuilderTests
     }
 
     [Fact]
+    public void Build_PowerUpsComeWithTheirEffectAndTheMillisecondsLeft()
+    {
+        var player = AddPlayer("ana", (1, 2), (3, 4));
+        var now = DateTimeOffset.UtcNow;
+        player.PowerUps.Returns(new List<ActivePowerUp> { new("Magnet", 200, now.AddSeconds(12)), new("Invulnerable", 0, now.AddSeconds(3)) });
+
+        var powerUps = JsonDocument.Parse(JsonSerializer.Serialize(SnapshotBuilder.Build(_state, now), Options)).RootElement
+            .GetProperty("snakes")[0].GetProperty("pu").EnumerateArray().ToList();
+
+        Assert.Equal([("Magnet", 12000), ("Invulnerable", 3000)], powerUps.Select(item => (item.GetProperty("e").GetString(), item.GetProperty("t").GetInt32())));
+    }
+
+    [Fact]
+    public void Build_PowerUpsAreLeftOutWhileThereAreNone_OrAllAreOver()
+    {
+        AddPlayer("ana", (1, 2), (3, 4));
+        var over = AddPlayer("bia", (5, 6), (7, 8));
+        var now = DateTimeOffset.UtcNow;
+        over.PowerUps.Returns(new List<ActivePowerUp> { new("Magnet", 200, now.AddSeconds(-1)) });
+
+        var snakes = JsonDocument.Parse(JsonSerializer.Serialize(SnapshotBuilder.Build(_state, now), Options)).RootElement.GetProperty("snakes");
+
+        Assert.Equal(2, snakes.GetArrayLength());
+        Assert.All(snakes.EnumerateArray(), snake => Assert.False(snake.TryGetProperty("pu", out _)));
+    }
+
+    [Fact]
     public void Build_HealthIsWholePercentsAndOnlySentWhenSomethingIsHurt()
     {
         var player = AddPlayer("ana", (1, 2), (3, 4), (5, 6));

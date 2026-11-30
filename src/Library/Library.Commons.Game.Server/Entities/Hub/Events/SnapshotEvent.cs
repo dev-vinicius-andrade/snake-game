@@ -314,6 +314,10 @@ public record SnapshotSnake
     [JsonPropertyName("ab")]
     public List<SnapshotAbility>? Abilities { get; set; }
 
+    /// <summary>The power-ups the snake has, each with the milliseconds it has left. Left out while it has none.</summary>
+    [JsonPropertyName("pu"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<SnapshotPowerUp>? PowerUps { get; set; }
+
     /// <summary>
     /// The body segments, tail first and the head last, in tenths of a unit: x0, y0 of the tail, then for each next segment how far it is
     /// from the one before (dx, dy). Steps are a few digits where coordinates are six, and a long snake is most of a snapshot.
@@ -337,6 +341,16 @@ public record SnapshotAbility
 
     [JsonPropertyName("a"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Active { get; set; }
+}
+
+/// <summary>A power-up a reward gave a snake: its effect, by name (docs/PERKS.md, Power-ups), and the milliseconds until it wears off.</summary>
+public record SnapshotPowerUp
+{
+    [JsonPropertyName("e")]
+    public string Effect { get; set; } = string.Empty;
+
+    [JsonPropertyName("t")]
+    public int Left { get; set; }
 }
 
 public record SnapshotFood

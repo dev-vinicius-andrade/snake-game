@@ -269,6 +269,18 @@ public static class SnapshotBuilder
         }).ToList();
     }
 
+    private static List<SnapshotPowerUp>? ToPowerUps(IPlayer player, DateTimeOffset now)
+    {
+        if (player.PowerUps is not { Count: > 0 } powerUps) return null;
+        List<SnapshotPowerUp>? told = null;
+        foreach (var powerUp in powerUps)
+        {
+            var left = MillisecondsUntil(powerUp.EndsAt, now);
+            if (left > 0) (told ??= new List<SnapshotPowerUp>(powerUps.Count)).Add(new SnapshotPowerUp { Effect = powerUp.Effect, Left = left });
+        }
+        return told;
+    }
+
     private static SnapshotSnake ToSnake(IPlayer player, DateTimeOffset now) => new()
     {
         Guid = player.Guid,
@@ -290,6 +302,7 @@ public static class SnapshotBuilder
         Protected = player.ProtectedUntil is { } until ? MillisecondsUntil(until, now) : 0,
         Width = WidthPercent(player.WidthScale),
         Abilities = ToAbilities(player, now),
+        PowerUps = ToPowerUps(player, now),
         Path = PathInSteps(player.Path),
         Health = HealthPercents(player.SegmentHealth),
     };
