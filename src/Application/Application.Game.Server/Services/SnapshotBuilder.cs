@@ -14,7 +14,8 @@ public static class SnapshotBuilder
 {
     /// <param name="now">The moment the snapshot is for; lightning warnings count down to it. Defaults to the clock.</param>
     /// <param name="includeFoods">False for the snapshots of play: the foods go out on their own, when they change (<see cref="BuildFoods"/>).</param>
-    public static SnapshotEvent Build(IGameState gameState, DateTimeOffset? now = null, bool includeFoods = true)
+    /// <param name="gameMs">The game time of the room, which the snapshot says (<see cref="SnapshotEvent.T"/>); left out when not known.</param>
+    public static SnapshotEvent Build(IGameState gameState, DateTimeOffset? now = null, bool includeFoods = true, long? gameMs = null)
     {
         ArgumentNullException.ThrowIfNull(gameState);
         var at = now ?? DateTimeOffset.UtcNow;
@@ -32,6 +33,7 @@ public static class SnapshotBuilder
             Shower = MillisecondsLeft(gameState.FruitShowerEndsAt, at),
             Rush = MillisecondsLeft(gameState.SugarRushEndsAt, at),
             Maze = ToMaze(gameState.Maze, at),
+            T = gameMs,
         };
     }
 
@@ -56,6 +58,9 @@ public static class SnapshotBuilder
             if (area.Sees(shot.X, shot.Y)) shots.Add(shot);
         return whole with { Snakes = snakes, Shots = shots };
     }
+
+    /// <summary>The game time of a room that has run <paramref name="tick"/> ticks, in whole milliseconds.</summary>
+    public static long GameMs(long tick, TimeSpan tickDuration) => (long)Math.Round(tick * tickDuration.TotalMilliseconds);
 
     private static bool IsInView(IPlayer player, ViewArea area)
     {

@@ -212,6 +212,8 @@ export interface GameSnapshot {
   rushMsLeft?: number;
   /** The maze standing in the room. Left out or null: none. */
   maze?: MazeSnapshot | null;
+  /** The game time of the room this snapshot is of, in milliseconds. Left out by a server that does not say. */
+  serverMs?: number;
 }
 
 export interface LeaderboardEntry {

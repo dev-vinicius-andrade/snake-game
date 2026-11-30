@@ -166,7 +166,7 @@ public class GameWorkerService : BackgroundService
             NotifyDamage(gameState);
             NotifyDied(diedPlayers);
             if (diedPlayers.Count > 0 || ticks.Any(tick => tick.BroadcastSnapshot))
-                await BroadcastSnapshotAsync(roomId, gameState);
+                await BroadcastSnapshotAsync(roomId, gameState, SnapshotBuilder.GameMs(ticks[^1].Number, _tickRateService.TickRate));
             await RemoveDiedAsync(gameState, diedPlayers);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -203,11 +203,11 @@ public class GameWorkerService : BackgroundService
             Detached.Run(() => _gameHub.Clients.Client(player.Id).PlayerDied(new PlayerDiedEvent { Score = player.Score }), FailedToTell(player.Id));
     }
 
-    private async Task BroadcastSnapshotAsync(Guid roomId, IGameState gameState)
+    private async Task BroadcastSnapshotAsync(Guid roomId, IGameState gameState, long gameMs)
     {
         await SendRankingAsync(roomId, gameState);
         SendPlayerScores(gameState);
-        var snapshot = SnapshotBuilder.Build(gameState, _time.GetUtcNow(), includeFoods: false);
+        var snapshot = SnapshotBuilder.Build(gameState, _time.GetUtcNow(), includeFoods: false, gameMs);
         var lean = new Dictionary<Guid, SnapshotSnake>();
         foreach (var player in PeopleOf(gameState))
         {

@@ -54,6 +54,13 @@ public record SnapshotEvent
     /// <summary>The maze that stands in the room. Left out while there is none.</summary>
     [JsonPropertyName("maze")]
     public SnapshotMaze? Maze { get; set; }
+
+    /// <summary>
+    /// The game time of the room the snapshot is of, in milliseconds: its ticks times the length of one. A client places the snapshot on
+    /// its timeline by it, so one sent off the beat (when a snake dies) is not shown as a full step. Left out when it is not known.
+    /// </summary>
+    [JsonPropertyName("t"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? T { get; set; }
 }
 
 /// <summary>

@@ -42,6 +42,11 @@ describe("parseSnapshot", () => {
     });
   });
 
+  it("reads the game time of the snapshot, and has none when the server says none", () => {
+    expect(parseSnapshot({ ...(clone(fixture) as object), t: 2017 })!.serverMs).toBe(2017);
+    expect(parseSnapshot(fixture)!.serverMs).toBeUndefined();
+  });
+
   it("reads how wide a snake is from its percent, and takes a snake that says nothing as a new one", () => {
     const raw = clone(fixture) as any;
     raw.snakes[0].w = 173;

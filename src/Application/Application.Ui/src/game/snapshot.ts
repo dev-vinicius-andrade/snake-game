@@ -318,6 +318,7 @@ export function parseSnapshot(raw: unknown, heard?: SnakesHeard): GameSnapshot |
     showerMsLeft: msLeftOf(raw.shower),
     rushMsLeft: msLeftOf(raw.rush),
     maze: parseMaze(raw.maze),
+    serverMs: isFinite(raw.t) ? raw.t : undefined,
   };
 }
 

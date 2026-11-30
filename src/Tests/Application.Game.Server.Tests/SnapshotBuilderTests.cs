@@ -80,6 +80,37 @@ public sealed class SnapshotBuilderTests
     private JsonElement Json() => JsonDocument.Parse(JsonSerializer.Serialize(SnapshotBuilder.Build(_state), Options)).RootElement;
 
     [Fact]
+    public void Build_SaysTheGameTimeItIsGiven()
+    {
+        var json = JsonDocument.Parse(JsonSerializer.Serialize(SnapshotBuilder.Build(_state, gameMs: 2017), Options)).RootElement;
+
+        Assert.Equal(2017, json.GetProperty("t").GetInt64());
+    }
+
+    [Fact]
+    public void Build_WithoutAGameTime_LeavesItOut()
+        => Assert.False(Json().TryGetProperty("t", out _));
+
+    [Fact]
+    public void ForViewer_KeepsTheGameTime()
+    {
+        var viewer = AddPlayer("me", (500, 500));
+        var whole = SnapshotBuilder.Build(_state, gameMs: 2017);
+
+        var mine = SnapshotBuilder.ForViewer(whole, _state, viewer, ViewOf(viewer));
+
+        Assert.Equal(2017, mine.T);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 17)]
+    [InlineData(2, 33)]
+    [InlineData(121, 2017)]
+    public void GameMs_IsTheTicksTimesTheLengthOfOne_InWholeMilliseconds(long tick, long expected)
+        => Assert.Equal(expected, SnapshotBuilder.GameMs(tick, TimeSpan.FromSeconds(1) / 60));
+
+    [Fact]
     public void Build_HasTheRoom()
     {
         var room = Json().GetProperty("room");

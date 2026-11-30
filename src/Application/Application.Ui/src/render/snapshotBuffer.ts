@@ -88,6 +88,9 @@ export class SnapshotBuffer {
   private stamped: Stamped[] = [];
   private lastArrival = 0;
   private intervalMs = 0;
+  /** What is added to the game time of a snapshot to get its time here; unknown until a snapshot says its game time. */
+  private clockOffsetMs: number | undefined;
+  private lastServerMs = 0;
   private wasStarved = false;
 
   constructor(options: SnapshotBufferOptions = {}) {
@@ -109,17 +112,24 @@ export class SnapshotBuffer {
   push(snapshot: GameSnapshot, atMs: number) {
     const newest = this.stamped[this.stamped.length - 1];
     if (newest && atMs < this.lastArrival) return;
-    const at = this.timelineTime(atMs, newest);
+    const at = this.timelineTime(atMs, newest, snapshot.serverMs);
     if (newest && at === newest.at) this.stamped[this.stamped.length - 1] = { at, snapshot };
     else this.stamped.push({ at, snapshot });
     this.lastArrival = atMs;
     this.forgetOld(at);
   }
 
-  /** Where on the shown timeline a snapshot that arrived at `atMs` goes: the expected next step, nudged toward its arrival. */
-  private timelineTime(atMs: number, newest: Stamped | undefined): number {
+  /**
+   * Where on the shown timeline a snapshot that arrived at `atMs` goes. One that says its game time goes by the clock of the game, so a
+   * snapshot sent off the beat (the server sends one at once when a snake dies) or after a tick more or less is not shown as a full
+   * step. One that does not goes to the expected next step, nudged toward its arrival.
+   */
+  private timelineTime(atMs: number, newest: Stamped | undefined, serverMs?: number): number {
     const gain = this.jitterCorrection;
-    if (gain === undefined || !newest) return atMs;
+    if (gain === undefined) return atMs;
+    if (serverMs !== undefined) return this.onGameClock(atMs, serverMs, gain, newest);
+    this.clockOffsetMs = undefined;
+    if (!newest) return atMs;
     const gap = atMs - this.lastArrival;
     if (gap > RESTART_AFTER_MS) return atMs;
     this.intervalMs = this.intervalMs > 0 ? this.intervalMs + INTERVAL_GAIN * (gap - this.intervalMs) : gap;
@@ -127,6 +137,25 @@ export class SnapshotBuffer {
     const error = atMs - expected;
     if (Math.abs(error) > MAX_JITTER_MS) return atMs;
     return Math.max(expected + gain * error, newest.at + 1);
+  }
+
+  /** The game time of a snapshot as a time here: the two clocks are a steady offset apart, learnt from the arrivals and slow to move. */
+  private onGameClock(atMs: number, serverMs: number, gain: number, newest: Stamped | undefined): number {
+    const offset = atMs - serverMs;
+    const known = this.clockOffsetMs;
+    const restart =
+      known === undefined ||
+      !newest ||
+      serverMs <= this.lastServerMs ||
+      atMs - this.lastArrival > RESTART_AFTER_MS ||
+      Math.abs(offset - known) > MAX_JITTER_MS;
+    this.lastServerMs = serverMs;
+    if (restart || known === undefined || !newest) {
+      this.clockOffsetMs = offset;
+      return newest ? Math.max(atMs, newest.at + 1) : atMs;
+    }
+    this.clockOffsetMs = known + gain * (offset - known);
+    return Math.max(serverMs + this.clockOffsetMs, newest.at + 1);
   }
 
   /** The world as it is shown at `nowMs`. Null before any snapshot. Never guesses ahead of the newest snapshot. */
@@ -148,6 +177,7 @@ export class SnapshotBuffer {
   clear() {
     this.stamped = [];
     this.intervalMs = 0;
+    this.clockOffsetMs = undefined;
   }
 
   private forgetOld(newestAt: number) {

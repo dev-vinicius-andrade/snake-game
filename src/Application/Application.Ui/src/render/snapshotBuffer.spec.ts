@@ -339,3 +339,71 @@ describe("SnapshotBuffer on a timeline that is evened out", () => {
   });
 });
 
+describe("SnapshotBuffer on the clock of the game", () => {
+  const SMOOTH = { delayMs: 70, jitterCorrection: 0.1 };
+  const TICK_MS = 1000 / 60;
+  /** The snake moves 2.5 units a tick; `serverMs` is the game time the server stamps, left out by a server that does not. */
+  const at = (tick: number, stamped: boolean) => frame({ snakes: [snake([[tick * 2.5, 0]])], serverMs: stamped ? Math.round(tick * TICK_MS) : undefined });
+
+  /**
+   * A snapshot every two ticks, as the server sends them, and one more off the beat (a tick after the one before) for each tick in
+   * `extraAfter`: what the server does when a snake dies. Each arrives as it is sent, `late` ms later where asked.
+   */
+  function feed(buffer: SnapshotBuffer, stamped: boolean, ticks: number, extraAfter: number[], late: Record<number, number> = {}) {
+    const start = 1000;
+    for (let tick = 2; tick <= ticks; tick++) {
+      if (tick % 2 !== 0 && !extraAfter.includes(tick - 1)) continue;
+      buffer.push(at(tick, stamped), start + tick * TICK_MS + (late[tick] ?? 0));
+    }
+    return start + ticks * TICK_MS;
+  }
+
+  /** How far the speed shown strays from the real one (2.5 units a tick), at worst, sampled every 4 ms. */
+  function worstSpeedError(buffer: SnapshotBuffer, from: number, to: number) {
+    const real = 2.5 / TICK_MS;
+    let worst = 0;
+    for (let t = from; t < to; t += 4) {
+      const speed = (buffer.sample(t + 4)!.snakes[0].head.x - buffer.sample(t)!.snakes[0].head.x) / 4;
+      worst = Math.max(worst, Math.abs(speed - real) / real);
+    }
+    return worst;
+  }
+
+  it("without the game time, a snapshot off the beat is shown as a full step: the snake slows to half speed", () => {
+    const buffer = new SnapshotBuffer(SMOOTH);
+    const end = feed(buffer, false, 120, [84]);
+
+    expect(worstSpeedError(buffer, end - 800, end - 200)).toBeGreaterThan(0.4);
+  });
+
+  it("with the game time, a snapshot off the beat goes where it belongs and the speed stays steady", () => {
+    const buffer = new SnapshotBuffer(SMOOTH);
+    const end = feed(buffer, true, 120, [84]);
+
+    expect(worstSpeedError(buffer, end - 800, end - 200)).toBeLessThan(0.05);
+  });
+
+  it("with the game time, a snapshot that arrives late barely moves the timeline", () => {
+    const buffer = new SnapshotBuffer(SMOOTH);
+    const end = feed(buffer, true, 120, [], { 84: 30 });
+
+    expect(worstSpeedError(buffer, end - 800, end - 200)).toBeLessThan(0.12);
+  });
+
+  it("shows the newest snapshot about the delay after it arrived", () => {
+    const buffer = new SnapshotBuffer(SMOOTH);
+    const end = feed(buffer, true, 120, [84]);
+
+    expect(Math.abs(buffer.sample(end + 70)!.snakes[0].head.x - 120 * 2.5)).toBeLessThan(1);
+  });
+
+  it("starts again when the game time goes back: another room, or a server that restarted", () => {
+    const buffer = new SnapshotBuffer(SMOOTH);
+    const end = feed(buffer, true, 120, []);
+    buffer.push(frame({ snakes: [snake([[9000, 0]])], serverMs: 33 }), end + 33);
+    buffer.push(frame({ snakes: [snake([[9005, 0]])], serverMs: 67 }), end + 67);
+
+    expect(buffer.sample(end + 67 + 70)!.snakes[0].head.x).toBeCloseTo(9005, 0);
+  });
+});
+
