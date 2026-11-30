@@ -17,7 +17,8 @@ the same way as coins ([COSMETICS.md](COSMETICS.md)). The game server counts not
 
 - A report that was already applied gives nothing.
 - Like the coins, the experience is added right after the stats of the report are saved, not in the same transaction, and a failure to
-  give it is logged and never fails the report: a manager on a database without the table (the migration below) still counts stats.
+  give it is logged and never fails the report. Reading is not as forgiving: the profile, the players pages and the rankings ask for
+  levels, so the table (the migration below) must be there before a manager with experience starts.
 - **Guests earn nothing**: nothing is kept for a snake without an account.
 - The numbers are a first guess from a life of about 3 minutes, 70 foods and 1 kill (about 65 experience). They are constants of
   `XpRules`, not yet settings.
@@ -63,7 +64,7 @@ A game server or a manager that does not know experience leaves the field out or
 With a database: `progress` (`account_id`, `xp`, `last_daily_on`, `version` as a concurrency token). Migration `Progression`: it creates
 the table and **fills it for every account from the stats it already has** (hand-written SQL in the migration: foods / 2, 15 a kill, 30
 a feat, play seconds / 12, 100 an achievement unlocked; the cap of a life and the daily experience cannot be known from totals and are
-left out). People and bots alike. It changes nothing else. **Ready, not applied** ([DATABASE.md](DATABASE.md)).
+left out). People and bots alike. It changes nothing else. **Ready, not applied; apply it before the new manager starts** ([DATABASE.md](DATABASE.md)).
 
 Without a database: memory only, gone at restart.
 

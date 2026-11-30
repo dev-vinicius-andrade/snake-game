@@ -47,8 +47,9 @@ not running. A store never answers "no such account" for a database it could not
 
 The migration `Progression` creates `progress` (the experience of an account, [PROGRESSION.md](PROGRESSION.md)) and fills it for every
 account from the stats it already has (hand-written SQL in the migration, after the table is created; it reads `stat_values` and
-`unlocked_achievements` and writes nothing else). It only adds: an older manager keeps working on the new schema, and a new manager on a
-database without it still counts stats and gives no experience. Ready, **not applied**.
+`unlocked_achievements` and writes nothing else). It only adds, so an older manager keeps working on the new schema. **Apply it before a manager that has
+experience starts**: without the table that manager still counts stats (it gives no experience and logs it), but the profile, the
+players pages and the rankings read the levels from it and fail. Ready, **not applied**.
 
 The migration `CoinsAndCosmetics` creates those five tables and changes nothing else: an older manager keeps working on the new schema, and
 a manager with coins on a database without them still counts stats (it logs that it could not give coins, and the shop answers `500`).
