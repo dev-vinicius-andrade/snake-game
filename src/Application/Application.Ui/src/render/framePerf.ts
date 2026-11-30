@@ -153,6 +153,11 @@ export class FramePerf {
     this.forget(nowMs);
   }
 
+  /** Nothing is drawn for a while (no round is on): the time until the next frame is not a frame that took long. */
+  idle() {
+    this.lastFrameAt = null;
+  }
+
   /** A face detection for the camera took `durationMs`, ending at `nowMs`. */
   detect(nowMs: number, durationMs: number) {
     this.detects.push({ at: nowMs, value: durationMs });

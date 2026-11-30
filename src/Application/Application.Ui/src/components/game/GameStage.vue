@@ -128,6 +128,7 @@ watch(
       timed("stage mines", () => mineTracker.observe(snapshot.mines ?? [], performance.now()));
     } else {
       buffer.clear();
+      perf.idle();
       strikeTracker.clear();
       mineTracker.clear();
     }

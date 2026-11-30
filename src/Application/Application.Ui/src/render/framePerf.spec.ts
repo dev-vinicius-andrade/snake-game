@@ -49,6 +49,18 @@ describe("FramePerf frames", () => {
     expect(perf.stats(now).longFrames).toBe(1);
   });
 
+  it("does not take the wait for a new round, when nothing is drawn, for a long frame", () => {
+    const perf = new FramePerf();
+    const died = frames(perf, 60, 1000 / 60);
+    perf.idle();
+    const end = frames(perf, 60, 1000 / 60, 2, died + 400);
+
+    const stats = perf.stats(end);
+
+    expect(stats.longFrames).toBe(0);
+    expect(stats.frameMs.max).toBeCloseTo(1000 / 60, 3);
+  });
+
   it("judges drops against the screen's own rate, not a fixed 60 Hz", () => {
     const perf = new FramePerf();
     const end = frames(perf, 200, 1000 / 144);
