@@ -47,6 +47,8 @@ internal record Player(Guid Guid, string Name) : IPlayer
     [JsonIgnore]
     public IDictionary<string, AbilityTimer> Abilities { get; set; } = new Dictionary<string, AbilityTimer>();
     [JsonIgnore]
+    public IList<ActivePowerUp> PowerUps { get; set; } = new List<ActivePowerUp>();
+    [JsonIgnore]
     public bool AutoAbilities { get; set; }
     public int LivesLeft { get; set; }
     public bool AutoFire { get; set; }

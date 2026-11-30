@@ -493,6 +493,136 @@ public sealed partial class GameStateServiceTests
         Assert.Equal(1, killer.BonusLives);
     }
 
+    // Power-ups.
+
+    private static PerkReward PowerUp(string effect, double amount, int seconds)
+        => new() { PowerUpEffect = effect, PowerUpAmount = amount, PowerUpSeconds = seconds };
+
+    [Fact]
+    public void Reward_APowerUp_IsKeptWithTheMomentItWearsOff()
+    {
+        var player = AddFed("p", 500, 500);
+
+        Eat(_service, player, PowerUp("magnet", 200, 15));
+
+        Assert.Equal([new ActivePowerUp("Magnet", 200, _clock.GetUtcNow().AddSeconds(15))], player.PowerUps);
+    }
+
+    [Fact]
+    public void Reward_TheSamePowerUpAgain_StartsItsTimeOver()
+    {
+        var player = AddFed("p", 500, 500);
+        Eat(_service, player, PowerUp("Magnet", 200, 15));
+        _clock.Advance(TimeSpan.FromSeconds(10));
+
+        Eat(_service, player, PowerUp("Magnet", 200, 15));
+
+        Assert.Equal(_clock.GetUtcNow().AddSeconds(15), Assert.Single(player.PowerUps).EndsAt);
+    }
+
+    [Fact]
+    public void Reward_TwoPowerUpsPicked_AreBothGiven()
+    {
+        var player = AddFed("p", 500, 500);
+
+        Eat(_service, player, PerkReward.Combine([PowerUp("Magnet", 200, 15), PowerUp("Armor", 0.5, 10)]));
+
+        Assert.Equal(["Magnet", "Armor"], player.PowerUps.Select(powerUp => powerUp.Effect));
+    }
+
+    [Fact]
+    public void Reward_AMagnetPowerUp_PullsFood_UntilItWearsOff()
+    {
+        var player = AddFed("p", 500, 500);
+        Eat(_service, player, PowerUp("Magnet", 300, 5));
+        AddFood(player.CurrentPosition.X + 200, player.CurrentPosition.Y, 1);
+        var near = _state.Foods.Values.Single();
+
+        _service.CheckFoodCollision(_state, player).GetAwaiter().GetResult();
+        Assert.True(near.Position.X < player.CurrentPosition.X + 200);
+
+        _state.Foods.Clear();
+        _clock.Advance(TimeSpan.FromSeconds(6));
+        AddFood(player.CurrentPosition.X, player.CurrentPosition.Y + 200, 1);
+        var left = _state.Foods.Values.Single();
+        _service.CheckFoodCollision(_state, player).GetAwaiter().GetResult();
+
+        Assert.Equal(player.CurrentPosition.Y + 200, left.Position.Y);
+    }
+
+    [Fact]
+    public async Task Reward_AnInvulnerablePowerUp_ProtectsForItsSeconds_ThenWearsOff()
+    {
+        var victim = AddFed("v", 500, 500, score: 40);
+        Eat(_service, victim, PowerUp(PowerUpKind.Invulnerable, 0, 5));
+
+        await ShootAtTheHead(_service, victim);
+        Assert.True(victim.IsAlive);
+
+        _clock.Advance(TimeSpan.FromSeconds(6));
+        await ShootAtTheHead(_service, victim);
+        Assert.False(victim.IsAlive);
+    }
+
+    [Fact]
+    public void Reward_AnInvulnerablePowerUp_MarksTheSnakeProtected_AsAShieldBurstDoes()
+    {
+        var player = AddFed("p", 500, 500);
+
+        Eat(_service, player, PowerUp(PowerUpKind.Invulnerable, 0, 5));
+
+        Assert.Equal(_clock.GetUtcNow().AddSeconds(5), player.ProtectedUntil);
+    }
+
+    [Fact]
+    public async Task Reward_AnAutoFirePowerUp_TurnsAutoFireOn_AndOffWhenItWearsOff()
+    {
+        var player = AddFed("p", 500, 500, score: 5);
+
+        Eat(_service, player, PowerUp("AutoFire", 0, 5));
+        Assert.True(player.AutoFire);
+
+        _clock.Advance(TimeSpan.FromSeconds(6));
+        await _service.MovePlayer(_state, player);
+
+        Assert.False(player.AutoFire);
+        Assert.Empty(player.PowerUps);
+    }
+
+    [Fact]
+    public async Task Reward_PowerUps_EndWhenTheSnakeDies()
+    {
+        var victim = AddFed("v", 500, 500, score: 40);
+        Eat(_service, victim, PowerUp("Magnet", 200, 60));
+
+        await ShootAtTheHead(_service, victim);
+
+        Assert.False(victim.IsAlive);
+        Assert.Empty(victim.PowerUps);
+    }
+
+    [Fact]
+    public void Reward_TheTurret_GivesItsPowerUpToTheSnakeThatBringsItDown()
+    {
+        var boss = AddBoss(hp: 1);
+        var shooter = AddFed("s", 100, 100);
+        _state.Boss = new WorldBoss
+        {
+            Id = boss.Id, X = boss.X, Y = boss.Y, Size = boss.Size, Hp = 1, MaxHp = 1, Arms = 4, ShotSpeed = 0.5, RewardMass = 0,
+            Reward = PowerUp("ShotSpeed", 1, 30)
+        };
+        var shot = new Obstacle(Guid.NewGuid(), HeadSize, _room, shooter)
+        {
+            InitialPosition = At(boss.X, boss.Y), CurrentPosition = At(boss.X - 7, boss.Y - 7), EndPosition = At(5000, 5000),
+            Direction = new MovementDirection(Direction.Right, At(1, 0))
+        };
+        _state.Obstacles.Add(shot.Guid, shot);
+
+        _service.ResolveBossHits(_state).GetAwaiter().GetResult();
+
+        Assert.Equal([new ActivePowerUp("ShotSpeed", 1, _clock.GetUtcNow().AddSeconds(30))], shooter.PowerUps);
+    }
+
     // Cooldown abilities.
 
     private Player AbilityUser(PerkDefinition perk, long score = 5)

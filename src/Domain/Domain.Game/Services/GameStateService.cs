@@ -290,6 +290,7 @@ public class GameStateService : IGameStateService
     public async Task MovePlayer(IGameState gameState, IPlayer player)
     {
         TurnTowardsTarget(player);
+        WearOffPowerUps(gameState, player);
         if (player.AutoAbilities && player.Abilities.Count > 0) AutoUseAbilities(gameState, player);
         var perks = EffectsOf(gameState, player);
         var sugarRush = gameState.SugarRushEndsAt is { } rushEnds && _clock.GetUtcNow() < rushEnds;
@@ -464,7 +465,7 @@ public class GameStateService : IGameStateService
         player.PerkTiers = _perkRules.TiersFor(player.FoodsEaten, gameState.Room, GrantedOf(player), surges).ToList();
         _scriptedEffects.TryRemove(player.Guid, out _);
         var effects = BaseEffectsOf(gameState, player);
-        player.AutoFire = effects.AutoFire;
+        player.AutoFire = WithPowerUps(player, effects).AutoFire;
         player.LivesLeft = Math.Max(0, effects.ExtraLives + player.BonusLives - player.LivesUsed);
         SyncAbilities(gameState, player);
     }
@@ -481,8 +482,8 @@ public class GameStateService : IGameStateService
         => player.TierSurges.Count == 0 ? null : new Dictionary<string, int>(player.TierSurges);
 
     /// <summary>
-    /// Gives what a reward gives, apart from the perk it names: mass, lives, a mend, a random perk the snake lacks and a tier surge. Works
-    /// out the perks again only when the caller does; the caller always does right after.
+    /// Gives what a reward gives, apart from the perk it names: mass, lives, a mend, a random perk the snake lacks, a tier surge and a
+    /// power-up. Works out the perks again only when the caller does; the caller always does right after.
     /// </summary>
     private void ApplyReward(IGameState gameState, IPlayer player, PerkReward? reward)
     {
@@ -492,7 +493,30 @@ public class GameStateService : IGameStateService
         if (reward.Mend) player.SegmentHealth = player.SegmentHealth.Select(_ => 1.0).ToList();
         if (reward.GrantsRandomPerk) GrantRandomPerk(gameState, player);
         if (reward.HasTierSurge) SurgeTier(gameState, player, reward);
+        if (reward.HasPowerUp) GivePowerUp(player, reward);
         foreach (var other in reward.Alongside) ApplyReward(gameState, player, other);
+    }
+
+    /// <summary>
+    /// Gives the reward's power-up for its seconds. An invulnerable one also marks the snake protected until then, as a shield burst does,
+    /// so everyone sees it; it never cuts a longer protection short.
+    /// </summary>
+    private void GivePowerUp(IPlayer player, PerkReward reward)
+    {
+        var now = _clock.GetUtcNow();
+        player.PowerUps = PowerUpRules.Give(player.PowerUps, reward.PowerUpEffect!, reward.PowerUpAmount, reward.PowerUpSeconds, now).ToList();
+        if (PerkReward.PowerUpKindOf(reward.PowerUpEffect)?.Effect == PowerUpKind.Invulnerable)
+            player.ProtectedUntil = new[] { player.ProtectedUntil ?? now, now.AddSeconds(reward.PowerUpSeconds) }.Max();
+    }
+
+    /// <summary>Drops the power-ups that are over. Auto fire, which the client is told of, follows what is left.</summary>
+    private void WearOffPowerUps(IGameState gameState, IPlayer player)
+    {
+        if (player.PowerUps.Count == 0) return;
+        var left = PowerUpRules.ActiveAt(player.PowerUps, _clock.GetUtcNow());
+        if (left.Count == player.PowerUps.Count) return;
+        player.PowerUps = left.ToList();
+        player.AutoFire = WithPowerUps(player, BaseEffectsOf(gameState, player)).AutoFire;
     }
 
     private void GrantRandomPerk(IGameState gameState, IPlayer player)
@@ -1205,11 +1229,12 @@ public class GameStateService : IGameStateService
         return effects;
     }
 
-    /// <summary>What lasts for a moment on top of the perks: the protection after an extra life, and the cooldown abilities that are on.</summary>
+    /// <summary>What lasts for a moment on top of the perks: the protection after an extra life, the power-ups, and the cooldown abilities that are on.</summary>
     private PerkEffects WithTemporaryEffects(IGameState gameState, IPlayer player, PerkEffects effects)
     {
         var now = _clock.GetUtcNow();
         if (player.ProtectedUntil > now) effects = effects with { Invulnerable = true };
+        effects = WithPowerUps(player, effects);
         var anyActive = false;
         foreach (var (_, timer) in player.Abilities)
             if (timer.ActiveUntil > now) { anyActive = true; break; }
@@ -1227,6 +1252,10 @@ public class GameStateService : IGameStateService
         }
         return effects;
     }
+
+    /// <summary>The effects with what the snake's power-ups that are on add to them.</summary>
+    private PerkEffects WithPowerUps(IPlayer player, PerkEffects effects)
+        => player.PowerUps.Count == 0 ? effects : PowerUpRules.Apply(effects, player.PowerUps, _clock.GetUtcNow());
 
     private static IReadOnlyCollection<string> GrantedOf(IPlayer player) => player.GrantedPerks.ToArray();
 
@@ -1313,6 +1342,7 @@ public class GameStateService : IGameStateService
         if (!player.IsAlive) return false;
         if (TrySaveWithLife(gameState, player)) return false;
         player.IsAlive = false;
+        player.PowerUps = new List<ActivePowerUp>();
         ForgetLife(player);
         StatsOf(player)?.Died();
         FinishStats(player);

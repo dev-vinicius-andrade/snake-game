@@ -67,6 +67,9 @@ public interface IPlayer : IId, ITrackableId
     /// <summary>For each cooldown perk (by id): when it can be used again and until when it is on.</summary>
     [JsonIgnore]
     IDictionary<string, AbilityTimer> Abilities { get; set; }
+    /// <summary>The power-ups a reward gave the snake, each with the moment it wears off. Lost with the snake.</summary>
+    [JsonIgnore]
+    IList<ActivePowerUp> PowerUps { get; set; }
     /// <summary>True when the player asked for cooldown perks to be used by themselves (for the eye controls, which have no spare gesture).</summary>
     [JsonIgnore]
     bool AutoAbilities { get; set; }
