@@ -21,7 +21,7 @@ public static class CosmeticCatalogSeed
             context.Cosmetics.Add(new CosmeticRow
             {
                 Id = item.Id, Kind = item.Kind, Price = item.Price, Colors = string.Join(',', item.Colors), Step = item.Step, Enabled = item.Enabled, SortOrder = next++,
-                Style = item.Style, UnlockedBy = item.UnlockedBy,
+                Style = item.Style, UnlockedBy = item.UnlockedBy, AvailableUntil = item.AvailableUntil, IsUnique = item.Unique,
             });
         if (!context.ChangeTracker.HasChanges()) return;
         try
@@ -80,6 +80,8 @@ public sealed class EfCosmeticCatalog(IDbContextFactory<SnakeDbContext> factory,
             row.Enabled = item.Enabled;
             row.Style = item.Style;
             row.UnlockedBy = item.UnlockedBy;
+            row.AvailableUntil = item.AvailableUntil;
+            row.IsUnique = item.Unique;
             context.SaveChanges();
             context.CosmeticTexts.Where(text => text.CosmeticId == item.Id).ExecuteDelete();
             foreach (var (locale, name) in item.Names ?? new Dictionary<string, string>())
@@ -98,6 +100,7 @@ public sealed class EfCosmeticCatalog(IDbContextFactory<SnakeDbContext> factory,
             using var context = factory.CreateDbContext();
             if (!context.Cosmetics.Any(row => row.Id == id)) return CosmeticChange.NotFound;
             if (context.OwnedCosmetics.Any(row => row.CosmeticId == id) || context.EquippedCosmetics.Any(row => row.CosmeticId == id)) return CosmeticChange.InUse;
+            context.CosmeticClaims.Where(row => row.CosmeticId == id).ExecuteDelete();
             context.CosmeticTexts.Where(row => row.CosmeticId == id).ExecuteDelete();
             context.Cosmetics.Where(row => row.Id == id).ExecuteDelete();
             _cached = null;
@@ -111,7 +114,7 @@ public sealed class EfCosmeticCatalog(IDbContextFactory<SnakeDbContext> factory,
         var texts = context.CosmeticTexts.AsNoTracking().ToLookup(row => row.CosmeticId);
         _cached = context.Cosmetics.AsNoTracking().OrderBy(row => row.SortOrder).ToList()
             .Select(row => new CosmeticItem(row.Id, row.Kind, row.Price, row.Colors.Split(',', StringSplitOptions.RemoveEmptyEntries), row.Step, row.Enabled,
-                texts[row.Id].ToDictionary(text => text.Locale, text => text.Name), row.Style, row.UnlockedBy))
+                texts[row.Id].ToDictionary(text => text.Locale, text => text.Name), row.Style, row.UnlockedBy, row.AvailableUntil, row.IsUnique))
             .ToList()
             .AsReadOnly();
         _readAt = time.GetUtcNow();
@@ -137,6 +140,37 @@ public sealed class EfWalletStore(IDbContextFactory<SnakeDbContext> factory) : I
     {
         using var context = factory.CreateDbContext();
         return context.OwnedCosmetics.Any(row => row.CosmeticId == cosmeticId);
+    }
+
+    /// <summary>The claim is a row whose key is the cosmetic: of two accounts that add it at once, the database lets one.</summary>
+    public bool Claim(string cosmeticId, Guid accountId)
+    {
+        using var context = factory.CreateDbContext();
+        if (context.CosmeticClaims.SingleOrDefault(row => row.CosmeticId == cosmeticId) is { } held) return held.AccountId == accountId;
+        context.CosmeticClaims.Add(new CosmeticClaimRow { CosmeticId = cosmeticId, AccountId = accountId, ClaimedAt = DateTimeOffset.UtcNow });
+        try
+        {
+            context.SaveChanges();
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            // Another account added it first.
+            using var again = factory.CreateDbContext();
+            return again.CosmeticClaims.Any(row => row.CosmeticId == cosmeticId && row.AccountId == accountId);
+        }
+    }
+
+    public void Release(string cosmeticId, Guid accountId)
+    {
+        using var context = factory.CreateDbContext();
+        context.CosmeticClaims.Where(row => row.CosmeticId == cosmeticId && row.AccountId == accountId).ExecuteDelete();
+    }
+
+    public bool IsClaimed(string cosmeticId)
+    {
+        using var context = factory.CreateDbContext();
+        return context.CosmeticClaims.Any(row => row.CosmeticId == cosmeticId);
     }
 
     public Wallet Change(Guid accountId, Func<Wallet, Wallet?> change)

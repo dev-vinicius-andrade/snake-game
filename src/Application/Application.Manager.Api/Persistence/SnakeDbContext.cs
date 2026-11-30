@@ -88,6 +88,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
 
     public DbSet<EquippedCosmeticRow> EquippedCosmetics => Set<EquippedCosmeticRow>();
 
+    public DbSet<CosmeticClaimRow> CosmeticClaims => Set<CosmeticClaimRow>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration)
         => configuration.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
 
@@ -198,6 +200,13 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
             text.Property(row => row.Locale).HasMaxLength(8);
             text.Property(row => row.Name).HasMaxLength(CosmeticRules.MaxName * 2).IsRequired();
             text.HasOne<CosmeticRow>().WithMany().HasForeignKey(row => row.CosmeticId).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<CosmeticClaimRow>(claim =>
+        {
+            claim.ToTable("cosmetic_claims");
+            claim.HasKey(row => row.CosmeticId);
+            claim.Property(row => row.CosmeticId).HasMaxLength(MaxName);
+            claim.HasOne<CosmeticRow>().WithMany().HasForeignKey(row => row.CosmeticId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<OwnedCosmeticRow>(owned =>
         {

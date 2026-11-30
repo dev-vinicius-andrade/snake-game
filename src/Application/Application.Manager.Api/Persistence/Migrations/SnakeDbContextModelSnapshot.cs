@@ -301,12 +301,37 @@ namespace Application.Manager.Api.Persistence.Migrations
                     b.ToTable("world_event_bounty", (string)null);
                 });
 
+            modelBuilder.Entity("Application.Manager.Api.Persistence.CosmeticClaimRow", b =>
+                {
+                    b.Property<string>("CosmeticId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("cosmetic_id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("ClaimedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("claimed_at");
+
+                    b.HasKey("CosmeticId")
+                        .HasName("pk_cosmetic_claims");
+
+                    b.ToTable("cosmetic_claims", (string)null);
+                });
+
             modelBuilder.Entity("Application.Manager.Api.Persistence.CosmeticRow", b =>
                 {
                     b.Property<string>("Id")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AvailableUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("available_until");
 
                     b.Property<string>("Colors")
                         .IsRequired()
@@ -317,6 +342,10 @@ namespace Application.Manager.Api.Persistence.Migrations
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean")
                         .HasColumnName("enabled");
+
+                    b.Property<bool>("IsUnique")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_unique");
 
                     b.Property<string>("Kind")
                         .IsRequired()
@@ -1432,6 +1461,16 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .HasForeignKey("GrantsPerk")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bosses_perks");
+                });
+
+            modelBuilder.Entity("Application.Manager.Api.Persistence.CosmeticClaimRow", b =>
+                {
+                    b.HasOne("Application.Manager.Api.Persistence.CosmeticRow", null)
+                        .WithMany()
+                        .HasForeignKey("CosmeticId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cosmetic_claims_cosmetics");
                 });
 
             modelBuilder.Entity("Application.Manager.Api.Persistence.CosmeticTextRow", b =>

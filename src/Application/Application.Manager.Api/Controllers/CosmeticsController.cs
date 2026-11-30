@@ -26,11 +26,22 @@ public sealed class CosmeticResponse
     /// <summary>Its price on any other day, when it is the offer of today (<c>price</c> is then the cheaper one). Left out otherwise.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? Was { get; set; }
+    /// <summary>When it leaves the shop, for one that is there for a while only. Left out for one that stays.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? Until { get; set; }
+    /// <summary>True for one that only one account can own. Left out otherwise.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Unique { get; set; }
+    /// <summary>True when its only copy is already somebody's. Left out otherwise.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SoldOut { get; set; }
 
     public static implicit operator CosmeticResponse(CosmeticItem item) => new()
     {
         Style = item.Style,
         UnlockedBy = item.UnlockedBy,
+        Until = item.AvailableUntil,
+        Unique = item.Unique ? true : null,
         Id = item.Id,
         Kind = item.Kind,
         Price = item.Price,
@@ -75,13 +86,18 @@ public sealed class CosmeticsController(CosmeticsService cosmetics, AccountServi
 
     [HttpGet("cosmetics")]
     [ProducesResponseType(typeof(List<CosmeticResponse>), StatusCodes.Status200OK)]
-    public IActionResult Shop()
+    public IActionResult Shop([FromQuery] string? ids = null)
     {
+        // With ids: those cosmetics, in the shop or not, for a client to draw what a snake wears or to show what a player owns.
+        if (!string.IsNullOrWhiteSpace(ids))
+            return Ok(cosmetics.Find(ids.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Select(item => (CosmeticResponse)item).ToList());
         var offer = cosmetics.Offer();
+        var soldOut = cosmetics.SoldOut();
         return Ok(cosmetics.Shop().Select(item =>
         {
             CosmeticResponse response = item;
             if (offer?.Id == item.Id) response.Was = offer.Was;
+            if (soldOut.Contains(item.Id)) response.SoldOut = true;
             return response;
         }).ToList());
     }

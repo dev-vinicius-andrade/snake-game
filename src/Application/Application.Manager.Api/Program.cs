@@ -61,6 +61,7 @@ namespace Application.Manager.Api
             services.AddSingleton<RoomAdminService>();
             services.AddGameplayConfig(configuration);
             services.AddAccounts(configuration);
+            services.AddCosmeticDrops(configuration);
             services.AddHostedService<RoomRegistryPruneService>();
             
 

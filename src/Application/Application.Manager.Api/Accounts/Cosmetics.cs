@@ -78,11 +78,16 @@ public static class CosmeticStyles
 /// of a skin, the colours that repeat along the body, <see cref="Step"/> segments each; of a glow, the colours it flickers through; of a
 /// background, the floor and its dots; of eyes, a trail or a burst, the colours they go through. <see cref="Names"/> are by language; the
 /// site has the names of the built-in ones. <see cref="Style"/> is one of <see cref="CosmeticStyles"/> of the kind, null for the plain way.
-/// One with <see cref="UnlockedBy"/> is not sold: an account that unlocked that achievement owns it.
+/// One with <see cref="UnlockedBy"/> is not sold: an account that unlocked that achievement owns it. One with
+/// <see cref="AvailableUntil"/> leaves the shop then (who owns it keeps it). A <see cref="Unique"/> one can be owned by one account only.
 /// </summary>
 public sealed record CosmeticItem(string Id, string Kind, int Price, IReadOnlyList<string> Colors, int Step = 1, bool Enabled = true,
-    IReadOnlyDictionary<string, string>? Names = null, string? Style = null, string? UnlockedBy = null)
+    IReadOnlyDictionary<string, string>? Names = null, string? Style = null, string? UnlockedBy = null, DateTimeOffset? AvailableUntil = null,
+    bool Unique = false)
 {
+    /// <summary>Whether it is in the shop at the moment given: switched on, and not past its time.</summary>
+    public bool IsOnSale(DateTimeOffset now) => Enabled && (AvailableUntil is not { } until || now < until);
+
     /// <summary>Whether it is earned with an achievement and never bought.</summary>
     public bool IsLocked => UnlockedBy is not null;
 }
@@ -136,6 +141,8 @@ public static class CosmeticErrors
     public const string InvalidUnlock = "invalidUnlock";
     /// <summary>It is earned with an achievement and cannot be bought.</summary>
     public const string Locked = "locked";
+    /// <summary>There was one copy and another account has it.</summary>
+    public const string SoldOut = "soldOut";
     public const string ReadOnly = "readOnly";
     public const string InUse = "inUse";
     public const string NotFound = "notFound";
@@ -221,7 +228,8 @@ public static class CoinRules
     public static CosmeticItem? OfferOf(IReadOnlyList<CosmeticItem> shop, DateOnly day)
     {
         ArgumentNullException.ThrowIfNull(shop);
-        var sold = shop.Where(item => item is { Enabled: true, IsLocked: false, Price: > 0 }).ToList();
+        // Never one that is only in the shop for a while: those are the drops and the unique ones, which have their own draw.
+        var sold = shop.Where(item => item is { Enabled: true, IsLocked: false, Price: > 0, AvailableUntil: null, Unique: false }).ToList();
         return sold.Count == 0 ? null : sold[day.DayNumber % sold.Count];
     }
 
@@ -272,13 +280,47 @@ public interface IWalletStore
 
     /// <summary>Whether any account owns the cosmetic.</summary>
     bool IsOwned(string cosmeticId);
+
+    /// <summary>
+    /// Takes the only copy of a cosmetic for the account, in one atomic step: true when the account now has the claim (also when it
+    /// already had it), false when another account has it. Two accounts that ask at once: one gets true.
+    /// </summary>
+    bool Claim(string cosmeticId, Guid accountId);
+
+    /// <summary>Gives the claim back, when the account has it: for a purchase that did not go through.</summary>
+    void Release(string cosmeticId, Guid accountId);
+
+    /// <summary>Whether any account has the claim on the cosmetic.</summary>
+    bool IsClaimed(string cosmeticId);
 }
 
 /// <summary>Wallets in memory, gone at restart: what a manager without a database has.</summary>
 public sealed class MemoryWalletStore : IWalletStore
 {
     private readonly Dictionary<Guid, Wallet> _wallets = [];
+    private readonly Dictionary<string, Guid> _claims = new(StringComparer.Ordinal);
     private readonly object _lock = new();
+
+    public bool Claim(string cosmeticId, Guid accountId)
+    {
+        lock (_lock)
+        {
+            if (_claims.TryGetValue(cosmeticId, out var holder)) return holder == accountId;
+            _claims[cosmeticId] = accountId;
+            return true;
+        }
+    }
+
+    public void Release(string cosmeticId, Guid accountId)
+    {
+        lock (_lock)
+            if (_claims.TryGetValue(cosmeticId, out var holder) && holder == accountId) _claims.Remove(cosmeticId);
+    }
+
+    public bool IsClaimed(string cosmeticId)
+    {
+        lock (_lock) return _claims.ContainsKey(cosmeticId);
+    }
 
     public Wallet Get(Guid accountId)
     {
@@ -393,7 +435,7 @@ public sealed class CosmeticsService
     /// <summary>What is in the shop now, in its order, each at the price of today: the offer of the day is cheaper.</summary>
     public IReadOnlyList<CosmeticItem> Shop()
     {
-        var shop = _catalog.All().Where(item => item.Enabled).ToList();
+        var shop = OnSale();
         if (_offerPercent > 0 && CoinRules.OfferOf(shop, Today) is { } offer)
             shop[shop.IndexOf(offer)] = offer with { Price = CoinRules.Discounted(offer.Price, _offerPercent) };
         return shop.AsReadOnly();
@@ -401,9 +443,32 @@ public sealed class CosmeticsService
 
     /// <summary>The offer of today; null when there is none.</summary>
     public CosmeticOffer? Offer()
-        => _offerPercent > 0 && CoinRules.OfferOf(_catalog.All().Where(item => item.Enabled).ToList(), Today) is { } offer
+        => _offerPercent > 0 && CoinRules.OfferOf(OnSale(), Today) is { } offer
             ? new CosmeticOffer(offer.Id, offer.Price)
             : null;
+
+    private List<CosmeticItem> OnSale()
+    {
+        var now = _time.GetUtcNow();
+        return _catalog.All().Where(item => item.IsOnSale(now)).ToList();
+    }
+
+    /// <summary>The most cosmetics looked up by id in one go.</summary>
+    public const int MaxLookedUp = 50;
+
+    /// <summary>
+    /// The cosmetics of the ids given, whether they are in the shop or not: a snake may wear one that left it, and a client must still
+    /// be able to draw it. An id nobody knows is left out.
+    /// </summary>
+    public IReadOnlyList<CosmeticItem> Find(IEnumerable<string>? ids)
+    {
+        var wanted = (ids ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Take(MaxLookedUp).ToHashSet(StringComparer.Ordinal);
+        return wanted.Count == 0 ? [] : _catalog.All().Where(item => wanted.Contains(item.Id)).ToList().AsReadOnly();
+    }
+
+    /// <summary>The ids of the cosmetics in the shop whose only copy an account already has.</summary>
+    public IReadOnlySet<string> SoldOut()
+        => OnSale().Where(item => item.Unique && _wallets.IsClaimed(item.Id)).Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>The wallet of the account, with what its achievements give already in it.</summary>
     public Wallet WalletOf(Guid accountId) => WithWhatWasEarned(accountId, _wallets.Get(accountId));
@@ -455,7 +520,8 @@ public sealed class CosmeticsService
     private Wallet SpendAsABot(Guid accountId, Wallet wallet)
     {
         if (_random() >= BotBuysChance) return wallet;
-        var wanted = Shop().Where(item => item.Kind != CosmeticKinds.Background && !item.IsLocked && item.Price <= wallet.Coins && !wallet.Owned.Contains(item.Id)).ToList();
+        // Never the only copy of something: that is for a person to have.
+        var wanted = Shop().Where(item => item.Kind != CosmeticKinds.Background && !item.IsLocked && !item.Unique && item.Price <= wallet.Coins && !wallet.Owned.Contains(item.Id)).ToList();
         if (wanted.Count == 0) return wallet;
         var pick = wanted[Math.Min(wanted.Count - 1, (int)(_random() * wanted.Count))];
         return Buy(accountId, pick.Id).Succeeded ? Equip(accountId, pick.Kind, pick.Id).Value ?? wallet : wallet;
@@ -464,13 +530,37 @@ public sealed class CosmeticsService
     /// <summary>
     /// Buys the cosmetic for its price of today. Fails with <see cref="CosmeticErrors.NotFound"/> (not in the shop),
     /// <see cref="CosmeticErrors.Locked"/> (an achievement gives it), <see cref="CosmeticErrors.AlreadyOwned"/> or
-    /// <see cref="CosmeticErrors.NotEnoughCoins"/>, and then nothing changed.
+    /// <see cref="CosmeticErrors.NotEnoughCoins"/>, or <see cref="CosmeticErrors.SoldOut"/> (its only copy is another account's), and then
+    /// nothing changed.
     /// </summary>
     public AccountResult<Wallet> Buy(Guid accountId, string? cosmeticId)
     {
         var item = Shop().FirstOrDefault(entry => entry.Id == cosmeticId);
         if (item is null) return AccountResult<Wallet>.Failure(CosmeticErrors.NotFound);
         if (item.IsLocked) return AccountResult<Wallet>.Failure(CosmeticErrors.Locked);
+        if (!item.Unique) return Pay(accountId, item);
+
+        // The only copy: looked at first without taking it, so an account that cannot pay never holds it even for a moment; then taken,
+        // which only one account can; then paid for, and given back if the coins went elsewhere in between.
+        var before = _wallets.Get(accountId);
+        if (before.Owned.Contains(item.Id)) return AccountResult<Wallet>.Failure(CosmeticErrors.AlreadyOwned);
+        if (before.Coins < item.Price) return AccountResult<Wallet>.Failure(CosmeticErrors.NotEnoughCoins);
+        if (!_wallets.Claim(item.Id, accountId)) return AccountResult<Wallet>.Failure(CosmeticErrors.SoldOut);
+        try
+        {
+            var paid = Pay(accountId, item);
+            if (!paid.Succeeded) _wallets.Release(item.Id, accountId);
+            return paid;
+        }
+        catch
+        {
+            _wallets.Release(item.Id, accountId);
+            throw;
+        }
+    }
+
+    private AccountResult<Wallet> Pay(Guid accountId, CosmeticItem item)
+    {
         string? refused = null;
         var wallet = _wallets.Change(accountId, kept =>
         {

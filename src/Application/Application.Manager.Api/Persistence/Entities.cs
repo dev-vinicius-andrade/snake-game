@@ -177,6 +177,22 @@ public sealed class CosmeticRow
 
     /// <summary>The achievement that gives it; null for one that is sold.</summary>
     public string? UnlockedBy { get; set; }
+
+    /// <summary>When it leaves the shop; null for one that stays. Who owns it keeps it.</summary>
+    public DateTimeOffset? AvailableUntil { get; set; }
+
+    /// <summary>Only one account can own it (<see cref="CosmeticClaimRow"/>).</summary>
+    public bool IsUnique { get; set; }
+}
+
+/// <summary>Which account has the only copy of a cosmetic. The cosmetic is the key, so the database lets one account have it.</summary>
+public sealed class CosmeticClaimRow
+{
+    public string CosmeticId { get; set; } = "";
+
+    public Guid AccountId { get; set; }
+
+    public DateTimeOffset ClaimedAt { get; set; }
 }
 
 /// <summary>The name of a cosmetic in one language, as an administrator wrote it.</summary>

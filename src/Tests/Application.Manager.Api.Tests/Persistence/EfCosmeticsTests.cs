@@ -51,6 +51,46 @@ public sealed class EfCosmeticsTests : IDisposable
     }
 
     [Fact]
+    public void WhenACosmeticLeavesTheShop_AndThatItHasOneCopy_AreKept()
+    {
+        var until = new DateTimeOffset(2026, 12, 3, 0, 0, 0, TimeSpan.Zero);
+        Catalog().Save(new CosmeticItem("unique-20261201", CosmeticKinds.Glow, 10, ["#ffffff"], AvailableUntil: until, Unique: true));
+        Catalog().Save(new CosmeticItem("skin-plain", CosmeticKinds.Skin, 10, ["#ffffff"]));
+
+        var all = Catalog().All();
+
+        Assert.Equal((until, true), (all[0].AvailableUntil, all[0].Unique));
+        Assert.Equal(((DateTimeOffset?)null, false), (all[1].AvailableUntil, all[1].Unique));
+    }
+
+    [Fact]
+    public void TheOnlyCopy_IsClaimedByOneAccount_AndFreeAgainWhenGivenBack()
+    {
+        Catalog().Save(new CosmeticItem("unique-20261201", CosmeticKinds.Glow, 10, ["#ffffff"], Unique: true));
+        var wallets = Wallets();
+        var other = Guid.NewGuid();
+
+        Assert.False(wallets.IsClaimed("unique-20261201"));
+        Assert.True(wallets.Claim("unique-20261201", _account));
+        Assert.True(wallets.Claim("unique-20261201", _account));
+        Assert.False(wallets.Claim("unique-20261201", other));
+        wallets.Release("unique-20261201", other);
+        Assert.True(wallets.IsClaimed("unique-20261201"));
+        wallets.Release("unique-20261201", _account);
+
+        Assert.True(wallets.Claim("unique-20261201", other));
+    }
+
+    [Fact]
+    public void ACosmeticWithAClaimNobodyOwns_CanStillBeDeleted()
+    {
+        Catalog().Save(new CosmeticItem("unique-20261201", CosmeticKinds.Glow, 10, ["#ffffff"], Unique: true));
+        Wallets().Claim("unique-20261201", _account);
+
+        Assert.Equal(CosmeticChange.Deleted, Catalog().Delete("unique-20261201"));
+    }
+
+    [Fact]
     public void Sync_NeverOverwritesWhatAnAdministratorChanged()
     {
         CosmeticCatalogSeed.Sync(_host.Factory, Cosmetics.Defaults);
