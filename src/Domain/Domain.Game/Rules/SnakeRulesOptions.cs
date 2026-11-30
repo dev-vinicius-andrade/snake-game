@@ -27,13 +27,14 @@ public sealed record SnakeRulesOptions
     public double WidthDoublesAtMass { get; init; } = 100;
 
     /// <summary>How many times wider than a new snake a snake can get. 1 keeps every snake thin.</summary>
-    public double MaxWidthScale { get; init; } = 4;
+    public double MaxWidthScale { get; init; } = 6;
 
     /// <summary>
     /// The most segments a snake has, the head included. Past it the mass a snake eats makes it no longer, only wider and tougher, so
-    /// a huge snake does not cover the screen. A snake is never shorter than a new one, whatever this says.
+    /// a huge snake does not cover the map. A snake is never shorter than a new one, whatever this says. 192 segments, 15 units
+    /// apart, are half the width of the shipped map (5760): a map of another size wants another number.
     /// </summary>
-    public int MaxLength { get; init; } = 60;
+    public int MaxLength { get; init; } = 192;
 
     public void EnsureValid()
     {

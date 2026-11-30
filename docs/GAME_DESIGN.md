@@ -21,10 +21,10 @@ Status: proposal, nothing implemented. All numbers are starting values, expose t
 
 ## 2a. Length, width and size
 
-- A snake grows one segment per `massPerSegment` of mass **up to its full length**, `maxLength` (60 segments, the head included;
+- A snake grows one segment per `massPerSegment` of mass **up to its full length**, `maxLength` (192 segments, the head included: half the width of the map;
   `SnakeRulesOptions`, `SnakeSizeRules.TargetLength`). Past it the mass it eats makes it no longer: a huge snake does not cover the
   screen.
-- It gets **wider** with the square root of its mass, up to `maxWidthScale` (4 times a new snake, at a mass of 900), and a wider snake
+- It gets **wider** with the square root of its mass, up to `maxWidthScale` (6 times a new snake, at a mass of 2500), and a wider snake
   is easier to hit.
 - Its **size** is what the damage rules compare, the `L` of sections 3 and 4: its segments while it can still get longer, and from its
   full length on the length its mass would give it with no limit (`SnakeSizeRules.SizeOf`). So a snake at full length goes on

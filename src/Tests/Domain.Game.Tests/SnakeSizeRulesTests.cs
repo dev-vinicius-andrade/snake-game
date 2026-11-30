@@ -22,10 +22,10 @@ public sealed class SnakeSizeRulesTests
         => Assert.Equal(expected, new SnakeSizeRules(new SnakeRulesOptions { MassPerSegment = 2 }).TargetLength(6, mass));
 
     [Theory]
-    [InlineData(53, 59)]
-    [InlineData(54, 60)]
-    [InlineData(55, 60)]
-    [InlineData(5000, 60)]
+    [InlineData(185, 191)]
+    [InlineData(186, 192)]
+    [InlineData(187, 192)]
+    [InlineData(5000, 192)]
     public void TargetLength_ASnakeStopsGettingLongerAtItsFullLength(long mass, int expected)
         => Assert.Equal(expected, _rules.TargetLength(6, mass));
 
@@ -42,17 +42,17 @@ public sealed class SnakeSizeRulesTests
     [Theory]
     [InlineData(11, 10, 11)]
     [InlineData(24, 500, 24)]
-    [InlineData(60, 54, 60)]
-    [InlineData(60, 540, 546)]
+    [InlineData(192, 186, 192)]
+    [InlineData(192, 1860, 1866)]
     public void SizeOf_IsTheSegmentsOfASnake_AndWhatItsMassMakesOfItOnceItIsAtFullLength(int length, long mass, int expected)
         => Assert.Equal(expected, _rules.SizeOf(6, length, mass));
 
     [Theory]
     [InlineData(24, 18, 1.0)]
     [InlineData(24, 500, 1.0)]
-    [InlineData(60, 54, 1.0)]
-    [InlineData(60, 540, 10.0)]
-    [InlineData(60, 10, 1.0)]
+    [InlineData(192, 186, 1.0)]
+    [InlineData(192, 1860, 10.0)]
+    [InlineData(192, 10, 1.0)]
     public void SegmentMass_IsMoreInASnakeAtFullLength_WhoseMassIsSpreadOverItsSegments(int length, long mass, double expected)
         => Assert.Equal(expected, _rules.SegmentMass(6, length, mass), 9);
 
@@ -76,7 +76,8 @@ public sealed class SnakeSizeRulesTests
     [InlineData(100, 2.0)]
     [InlineData(400, 3.0)]
     [InlineData(900, 4.0)]
-    [InlineData(10000, 4.0)]
+    [InlineData(2500, 6.0)]
+    [InlineData(10000, 6.0)]
     public void WidthScale_GrowsWithTheRootOfTheMass_UpToTheLimit(long mass, double expected)
         => Assert.Equal(expected, _rules.WidthScale(mass), 9);
 

@@ -447,30 +447,30 @@ public sealed partial class GameStateServiceTests
     [Fact]
     public async Task CheckObstacleCollision_ShotOnHead_OfASnakeAtFullLength_CostsLessTheFatterItIs()
     {
-        // 60 segments is as long as a snake gets: with a mass of 540 it counts for one of 546, and loses 6.3% of it.
-        var target = AddPlayer("target", 1200, 500, length: 60, score: 540);
+        // 192 segments is as long as a snake gets: with a mass of 1860 it counts for one of 1866, and loses 3.4% of it.
+        var target = AddPlayer("target", 1200, 500, length: 192, score: 1860);
         var shooter = AddPlayer("shooter", 1500, 100);
         AddShot(shooter, target.CurrentPosition.X, 500);
 
         await AsShipped().CheckObstacleCollision(_state, target);
 
         Assert.True(target.IsAlive);
-        Assert.Equal(506, target.Score);
+        Assert.Equal(1796, target.Score);
     }
 
     [Fact]
     public async Task CheckObstacleCollision_BreakOfASnakeAtFullLength_CostsTheMassItsSegmentsHold()
     {
-        // 540 of mass over 54 body segments: each holds 10.
-        var target = AddPlayer("target", 1200, 500, length: 60, score: 540);
+        // 1860 of mass over 186 body segments: each holds 10.
+        var target = AddPlayer("target", 1200, 500, length: 192, score: 1860);
         target.SegmentHealth[9] = 0.0001;
         var shooter = AddPlayer("shooter", 1500, 100);
         AddShot(shooter, target.Path[9].X - 0.1, 500);
 
         await _service.CheckObstacleCollision(_state, target);
 
-        Assert.Equal(50, target.Path.Count);
-        Assert.Equal(440, target.Score);
+        Assert.Equal(182, target.Path.Count);
+        Assert.Equal(1760, target.Score);
         Assert.Equal(100, _state.Foods.Values.Sum(food => food.Value));
     }
 
