@@ -10,8 +10,10 @@ const router = useRouter();
 <template>
   <VRow no-gutters justify="center" class="pa-4">
     <VCol cols="12" md="10" lg="8">
-      <VCard :title="getText({ key: 'badges.title' })" :subtitle="getText({ key: 'badges.subtitle' })">
+      <VCard :title="getText({ key: 'badges.title' })">
         <VCardText>
+          <!-- Not the subtitle of the card: that one is cut to a single line on a phone. -->
+          <p class="text-body-2 mb-4" data-test="badges-intro">{{ getText({ key: "badges.subtitle" }) }}</p>
           <BadgeList @sign-in="router.push({ name: 'account' })" />
         </VCardText>
         <VCardActions>
