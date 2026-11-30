@@ -3,10 +3,10 @@ using Library.Commons.Game.Domain.Entities;
 namespace Application.Manager.Api.Accounts;
 
 /// <summary>
-/// The badge of an account (docs/ACHIEVEMENTS.md): the icon shown next to its name on the rankings and in a room. It is **the rarest
-/// achievement the account unlocked**: the one the fewest accounts have (bot snakes count: they are players). Between two that are as
-/// rare, the one that comes later in the list of the game. So a badge means something, and nobody has to keep the list in order of
-/// difficulty. An account that unlocked nothing has no badge, and neither has a snake without an account.
+/// The badge of an account (docs/ACHIEVEMENTS.md): the icon shown next to its name on the rankings and in a room. It is **the hardest
+/// achievement the account unlocked**: the one of the highest tier (<see cref="AchievementTiers"/>), and among those of that tier the
+/// one the fewest accounts have (bot snakes count: they are players), then the one that comes later in the list of the game. An
+/// account that unlocked nothing has no badge, and neither has a snake without an account.
 /// </summary>
 public sealed class BadgeService
 {
@@ -47,7 +47,8 @@ public sealed class BadgeService
         {
             var unlocked = _stats.Get(accountId).Unlocked;
             var rarest = candidates.Where(candidate => unlocked.ContainsKey(candidate.Entry.Id))
-                .OrderBy(candidate => counts.GetValueOrDefault(candidate.Entry.Id, 1))
+                .OrderByDescending(candidate => AchievementTiers.Rank(candidate.Entry.EffectiveTier))
+                .ThenBy(candidate => counts.GetValueOrDefault(candidate.Entry.Id, 1))
                 .ThenByDescending(candidate => candidate.Place)
                 .FirstOrDefault();
             if (rarest is not null) badges[accountId] = new PlayerBadge(rarest.Entry.Id, rarest.Entry.Icon);

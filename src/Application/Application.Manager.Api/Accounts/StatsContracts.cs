@@ -57,6 +57,14 @@ public sealed record AccountStats
         return new StatsChange(counted with { Unlocked = WithUnlocks(Unlocked, unlocked, now) }, unlocked);
     }
 
+    /// <summary>These stats with the achievement unlocked at <paramref name="at"/>; the same when it already is.</summary>
+    public AccountStats WithUnlock(string id, DateTimeOffset at)
+        => Unlocked.ContainsKey(id) ? this : this with { Unlocked = WithUnlocks(Unlocked, [id], at) };
+
+    /// <summary>These stats without the achievement; the same when it is not unlocked.</summary>
+    public AccountStats WithoutUnlock(string id)
+        => Unlocked.ContainsKey(id) ? this with { Unlocked = Unlocked.Where(unlock => unlock.Key != id).ToDictionary(StringComparer.Ordinal).AsReadOnly() } : this;
+
     private IReadOnlyList<string> NewlyReached(IReadOnlyList<AchievementDefinition> definitions)
         => definitions
             .Where(definition => !Unlocked.ContainsKey(definition.Id) && ValueOf(definition.Stat) >= definition.Threshold)
@@ -195,6 +203,18 @@ public interface IStatsStore
 
     /// <summary>How many accounts unlocked each achievement, by achievement id. One nobody unlocked is not in it.</summary>
     IReadOnlyDictionary<string, int> UnlockCounts();
+
+    /// <summary>The accounts that unlocked the achievement, in the order of their id. For the unique ones, which have one holder at most.</summary>
+    IReadOnlyList<Guid> HoldersOf(string achievementId);
+
+    /// <summary>
+    /// Unlocks the achievement for the account at <paramref name="at"/>, whatever its stats say: how a unique achievement is given
+    /// (<see cref="AchievementService"/> decides who gets it). False when the account already has it.
+    /// </summary>
+    bool Grant(Guid accountId, AchievementDefinition definition, DateTimeOffset at);
+
+    /// <summary>Takes the achievement from the account: how a title passes on. False when the account does not have it.</summary>
+    bool Revoke(Guid accountId, string achievementId);
 }
 
 /// <summary>The highest value an account ever reported for one maximum.</summary>

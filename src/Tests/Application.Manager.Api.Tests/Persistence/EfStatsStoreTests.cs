@@ -215,4 +215,36 @@ public sealed class EfStatsStoreTests : IDisposable
         Assert.Single(context.Achievements.Where(row => row.Id == "first-blood"));
         Assert.Equal(2, context.UnlockedAchievements.Count());
     }
+
+    [Fact]
+    public void Grant_UnlocksOnce_MakesTheCatalogRowItNeeds_AndRevokeTakesItBack()
+    {
+        var unique = new AchievementDefinition("score-king", "mdi-chess-king", StatKeys.BestScore, 2000, AchievementTiers.Unique, Title: true);
+        var store = _host.Stats();
+
+        Assert.True(store.Grant(_account, unique, Now));
+        Assert.False(store.Grant(_account, unique, Now));
+
+        Assert.Equal(new[] { _account }, _host.Stats().HoldersOf("score-king"));
+        Assert.Equal(Now, _host.Stats().Get(_account).Unlocked["score-king"]);
+        using (var context = _host.Factory.CreateDbContext())
+            Assert.True(context.Achievements.Single(row => row.Id == "score-king").Title);
+
+        Assert.True(store.Revoke(_account, "score-king"));
+        Assert.False(store.Revoke(_account, "score-king"));
+        Assert.Empty(_host.Stats().HoldersOf("score-king"));
+        Assert.Empty(_host.Stats().Get(_account).Unlocked);
+    }
+
+    [Fact]
+    public void HoldersOf_AreTheAccountsThatUnlockedIt()
+    {
+        var other = Guid.NewGuid();
+        var store = _host.Stats();
+        Report(store, Stats((StatKeys.Kills, 1)));
+        Report(store, Stats((StatKeys.Kills, 1)), account: other);
+
+        Assert.Equal(new[] { _account, other }.Order(), store.HoldersOf("first-blood"));
+        Assert.Empty(store.HoldersOf("hunter"));
+    }
 }

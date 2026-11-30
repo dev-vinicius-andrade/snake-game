@@ -48,7 +48,7 @@ public sealed class AchievementService
     /// <summary>The same with the texts and the icon for the site: what the public list shows.</summary>
     public IReadOnlyList<AchievementEntry> Entries()
         => _catalog?.All().Where(entry => entry.Enabled).ToList().AsReadOnly()
-           ?? _fixed.Select(definition => new AchievementEntry(definition.Id, definition.Icon, definition.Stat, definition.Threshold)).ToList().AsReadOnly();
+           ?? _fixed.Select(AchievementEntry.From).ToList().AsReadOnly();
 
     /// <summary>
     /// Adds one life's numbers to the account and answers with the achievements that unlocked. A report id already applied succeeds with
@@ -62,14 +62,69 @@ public sealed class AchievementService
             return AccountResult<UnlockedAchievements>.Failure(StatsErrors.UnknownAccount);
         if (reportId is not Guid id)
             return Refuse(accountId, Guid.Empty);
-        var applied = _stats.Apply(accountId, id, counters, maxima, _time.GetUtcNow(), account.IsBot ? EarnedByBots() : Definitions);
+        var applied = _stats.Apply(accountId, id, counters, maxima, _time.GetUtcNow(), ReachedByStats(account));
         RetireWhenDone(account);
         if (applied.Status == StatsApplyStatus.Rejected) return Refuse(accountId, id);
         var isNew = applied.Status == StatsApplyStatus.Applied;
-        var coins = isNew ? CoinsFor(account, counters, maxima, applied.Unlocked.Count) : null;
-        var xp = isNew ? XpFor(account, counters, applied.Unlocked.Count) : null;
-        return Unlocked(accountId, applied.Unlocked, coins, xp);
+        IReadOnlyList<string> unlocked = isNew ? [.. applied.Unlocked, .. ClaimUniques(account)] : applied.Unlocked;
+        var coins = isNew ? CoinsFor(account, counters, maxima, unlocked.Count) : null;
+        var xp = isNew ? XpFor(account, counters, unlocked.Count) : null;
+        return Unlocked(accountId, unlocked, coins, xp);
     }
+
+    /// <summary>What a report unlocks by itself for the account: everything but the unique ones, which <see cref="ClaimUniques"/> gives.</summary>
+    private IReadOnlyList<AchievementDefinition> ReachedByStats(Account account)
+        => (account.IsBot ? EarnedByBots() : Definitions).Where(definition => !definition.IsUnique).ToList();
+
+    /// <summary>The most accounts looked at to find who has the record of a title nobody holds yet.</summary>
+    private const int RecordsLookedAt = 200;
+
+    private readonly object _uniques = new();
+
+    /// <summary>
+    /// Gives the account the unique achievements its stats now earn (docs/ACHIEVEMENTS.md, Unique), and answers with their ids. One
+    /// that is not a title goes to the first account whose stat reaches the threshold, and stays there. A title goes to the account
+    /// with the highest value of its stat: it is taken from its holder when that is beaten (a tie keeps it where it is). Only people
+    /// hold them: a bot snake never does. Never fails the report, whose stats are saved by now. One at a time on this manager; two
+    /// managers giving the same one in the same instant is not guarded against.
+    /// </summary>
+    private IReadOnlyList<string> ClaimUniques(Account account)
+    {
+        if (account.IsBot) return [];
+        var uniques = Definitions.Where(definition => definition.IsUnique).ToList();
+        if (uniques.Count == 0) return [];
+        try
+        {
+            lock (_uniques)
+            {
+                var stats = _stats.Get(account.Id);
+                return uniques.Where(definition => Claim(account.Id, stats, definition)).Select(definition => definition.Id).ToList();
+            }
+        }
+        catch (Exception exception)
+        {
+            _logger?.LogError(exception, "Could not give account {AccountId} its unique achievements", account.Id);
+            return [];
+        }
+    }
+
+    private bool Claim(Guid accountId, AccountStats stats, AchievementDefinition definition)
+    {
+        var value = stats.ValueOf(definition.Stat);
+        if (value < definition.Threshold || stats.Unlocked.ContainsKey(definition.Id)) return false;
+        var holders = _stats.HoldersOf(definition.Id);
+        if (!definition.Title) return holders.Count == 0 && _stats.Grant(accountId, definition, _time.GetUtcNow());
+        if (holders.Count == 0 ? SomebodyHasMore(accountId, definition.Stat, value) : holders.Any(holder => _stats.Get(holder).ValueOf(definition.Stat) >= value))
+            return false;
+        foreach (var holder in holders) _stats.Revoke(holder, definition.Id);
+        return _stats.Grant(accountId, definition, _time.GetUtcNow());
+    }
+
+    /// <summary>Whether another person has a higher value of the maximum: the title is theirs to take with their next life, not this account's.</summary>
+    private bool SomebodyHasMore(Guid accountId, string maximum, long value)
+        => _stats.Top(maximum, RecordsLookedAt)
+            .TakeWhile(top => top.Value > value)
+            .Any(top => top.AccountId != accountId && _accounts.Find(top.AccountId) is { IsBot: false });
 
     /// <summary>
     /// The coins of a life that was just counted. Never fails the report: the stats are saved by now, and a manager whose database has no
@@ -126,8 +181,17 @@ public sealed class AchievementService
     /// A bot plays for hours without wanting to, so an achievement for time played (and the badge it gives) would be unfair next to a
     /// person who earned it: a bot never unlocks one. Its time is still counted like anyone's, so its stats read as a player's.
     /// </summary>
+    /// <remarks>
+    /// Nor one of the <see cref="HighestTierOfBots"/> tier upward: a bot plays far more lives than a person, so the hard ones would end
+    /// up mostly on bots, and the tiers that are meant to be rare would stop being. With the easier ones a bot still reads as a player.
+    /// </remarks>
     private IReadOnlyList<AchievementDefinition> EarnedByBots()
-        => Definitions.Where(definition => !NotEarnedByBots.Contains(definition.Stat)).ToList();
+        => Definitions
+            .Where(definition => !NotEarnedByBots.Contains(definition.Stat) && AchievementTiers.Rank(definition.Tier) <= AchievementTiers.Rank(HighestTierOfBots))
+            .ToList();
+
+    /// <summary>The hardest tier a bot snake unlocks.</summary>
+    public const string HighestTierOfBots = AchievementTiers.Rare;
 
     /// <summary>The profile of the account, or null when there is no such account.</summary>
     public AccountProfile? Profile(Guid accountId)
