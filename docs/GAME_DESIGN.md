@@ -55,7 +55,13 @@ Small snakes can still harass big ones, but cannot realistically cut them down. 
 
 ### Breaking a segment
 
-When `hp <= 0`: the segment is removed, its mass `F` drops as a pellet at its position, the snake loses `F` mass, and the body closes up (segments behind move up on next move). Open question: alternative is slither-style cut (everything behind the broken segment is severed and drops). Current spec ("break the body and reduce its size") is read as the single-segment version, which is gentler and easier to balance.
+When `hp <= 0` the snake is **cut** there: the broken segment and everything behind it fall off and lie as food where they were
+(`BodyShotRules`, `ShotDamageOutcome.Fallen`), and the snake loses their mass, `massPerSegment` each. A snake never falls under its
+starting length: one too short to lose all of it loses what it can from the tail, and the broken segment stays, whole again. A break
+still takes several shots on the same segment (section 4), more the bigger the target, so a big snake is not cut by one shot.
+
+Lightning, meteors and mines do not cut: they break the segments within their reach, one by one, and the body closes up
+([WORLD_EVENTS.md](WORLD_EVENTS.md)).
 
 ### Head hits
 
@@ -68,13 +74,16 @@ When `hp <= 0`: the segment is removed, its mass `F` drops as a pellet at its po
   one shot of a small one, and a small one still is by a big one.
 - A shot of the turret counts as a shot of a new snake. A perk that lessens damage lessens the share.
 - Lightning and meteors on a head follow the same rule, as a hit by a new snake; a resistance perk lessens the mass lost.
+- A hit on the head that did not kill **leaves a mark**: the head has a health like any segment, and loses the share of it that the
+  snake lost of its mass. It changes no rule. Every player sees it: the head fades to the damage colour and has a crack down its
+  middle. Food heals the head before the body.
 - `headShotMassShare` of 1 or more makes a hit by a snake of the same length lethal again; a very large one, every hit.
 - Optional: spawn protection of ~2 s (no head kill, no body damage) to avoid spawn camping. Not in the rules given, add only if playtesting needs it.
 - Friendly fire: a shot never hits its own shooter.
 
 ### Healing
 
-On eating a fruit of value `v`: heal pool `P = healPerFruit * v` (start 30 HP per fruit). Apply to the segment with the **lowest `hp / maxHp` ratio** (tie: closest to head), up to its `maxHp`; leftover `P` flows to the next most damaged segment. Growth and healing both happen on the same fruit.
+On eating a fruit of value `v`: heal pool `P = healPerFruit * v` (start 30 HP per fruit). Apply to the **head** first when it is hurt, then to the segment with the **lowest `hp / maxHp` ratio** (tie: nearest the tail), each up to its `maxHp`; leftover `P` flows to the next most damaged segment (`BodyHealer`). Regeneration and the heal pulse heal in the same order. Growth and healing both happen on the same fruit.
 
 ### Rendering contract
 
@@ -156,7 +165,7 @@ Why events-then-apply: with parallel or sequential in-place mutation, who dies i
 
 ## 7. Decisions (accepted defaults, 2026-10-17)
 
-1. Segment break: remove that single segment, body closes up.
+1. Segment break: ~~remove that single segment, body closes up~~ since 2026-11-29 a shot that breaks a segment cuts the snake there (section 4, breaking a segment).
 2. Head vs own body: ignored.
 3. World edge: wrap-around.
 4. Head vs head: both die.
