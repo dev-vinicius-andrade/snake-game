@@ -101,6 +101,26 @@ public sealed class RewardCatalogTests
     }
 
     [Fact]
+    public void EnsureValid_APowerUpItCannotGive_IsRefused()
+    {
+        Assert.Throws<ArgumentException>(Config(Reward("a", new PerkReward { PowerUpEffect = "Teleport", PowerUpAmount = 1, PowerUpSeconds = 10 })).EnsureValid);
+        Assert.Throws<ArgumentException>(Config(Reward("a", new PerkReward { PowerUpEffect = "Magnet", PowerUpAmount = 100, PowerUpSeconds = 0 })).EnsureValid);
+        Config(Reward("a", new PerkReward { PowerUpEffect = "Magnet", PowerUpAmount = 100, PowerUpSeconds = 30 })).EnsureValid();
+    }
+
+    [Fact]
+    public void Json_APowerUpRoundTrips_UnderItsOwnNames()
+    {
+        var config = Config(Reward("rush", new PerkReward { PowerUpEffect = "ShotSpeed", PowerUpAmount = 0.5, PowerUpSeconds = 20 })).Normalized();
+
+        var json = System.Text.Json.JsonSerializer.Serialize(config, GameplayConfig.Json);
+        var back = System.Text.Json.JsonSerializer.Deserialize<GameplayConfig>(json, GameplayConfig.Json)!.Normalized();
+
+        Assert.Contains("\"powerUpEffect\": \"ShotSpeed\"", json);
+        Assert.Equal(config.Rewards, back.Rewards);
+    }
+
+    [Fact]
     public void Json_TheCatalogAndThePicksRoundTrip()
     {
         var config = WithPrize(Config(Reward("life", new PerkReward { ExtraLives = 1 })), "life").Normalized();

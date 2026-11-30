@@ -75,12 +75,13 @@ public sealed class PerkRules
     public static IReadOnlyList<string> EventKinds { get; } = [Lightning, Meteors, Mines, Zone];
 
     /// <summary>The tightest a volley can be made: precision never folds the fan into one line.</summary>
-    private const double MinSpreadFactor = 0.1;
+    internal const double MinSpreadFactor = 0.1;
 
     private const int MaxExtraLives = 5;
 
-    private const double MinReloadFactor = 0.2;
-    private const double MinDamageFactor = 0.2;
+    /// <summary>The least share of the shot cooldown and of shot damage that is left, whatever reduces them.</summary>
+    internal const double MinReloadFactor = 0.2;
+    internal const double MinDamageFactor = 0.2;
 
     /// <summary>Everything the rules read, kept together so a change of options swaps it all at once.</summary>
     private sealed record Settings(
