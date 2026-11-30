@@ -94,6 +94,7 @@ onMounted(load);
           </template>
         </VCardText>
         <VCardActions>
+          <VBtn data-test="players-badges" @click="router.push({ name: 'badges' })">{{ getText({ key: "badges.link" }) }}</VBtn>
           <VBtn @click="router.push({ name: 'home' })">{{ getText({ key: "account.back" }) }}</VBtn>
         </VCardActions>
       </VCard>

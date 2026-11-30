@@ -16,6 +16,7 @@ const toAccount = () => router.replace({ name: "account" });
         </VCardText>
         <VCardActions>
           <VBtn @click="router.push({ name: 'account' })">{{ getText({ key: "account.title" }) }}</VBtn>
+          <VBtn data-test="profile-badges" @click="router.push({ name: 'badges' })">{{ getText({ key: "badges.link" }) }}</VBtn>
           <VBtn @click="router.push({ name: 'home' })">{{ getText({ key: "account.back" }) }}</VBtn>
         </VCardActions>
       </VCard>

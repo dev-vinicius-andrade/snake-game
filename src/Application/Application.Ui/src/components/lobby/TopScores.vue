@@ -41,6 +41,7 @@ const boards = computed(() => [
     <p class="lobby-hint">{{ getText({ key: board.hint }) }}</p>
   </section>
   <RouterLink class="all-players" :to="{ name: 'players' }" data-test="all-players">{{ getText({ key: "players.link" }) }}</RouterLink>
+  <RouterLink class="all-players" :to="{ name: 'badges' }" data-test="all-badges">{{ getText({ key: "badges.link" }) }}</RouterLink>
 </template>
 
 <style scoped src="./lobby.css"></style>
