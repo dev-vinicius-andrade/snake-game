@@ -125,4 +125,28 @@ public sealed class EfAchievementCatalogTests : IDisposable
 
         Assert.Single(catalog.All());
     }
+
+    [Fact]
+    public void Synced_TheAchievementsOfTheGame_HaveTheTierOfTheGame_AndItsTitles()
+    {
+        AchievementCatalog.Sync(_host.Factory, Achievements.Defaults);
+
+        var definitions = Catalog().Definitions();
+
+        Assert.Equal(Achievements.Defaults, definitions);
+        using var context = _host.Factory.CreateDbContext();
+        Assert.All(context.Achievements, row => Assert.Null(row.Tier));
+    }
+
+    [Fact]
+    public void Save_KeepsTheTierAndTheTitleGiven()
+    {
+        var catalog = Catalog();
+
+        catalog.Save(Entry() with { Stat = StatKeys.BestScore, Tier = AchievementTiers.Unique, Title = true });
+
+        var saved = Catalog().All().Single();
+        Assert.Equal((AchievementTiers.Unique, true), (saved.Tier, saved.Title));
+        Assert.True(saved.ToDefinition().Title);
+    }
 }

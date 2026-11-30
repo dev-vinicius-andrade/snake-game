@@ -128,8 +128,16 @@ public sealed class AchievementResponse
     /// <summary>The texts an administrator gave it, by language (<c>en</c>, <c>pt</c>). Empty for a built-in one: the site has those.</summary>
     public IReadOnlyDictionary<string, AchievementTextResponse> Texts { get; set; } = new Dictionary<string, AchievementTextResponse>();
 
+    /// <summary>How hard it is, by design: <c>common</c>, <c>uncommon</c>, <c>rare</c>, <c>epic</c>, <c>legendary</c> or <c>unique</c> (one holder).</summary>
+    public string Tier { get; set; } = null!;
+
+    /// <summary>For a unique one: true when it belongs to whoever has the record and passes on, false when the first to get there keeps it.</summary>
+    public bool Title { get; set; }
+
     public static implicit operator AchievementResponse(AchievementEntry entry) => new()
     {
+        Tier = entry.EffectiveTier,
+        Title = entry.Title && entry.IsUnique,
         Id = entry.Id,
         Icon = entry.Icon,
         Stat = entry.Stat,

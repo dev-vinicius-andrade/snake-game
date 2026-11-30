@@ -110,6 +110,12 @@ public sealed class AchievementRow
 
     /// <summary>Off: it cannot be unlocked and is not listed. Kept, because players may have unlocked it.</summary>
     public bool Enabled { get; set; } = true;
+
+    /// <summary>The tier an administrator gave it; null when none was given (then it is the one the game has for the id, or common).</summary>
+    public string? Tier { get; set; }
+
+    /// <summary>For the unique tier: held by the record holder, not by the first to get there.</summary>
+    public bool Title { get; set; }
 }
 
 /// <summary>The name and description of an achievement in one language (<c>en</c>, <c>pt</c>), as an administrator wrote them.</summary>

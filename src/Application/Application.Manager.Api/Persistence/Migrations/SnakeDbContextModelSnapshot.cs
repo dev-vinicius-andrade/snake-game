@@ -129,6 +129,15 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("threshold");
 
+                    b.Property<string>("Tier")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("tier");
+
+                    b.Property<bool>("Title")
+                        .HasColumnType("boolean")
+                        .HasColumnName("title");
+
                     b.HasKey("Id")
                         .HasName("pk_achievements");
 

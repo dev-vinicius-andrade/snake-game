@@ -57,9 +57,40 @@ public static class StatKeys
     public static bool IsMaximum(string key) => Maxima.Contains(key);
 }
 
-/// <summary>An achievement: unlocked once a stat reaches a threshold. Texts are in the client, by id (en and pt).</summary>
+/// <summary>
+/// How hard an achievement is to get, set by whoever made it (docs/ACHIEVEMENTS.md, Tiers): the colour of its badge, and which badge a
+/// player wears. It does not follow how many players hold it. <see cref="Unique"/> is above them all: one player holds it at a time.
+/// </summary>
+public static class AchievementTiers
+{
+    public const string Common = "common";
+    public const string Uncommon = "uncommon";
+    public const string Rare = "rare";
+    public const string Epic = "epic";
+    public const string Legendary = "legendary";
+    public const string Unique = "unique";
+
+    /// <summary>Easiest first.</summary>
+    public static IReadOnlyList<string> All { get; } = [Common, Uncommon, Rare, Epic, Legendary, Unique];
+
+    public static bool IsKnown(string? tier) => tier is not null && All.Contains(tier);
+
+    /// <summary>0 for common up to 5 for unique; 0 for a tier that is not one.</summary>
+    public static int Rank(string? tier) => Math.Max(0, tier is null ? 0 : All.ToList().IndexOf(tier));
+}
+
+/// <summary>
+/// An achievement: unlocked once a stat reaches a threshold. Texts are in the client, by id (en and pt). One of the
+/// <see cref="AchievementTiers.Unique"/> tier has a single holder: the first player whose stat reaches the threshold keeps it for good,
+/// or, when it is a <paramref name="Title"/>, it belongs to whoever has the highest value of the stat and passes on when that is beaten.
+/// </summary>
 /// <param name="Icon">A game-icons.net name such as game-icons:snake (see docs/PERKS.md, Icons).</param>
-public sealed record AchievementDefinition(string Id, string Icon, string Stat, long Threshold);
+/// <param name="Tier">One of <see cref="AchievementTiers"/>.</param>
+/// <param name="Title">Only for the unique tier, on a maximum: held by the record holder, not by the first to get there.</param>
+public sealed record AchievementDefinition(string Id, string Icon, string Stat, long Threshold, string Tier = AchievementTiers.Common, bool Title = false)
+{
+    public bool IsUnique => Tier == AchievementTiers.Unique;
+}
 
 public static class Achievements
 {
@@ -67,86 +98,97 @@ public static class Achievements
     [
         new("first-steps", "game-icons:snake", StatKeys.Games, 1),
         new("regular", "game-icons:hourglass", StatKeys.Games, 25),
-        new("marathon", "game-icons:sands-of-time", StatKeys.PlaySeconds, 3600),
+        new("marathon", "game-icons:sands-of-time", StatKeys.PlaySeconds, 3600, AchievementTiers.Uncommon),
         new("first-blood", "game-icons:pointy-sword", StatKeys.Kills, 1),
-        new("hunter", "game-icons:crosshair", StatKeys.Kills, 25),
-        new("slayer", "game-icons:burning-skull", StatKeys.Kills, 100),
-        new("rampage", "game-icons:fire-ray", StatKeys.BestKillsInLife, 5),
+        new("hunter", "game-icons:crosshair", StatKeys.Kills, 25, AchievementTiers.Uncommon),
+        new("slayer", "game-icons:burning-skull", StatKeys.Kills, 100, AchievementTiers.Rare),
+        new("rampage", "game-icons:fire-ray", StatKeys.BestKillsInLife, 5, AchievementTiers.Uncommon),
         new("glutton", "game-icons:sparkles", StatKeys.Foods, 500),
         new("big-snake", "game-icons:dragon-head", StatKeys.LongestSnake, 60),
-        new("giant", "game-icons:anvil", StatKeys.LongestSnake, 150),
+        new("giant", "game-icons:anvil", StatKeys.LongestSnake, 150, AchievementTiers.Uncommon),
         new("high-score", "game-icons:trophy", StatKeys.BestScore, 200),
-        new("champion", "game-icons:crown", StatKeys.BestScore, 1000),
+        new("champion", "game-icons:crown", StatKeys.BestScore, 1000, AchievementTiers.Rare),
         new("treasure-hunter", "game-icons:star-formation", StatKeys.Prizes, 10),
         new("boss-slayer", "game-icons:turret", StatKeys.BossKills, 1),
-        new("boss-hunter", "game-icons:cannon", StatKeys.BossKills, 10),
-        new("lightning-rod", "game-icons:lightning-storm", StatKeys.LightningHits, 10),
-        new("meteor-magnet", "game-icons:meteor-impact", StatKeys.MeteorHits, 10),
-        new("veteran", "game-icons:stopwatch", StatKeys.PlaySeconds, 36000),
-        new("hooked", "game-icons:cycle", StatKeys.Games, 100),
-        new("apex", "game-icons:rune-sword", StatKeys.Kills, 500),
-        new("fruit-fanatic", "game-icons:triple-corn", StatKeys.Foods, 5000),
-        new("never-give-up", "game-icons:broken-skull", StatKeys.Deaths, 50),
-        new("legend", "game-icons:diamond-hard", StatKeys.BestScore, 5000),
-        new("world-eater", "game-icons:whirlwind", StatKeys.LongestSnake, 300),
-        new("prize-hoarder", "game-icons:heart-plus", StatKeys.Prizes, 50),
-        new("turret-terror", "game-icons:laser-blast", StatKeys.BossKills, 50),
+        new("boss-hunter", "game-icons:cannon", StatKeys.BossKills, 10, AchievementTiers.Uncommon),
+        new("lightning-rod", "game-icons:lightning-storm", StatKeys.LightningHits, 10, AchievementTiers.Uncommon),
+        new("meteor-magnet", "game-icons:meteor-impact", StatKeys.MeteorHits, 10, AchievementTiers.Uncommon),
+        new("veteran", "game-icons:stopwatch", StatKeys.PlaySeconds, 36000, AchievementTiers.Rare),
+        new("hooked", "game-icons:cycle", StatKeys.Games, 100, AchievementTiers.Uncommon),
+        new("apex", "game-icons:rune-sword", StatKeys.Kills, 500, AchievementTiers.Epic),
+        new("fruit-fanatic", "game-icons:triple-corn", StatKeys.Foods, 5000, AchievementTiers.Uncommon),
+        new("never-give-up", "game-icons:broken-skull", StatKeys.Deaths, 50, AchievementTiers.Uncommon),
+        new("legend", "game-icons:diamond-hard", StatKeys.BestScore, 5000, AchievementTiers.Epic),
+        new("world-eater", "game-icons:whirlwind", StatKeys.LongestSnake, 300, AchievementTiers.Epic),
+        new("prize-hoarder", "game-icons:heart-plus", StatKeys.Prizes, 50, AchievementTiers.Uncommon),
+        new("turret-terror", "game-icons:laser-blast", StatKeys.BossKills, 50, AchievementTiers.Rare),
         new("trigger-happy", "game-icons:bullets", StatKeys.ShotsFired, 100),
-        new("bullet-storm", "game-icons:machine-gun-magazine", StatKeys.ShotsFired, 2000),
+        new("bullet-storm", "game-icons:machine-gun-magazine", StatKeys.ShotsFired, 2000, AchievementTiers.Uncommon),
         new("sharpshooter", "game-icons:bullseye", StatKeys.ShotsHit, 25),
-        new("dead-eye", "game-icons:target-arrows", StatKeys.ShotsHit, 300),
+        new("dead-eye", "game-icons:target-arrows", StatKeys.ShotsHit, 300, AchievementTiers.Uncommon),
         new("wrecking-ball", "game-icons:falling-bomb", StatKeys.DamageDealt, 500),
-        new("demolition", "game-icons:carpet-bombing", StatKeys.DamageDealt, 5000),
+        new("demolition", "game-icons:carpet-bombing", StatKeys.DamageDealt, 5000, AchievementTiers.Uncommon),
         new("chop-chop", "game-icons:sword-brandish", StatKeys.SegmentsBroken, 10),
-        new("butcher", "game-icons:cluster-bomb", StatKeys.SegmentsBroken, 100),
+        new("butcher", "game-icons:cluster-bomb", StatKeys.SegmentsBroken, 100, AchievementTiers.Uncommon),
         new("speed-demon", "game-icons:sprint", StatKeys.BoostSeconds, 300),
-        new("afterburner", "game-icons:rocket-flight", StatKeys.BoostSeconds, 3600),
+        new("afterburner", "game-icons:rocket-flight", StatKeys.BoostSeconds, 3600, AchievementTiers.Uncommon),
         new("survivor", "game-icons:shield", StatKeys.LongestLife, 300),
-        new("ghost-snake", "game-icons:ghost", StatKeys.LongestLife, 900),
+        new("ghost-snake", "game-icons:ghost", StatKeys.LongestLife, 900, AchievementTiers.Uncommon),
         new("all-you-can-eat", "game-icons:health-increase", StatKeys.BestFoodsInLife, 100),
-        new("bottomless", "game-icons:lungs", StatKeys.BestFoodsInLife, 400),
+        new("bottomless", "game-icons:lungs", StatKeys.BestFoodsInLife, 400, AchievementTiers.Uncommon),
         new("first-prize", "game-icons:bolt-spell-cast", StatKeys.Prizes, 1),
-        new("centurion", "game-icons:upgrade", StatKeys.Games, 500),
-        new("die-hard", "game-icons:checked-shield", StatKeys.Deaths, 500),
-        new("high-roller", "game-icons:money-stack", StatKeys.BestScore, 2500),
-        new("massacre", "game-icons:chain-lightning", StatKeys.BestKillsInLife, 10),
-        new("harvest", "game-icons:magnet", StatKeys.Foods, 25000),
-        new("jackpot", "game-icons:healing", StatKeys.Prizes, 200),
-        new("storm-chaser", "game-icons:lightning-arc", StatKeys.LightningHits, 100),
-        new("crater", "game-icons:fire-bomb", StatKeys.MeteorHits, 100),
-        new("arsenal", "game-icons:arrow-cluster", StatKeys.ShotsFired, 20000),
-        new("sniper", "game-icons:fast-arrow", StatKeys.ShotsHit, 2000),
-        new("shredder", "game-icons:arrow-dunk", StatKeys.SegmentsBroken, 1000),
-        new("annihilator", "game-icons:rocket", StatKeys.DamageDealt, 50000),
-        new("lightspeed", "game-icons:wingfoot", StatKeys.BoostSeconds, 36000),
-        new("turret-nemesis", "game-icons:reload-gun-barrel", StatKeys.BossKills, 200),
-        new("black-hole", "game-icons:wind-slap", StatKeys.BestFoodsInLife, 1000),
-        new("immortal", "game-icons:energy-shield", StatKeys.LongestLife, 1800),
-        new("warlord", "game-icons:shield-bash", StatKeys.Kills, 2000),
-        new("no-lifer", "game-icons:time-trap", StatKeys.PlaySeconds, 360000),
-        new("unstoppable", "game-icons:power-lightning", StatKeys.BestKillsInLife, 20),
-        new("titan", "game-icons:vortex", StatKeys.LongestSnake, 500),
-        new("myth", "game-icons:all-seeing-eye", StatKeys.BestScore, 10000),
+        new("centurion", "game-icons:upgrade", StatKeys.Games, 500, AchievementTiers.Rare),
+        new("die-hard", "game-icons:checked-shield", StatKeys.Deaths, 500, AchievementTiers.Rare),
+        new("high-roller", "game-icons:money-stack", StatKeys.BestScore, 2500, AchievementTiers.Epic),
+        new("massacre", "game-icons:chain-lightning", StatKeys.BestKillsInLife, 10, AchievementTiers.Rare),
+        new("harvest", "game-icons:magnet", StatKeys.Foods, 25000, AchievementTiers.Epic),
+        new("jackpot", "game-icons:healing", StatKeys.Prizes, 200, AchievementTiers.Rare),
+        new("storm-chaser", "game-icons:lightning-arc", StatKeys.LightningHits, 100, AchievementTiers.Rare),
+        new("crater", "game-icons:fire-bomb", StatKeys.MeteorHits, 100, AchievementTiers.Rare),
+        new("arsenal", "game-icons:arrow-cluster", StatKeys.ShotsFired, 20000, AchievementTiers.Epic),
+        new("sniper", "game-icons:fast-arrow", StatKeys.ShotsHit, 2000, AchievementTiers.Rare),
+        new("shredder", "game-icons:arrow-dunk", StatKeys.SegmentsBroken, 1000, AchievementTiers.Rare),
+        new("annihilator", "game-icons:rocket", StatKeys.DamageDealt, 50000, AchievementTiers.Epic),
+        new("lightspeed", "game-icons:wingfoot", StatKeys.BoostSeconds, 36000, AchievementTiers.Epic),
+        new("turret-nemesis", "game-icons:reload-gun-barrel", StatKeys.BossKills, 200, AchievementTiers.Epic),
+        new("black-hole", "game-icons:wind-slap", StatKeys.BestFoodsInLife, 1000, AchievementTiers.Rare),
+        new("immortal", "game-icons:energy-shield", StatKeys.LongestLife, 1800, AchievementTiers.Rare),
+        new("warlord", "game-icons:shield-bash", StatKeys.Kills, 2000, AchievementTiers.Legendary),
+        new("no-lifer", "game-icons:time-trap", StatKeys.PlaySeconds, 360000, AchievementTiers.Legendary),
+        new("unstoppable", "game-icons:power-lightning", StatKeys.BestKillsInLife, 20, AchievementTiers.Legendary),
+        new("titan", "game-icons:vortex", StatKeys.LongestSnake, 500, AchievementTiers.Legendary),
+        new("myth", "game-icons:all-seeing-eye", StatKeys.BestScore, 10000, AchievementTiers.Legendary),
         new("bounty-hunter", "mdi-target-account", StatKeys.Bounties, 1),
         new("maze-runner", "game-icons:running-shoe", StatKeys.MazePrizes, 1),
         new("eye-of-the-storm", "game-icons:ice-bomb", StatKeys.ZonesSurvived, 1),
         new("cannibal", "mdi-food-drumstick", StatKeys.SnakesEaten, 1),
-        new("headhunter", "game-icons:lightning-helix", StatKeys.Bounties, 25),
-        new("labyrinth-lord", "game-icons:bolt-shield", StatKeys.MazePrizes, 20),
-        new("last-one-standing", "game-icons:shield-reflect", StatKeys.ZonesSurvived, 25),
-        new("devourer", "mdi-skull-crossbones", StatKeys.SnakesEaten, 25),
+        new("headhunter", "game-icons:lightning-helix", StatKeys.Bounties, 25, AchievementTiers.Rare),
+        new("labyrinth-lord", "game-icons:bolt-shield", StatKeys.MazePrizes, 20, AchievementTiers.Rare),
+        new("last-one-standing", "game-icons:shield-reflect", StatKeys.ZonesSurvived, 25, AchievementTiers.Rare),
+        new("devourer", "mdi-skull-crossbones", StatKeys.SnakesEaten, 25, AchievementTiers.Rare),
         // The hard ones: what one life did, and how fast.
-        new("blitz", "game-icons:striking-arrows", StatKeys.BestKillsIn30s, 3),
-        new("killing-spree", "game-icons:spinning-sword", StatKeys.BestKillsIn30s, 5),
-        new("one-snake-army", "game-icons:grim-reaper", StatKeys.BestKillsIn30s, 10),
-        new("exterminator", "game-icons:death-skull", StatKeys.BestKillsInLife, 50),
-        new("siege-breaker", "game-icons:broken-wall", StatKeys.BestBossKillsInLife, 3),
-        new("turret-crusher", "game-icons:tower-fall", StatKeys.BestBossKillsInLife, 10),
-        new("lucky-streak", "game-icons:clover", StatKeys.BestPrizesInLife, 5),
-        new("manhunt", "game-icons:wanted-reward", StatKeys.BestBountiesInLife, 3),
-        new("feast", "game-icons:shark-jaws", StatKeys.BestSnakesEatenInLife, 5),
-        new("meat-grinder", "game-icons:meat-cleaver", StatKeys.BestSegmentsBrokenInLife, 50),
-        new("gunslinger", "game-icons:crossed-pistols", StatKeys.BestShotsHitInLife, 200),
-        new("deathless", "game-icons:crenulated-shield", StatKeys.LongestLife, 3600),
+        new("blitz", "game-icons:striking-arrows", StatKeys.BestKillsIn30s, 3, AchievementTiers.Uncommon),
+        new("killing-spree", "game-icons:spinning-sword", StatKeys.BestKillsIn30s, 5, AchievementTiers.Rare),
+        new("one-snake-army", "game-icons:grim-reaper", StatKeys.BestKillsIn30s, 10, AchievementTiers.Legendary),
+        new("exterminator", "game-icons:death-skull", StatKeys.BestKillsInLife, 50, AchievementTiers.Legendary),
+        new("siege-breaker", "game-icons:broken-wall", StatKeys.BestBossKillsInLife, 3, AchievementTiers.Rare),
+        new("turret-crusher", "game-icons:tower-fall", StatKeys.BestBossKillsInLife, 10, AchievementTiers.Epic),
+        new("lucky-streak", "game-icons:clover", StatKeys.BestPrizesInLife, 5, AchievementTiers.Uncommon),
+        new("manhunt", "game-icons:wanted-reward", StatKeys.BestBountiesInLife, 3, AchievementTiers.Rare),
+        new("feast", "game-icons:shark-jaws", StatKeys.BestSnakesEatenInLife, 5, AchievementTiers.Rare),
+        new("meat-grinder", "game-icons:meat-cleaver", StatKeys.BestSegmentsBrokenInLife, 50, AchievementTiers.Epic),
+        new("gunslinger", "game-icons:crossed-pistols", StatKeys.BestShotsHitInLife, 200, AchievementTiers.Epic),
+        new("deathless", "game-icons:crenulated-shield", StatKeys.LongestLife, 3600, AchievementTiers.Legendary),
+        // The unique ones: a single holder each. First ever to get there, kept for good.
+        new("pioneer", "mdi-flag-checkered", StatKeys.BestScore, 10000, AchievementTiers.Unique),
+        new("first-reaper", "mdi-skull-outline", StatKeys.Kills, 1000, AchievementTiers.Unique),
+        new("first-siege", "mdi-castle", StatKeys.BossKills, 100, AchievementTiers.Unique),
+        // Titles: held by whoever has the record, and lost to whoever beats it.
+        new("score-king", "mdi-chess-king", StatKeys.BestScore, 2000, AchievementTiers.Unique, Title: true),
+        new("apex-killer", "mdi-sword-cross", StatKeys.BestKillsInLife, 10, AchievementTiers.Unique, Title: true),
+        new("eternal", "mdi-infinity", StatKeys.LongestLife, 900, AchievementTiers.Unique, Title: true),
     ];
+
+    /// <summary>The tier the game gives an achievement of its own; null for one it does not have.</summary>
+    public static string? TierOf(string id) => Defaults.FirstOrDefault(definition => definition.Id == id)?.Tier;
 }

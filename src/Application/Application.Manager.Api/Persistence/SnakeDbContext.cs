@@ -159,6 +159,7 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
             achievement.Property(row => row.Id).HasMaxLength(MaxName);
             achievement.Property(row => row.Icon).HasMaxLength(MaxName * 2).IsRequired();
             achievement.Property(row => row.Stat).HasMaxLength(MaxName).IsRequired();
+            achievement.Property(row => row.Tier).HasMaxLength(16);
         });
         model.Entity<AchievementTextRow>(text =>
         {

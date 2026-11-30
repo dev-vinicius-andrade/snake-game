@@ -206,14 +206,16 @@ public sealed class AccountStatsControllerTests
 
         Assert.Equal(StatusCodes.Status200OK, status);
         var listed = body.EnumerateArray().ToList();
-        Assert.All(listed, achievement => Assert.Equal(new[] { "id", "icon", "stat", "threshold", "texts" }, Names(achievement)));
+        Assert.All(listed, achievement => Assert.Equal(new[] { "id", "icon", "stat", "threshold", "texts", "tier", "title" }, Names(achievement)));
         Assert.Equal(
             Achievements.Defaults,
             listed.Select(achievement => new AchievementDefinition(
                 achievement.GetProperty("id").GetString()!,
                 achievement.GetProperty("icon").GetString()!,
                 achievement.GetProperty("stat").GetString()!,
-                achievement.GetProperty("threshold").GetInt64())));
+                achievement.GetProperty("threshold").GetInt64(),
+                achievement.GetProperty("tier").GetString()!,
+                achievement.GetProperty("title").GetBoolean())));
     }
 
     [Fact]
