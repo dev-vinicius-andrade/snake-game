@@ -376,6 +376,7 @@ export const messages = {
     heldSince: "Sua desde {date}",
     share: "{percent}% dos jogadores têm",
     nobody: "Ninguém tem ainda",
+    rarity: { common: "Comum", uncommon: "Incomum", rare: "Rara", epic: "Épica", legendary: "Lendária" },
     empty: "Ainda não há insígnias.",
   },
   profile: {

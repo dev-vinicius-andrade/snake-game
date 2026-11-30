@@ -376,6 +376,7 @@ export const messages = {
     heldSince: "Yours since {date}",
     share: "{percent}% of players hold it",
     nobody: "Nobody holds it yet",
+    rarity: { common: "Common", uncommon: "Uncommon", rare: "Rare", epic: "Epic", legendary: "Legendary" },
     empty: "There are no badges yet.",
   },
   profile: {

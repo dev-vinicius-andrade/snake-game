@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgeShare, buildBadgeViews, heldCount, type BadgeEntry } from "./badges";
+import { BADGE_RARITIES, BADGE_RARITY_COLORS, badgeRarities, badgeRarity, badgeShare, buildBadgeViews, heldCount, type BadgeEntry } from "./badges";
 
 function badge(id: string, holders: number, unlockedAt: string | null = null): BadgeEntry {
   return { id, icon: `game-icons:${id}`, stat: "games", threshold: 1, holders, unlockedAt };
@@ -53,5 +53,50 @@ describe("buildBadgeViews", () => {
 
   it("counts the held ones", () => {
     expect(heldCount(buildBadgeViews(catalog))).toBe(2);
+  });
+});
+
+describe("badgeRarity", () => {
+  it.each([
+    [100, "common"],
+    [40.1, "common"],
+    [40, "uncommon"],
+    [15.1, "uncommon"],
+    [15, "rare"],
+    [5.1, "rare"],
+    [5, "epic"],
+    [1.1, "epic"],
+    [1, "legendary"],
+    [0.1, "legendary"],
+    [0, "legendary"],
+  ])("a badge %s%% of the players hold is %s", (share, rarity) => {
+    expect(badgeRarity(share)).toBe(rarity);
+  });
+
+  it("is common when the share is not known", () => {
+    expect(badgeRarity(null)).toBe("common");
+  });
+
+  it("has a colour for each rarity, each its own", () => {
+    const colors = BADGE_RARITIES.map((rarity) => BADGE_RARITY_COLORS[rarity]);
+
+    expect(new Set(colors).size).toBe(BADGE_RARITIES.length);
+  });
+});
+
+describe("badgeRarities", () => {
+  it("says how rare each badge of the list is, by its id", () => {
+    const rarities = badgeRarities({
+      players: 200,
+      signedIn: false,
+      worn: null,
+      badges: [
+        { id: "first-steps", icon: "a", stat: "games", threshold: 1, holders: 150, unlockedAt: null },
+        { id: "champion", icon: "b", stat: "bestScore", threshold: 1000, holders: 2, unlockedAt: null },
+      ],
+    });
+
+    expect(rarities.get("first-steps")).toBe("common");
+    expect(rarities.get("champion")).toBe("legendary");
   });
 });

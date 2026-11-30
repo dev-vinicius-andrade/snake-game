@@ -97,6 +97,10 @@ A badge is the icon shown next to the name of a player: on both rankings of the 
   (the share of players that hold it: `holders` of `players` from `GET /badges`, `BadgeCatalog`). Signed in, the ones held look held and the
   one worn is marked; a guest sees them all locked with a hint to sign in. The counts are of all accounts together, bot snakes included,
   and say nothing of any one account.
+- **Colour by rarity.** A badge is shown in the colour of how rare it is, wherever it shows (next to a name and on the badges page):
+  legendary (gold) when at most 1% of the players hold it, epic (purple) up to 5%, rare (blue) up to 15%, uncommon (green) up to 40%,
+  common (grey) above (`badgeRarity`, `BADGE_RARITY_COLORS` in `game/badges.ts`). The page works it out from `GET /badges`, read once
+  for every badge on it (`composables/useBadgeRarities.ts`); until that answers, or if it fails, a badge keeps its plain colour.
 - Not yet: the badge over the snake itself (names in the arena are drawn on the canvas), and letting a player choose which achievement to wear.
 
 ## Leaderboard

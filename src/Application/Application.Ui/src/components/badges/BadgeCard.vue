@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import GameIcon from "@/components/game/GameIcon.vue";
-import type { BadgeView } from "@/game/badges";
+import { BADGE_RARITY_COLORS, type BadgeView } from "@/game/badges";
 import { getText } from "@/helpers";
 
-/** One badge of the list: its icon, its name, how to earn it, how rare it is, and whether the player holds it. Shows what it is given. */
+/**
+ * One badge of the list: its icon, its name, how to earn it, how rare it is, and whether the player holds it. Its icon and the word
+ * for its rarity are in the colour of that rarity, as the badge is next to a name. Shows what it is given.
+ */
 const props = defineProps<{
   badge: BadgeView;
   name: string;
@@ -14,6 +17,8 @@ const props = defineProps<{
 }>();
 
 const state = computed(() => getText({ key: props.badge.worn ? "badges.worn" : props.badge.held ? "badges.held" : "badges.locked" }));
+const color = computed(() => BADGE_RARITY_COLORS[props.badge.rarity]);
+const rarityName = computed(() => getText({ key: `badges.rarity.${props.badge.rarity}` }));
 const rarity = computed(() => {
   if (props.badge.share === null) return null;
   return props.badge.share === 0 ? getText({ key: "badges.nobody" }) : getText({ key: "badges.share", params: { percent: props.badge.share } });
@@ -21,7 +26,14 @@ const rarity = computed(() => {
 </script>
 
 <template>
-  <li class="badge" :class="{ held: badge.held, locked: !badge.held, worn: badge.worn }" :data-test="`badge-${badge.id}`" :data-held="badge.held">
+  <li
+    class="badge"
+    :class="{ held: badge.held, locked: !badge.held, worn: badge.worn }"
+    :style="{ '--badge-rarity': color }"
+    :data-test="`badge-${badge.id}`"
+    :data-held="badge.held"
+    :data-rarity="badge.rarity"
+  >
     <span class="icon"><GameIcon :name="badge.icon" :size="40" /></span>
     <div class="body">
       <div class="title">
@@ -32,7 +44,10 @@ const rarity = computed(() => {
         </span>
       </div>
       <div class="text-body-2">{{ description }}</div>
-      <div v-if="rarity" class="text-caption rarity" data-test="badge-rarity">{{ rarity }}</div>
+      <div class="text-caption rarity" data-test="badge-rarity">
+        <span class="rarity-name" data-test="badge-rarity-name">{{ rarityName }}</span>
+        <template v-if="rarity"> · {{ rarity }}</template>
+      </div>
       <div v-if="since" class="text-caption" data-test="badge-since">{{ getText({ key: "badges.heldSince", params: { date: since } }) }}</div>
     </div>
   </li>
@@ -59,8 +74,12 @@ const rarity = computed(() => {
   flex: none;
   align-items: flex-start;
 }
-.badge.held .icon {
-  color: var(--snake-amber);
+.icon,
+.rarity-name {
+  color: var(--badge-rarity);
+}
+.rarity-name {
+  font-weight: 600;
 }
 .body {
   flex: 1;
