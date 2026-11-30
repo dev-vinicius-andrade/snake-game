@@ -169,11 +169,60 @@ public sealed class PlayerRoomCapacityTests
         players.RemoveRoom(Guid.NewGuid());
     }
 
-    private static (PlayerRoomService players, RoomsService rooms) Create(int maxPlayersPerRoom = 4)
+    [Fact]
+    public void CreateRoom_APublicRoom_HasTheFullMapAsConfigured()
+    {
+        var (_, rooms) = Create(30, 5760, 3240);
+
+        var room = rooms.CreateRoom();
+
+        Assert.Equal((5760, 3240), (room.Width, room.Height));
+    }
+
+    [Theory]
+    [InlineData(2, 2280, 1320)]
+    [InlineData(8, 3000, 1680)]
+    [InlineData(16, 4200, 2400)]
+    [InlineData(30, 5760, 3240)]
+    [InlineData(0, 5760, 3240)]
+    [InlineData(64, 5760, 3240)]
+    public void CreateRoom_APrivateRoom_HasAMapForAsManyPeopleAsItTakes(int maxPlayers, int width, int height)
+    {
+        var (_, rooms) = Create(30, 5760, 3240);
+
+        var room = rooms.CreateRoom(new RoomOptions { IsPrivate = true, MaxPlayers = maxPlayers });
+
+        Assert.Equal((width, height), (room.Width, room.Height));
+    }
+
+    [Fact]
+    public void CreateRoom_TheMapOfARoom_DoesNotChangeWithThePeopleInIt()
+    {
+        var (players, rooms) = Create(30, 5760, 3240);
+        var room = rooms.CreateRoom(new RoomOptions { IsPrivate = true, MaxPlayers = 4 });
+
+        foreach (var _ in Enumerable.Range(0, 4)) players.ConnectPlayer(Substitute.For<IPlayer>(), room);
+
+        Assert.Equal((2280, 1320), (room.Width, room.Height));
+    }
+
+    [Fact]
+    public void CreateRoom_WithoutASizeConfigured_ScalesTheDefaultMap()
+    {
+        var (_, rooms) = Create(30);
+
+        var full = rooms.CreateRoom();
+        var small = rooms.CreateRoom(new RoomOptions { IsPrivate = true, MaxPlayers = 2 });
+
+        Assert.Equal((1920, 1080), (full.Width, full.Height));
+        Assert.Equal((720, 480), (small.Width, small.Height));
+    }
+
+    private static (PlayerRoomService players, RoomsService rooms) Create(int maxPlayersPerRoom = 4, int? width = null, int? height = null)
     {
         var configuration = Options.Create(new ServerConfiguration
         {
-            RoomsConfiguration = new RoomsConfiguration { MaxRooms = 3, MaxPlayersPerRoom = maxPlayersPerRoom },
+            RoomsConfiguration = new RoomsConfiguration { MaxRooms = 3, MaxPlayersPerRoom = maxPlayersPerRoom, Width = width, Height = height },
         });
         var players = new PlayerRoomService(configuration, Substitute.For<IManagementApiService>(), Substitute.For<ITrackableIdGeneratorService>());
         return (players, new RoomsService(configuration, new(), players));

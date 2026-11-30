@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Domain.Game.Entities;
+using Domain.Game.Rules;
 using Library.Commons.Game.Domain.Constants;
 using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Entities.Configurations;
@@ -38,14 +39,16 @@ public class RoomsService : IRoomsService
         var roomId = Guid.NewGuid();
         while (_rooms.ContainsKey(roomId))
             roomId = Guid.NewGuid();
+        var maxPlayers = LimitMaxPlayers(options?.MaxPlayers ?? 0);
+        var size = MapFor(maxPlayers);
         var room = new Room(roomId)
         {
-            Width = _serverConfiguration.Value.RoomsConfiguration?.Width??RoomDefaultValues.Width,
-            Height = _serverConfiguration.Value.RoomsConfiguration?.Height ?? RoomDefaultValues.Height,
+            Width = size.Width,
+            Height = size.Height,
             Name = options?.Name,
             Code = code,
             IsPrivate = options?.IsPrivate ?? false,
-            MaxPlayers = LimitMaxPlayers(options?.MaxPlayers ?? 0),
+            MaxPlayers = maxPlayers,
             Gameplay = options?.Gameplay ?? new RoomGameplay(),
         };
 
@@ -57,6 +60,14 @@ public class RoomsService : IRoomsService
     }
 
     private static string? NormalizeCode(string? code) => string.IsNullOrWhiteSpace(code) ? null : code.Trim().ToUpperInvariant();
+
+    /// <summary>The map of a room for this many people (zero: the most the server takes), fixed for the life of the room (docs/ROOMS.md).</summary>
+    private RoomSize MapFor(int maxPlayers)
+    {
+        var settings = _serverConfiguration.Value.RoomsConfiguration;
+        return RoomSizeRules.For(maxPlayers, settings?.Width ?? RoomDefaultValues.Width, settings?.Height ?? RoomDefaultValues.Height,
+            settings?.MaxPlayersPerRoom ?? 0);
+    }
 
     private int LimitMaxPlayers(int requested) =>
         requested <= 0 ? 0 : Math.Min(requested, _serverConfiguration.Value.RoomsConfiguration.MaxPlayersPerRoom);
