@@ -62,6 +62,21 @@ public sealed class RoomHeartbeatWorkerServiceTests
     }
 
     [Fact]
+    public async Task Send_APrivateRoomWhoseHostAskedForBots_CountsThemWithItsPeople_AndKeepsTheChoice()
+    {
+        var room = Room(2, isPrivate: true);
+        room.Gameplay.Returns(new RoomGameplay { Bots = 3, BotDifficulty = BotDifficulty.Hard });
+        _playerRooms.CapacityOf(room).Returns(8);
+        _rooms.GetRooms().Returns(new[] { room });
+
+        await Worker(new BotOptions { TargetSnakes = 8, MaxBotsPerRoom = 8 }).SendAsync();
+
+        var sent = _sent.Single();
+        Assert.Equal((2, (int?)5), (sent.Players, sent.Snakes));
+        Assert.Equal(("3", "hard"), (sent.Room.GameplayOf().ToMap()["bots"], sent.Room.GameplayOf().ToMap()["botDifficulty"]));
+    }
+
+    [Fact]
     public async Task Send_TellsTheMostPeopleTheRoomTakes()
     {
         var room = Room(1);
