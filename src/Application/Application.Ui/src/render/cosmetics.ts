@@ -32,6 +32,12 @@ export interface Cosmetic {
   unlockedBy?: string;
   /** What it costs on any other day, when it is the offer of today. Left out otherwise. */
   was?: number;
+  /** When it leaves the shop, in milliseconds since 1970, for one that is there for a while only. Left out: it stays. */
+  until?: number;
+  /** Only one account can own it. Left out: anyone can. */
+  unique?: boolean;
+  /** Its only copy is already somebody's. Left out otherwise. */
+  soldOut?: boolean;
 }
 
 /** Finds the cosmetic of an id a snake says it wears, of the kind it is worn as. Nothing for an id this client does not know. */
@@ -54,7 +60,7 @@ export function parseCosmetics(data: unknown): Cosmetic[] {
   if (!Array.isArray(data)) return [];
   return data.flatMap((raw) => {
     if (!isRecord(raw)) return [];
-    const { id, kind, price, colors, step, names, style, unlockedBy, was } = raw;
+    const { id, kind, price, colors, step, names, style, unlockedBy, was, until, unique, soldOut } = raw;
     if (typeof id !== "string" || id === "" || !isKind(kind)) return [];
     const drawn = Array.isArray(colors) ? colors.filter((color): color is string => typeof color === "string" && HEX.test(color)) : [];
     if (!Array.isArray(colors) || drawn.length !== colors.length || drawn.length === 0 || drawn.length > MAX_COLORS) return [];
@@ -70,6 +76,10 @@ export function parseCosmetics(data: unknown): Cosmetic[] {
     if (typeof style === "string" && COSMETIC_STYLES[kind]?.includes(style)) cosmetic.style = style;
     if (typeof unlockedBy === "string" && unlockedBy !== "") cosmetic.unlockedBy = unlockedBy;
     if (typeof was === "number" && Number.isFinite(was) && was > cosmetic.price) cosmetic.was = Math.floor(was);
+    const leaves = typeof until === "string" ? Date.parse(until) : NaN;
+    if (Number.isFinite(leaves)) cosmetic.until = leaves;
+    if (unique === true) cosmetic.unique = true;
+    if (soldOut === true) cosmetic.soldOut = true;
     return [cosmetic];
   });
 }

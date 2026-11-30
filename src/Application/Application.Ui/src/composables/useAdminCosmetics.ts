@@ -19,6 +19,24 @@ export interface AdminCosmetic {
   style?: string | null;
   /** The id of the achievement that gives it. Null or left out: it is sold. */
   unlockedBy?: string | null;
+  /** When it leaves the shop, for one the manager made for a day. Null or left out: it stays. */
+  until?: string | null;
+  /** Only one account can own it. */
+  unique?: boolean;
+}
+
+/** What the manager makes by itself every day (docs/COSMETICS.md, "Drops and uniques"). */
+export interface DropSettings {
+  enabled: boolean;
+  perDay: number;
+  hours: number;
+  unique: boolean;
+}
+
+/** What the manager would make on one day. */
+export interface SampleDay {
+  day: string;
+  cosmetics: AdminCosmetic[];
 }
 
 export interface CosmeticsPayload {
@@ -26,6 +44,8 @@ export interface CosmeticsPayload {
   kinds: string[];
   /** The styles each kind has besides its plain one. Left out by an older manager: none. */
   styles?: Record<string, string[]>;
+  /** Left out by an older manager, which makes none. */
+  drops?: DropSettings;
   /** False when the manager has no database: the cosmetics are the code's and cannot be changed. */
   writable: boolean;
 }
@@ -100,6 +120,8 @@ export function useAdminCosmetics(options: UseAdminCosmeticsOptions = {}) {
   const entries = shallowRef<AdminCosmetic[]>([]);
   const kinds = shallowRef<string[]>([]);
   const styles = shallowRef<Record<string, string[]>>({});
+  const drops = shallowRef<DropSettings | null>(null);
+  const samples = shallowRef<SampleDay[]>([]);
   const writable = shallowRef(true);
 
   function key(): string | null {
@@ -133,10 +155,26 @@ export function useAdminCosmetics(options: UseAdminCosmeticsOptions = {}) {
       entries.value = data.cosmetics;
       kinds.value = data.kinds;
       styles.value = data.styles ?? {};
+      drops.value = data.drops ?? null;
       writable.value = data.writable;
       status.value = "ready";
     } catch (failure) {
       if (!failWith(failure)) status.value = "error";
+    }
+  }
+
+  /** What the manager would make today and in the days after it. Nothing is made by asking. */
+  async function loadSamples(days = 7): Promise<void> {
+    const credential = key();
+    if (!credential) return;
+    error.value = null;
+    try {
+      const data = (await http.get(`${base}/samples?days=${days}`, credential)) as unknown as { days?: unknown };
+      samples.value = Array.isArray(data?.days)
+        ? data.days.filter((day): day is SampleDay => typeof day?.day === "string" && Array.isArray(day?.cosmetics))
+        : [];
+    } catch (failure) {
+      failWith(failure);
     }
   }
 
@@ -182,5 +220,5 @@ export function useAdminCosmetics(options: UseAdminCosmeticsOptions = {}) {
     return true;
   }
 
-  return { status, error, entries, kinds, styles, writable, load, save, remove };
+  return { status, error, entries, kinds, styles, drops, samples, writable, load, loadSamples, save, remove };
 }

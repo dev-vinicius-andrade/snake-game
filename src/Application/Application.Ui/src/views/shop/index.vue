@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { useNow } from "@vueuse/core";
+import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import TopBar from "@/components/brand/TopBar.vue";
 import CoinBalance from "@/components/shop/CoinBalance.vue";
@@ -20,7 +21,17 @@ const loaded = ref(false);
 const busy = ref(false);
 const refusal = ref<string | null>(null);
 
-const shelves = computed(() => shopShelves(shop.cosmetics.value, wallet.wallet.value));
+/** The time, by the minute: enough to say how many hours something has left and to take it off its shelf when they are over. */
+const now = useNow({ interval: 60_000 });
+/** What the shop sells, and what the player owns that left it. */
+const everything = computed(() => [...shop.cosmetics.value, ...shop.others.value]);
+const shelves = computed(() => shopShelves(everything.value, wallet.wallet.value, now.value.getTime()));
+watch(
+  () => wallet.wallet.value?.owned,
+  (owned) => {
+    if (owned) void shop.ensure(owned);
+  }
+);
 const coins = computed(() => wallet.wallet.value?.coins ?? null);
 const refusalText = computed(() => {
   if (refusal.value === null) return "";
@@ -31,6 +42,7 @@ const refusalText = computed(() => {
 
 onMounted(async () => {
   await Promise.all([shop.load(), wallet.load()]);
+  await shop.ensure(wallet.wallet.value?.owned ?? []);
   loaded.value = true;
 });
 
@@ -86,6 +98,7 @@ function signOut() {
           :equipped="entry.equipped"
           :coins="coins"
           :busy="busy"
+          :hours-left="entry.hoursLeft"
           @buy="buy(entry.cosmetic)"
           @wear="wear(entry.cosmetic)"
           @take-off="takeOff(entry.cosmetic)"

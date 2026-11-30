@@ -22,6 +22,13 @@ const editing = ref<(AdminCosmetic & { colorText: string }) | null>(null);
 const isNew = ref(false);
 const confirmingDelete = ref<AdminCosmetic | null>(null);
 const busy = ref(false);
+const showingSamples = ref(false);
+const drops = computed(() => props.cosmetics.drops.value);
+
+async function showSamples() {
+  showingSamples.value = true;
+  await props.cosmetics.loadSamples();
+}
 
 const entries = computed(() => props.cosmetics.entries.value);
 const writable = computed(() => props.cosmetics.writable.value);
@@ -63,7 +70,8 @@ function edit(entry: AdminCosmetic) {
 async function save() {
   if (!editing.value) return;
   busy.value = true;
-  const { colorText, ...entry } = editing.value;
+  // When it leaves the shop and whether it has one copy are how it was made: the manager keeps them.
+  const { colorText, until: _until, unique: _unique, ...entry } = editing.value;
   // A style belongs to a kind: one left over from another kind picked before is not sent.
   const style = styleItems.value.some((item) => item.value === entry.style) ? entry.style : null;
   const saved = await props.cosmetics.save({ ...entry, style, id: entry.id.trim(), price: Number(entry.price), step: Number(entry.step), colors: parseColorList(colorText) });
@@ -72,7 +80,7 @@ async function save() {
 }
 
 async function toggle(entry: AdminCosmetic) {
-  await props.cosmetics.save({ ...entry, enabled: !entry.enabled, names: formNames(entry) });
+  await props.cosmetics.save({ ...entry, enabled: !entry.enabled, names: entry.until ? entry.names : formNames(entry) });
 }
 
 async function confirmDelete() {
@@ -92,7 +100,11 @@ onMounted(() => void props.cosmetics.load());
     <div class="d-flex align-center mb-2">
       <div class="text-caption">{{ getText({ key: "admin.cosmetics.hint" }) }}</div>
       <VSpacer />
+      <VBtn size="small" class="mr-2" data-test="cosmetic-samples" @click="showSamples">{{ getText({ key: "admin.cosmetics.samples" }) }}</VBtn>
       <VBtn size="small" color="primary" :disabled="!writable" data-test="cosmetic-add" @click="add">{{ getText({ key: "admin.cosmetics.add" }) }}</VBtn>
+    </div>
+    <div v-if="drops" class="text-caption mb-2" data-test="cosmetic-drops">
+      {{ drops.enabled ? getText({ key: "admin.cosmetics.dropsOn", params: { perDay: drops.perDay, hours: drops.hours } }) : getText({ key: "admin.cosmetics.dropsOff" }) }}
     </div>
 
     <VTable density="compact">
@@ -114,6 +126,7 @@ onMounted(() => void props.cosmetics.load());
           <td>
             <div>{{ nameOf(entry) }}</div>
             <div class="text-caption id">{{ entry.id }}</div>
+            <div v-if="entry.until" class="text-caption id">{{ getText({ key: entry.unique ? "admin.cosmetics.madeUnique" : "admin.cosmetics.made" }) }}</div>
           </td>
           <td>{{ kindLabel(entry.kind) }}</td>
           <td>{{ entry.unlockedBy ? "" : entry.price }}</td>
@@ -152,6 +165,30 @@ onMounted(() => void props.cosmetics.load());
       </VCard>
     </VDialog>
 
+    <VDialog v-model="showingSamples" max-width="720" scrollable>
+      <VCard :title="getText({ key: 'admin.cosmetics.samplesTitle' })" data-test="cosmetic-samples-list">
+        <VCardText>
+          <p class="text-caption mb-3">{{ getText({ key: "admin.cosmetics.samplesHint" }) }}</p>
+          <section v-for="day in cosmetics.samples.value" :key="day.day" class="mb-4">
+            <h3 class="text-subtitle-2 mb-1">{{ day.day }}</h3>
+            <div class="samples">
+              <div v-for="sample in day.cosmetics" :key="sample.id" :data-test="`sample-${sample.id}`">
+                <CosmeticPreview v-if="drawn(sample)" :cosmetic="drawn(sample)!" />
+                <div>{{ nameOf(sample) }}</div>
+                <div class="text-caption id">
+                  {{ kindLabel(sample.kind) }} · {{ sample.price }}<template v-if="sample.unique"> · {{ getText({ key: "shop.unique" }) }}</template>
+                </div>
+              </div>
+            </div>
+          </section>
+        </VCardText>
+        <VCardActions>
+          <VSpacer />
+          <VBtn @click="showingSamples = false">{{ getText({ key: "admin.cosmetics.close" }) }}</VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
+
     <VDialog :model-value="confirmingDelete !== null" max-width="420" @update:model-value="confirmingDelete = null">
       <VCard :title="getText({ key: 'admin.delete' })">
         <VCardText>{{ getText({ key: "admin.cosmetics.confirmDelete" }) }}</VCardText>
@@ -175,6 +212,11 @@ onMounted(() => void props.cosmetics.load());
 .look {
   width: 140px;
   padding-block: 4px;
+}
+.samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
 }
 .rule {
   display: grid;
