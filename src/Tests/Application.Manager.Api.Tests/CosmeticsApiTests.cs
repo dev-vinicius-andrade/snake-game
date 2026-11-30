@@ -178,7 +178,8 @@ public sealed class CosmeticsApiTests
     {
         var registration = Register();
         _wallets.Change(registration.Account.Id, wallet => wallet.WithOwned("skin-red").WithOwned("glow-white")
-            .WithEquipped(CosmeticKinds.Skin, "skin-red").WithEquipped(CosmeticKinds.Glow, "glow-white").WithEquipped(CosmeticKinds.Background, "bg"));
+            .WithEquipped(CosmeticKinds.Skin, "skin-red").WithEquipped(CosmeticKinds.Glow, "glow-white").WithEquipped(CosmeticKinds.Background, "bg")
+            .WithEquipped(CosmeticKinds.Trail, "trail-x").WithEquipped(CosmeticKinds.Eyes, "eyes-x"));
         var publisher = Substitute.For<IEventbusPublisher<IBasicProperties>>();
         JoinController Join(string? token) => new(new JsonSerializerOptions(), publisher, Substitute.For<IHubContext<ManagerHub>>(), new RoomRegistry(_time), _accounts, _cosmetics)
         {
@@ -189,8 +190,8 @@ public sealed class CosmeticsApiTests
         Join(null).Join(new JoinRequest { Id = "c2", Nickname = "ana" });
 
         var published = publisher.ReceivedCalls().SelectMany(call => call.GetArguments()).OfType<PlayerJoinPayload>().ToList();
-        Assert.Equal(("skin-red", "glow-white"), (published[0].Skin, published[0].Glow));
-        Assert.Equal(((string?)null, (string?)null), (published[1].Skin, published[1].Glow));
+        Assert.Equal(("skin-red", "glow-white", "eyes-x,trail-x"), (published[0].Skin, published[0].Glow, published[0].Wears));
+        Assert.Equal(((string?)null, (string?)null, (string?)null), (published[1].Skin, published[1].Glow, published[1].Wears));
     }
 
     [Fact]
@@ -203,7 +204,7 @@ public sealed class CosmeticsApiTests
         var answer = Assert.IsType<JsonResult>(new BotAccountsController(bots, _cosmetics).Ensure(new AccountNamesRequest { Names = ["luca_07", "Mari"] }));
 
         var listed = JsonSerializer.SerializeToElement(answer.Value, WebJson).GetProperty("bots").EnumerateArray().ToList();
-        Assert.Equal(new[] { "accountId", "glow", "name", "skin" }, listed[0].EnumerateObject().Select(property => property.Name).Order());
+        Assert.Equal(new[] { "accountId", "glow", "name", "skin", "wears" }, listed[0].EnumerateObject().Select(property => property.Name).Order());
         Assert.Equal("skin-red", listed.Single(bot => bot.GetProperty("name").GetString() == "luca_07").GetProperty("skin").GetString());
         Assert.Equal(JsonValueKind.Null, listed.Single(bot => bot.GetProperty("name").GetString() == "Mari").GetProperty("skin").ValueKind);
     }

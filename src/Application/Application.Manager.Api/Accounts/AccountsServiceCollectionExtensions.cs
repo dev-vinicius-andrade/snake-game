@@ -75,7 +75,8 @@ public static class AccountsServiceCollectionExtensions
             services.AddSingleton<ICosmeticCatalog, CodeCosmeticCatalog>();
         }
         services.AddSingleton(provider => new CosmeticsService(
-            provider.GetRequiredService<IWalletStore>(), provider.GetRequiredService<ICosmeticCatalog>(), provider.GetRequiredService<TimeProvider>()));
+            provider.GetRequiredService<IWalletStore>(), provider.GetRequiredService<ICosmeticCatalog>(), provider.GetRequiredService<TimeProvider>(),
+            stats: provider.GetRequiredService<IStatsStore>(), offerPercent: CoinRules.OfferPercent));
         services.AddSingleton(provider => new AchievementService(
             provider.GetRequiredService<IAccountStore>(),
             provider.GetRequiredService<IStatsStore>(),

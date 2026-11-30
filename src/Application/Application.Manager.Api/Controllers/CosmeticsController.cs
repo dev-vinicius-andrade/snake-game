@@ -8,7 +8,7 @@ namespace Application.Manager.Api.Controllers;
 public sealed class CosmeticResponse
 {
     public string Id { get; set; } = null!;
-    /// <summary><c>skin</c>, <c>glow</c> or <c>background</c>.</summary>
+    /// <summary><c>skin</c>, <c>glow</c>, <c>background</c>, <c>eyes</c>, <c>trail</c> or <c>burst</c>.</summary>
     public string Kind { get; set; } = null!;
     public int Price { get; set; }
     /// <summary><c>#rrggbb</c> colours: of a skin along the body, of a glow in time, of a background the floor and its dots.</summary>
@@ -17,9 +17,20 @@ public sealed class CosmeticResponse
     public int Step { get; set; }
     /// <summary>The names an administrator gave it, by language. Empty for a built-in one: the site has those.</summary>
     public IReadOnlyDictionary<string, string> Names { get; set; } = new Dictionary<string, string>();
+    /// <summary>How it is drawn, when its kind has more than one way. Left out for the plain one.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Style { get; set; }
+    /// <summary>The achievement that gives it: it cannot be bought. Left out for one that is sold.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? UnlockedBy { get; set; }
+    /// <summary>Its price on any other day, when it is the offer of today (<c>price</c> is then the cheaper one). Left out otherwise.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? Was { get; set; }
 
     public static implicit operator CosmeticResponse(CosmeticItem item) => new()
     {
+        Style = item.Style,
+        UnlockedBy = item.UnlockedBy,
         Id = item.Id,
         Kind = item.Kind,
         Price = item.Price,
@@ -64,7 +75,16 @@ public sealed class CosmeticsController(CosmeticsService cosmetics, AccountServi
 
     [HttpGet("cosmetics")]
     [ProducesResponseType(typeof(List<CosmeticResponse>), StatusCodes.Status200OK)]
-    public IActionResult Shop() => Ok(cosmetics.Shop().Select(item => (CosmeticResponse)item).ToList());
+    public IActionResult Shop()
+    {
+        var offer = cosmetics.Offer();
+        return Ok(cosmetics.Shop().Select(item =>
+        {
+            CosmeticResponse response = item;
+            if (offer?.Id == item.Id) response.Was = offer.Was;
+            return response;
+        }).ToList());
+    }
 
     [HttpGet("accounts/me/wallet")]
     [ProducesResponseType(typeof(WalletResponse), StatusCodes.Status200OK)]

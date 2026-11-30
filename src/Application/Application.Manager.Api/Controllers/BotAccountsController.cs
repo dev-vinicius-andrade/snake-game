@@ -20,7 +20,7 @@ public sealed class BotAccountsController(BotAccountService bots, CosmeticsServi
         return Json(new
         {
             bots = roster.Accounts.Select(pair => (Name: pair.Key, AccountId: pair.Value, Worn: WornBy(pair.Value)))
-                .Select(bot => new { name = bot.Name, accountId = bot.AccountId, skin = bot.Worn.Skin, glow = bot.Worn.Glow }),
+                .Select(bot => new { name = bot.Name, accountId = bot.AccountId, skin = bot.Worn.Skin, glow = bot.Worn.Glow, wears = bot.Worn.Wears }),
             retired = roster.Retired,
         });
     }

@@ -16,18 +16,76 @@ public static class CosmeticKinds
     /// <summary>The floor of the play field, for the player who wears it alone.</summary>
     public const string Background = "background";
 
-    public static IReadOnlyList<string> All { get; } = [Skin, Glow, Background];
+    /// <summary>The eyes on the head of the snake: their shape and colour, inside the head.</summary>
+    public const string Eyes = "eyes";
+
+    /// <summary>Fading blocks behind the tail.</summary>
+    public const string Trail = "trail";
+
+    /// <summary>The sparks a snake leaves where it dies.</summary>
+    public const string Burst = "burst";
+
+    public static IReadOnlyList<string> All { get; } = [Skin, Glow, Background, Eyes, Trail, Burst];
+
+    /// <summary>
+    /// The kinds other players see that are not the skin or the glow: a game server is told them as one list of ids
+    /// (<see cref="Worn.Wears"/>), so a new kind needs nothing new on the way to the room.
+    /// </summary>
+    public static IReadOnlyList<string> Worn { get; } = [Eyes, Trail, Burst];
 
     public static bool IsKnown(string? kind) => kind is not null && All.Contains(kind);
+}
+
+/// <summary>How a cosmetic of a kind is drawn, when there is more than one way. Null is the plain way of the kind.</summary>
+public static class CosmeticStyles
+{
+    /// <summary>A skin whose colours slide along the body.</summary>
+    public const string Flow = "flow";
+
+    /// <summary>A skin that fades from its first colour at the head to its last at the tail.</summary>
+    public const string Gradient = "gradient";
+
+    /// <summary>A background with lines in place of dots.</summary>
+    public const string Lines = "lines";
+
+    /// <summary>A background with small crosses in place of dots.</summary>
+    public const string Cross = "cross";
+
+    /// <summary>A background with a bare floor.</summary>
+    public const string None = "none";
+
+    /// <summary>One eye in the middle of the front of the head.</summary>
+    public const string Cyclops = "cyclops";
+
+    /// <summary>A bar across the front of the head.</summary>
+    public const string Visor = "visor";
+
+    private static readonly Dictionary<string, string[]> ByKind = new(StringComparer.Ordinal)
+    {
+        [CosmeticKinds.Skin] = [Flow, Gradient],
+        [CosmeticKinds.Background] = [Lines, Cross, None],
+        [CosmeticKinds.Eyes] = [Cyclops, Visor],
+    };
+
+    /// <summary>The styles a kind has besides its plain one.</summary>
+    public static IReadOnlyList<string> Of(string kind) => ByKind.GetValueOrDefault(kind) ?? [];
+
+    public static IReadOnlyDictionary<string, string[]> All => ByKind;
 }
 
 /// <summary>
 /// Something a player buys with coins and wears. It changes how something looks and nothing else. <see cref="Colors"/> are <c>#rrggbb</c>:
 /// of a skin, the colours that repeat along the body, <see cref="Step"/> segments each; of a glow, the colours it flickers through; of a
-/// background, the floor and its dots. <see cref="Names"/> are by language; the site has the names of the built-in ones.
+/// background, the floor and its dots; of eyes, a trail or a burst, the colours they go through. <see cref="Names"/> are by language; the
+/// site has the names of the built-in ones. <see cref="Style"/> is one of <see cref="CosmeticStyles"/> of the kind, null for the plain way.
+/// One with <see cref="UnlockedBy"/> is not sold: an account that unlocked that achievement owns it.
 /// </summary>
 public sealed record CosmeticItem(string Id, string Kind, int Price, IReadOnlyList<string> Colors, int Step = 1, bool Enabled = true,
-    IReadOnlyDictionary<string, string>? Names = null);
+    IReadOnlyDictionary<string, string>? Names = null, string? Style = null, string? UnlockedBy = null)
+{
+    /// <summary>Whether it is earned with an achievement and never bought.</summary>
+    public bool IsLocked => UnlockedBy is not null;
+}
 
 /// <summary>The cosmetics the game starts with.</summary>
 public static class Cosmetics
@@ -46,6 +104,22 @@ public static class Cosmetics
         new("bg-midnight", CosmeticKinds.Background, 200, ["#0b1026", "#1c2550"]),
         new("bg-forest", CosmeticKinds.Background, 200, ["#0f1f17", "#1f3d2b"]),
         new("bg-synthwave", CosmeticKinds.Background, 500, ["#1a0b2e", "#5a189a"]),
+        new("skin-aurora", CosmeticKinds.Skin, 800, ["#70e000", "#38b000", "#00b4d8", "#9d4edd"], 2, Style: CosmeticStyles.Flow),
+        new("skin-sunset", CosmeticKinds.Skin, 800, ["#ffd60a", "#ff7b00", "#e5383b"], Style: CosmeticStyles.Gradient),
+        new("bg-blueprint", CosmeticKinds.Background, 400, ["#0a1a33", "#1d3f73"], Style: CosmeticStyles.Lines),
+        new("bg-crosses", CosmeticKinds.Background, 300, ["#141418", "#2c2c36"], Style: CosmeticStyles.Cross),
+        new("bg-void", CosmeticKinds.Background, 300, ["#0b0b10", "#0b0b10"], Style: CosmeticStyles.None),
+        new("eyes-ember", CosmeticKinds.Eyes, 300, ["#ff4d4d", "#ffb703"]),
+        new("eyes-cyclops", CosmeticKinds.Eyes, 250, ["#ffffff"], Style: CosmeticStyles.Cyclops),
+        new("eyes-visor", CosmeticKinds.Eyes, 400, ["#7fe9ff"], Style: CosmeticStyles.Visor),
+        new("trail-comet", CosmeticKinds.Trail, 400, ["#e8f1ff"]),
+        new("trail-fire", CosmeticKinds.Trail, 700, ["#ffd23f", "#ff7b00", "#e5383b"]),
+        new("burst-sparks", CosmeticKinds.Burst, 400, ["#ffe94d", "#ffffff"]),
+        new("burst-confetti", CosmeticKinds.Burst, 500, ["#ff595e", "#ffca3a", "#8ac926", "#1982c4", "#9d4edd"]),
+        new("skin-slayer", CosmeticKinds.Skin, 0, ["#ff4d4d", "#ffb3b3"], 3, UnlockedBy: "slayer"),
+        new("glow-champion", CosmeticKinds.Glow, 0, ["#ffd700", "#ffffff"], UnlockedBy: "champion"),
+        new("trail-afterburner", CosmeticKinds.Trail, 0, ["#7fe9ff", "#3a86ff"], UnlockedBy: "speed-demon"),
+        new("eyes-dead-eye", CosmeticKinds.Eyes, 0, ["#ff2d55"], Style: CosmeticStyles.Cyclops, UnlockedBy: "sharpshooter"),
     ];
 }
 
@@ -58,6 +132,10 @@ public static class CosmeticErrors
     public const string InvalidColors = "invalidColors";
     public const string InvalidStep = "invalidStep";
     public const string InvalidText = "invalidText";
+    public const string InvalidStyle = "invalidStyle";
+    public const string InvalidUnlock = "invalidUnlock";
+    /// <summary>It is earned with an achievement and cannot be bought.</summary>
+    public const string Locked = "locked";
     public const string ReadOnly = "readOnly";
     public const string InUse = "inUse";
     public const string NotFound = "notFound";
@@ -73,6 +151,7 @@ public static partial class CosmeticRules
     public const int MaxColors = 8;
     public const int MaxStep = 20;
     public const int MaxName = 40;
+    public const int MaxUnlock = 64;
 
     /// <summary>
     /// A skin or a glow darker than this could not be told from a floor; a background lighter than this would hide a dark snake. So no
@@ -95,6 +174,8 @@ public static partial class CosmeticRules
         if (item.Price is < 0 or > MaxPrice) return CosmeticErrors.InvalidPrice;
         if (!ColorsAreValid(item)) return CosmeticErrors.InvalidColors;
         if (item.Step is < 1 or > MaxStep) return CosmeticErrors.InvalidStep;
+        if (item.Style is not null && !CosmeticStyles.Of(item.Kind).Contains(item.Style)) return CosmeticErrors.InvalidStyle;
+        if (item.UnlockedBy is not null && (item.UnlockedBy.Length > MaxUnlock || !Slug().IsMatch(item.UnlockedBy))) return CosmeticErrors.InvalidUnlock;
         return item.Names is null || item.Names.All(name => NameIsValid(name.Key, name.Value)) ? null : CosmeticErrors.InvalidText;
     }
 
@@ -129,6 +210,23 @@ public static class CoinRules
 
     /// <summary>For the first life reported in a UTC day.</summary>
     public const int Daily = 20;
+
+    /// <summary>How much cheaper the offer of the day is, in percent.</summary>
+    public const int OfferPercent = 30;
+
+    /// <summary>
+    /// The offer of a UTC day: one of the cosmetics that are sold for a price, the next one of the shop each day, so it needs no storage
+    /// and every manager agrees. Null when nothing is sold.
+    /// </summary>
+    public static CosmeticItem? OfferOf(IReadOnlyList<CosmeticItem> shop, DateOnly day)
+    {
+        ArgumentNullException.ThrowIfNull(shop);
+        var sold = shop.Where(item => item is { Enabled: true, IsLocked: false, Price: > 0 }).ToList();
+        return sold.Count == 0 ? null : sold[day.DayNumber % sold.Count];
+    }
+
+    /// <summary>A price with <paramref name="percent"/> off, rounded down, never under 1.</summary>
+    public static int Discounted(int price, int percent) => percent <= 0 ? price : Math.Max(1, (int)((long)price * (100 - Math.Min(percent, 100)) / 100));
 
     /// <summary>The counters that are feats of an event: each one counted gives <see cref="PerFeat"/>.</summary>
     public static IReadOnlyList<string> Feats { get; } = [StatKeys.Bounties, StatKeys.MazePrizes, StatKeys.ZonesSurvived, StatKeys.BossKills];
@@ -243,11 +341,17 @@ public sealed class CodeCosmeticCatalog : ICosmeticCatalog
 /// <summary>The coins a report gave and what the account now has.</summary>
 public sealed record CoinsEarned(long Earned, long Balance);
 
-/// <summary>What other players see an account wear: the ids of its skin and its glow, null for none.</summary>
-public sealed record Worn(string? Skin, string? Glow)
+/// <summary>
+/// What other players see an account wear: the ids of its skin and its glow, and in <see cref="Wears"/> the ids of what it wears of the
+/// other kinds (<see cref="CosmeticKinds.Worn"/>), separated by commas. Null for none.
+/// </summary>
+public sealed record Worn(string? Skin, string? Glow, string? Wears = null)
 {
     public static Worn Nothing { get; } = new(null, null);
 }
+
+/// <summary>The offer of the day: the cosmetic, and its price on any other day.</summary>
+public sealed record CosmeticOffer(string Id, int Was);
 
 /// <summary>
 /// Coins and cosmetics (docs/COSMETICS.md): gives the coins of a life, sells the cosmetics of the catalogue and keeps what each account
@@ -262,10 +366,17 @@ public sealed class CosmeticsService
     private readonly ICosmeticCatalog _catalog;
     private readonly TimeProvider _time;
     private readonly Func<double> _random;
+    private readonly IStatsStore? _stats;
+    private readonly int _offerPercent;
 
     /// <param name="random">A number from 0 to below 1, for what a bot snake does with its coins; the shared random generator when left out.</param>
-    public CosmeticsService(IWalletStore wallets, ICosmeticCatalog catalog, TimeProvider time, Func<double>? random = null)
+    /// <param name="stats">Where the achievements of an account are read, for the cosmetics they give; left out, none is ever given.</param>
+    /// <param name="offerPercent">How much cheaper the offer of the day is; 0 for no offer.</param>
+    public CosmeticsService(IWalletStore wallets, ICosmeticCatalog catalog, TimeProvider time, Func<double>? random = null, IStatsStore? stats = null,
+        int offerPercent = 0)
     {
+        _stats = stats;
+        _offerPercent = Math.Clamp(offerPercent, 0, 100);
         ArgumentNullException.ThrowIfNull(wallets);
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(time);
@@ -277,16 +388,47 @@ public sealed class CosmeticsService
 
     public ICosmeticCatalog Catalog => _catalog;
 
-    /// <summary>What can be bought now, in the order of the shop.</summary>
-    public IReadOnlyList<CosmeticItem> Shop() => _catalog.All().Where(item => item.Enabled).ToList().AsReadOnly();
+    private DateOnly Today => DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
 
-    public Wallet WalletOf(Guid accountId) => _wallets.Get(accountId);
+    /// <summary>What is in the shop now, in its order, each at the price of today: the offer of the day is cheaper.</summary>
+    public IReadOnlyList<CosmeticItem> Shop()
+    {
+        var shop = _catalog.All().Where(item => item.Enabled).ToList();
+        if (_offerPercent > 0 && CoinRules.OfferOf(shop, Today) is { } offer)
+            shop[shop.IndexOf(offer)] = offer with { Price = CoinRules.Discounted(offer.Price, _offerPercent) };
+        return shop.AsReadOnly();
+    }
+
+    /// <summary>The offer of today; null when there is none.</summary>
+    public CosmeticOffer? Offer()
+        => _offerPercent > 0 && CoinRules.OfferOf(_catalog.All().Where(item => item.Enabled).ToList(), Today) is { } offer
+            ? new CosmeticOffer(offer.Id, offer.Price)
+            : null;
+
+    /// <summary>The wallet of the account, with what its achievements give already in it.</summary>
+    public Wallet WalletOf(Guid accountId) => WithWhatWasEarned(accountId, _wallets.Get(accountId));
+
+    /// <summary>
+    /// A cosmetic that an achievement gives is owned by who unlocked it: put in the wallet the first time it is looked at after that, so
+    /// one unlocked before the cosmetic existed counts too.
+    /// </summary>
+    private Wallet WithWhatWasEarned(Guid accountId, Wallet wallet)
+    {
+        if (_stats is null) return wallet;
+        var locked = _catalog.All().Where(item => item is { Enabled: true, IsLocked: true } && !wallet.Owned.Contains(item.Id)).ToList();
+        if (locked.Count == 0) return wallet;
+        var unlocked = _stats.Get(accountId).Unlocked;
+        var earned = locked.Where(item => unlocked.ContainsKey(item.UnlockedBy!)).Select(item => item.Id).ToList();
+        return earned.Count == 0 ? wallet : _wallets.Change(accountId, kept => earned.Aggregate(kept, (now, id) => now.WithOwned(id)));
+    }
 
     /// <summary>What other players see the account wear.</summary>
     public Worn WornBy(Guid accountId)
     {
         var equipped = _wallets.Get(accountId).Equipped;
-        return new Worn(equipped.GetValueOrDefault(CosmeticKinds.Skin), equipped.GetValueOrDefault(CosmeticKinds.Glow));
+        var wears = CosmeticKinds.Worn.Select(kind => equipped.GetValueOrDefault(kind)).Where(id => id is not null).ToList();
+        return new Worn(equipped.GetValueOrDefault(CosmeticKinds.Skin), equipped.GetValueOrDefault(CosmeticKinds.Glow),
+            wears.Count == 0 ? null : string.Join(',', wears));
     }
 
     /// <summary>
@@ -296,7 +438,7 @@ public sealed class CosmeticsService
     public CoinsEarned Earn(Account account, IReadOnlyDictionary<string, long>? counters, IReadOnlyDictionary<string, long>? maxima, int unlocked)
     {
         ArgumentNullException.ThrowIfNull(account);
-        var today = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
+        var today = Today;
         var played = CoinRules.ForLife(counters, maxima) + Math.Max(0, unlocked) * CoinRules.PerAchievement;
         long earned = 0;
         var wallet = _wallets.Change(account.Id, kept =>
@@ -304,28 +446,31 @@ public sealed class CosmeticsService
             earned = played + (kept.LastDailyOn == today ? 0 : CoinRules.Daily);
             return kept with { Coins = kept.Coins + earned, LastDailyOn = today };
         });
+        wallet = WithWhatWasEarned(account.Id, wallet);
         if (account.IsBot && earned > 0) wallet = SpendAsABot(account.Id, wallet);
         return new CoinsEarned(earned, wallet.Coins);
     }
 
-    /// <summary>A bot wears what it buys: a skin or a glow, which is what others see. It has no use for a background.</summary>
+    /// <summary>A bot wears what it buys: anything others see. It has no use for a background.</summary>
     private Wallet SpendAsABot(Guid accountId, Wallet wallet)
     {
         if (_random() >= BotBuysChance) return wallet;
-        var wanted = Shop().Where(item => item.Kind != CosmeticKinds.Background && item.Price <= wallet.Coins && !wallet.Owned.Contains(item.Id)).ToList();
+        var wanted = Shop().Where(item => item.Kind != CosmeticKinds.Background && !item.IsLocked && item.Price <= wallet.Coins && !wallet.Owned.Contains(item.Id)).ToList();
         if (wanted.Count == 0) return wallet;
         var pick = wanted[Math.Min(wanted.Count - 1, (int)(_random() * wanted.Count))];
         return Buy(accountId, pick.Id).Succeeded ? Equip(accountId, pick.Kind, pick.Id).Value ?? wallet : wallet;
     }
 
     /// <summary>
-    /// Buys the cosmetic for its price. Fails with <see cref="CosmeticErrors.NotFound"/> (not in the shop), <see cref="CosmeticErrors.AlreadyOwned"/>
-    /// or <see cref="CosmeticErrors.NotEnoughCoins"/>, and then nothing changed.
+    /// Buys the cosmetic for its price of today. Fails with <see cref="CosmeticErrors.NotFound"/> (not in the shop),
+    /// <see cref="CosmeticErrors.Locked"/> (an achievement gives it), <see cref="CosmeticErrors.AlreadyOwned"/> or
+    /// <see cref="CosmeticErrors.NotEnoughCoins"/>, and then nothing changed.
     /// </summary>
     public AccountResult<Wallet> Buy(Guid accountId, string? cosmeticId)
     {
         var item = Shop().FirstOrDefault(entry => entry.Id == cosmeticId);
         if (item is null) return AccountResult<Wallet>.Failure(CosmeticErrors.NotFound);
+        if (item.IsLocked) return AccountResult<Wallet>.Failure(CosmeticErrors.Locked);
         string? refused = null;
         var wallet = _wallets.Change(accountId, kept =>
         {

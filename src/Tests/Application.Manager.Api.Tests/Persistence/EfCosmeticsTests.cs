@@ -38,6 +38,19 @@ public sealed class EfCosmeticsTests : IDisposable
     }
 
     [Fact]
+    public void TheStyleAndWhatUnlocksACosmetic_AreKept()
+    {
+        CosmeticCatalogSeed.Sync(_host.Factory, Cosmetics.Defaults);
+        Catalog().Save(new CosmeticItem("eyes-new", CosmeticKinds.Eyes, 10, ["#ffffff"], Style: CosmeticStyles.Visor, UnlockedBy: "hunter"));
+
+        var all = Catalog().All();
+
+        Assert.Equal((CosmeticStyles.Visor, "hunter"), (all[^1].Style, all[^1].UnlockedBy));
+        Assert.Equal((CosmeticStyles.Flow, (string?)null), (all.Single(item => item.Id == "skin-aurora").Style, all.Single(item => item.Id == "skin-aurora").UnlockedBy));
+        Assert.Equal("slayer", all.Single(item => item.Id == "skin-slayer").UnlockedBy);
+    }
+
+    [Fact]
     public void Sync_NeverOverwritesWhatAnAdministratorChanged()
     {
         CosmeticCatalogSeed.Sync(_host.Factory, Cosmetics.Defaults);

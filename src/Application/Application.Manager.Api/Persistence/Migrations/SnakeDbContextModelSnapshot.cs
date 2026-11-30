@@ -336,6 +336,16 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("step");
 
+                    b.Property<string>("Style")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("style");
+
+                    b.Property<string>("UnlockedBy")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("unlocked_by");
+
                     b.HasKey("Id")
                         .HasName("pk_cosmetics");
 

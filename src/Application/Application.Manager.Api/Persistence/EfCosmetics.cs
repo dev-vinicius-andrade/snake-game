@@ -21,6 +21,7 @@ public static class CosmeticCatalogSeed
             context.Cosmetics.Add(new CosmeticRow
             {
                 Id = item.Id, Kind = item.Kind, Price = item.Price, Colors = string.Join(',', item.Colors), Step = item.Step, Enabled = item.Enabled, SortOrder = next++,
+                Style = item.Style, UnlockedBy = item.UnlockedBy,
             });
         if (!context.ChangeTracker.HasChanges()) return;
         try
@@ -77,6 +78,8 @@ public sealed class EfCosmeticCatalog(IDbContextFactory<SnakeDbContext> factory,
             row.Colors = string.Join(',', item.Colors);
             row.Step = item.Step;
             row.Enabled = item.Enabled;
+            row.Style = item.Style;
+            row.UnlockedBy = item.UnlockedBy;
             context.SaveChanges();
             context.CosmeticTexts.Where(text => text.CosmeticId == item.Id).ExecuteDelete();
             foreach (var (locale, name) in item.Names ?? new Dictionary<string, string>())
@@ -108,7 +111,7 @@ public sealed class EfCosmeticCatalog(IDbContextFactory<SnakeDbContext> factory,
         var texts = context.CosmeticTexts.AsNoTracking().ToLookup(row => row.CosmeticId);
         _cached = context.Cosmetics.AsNoTracking().OrderBy(row => row.SortOrder).ToList()
             .Select(row => new CosmeticItem(row.Id, row.Kind, row.Price, row.Colors.Split(',', StringSplitOptions.RemoveEmptyEntries), row.Step, row.Enabled,
-                texts[row.Id].ToDictionary(text => text.Locale, text => text.Name)))
+                texts[row.Id].ToDictionary(text => text.Locale, text => text.Name), row.Style, row.UnlockedBy))
             .ToList()
             .AsReadOnly();
         _readAt = time.GetUtcNow();

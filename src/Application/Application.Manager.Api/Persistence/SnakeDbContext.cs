@@ -187,6 +187,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
             cosmetic.Property(row => row.Id).HasMaxLength(MaxName);
             cosmetic.Property(row => row.Kind).HasMaxLength(16).IsRequired();
             cosmetic.Property(row => row.Colors).HasMaxLength(128).IsRequired();
+            cosmetic.Property(row => row.Style).HasMaxLength(16);
+            cosmetic.Property(row => row.UnlockedBy).HasMaxLength(CosmeticRules.MaxUnlock);
         });
         model.Entity<CosmeticTextRow>(text =>
         {

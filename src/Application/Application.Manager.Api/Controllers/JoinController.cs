@@ -111,6 +111,7 @@ public class JoinController : Controller
             AccountId = identity.AccountId,
             Skin = worn.Skin,
             Glow = worn.Glow,
+            Wears = worn.Wears,
         }, EventNames.PlayerJoinRequest);
     }
 

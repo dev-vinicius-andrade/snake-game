@@ -171,6 +171,12 @@ public sealed class CosmeticRow
     public bool Enabled { get; set; } = true;
 
     public int SortOrder { get; set; }
+
+    /// <summary>How it is drawn, when its kind has more than one way; null for the plain one.</summary>
+    public string? Style { get; set; }
+
+    /// <summary>The achievement that gives it; null for one that is sold.</summary>
+    public string? UnlockedBy { get; set; }
 }
 
 /// <summary>The name of a cosmetic in one language, as an administrator wrote it.</summary>

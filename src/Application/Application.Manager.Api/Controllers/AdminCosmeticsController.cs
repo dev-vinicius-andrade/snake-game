@@ -22,6 +22,12 @@ public sealed class CosmeticRequest
 
     /// <summary>The name by language (<c>en</c>, <c>pt</c>). A language left out shows the name the site has, if any.</summary>
     public Dictionary<string, string>? Names { get; set; }
+
+    /// <summary>How it is drawn, when its kind has more than one way; null or empty for the plain one.</summary>
+    public string? Style { get; set; }
+
+    /// <summary>The id of the achievement that gives it; null or empty for one that is sold.</summary>
+    public string? UnlockedBy { get; set; }
 }
 
 /// <summary>The cosmetics of the game, changed from the admin page (docs/COSMETICS.md). For administrators only.</summary>
@@ -44,8 +50,11 @@ public sealed class AdminCosmeticsController(ICosmeticCatalog catalog) : Control
             step = item.Step,
             enabled = item.Enabled,
             names = item.Names ?? new Dictionary<string, string>(),
+            style = item.Style,
+            unlockedBy = item.UnlockedBy,
         }),
         kinds = CosmeticKinds.All,
+        styles = CosmeticStyles.All,
         writable = catalog.IsWritable,
     });
 
@@ -55,7 +64,9 @@ public sealed class AdminCosmeticsController(ICosmeticCatalog catalog) : Control
     {
         var known = catalog.All().FirstOrDefault(existing => existing.Id == id);
         var item = new CosmeticItem(id, request.Kind ?? known?.Kind ?? "", request.Price, request.Colors ?? [], request.Step, request.Enabled,
-            request.Names?.Where(name => !string.IsNullOrWhiteSpace(name.Value)).ToDictionary(name => name.Key, name => name.Value.Trim()));
+            request.Names?.Where(name => !string.IsNullOrWhiteSpace(name.Value)).ToDictionary(name => name.Key, name => name.Value.Trim()),
+            string.IsNullOrWhiteSpace(request.Style) ? null : request.Style.Trim(),
+            string.IsNullOrWhiteSpace(request.UnlockedBy) ? null : request.UnlockedBy.Trim());
         if (CosmeticRules.Validate(item) is { } invalid)
             return StatusCode(StatusCodes.Status400BadRequest, new { error = invalid });
         if (known is not null && known.Kind != item.Kind)
