@@ -163,9 +163,9 @@ const shortest = (delta: number, size: number) => (delta > size / 2 ? delta - si
  * Where the blocks of a trail go: behind the tail, on the line of its last step, one step apart, nearest first. `path` is tail to
  * head. Nothing for a snake too short to say which way its tail goes.
  */
-export function trailPoints(path: readonly GamePoint[], count: number, room: RoomDimensions): GamePoint[] {
+export function trailPoints(path: readonly GamePoint[], count: number, world: RoomDimensions): GamePoint[] {
   if (path.length < 2 || count < 1) return [];
-  const step = { x: shortest(path[0].x - path[1].x, room.width), y: shortest(path[0].y - path[1].y, room.height) };
+  const step = { x: shortest(path[0].x - path[1].x, world.width), y: shortest(path[0].y - path[1].y, world.height) };
   if (step.x === 0 && step.y === 0) return [];
   return Array.from({ length: count }, (_, index) => ({ x: path[0].x + step.x * (index + 1), y: path[0].y + step.y * (index + 1) }));
 }
