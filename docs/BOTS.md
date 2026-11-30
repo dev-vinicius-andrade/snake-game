@@ -38,6 +38,11 @@ A bot is a disguise of a player, so it has what a registered player has: an acco
   between 60% and 140% of those, so they do not all stop at the same numbers. Its account stays, with what it earned and its place on
   the rankings, like a player that quit (`accounts.bot_retired_at`), and nothing says it was a bot. Settings: section `BotCareer` of the
   manager (`Enabled`, `MaxAchievements`, `MaxBestScore`, `MaxGames`, `Spread`).
+- **Nothing above rare.** A bot unlocks no achievement of the epic tier or above, and never a unique one
+  ([ACHIEVEMENTS.md](ACHIEVEMENTS.md), Tiers): those are for people.
+- **Each plays since a day of its own.** Bot accounts are made many at once, so the same "playing since" day on all of them would give
+  them away. The page of a bot shows a moment up to 30 days before its account was made, worked out from the account id
+  (`BotAccountService.PlayingSince`): always the same for a bot, and nothing stored changes, so it holds for the bots made before this too.
 - **A new bot takes its place, under a new name.** The name of a bot that stopped is never played under again. The game server learns
   the retired names with the accounts (`POST accounts/bots` answers `retired`), keeps them out like the names of people, and asks for one
   more name for each one used up: after the 50 built-in names come made-up ones of the same kind (`BotNames.Pool`: `dani_42`, `Hugo`,
