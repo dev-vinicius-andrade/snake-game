@@ -1,0 +1,89 @@
+# Vue.JSnake: o jogo
+
+Jogo de cobra multijogador em pixel art, em tempo real, no navegador. Coma, cresça, atire e sobreviva em salas com até 30 cobras.
+Diferencial: dá para jogar com os olhos e o rosto, pela câmera.
+
+## Como se joga
+
+- **Comer faz crescer.** A cobra cresce até 192 segmentos (metade da largura do mapa). Depois disso, mais massa a deixa mais larga
+  (até 6 vezes) e mais resistente.
+- **A massa é o recurso.** Acelerar e atirar gastam o que você comeu, então a cobra encolhe ao usar.
+- **Bater a cabeça no corpo de outra cobra mata.** Quem morre deixa sua massa no chão para os outros.
+- **Tiros têm alcance** (cerca de uma tela) e param na primeira parte da cobra que tocam: o corpo protege a cabeça.
+- **Cada segmento tem vida.** Segmentos feridos ficam vermelhos; comer cura, a cabeça primeiro. Um segmento que quebra corta a cobra
+  ali, e a cauda vira comida.
+- **Tiro na cabeça** mata uma cobra bem menor que o atirador; uma maior perde parte da massa e fica com a cabeça rachada.
+- **Controles:** teclado, mira com mouse, toque no celular, controle e olhos ou rosto pela câmera.
+
+## Vantagens durante a partida (perks)
+
+Ganhas comendo, dentro de cada vida, com níveis que as fortalecem:
+
+| Grupo | Vantagens |
+| --- | --- |
+| Tiro | tiro duplo e triplo, rajada, tiro rápido, recarga rápida, tiro automático, mira firme |
+| Movimento | mais velocidade no impulso, impulso que rende mais |
+| Defesa | armadura, regeneração, resistência a eventos, segunda chance (uma vida extra) |
+| Coleta | ímã de comida, saque (parte da massa de quem você mata) |
+| Habilidades com recarga | arrancada, escudo, pulso de cura, aspirador de comida |
+| Só por recompensa | tiro perfurante, que atravessa o corpo e ainda acerta a cabeça |
+
+## Eventos e desafios da sala
+
+- **Tempestade de raios e meteoros:** áreas marcadas no chão um instante antes do impacto.
+- **Torreta:** um chefe fixo que atira em várias direções; quem dá o último tiro leva a recompensa.
+- **Zona segura que encolhe:** fique dentro até o fim.
+- **Labirinto:** aparece no mapa com um prêmio no centro.
+- **Recompensa por cabeça:** uma cobra fica marcada; quem a mata recebe o prêmio.
+- **Chuva de frutas, campo minado e sugar rush** (impulso grátis por um tempo).
+- **Prêmios no mapa:** dão vantagens e recompensas a quem pegar.
+
+## Salas
+
+- **Salas abertas:** entre e jogue, a sala nunca fica vazia.
+- **Salas privadas:** crie uma, convide por código ou link e escolha quais vantagens, prêmios e eventos valem nela.
+
+## Conta, progresso e reconhecimento
+
+Dá para jogar como convidado. Com conta, tudo abaixo passa a contar.
+
+- **Estatísticas** de todas as suas vidas: abates, comida, maior pontuação, tempo vivo, tiros certeiros e mais.
+- **Conquistas:** 88, em faixas de dificuldade: comum, incomum, rara, épica e lendária. Acima delas, as **únicas**, que só um jogador
+  detém por vez.
+  - Exemplos difíceis: 10 abates em 30 segundos, 10 torretas em uma vida, ficar vivo por 1 hora.
+- **Insígnia:** a conquista mais valiosa que você tem aparece ao lado do seu nome, na cor da faixa dela.
+- **Página de insígnias:** todas as que existem, como ganhar cada uma e quais você já tem.
+- **Experiência e níveis:** cada vida dá experiência; os níveis vão até 30 e aparecem no perfil e nos rankings.
+- **Rankings:** de todos os tempos e do dia, mais o ranking da sala com a sua posição sempre visível.
+- **Páginas de jogadores:** perfil público de cada um, com pontuação e conquistas.
+
+## Moedas e cosméticos
+
+- **Moedas** vêm de jogar bem: tamanho alcançado, abates, feitos em eventos, comida e tempo vivo. Conquistas e a primeira boa vida do
+  dia dão bônus. Morrer sem ter feito nada não dá moedas. Não se compra moeda.
+- **Loja**, só visual, nunca muda as regras:
+
+| Tipo | O que muda | Quem vê |
+| --- | --- | --- |
+| Skins | cores do corpo: lisas, listradas, em degradê ou com cores que correm pelo corpo | todos |
+| Brilhos | luz ao redor da cobra | todos |
+| Olhos | cores e formatos, como ciclope e visor | todos |
+| Rastros | blocos que se apagam atrás da cauda, mais longos no impulso | todos |
+| Explosões | faíscas no ponto em que a cobra morre | todos |
+| Fundos | o chão da sala | só você |
+
+- **Oferta do dia** com desconto.
+- **Itens de conquista:** alguns cosméticos não se compram, vêm com uma conquista.
+
+## Em preparação
+
+- **Itens diários:** cosméticos novos todos os dias por tempo limitado, e peças únicas com um só dono.
+- **Árvore de habilidades:** pontos por nível para melhorar, por exemplo, o alcance do tiro, com limite.
+- **Salas mais difíceis**, com exigência de nível e recompensas melhores.
+- **Modo sobrevivência:** ondas de inimigos vindo na sua direção.
+
+## Também
+
+- Efeitos sonoros com volume ajustável.
+- Português e inglês.
+- Funciona em computador e celular.
