@@ -102,6 +102,11 @@ public static class AccountsServiceCollectionExtensions
             provider.GetRequiredService<AchievementService>(),
             provider.GetRequiredService<BadgeService>(),
             provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(provider => new BadgeCatalog(
+            provider.GetRequiredService<AchievementService>(),
+            provider.GetRequiredService<BadgeService>(),
+            provider.GetRequiredService<PlayerDirectory>(),
+            provider.GetRequiredService<IStatsStore>()));
         services.AddSingleton(provider => new LeaderboardService(
             provider.GetRequiredService<IAccountStore>(),
             provider.GetRequiredService<IStatsStore>(),

@@ -39,6 +39,7 @@ An achievement is `{ id, icon, stat, threshold }`: unlocked when the stat is at 
 | `GET /achievements` | none | | `200 [ { id, icon, stat, threshold } ]` |
 | `GET /leaderboard` | none | | `200 { entries: [ { rank, name, score } ], today: [ ... ] }`, see [Leaderboard](#leaderboard) |
 | `POST /accounts/badges` | API key | `{ accountIds: [ ... ] }` | `200 { badges: [ { accountId, id, icon } ] }`, see [Badges](#badges) |
+| `GET /badges` | none, or bearer | | `200 { players, signedIn, worn?, badges: [ { id, icon, stat, threshold, texts, holders, unlockedAt? } ] }`: every achievement that is on, with how many players hold it; with a bearer token also when the caller unlocked each (`unlockedAt`) and which one it wears (`worn`). A token that is not one answers as for a guest. See [Badges](#badges) |
 | `POST /scores` | API key | `{ scores: [ { name, accountId?, score } ] }` | `200 { taken }`: a game server tells the best score of the lives that ended |
 
 The stats call ignores keys it does not know (so a newer game server never breaks an older manager), refuses negative or absurd values (a counter of one
@@ -92,6 +93,10 @@ A badge is the icon shown next to the name of a player: on both rankings of the 
 - Room: a game server asks `POST /accounts/badges` (API key, `{ accountIds }`, answers `{ badges: [ { accountId, id, icon } ] }`) every 20 s
   for the accounts playing on it (`BadgeSyncWorkerService`) and sends the icon with the ranking of the room (`ScoreUpdated`, fields `badge` and `badgeId`).
   A badge earned while playing shows up within that time.
+- The badges page (`/badges`, `views/badges/index.vue`, `composables/useBadges.ts`) lists every badge with how to earn it and how rare it is
+  (the share of players that hold it: `holders` of `players` from `GET /badges`, `BadgeCatalog`). Signed in, the ones held look held and the
+  one worn is marked; a guest sees them all locked with a hint to sign in. The counts are of all accounts together, bot snakes included,
+  and say nothing of any one account.
 - Not yet: the badge over the snake itself (names in the arena are drawn on the canvas), and letting a player choose which achievement to wear.
 
 ## Leaderboard
