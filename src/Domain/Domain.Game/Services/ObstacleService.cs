@@ -18,9 +18,9 @@ internal class ObstacleService: IObstacleService
 
     public IObstacle Create(ITrackableId trackableId, IRoom room, IPointAxis initialPosition,
         IMovementDirection direction,
-        int size,ITrackableId createdBy)
+        int size, ITrackableId createdBy, double range = double.PositiveInfinity)
     {
-        var end = _shotRangeRules.EndPoint(ToPoint(initialPosition), ToPoint(direction.Axis), room.Width, room.Height);
+        var end = _shotRangeRules.EndPoint(ToPoint(initialPosition), ToPoint(direction.Axis), room.Width, room.Height, range);
         var endPosition = _pointAxisServices.CreateWith(initialPosition);
         endPosition.X = end.X;
         endPosition.Y = end.Y;

@@ -81,6 +81,46 @@ public sealed class ShotRangeRulesTests
     }
 
     [Fact]
+    public void EndPoint_WithARangeShorterThanTheWayToTheEdge_EndsThatFarFromWhereItWasFired()
+    {
+        var end = _rules.EndPoint(new Point(100, 50), new Point(1, 0), Width, Height, range: 900);
+
+        Assert.Equal(1000, end.X, 6);
+        Assert.Equal(50, end.Y, 6);
+    }
+
+    [Fact]
+    public void EndPoint_WithARange_ADiagonalShotFliesThatFarAlongItsWay()
+    {
+        var axis = new Point(Math.Cos(Math.PI / 4), Math.Sin(Math.PI / 4));
+
+        var end = _rules.EndPoint(new Point(0, 0), axis, Width, Height, range: 500);
+
+        Assert.Equal(500, Math.Sqrt(end.X * end.X + end.Y * end.Y), 6);
+    }
+
+    [Fact]
+    public void EndPoint_WithARangeLongerThanTheWayToTheEdge_StillEndsAtTheEdge()
+    {
+        var end = _rules.EndPoint(new Point(100, 50), new Point(1, 0), Width, Height, range: 5000);
+
+        Assert.Equal(1920, end.X, 6);
+    }
+
+    [Fact]
+    public void EndPoint_ARangeThatIsNotAboveZero_Throws()
+        => Assert.Throws<ArgumentOutOfRangeException>(() => _rules.EndPoint(new Point(100, 50), new Point(1, 0), Width, Height, range: 0));
+
+    [Theory]
+    [InlineData(1, 900)]
+    [InlineData(1.5, 1350)]
+    [InlineData(2, 1800)]
+    [InlineData(7, 1800)]
+    [InlineData(0.2, 900)]
+    public void Range_IsTheBaseTimesWhatTheSnakeAdds_NeverLessThanTheBaseAndNeverPastTheLimit(double factor, double expected)
+        => Assert.Equal(expected, ShotRangeRules.Range(900, factor, maxFactor: 2), 6);
+
+    [Fact]
     public void HasReachedEnd_EndEqualsOrigin_IsImmediatelyTrue()
         => Assert.True(_rules.HasReachedEnd(new Point(5, 5), new Point(5, 5), new Point(5, 5)));
 }

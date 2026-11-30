@@ -67,7 +67,7 @@ public sealed partial class GameStateServiceTests
         _tickRate.TickRate.Returns(TimeSpan.FromMilliseconds(1000 / 60.0));
         _playerService.CreateDirection(default, default!).ReturnsForAnyArgs(call =>
             new MovementDirection(call.ArgAt<Direction>(0), call.ArgAt<IPointAxis>(1)));
-        _obstacleService.Create(default!, default!, default!, default!, default, default!).ReturnsForAnyArgs(call =>
+        _obstacleService.Create(default!, default!, default!, default!, default, default!, default).ReturnsForAnyArgs(call =>
             new Obstacle(Guid.NewGuid(), HeadSize, _room, call.ArgAt<ITrackableId>(5))
             {
                 InitialPosition = call.ArgAt<IPointAxis>(2),
@@ -596,6 +596,30 @@ public sealed partial class GameStateServiceTests
         Assert.Single(_state.Obstacles);
         Assert.Equal(2, player.Score);
         Assert.Equal(15, player.ShotCooldownTicks);
+    }
+
+    [Fact]
+    public async Task Shoot_TheShotFliesAsFarAsTheRulesSay()
+    {
+        var player = AddPlayer("shooter", 500, 500, score: 5);
+
+        await _service.Shoot(_state, _room, player);
+
+        _obstacleService.Received(1).Create(
+            Arg.Any<ITrackableId>(), Arg.Any<IRoom>(), Arg.Any<IPointAxis>(), Arg.Any<IMovementDirection>(), Arg.Any<int>(), Arg.Any<ITrackableId>(),
+            new SnakeRulesOptions().ShotRange);
+    }
+
+    [Fact]
+    public void FireTurret_ItsShotsFlyAsFarAsTheRulesSay()
+    {
+        _state.Boss = new WorldBoss { Id = Guid.NewGuid(), X = 900, Y = 500 };
+
+        _service.FireTurret(_state, [0, Math.PI]);
+
+        _obstacleService.Received(2).Create(
+            Arg.Any<ITrackableId>(), Arg.Any<IRoom>(), Arg.Any<IPointAxis>(), Arg.Any<IMovementDirection>(), Arg.Any<int>(), Arg.Any<ITrackableId>(),
+            new SnakeRulesOptions().ShotRange);
     }
 
     [Fact]

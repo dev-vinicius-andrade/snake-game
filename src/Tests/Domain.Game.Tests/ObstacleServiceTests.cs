@@ -33,6 +33,17 @@ public sealed class ObstacleServiceTests
             new TrackableId(Guid.NewGuid()), _room, At(fromX, fromY), new MovementDirection(direction, At(axisX, axisY)),
             15, new TrackableId(Guid.NewGuid()));
 
+    [Fact]
+    public void Create_WithARange_TheShotEndsThatFarFromWhereItWasFired()
+    {
+        var shot = _service.Create(
+            new TrackableId(Guid.NewGuid()), _room, At(100, 50), new MovementDirection(Direction.Right, At(1, 0)),
+            15, new TrackableId(Guid.NewGuid()), range: 900);
+
+        Assert.Equal(1000, shot.EndPosition.X, 6);
+        Assert.Equal(50, shot.EndPosition.Y, 6);
+    }
+
     [Theory]
     [InlineData(Direction.Right, 1, 0, 1920, 50)]
     [InlineData(Direction.Left, -1, 0, 0, 50)]

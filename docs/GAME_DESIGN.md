@@ -93,6 +93,10 @@ Lightning, meteors and mines do not cut: they break the segments within their re
 - `headShotMassShare` of 1 or more makes a hit by a snake of the same length lethal again; a very large one, every hit.
 - Optional: spawn protection of ~2 s (no head kill, no body damage) to avoid spawn camping. Not in the rules given, add only if playtesting needs it.
 - Friendly fire: a shot never hits its own shooter.
+- **Range.** A shot flies `shotRange` world units (900: two seconds of flight, the length of 60 segments) and is gone, from a snake
+  or from the turret; it never leaves the room (`ShotRangeRules`, `SnakeRulesOptions`). What a snake has may add to the range of its
+  shots (`PerkEffects.ShotRangeFactor`; nothing sets it yet, it is there for the skills of [PROGRESSION.md](PROGRESSION.md)), but never
+  past `maxShotRangeFactor` times the base (2, so 1800 units).
 - **The body shields the head.** A shot is spent on the first part of a snake it reaches: of the segments it touches, the one nearest
   to where it was a tick before (`BodyShotRules.FindHit`, `cameFrom`); the head only wins a tie. So a snake coiled round its head
   takes the shot on its body.

@@ -18,6 +18,8 @@ public readonly record struct PerkEffects
     /// <summary>Shots fired after the first one, each time you shoot.</summary>
     public int BurstExtraShots { get; init; }
     public double ShotSpeedFactor { get; init; } = 1.0;
+    /// <summary>How many times as far the shots fly, 1 without anything that adds to it. The rules cap what it does (SnakeRulesOptions.MaxShotRangeFactor).</summary>
+    public double ShotRangeFactor { get; init; } = 1.0;
     public bool AutoFire { get; init; }
     public bool Piercing { get; init; }
     /// <summary>Share of shot damage taken, 1 without perks.</summary>

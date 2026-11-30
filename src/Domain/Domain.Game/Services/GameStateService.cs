@@ -649,6 +649,10 @@ public class GameStateService : IGameStateService
         return true;
     }
 
+    /// <summary>How far a shot flies when what fires it adds this much to the range.</summary>
+    private double ShotRangeOf(double factor)
+        => ShotRangeRules.Range(_rulesOptions.ShotRange, factor, _rulesOptions.MaxShotRangeFactor);
+
     private int ReloadTicks(PerkEffects perks)
         => Math.Max(1, (int)Math.Ceiling(_shotCooldownRules.CooldownTicks(_tickRateService.TickRate) * perks.ReloadFactor));
 
@@ -657,7 +661,8 @@ public class GameStateService : IGameStateService
         var id = _trackableIdGeneratorService.Generate(Guid.NewGuid());
         while (gameState.Obstacles.ContainsKey(id.Guid))
             id = _trackableIdGeneratorService.Generate(Guid.NewGuid());
-        var obstacle = _obstacleService.Create(id, room, player.CurrentPosition, direction, _snakeConfiguration.Value.HeadSize, player);
+        var obstacle = _obstacleService.Create(id, room, player.CurrentPosition, direction, _snakeConfiguration.Value.HeadSize, player,
+            ShotRangeOf(perks.ShotRangeFactor));
         obstacle.SpeedFactor = perks.ShotSpeedFactor;
         obstacle.Piercing = perks.Piercing;
         gameState.Obstacles.Add(obstacle.Guid, obstacle);
@@ -893,7 +898,7 @@ public class GameStateService : IGameStateService
         {
             var id = _trackableIdGeneratorService.Generate(Guid.NewGuid());
             var obstacle = _obstacleService.Create(id, gameState.Room, origin, DirectionAt(origin, angle), _snakeConfiguration.Value.HeadSize,
-                _trackableIdGeneratorService.Generate(boss.Id));
+                _trackableIdGeneratorService.Generate(boss.Id), ShotRangeOf(1));
             obstacle.SpeedFactor = boss.ShotSpeed;
             gameState.Obstacles.Add(obstacle.Guid, obstacle);
         }

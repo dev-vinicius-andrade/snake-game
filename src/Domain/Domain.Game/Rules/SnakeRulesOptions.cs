@@ -36,8 +36,21 @@ public sealed record SnakeRulesOptions
     /// </summary>
     public int MaxLength { get; init; } = 192;
 
+    /// <summary>
+    /// How far a shot flies, in world units, from a snake or from the turret: 900 is two seconds of flight and the length of 60
+    /// segments. A shot used to fly to the edge of the room, across screens of players who never saw who fired it.
+    /// </summary>
+    public double ShotRange { get; init; } = 900;
+
+    /// <summary>The most a snake's perks or skills can make of the range of its shots: this many times <see cref="ShotRange"/>.</summary>
+    public double MaxShotRangeFactor { get; init; } = 2;
+
     public void EnsureValid()
     {
+        if (!(ShotRange > 0))
+            throw new ArgumentOutOfRangeException(nameof(ShotRange), ShotRange, "Must be greater than zero.");
+        if (MaxShotRangeFactor < 1)
+            throw new ArgumentOutOfRangeException(nameof(MaxShotRangeFactor), MaxShotRangeFactor, "Must be at least 1.");
         if (WidthDoublesAtMass <= 0)
             throw new ArgumentOutOfRangeException(nameof(WidthDoublesAtMass), WidthDoublesAtMass, "Must be greater than zero.");
         if (MaxWidthScale < 1)
