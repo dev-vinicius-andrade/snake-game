@@ -75,6 +75,7 @@ internal static class GameplayConfigMapper
             {
                 Id = id, Name = name, GrantsRandomPerk = reward.GrantsRandomPerk, ExtraLives = reward.ExtraLives, TierSurgeMin = reward.TierSurgeMin,
                 TierSurgeMax = reward.TierSurgeMax, TierSurgePerk = NullIfBlank(reward.TierSurgePerk), BonusMass = reward.BonusMass, Mend = reward.Mend,
+                PowerUpEffect = NullIfBlank(reward.PowerUpEffect), PowerUpAmount = reward.PowerUpAmount, PowerUpSeconds = reward.PowerUpSeconds,
                 SortOrder = order,
             });
         }
@@ -232,6 +233,7 @@ internal static class GameplayConfigMapper
             {
                 GrantsRandomPerk = row.GrantsRandomPerk, ExtraLives = row.ExtraLives, TierSurgeMin = row.TierSurgeMin, TierSurgeMax = row.TierSurgeMax,
                 TierSurgePerk = row.TierSurgePerk, BonusMass = row.BonusMass, Mend = row.Mend,
+                PowerUpEffect = row.PowerUpEffect, PowerUpAmount = row.PowerUpAmount, PowerUpSeconds = row.PowerUpSeconds,
             },
         }).ToList();
         var prizeIds = context.PrizeRewards.AsNoTracking().OrderBy(row => row.Position).ToList().ToLookup(row => row.PrizeId, row => row.RewardId);

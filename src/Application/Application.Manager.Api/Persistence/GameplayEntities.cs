@@ -119,6 +119,13 @@ public sealed class RewardRow
 
     public bool Mend { get; set; }
 
+    /// <summary>The effect of the power-up it gives for a while (docs/PERKS.md, Power-ups). Null: none, for every reward saved before power-ups.</summary>
+    public string? PowerUpEffect { get; set; }
+
+    public double PowerUpAmount { get; set; }
+
+    public int PowerUpSeconds { get; set; }
+
     public int SortOrder { get; set; }
 }
 

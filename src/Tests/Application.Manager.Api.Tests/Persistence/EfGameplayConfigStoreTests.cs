@@ -66,7 +66,7 @@ public sealed class EfGameplayConfigStoreTests : IDisposable
             Turret = new TurretOptions
             {
                 HitPoints = 77, Arms = 8, GrantsPerk = "scripted", Rooms = ["boss-room"],
-                Reward = new PerkReward { ExtraLives = 1, TierSurgeMin = 2, TierSurgeMax = 2 },
+                Reward = new PerkReward { ExtraLives = 1, TierSurgeMin = 2, TierSurgeMax = 2, PowerUpEffect = "ShotSpeed", PowerUpAmount = 0.75, PowerUpSeconds = 25 },
             },
             Zone = new ZoneOptions { FinalRadius = 111, DamageMass = 9, ExcludedRooms = ["quiet"] },
             FruitShower = new FruitShowerOptions
@@ -135,6 +135,35 @@ public sealed class EfGameplayConfigStoreTests : IDisposable
         Assert.Equal(12L, context.Rewards.Single(row => row.Id == "bounty-reward").BonusMass);
         Assert.Equal(3, context.Rewards.Single(row => row.Id == "maze-reward").ExtraLives);
         Assert.Equal(["bounty", "maze", "turret"], context.WorldEventRewards.Select(row => row.Event).OrderBy(name => name).ToArray());
+    }
+
+    [Fact]
+    public void Update_ThePowerUpOfAReward_IsInItsColumns_AndComesBack()
+    {
+        var config = GameplayConfig.Defaults with
+        {
+            Rewards = [new RewardDefinition { Id = "rush", Name = "Rush", Reward = new PerkReward { PowerUpEffect = "Magnet", PowerUpAmount = 250, PowerUpSeconds = 40 } }],
+            WorldEvents = GameplayConfig.Defaults.WorldEvents with { Turret = new TurretOptions { RewardIds = ["rush"] } },
+        };
+
+        Store().Update(config);
+
+        using var context = _host.Factory.CreateDbContext();
+        var row = context.Rewards.Single();
+        Assert.Equal(("Magnet", 250.0, 40), (row.PowerUpEffect, row.PowerUpAmount, row.PowerUpSeconds));
+        var turret = Store().Current.Config.WorldEvents.Turret.Reward;
+        Assert.Equal(("Magnet", 250.0, 40), (turret.PowerUpEffect, turret.PowerUpAmount, turret.PowerUpSeconds));
+    }
+
+    [Fact]
+    public void Update_ARewardWithoutAPowerUp_LeavesItsColumnsEmpty()
+    {
+        Store().Update(GameplayConfig.Defaults with { Rewards = [new RewardDefinition { Id = "life", Name = "Life", Reward = new PerkReward { ExtraLives = 1 } }] });
+
+        using var context = _host.Factory.CreateDbContext();
+        var row = context.Rewards.Single();
+        Assert.Equal((null, 0.0, 0), (row.PowerUpEffect, row.PowerUpAmount, row.PowerUpSeconds));
+        Assert.False(Store().Current.Config.Rewards.Single().Reward.HasPowerUp);
     }
 
     [Fact]

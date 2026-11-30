@@ -1154,6 +1154,19 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("name");
 
+                    b.Property<double>("PowerUpAmount")
+                        .HasColumnType("double precision")
+                        .HasColumnName("power_up_amount");
+
+                    b.Property<string>("PowerUpEffect")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("power_up_effect");
+
+                    b.Property<int>("PowerUpSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("power_up_seconds");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");

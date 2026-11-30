@@ -72,6 +72,7 @@ internal static class GameplayModel
             reward.Property(row => row.Id).HasMaxLength(SnakeDbContext.MaxName);
             reward.Property(row => row.Name).HasMaxLength(SnakeDbContext.MaxName).IsRequired();
             reward.Property(row => row.TierSurgePerk).HasMaxLength(SnakeDbContext.MaxName);
+            reward.Property(row => row.PowerUpEffect).HasMaxLength(32);
         });
         model.Entity<PrizeRewardRow>(link =>
         {
