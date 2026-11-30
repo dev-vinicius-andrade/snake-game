@@ -21,7 +21,7 @@ export class InputArbiter {
   }
 
   noteKeyboard(intent: ControlIntent, now: number) {
-    if (intent.type === "direction") this.lastKeyboardDirectionAt = now;
+    if (intent.type === "direction" || (intent.type === "steer" && intent.keys === true)) this.lastKeyboardDirectionAt = now;
   }
 
   allowsGazeSteer(now: number): boolean {

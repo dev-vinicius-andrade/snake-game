@@ -4,7 +4,10 @@ import type { ControlIntent } from "./intents";
 export type { ControlIntent };
 
 export interface KeyboardState {
-  /** Direction key codes currently held, oldest first. The last one decides the direction. */
+  /**
+   * Direction key codes currently held, oldest first. On each axis the last one decides (left or right, up or down), and a key of each
+   * axis held together is a diagonal.
+   */
   readonly held: readonly string[];
   readonly boosting: boolean;
   /** A shoot key or mouse button is held. */
@@ -42,8 +45,36 @@ const ABILITY_KEYS: ReadonlySet<string> = new Set(["KeyE", "KeyQ"]);
 
 export const directionForKey = (code: string): ControlDirection | null => DIRECTION_KEYS.get(code) ?? null;
 
-const activeDirection = (held: readonly string[]): ControlDirection | null =>
-  held.length === 0 ? null : directionForKey(held[held.length - 1]);
+const HORIZONTAL: ReadonlySet<ControlDirection> = new Set(["left", "right"]);
+
+/** The last held key of an axis decides that axis: pressing right while left is held turns right. */
+function latestOf(held: readonly string[], horizontal: boolean): ControlDirection | null {
+  for (let index = held.length - 1; index >= 0; index--) {
+    const direction = directionForKey(held[index]);
+    if (direction && HORIZONTAL.has(direction) === horizontal) return direction;
+  }
+  return null;
+}
+
+/**
+ * Where the held keys point: one of the four directions, or a diagonal when a key of each axis is held (W and D together go up and to
+ * the right). Null when none is held. A diagonal is an angle in radians, 0 to the right and growing clockwise as the screen does.
+ */
+export function keyboardAim(held: readonly string[]): ControlIntent | null {
+  const across = latestOf(held, true);
+  const along = latestOf(held, false);
+  if (across && along) {
+    const angle = Math.atan2(along === "down" ? 1 : -1, across === "right" ? 1 : -1);
+    return { type: "steer", angle, keys: true };
+  }
+  const direction = across ?? along;
+  return direction ? { type: "direction", direction } : null;
+}
+
+const sameAim = (a: ControlIntent | null, b: ControlIntent | null) =>
+  a?.type === b?.type &&
+  (a?.type === "direction" && b?.type === "direction" ? a.direction === b.direction : true) &&
+  (a?.type === "steer" && b?.type === "steer" ? a.angle === b.angle : true);
 
 function reduceDirectionKey(state: KeyboardState, { code, pressed }: KeyInput): KeyResult {
   const held = pressed
@@ -51,9 +82,8 @@ function reduceDirectionKey(state: KeyboardState, { code, pressed }: KeyInput): 
       ? state.held
       : [...state.held, code]
     : state.held.filter((heldCode) => heldCode !== code);
-  const before = activeDirection(state.held);
-  const after = activeDirection(held);
-  const intents: ControlIntent[] = after && after !== before ? [{ type: "direction", direction: after }] : [];
+  const after = keyboardAim(held);
+  const intents: ControlIntent[] = after && !sameAim(after, keyboardAim(state.held)) ? [after] : [];
   const changed = held.length !== state.held.length;
   return { state: changed ? { ...state, held } : state, intents, handled: true };
 }

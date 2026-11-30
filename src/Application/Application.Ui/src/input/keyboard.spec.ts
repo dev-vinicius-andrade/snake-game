@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { directionForKey, initialKeyboardState, reduceKey, reduceMouse, releaseAll, type KeyboardState } from "./keyboard";
+import { directionForKey, initialKeyboardState, keyboardAim, reduceKey, reduceMouse, releaseAll, type KeyboardState } from "./keyboard";
 
 function press(state: KeyboardState, ...codes: string[]) {
   return codes.reduce(
@@ -38,13 +38,50 @@ describe("reduceKey directions", () => {
     expect(result.handled).toBe(true);
   });
 
-  it("makes the latest pressed key win", () => {
+  it("goes diagonally while a key of each axis is held", () => {
     const { intents } = press(initialKeyboardState, "ArrowUp", "ArrowLeft");
 
     expect(intents).toEqual([
       { type: "direction", direction: "up" },
-      { type: "direction", direction: "left" },
+      { type: "steer", angle: (-3 * Math.PI) / 4, keys: true },
     ]);
+  });
+
+  it.each([
+    ["KeyW", "KeyD", -Math.PI / 4],
+    ["KeyW", "KeyA", (-3 * Math.PI) / 4],
+    ["KeyS", "KeyD", Math.PI / 4],
+    ["KeyS", "KeyA", (3 * Math.PI) / 4],
+  ])("%s with %s is one of the four diagonals", (first, second, angle) => {
+    const aim = keyboardAim([first, second]);
+
+    expect(aim).toEqual({ type: "steer", angle, keys: true });
+    expect(keyboardAim([second, first])).toEqual(aim);
+  });
+
+  it("makes the latest pressed key of an axis win over the opposite one", () => {
+    const { intents } = press(initialKeyboardState, "KeyA", "KeyD");
+
+    expect(intents).toEqual([
+      { type: "direction", direction: "left" },
+      { type: "direction", direction: "right" },
+    ]);
+  });
+
+  it("goes back to the opposite key when the one that won is released", () => {
+    const held = press(initialKeyboardState, "KeyA", "KeyD").state;
+
+    expect(reduceKey(held, { code: "KeyD", pressed: false }).intents).toEqual([{ type: "direction", direction: "left" }]);
+  });
+
+  it("turns a diagonal over when the key of one axis changes", () => {
+    const held = press(initialKeyboardState, "KeyW", "KeyD").state;
+
+    expect(reduceKey(held, { code: "KeyA", pressed: true }).intents).toEqual([{ type: "steer", angle: (-3 * Math.PI) / 4, keys: true }]);
+  });
+
+  it("points nowhere with no key held", () => {
+    expect(keyboardAim([])).toBeNull();
   });
 
   it("falls back to the previous held key when the active key is released", () => {
@@ -55,12 +92,18 @@ describe("reduceKey directions", () => {
     expect(result.intents).toEqual([{ type: "direction", direction: "up" }]);
   });
 
-  it("emits nothing when a non active key is released", () => {
+  it("straightens out when one key of a diagonal is released", () => {
     const held = press(initialKeyboardState, "ArrowUp", "ArrowLeft").state;
 
     const result = reduceKey(held, { code: "ArrowUp", pressed: false });
 
-    expect(result.intents).toEqual([]);
+    expect(result.intents).toEqual([{ type: "direction", direction: "left" }]);
+  });
+
+  it("emits nothing when a key that did not decide its axis is released", () => {
+    const held = press(initialKeyboardState, "KeyA", "KeyD").state;
+
+    expect(reduceKey(held, { code: "KeyA", pressed: false }).intents).toEqual([]);
   });
 
   it("keeps moving when the last direction key is released", () => {
