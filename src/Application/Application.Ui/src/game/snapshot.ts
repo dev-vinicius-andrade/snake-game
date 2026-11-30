@@ -9,6 +9,7 @@ import type {
   LeaderboardEntry,
   MazeSnapshot,
   MineSnapshot,
+  PowerUpSnapshot,
   RoomDimensions,
   ShotSnapshot,
   SnakeDirection,
@@ -89,6 +90,14 @@ function parseAbilities(raw: unknown): AbilitySnapshot[] | undefined {
   return abilities.length > 0 ? abilities : undefined;
 }
 
+/** The power-ups (`pu`): the effect (`e`) and the milliseconds left (`t`). One without an effect, or with no time left, is dropped. */
+function parsePowerUps(raw: unknown): PowerUpSnapshot[] | undefined {
+  const powerUps = asList(raw)
+    .filter(isDictionary)
+    .flatMap((entry) => (typeof entry.e === "string" && entry.e !== "" && isFinite(entry.t) && entry.t > 0 ? [{ effect: entry.e, msLeft: entry.t }] : []));
+  return powerUps.length > 0 ? powerUps : undefined;
+}
+
 /**
  * What the server last said of each snake in what seldom changes (`id`, `name`, `color`, `direction`, `perks`, `pt`, `skin`, `glow`, `wears`), by the guid of
  * the snake. The server sends those when a snake comes into the snapshots and when one changes (`snakeChanges` in `SetView` asks for
@@ -147,6 +156,7 @@ function parseSnake(player: unknown, heard?: SnakesHeard, seen?: Set<string>): S
     lives: isFinite(player.lives) && player.lives > 0 ? Math.floor(player.lives) : 0,
     protectedMs: isFinite(player.prot) && player.prot > 0 ? player.prot : 0,
     abilities: parseAbilities(player.ab),
+    powerUps: parsePowerUps(player.pu),
     skin: asString(about.skin) || undefined,
     glow: asString(about.glow) || undefined,
     wears: parseWears(about.wears),

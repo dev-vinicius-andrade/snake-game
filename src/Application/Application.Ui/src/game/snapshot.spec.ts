@@ -341,6 +341,24 @@ describe("parseSnapshot", () => {
     expect(snake.abilities).toBeUndefined();
   });
 
+  it("reads the power-ups of a snake with the milliseconds they have left, and drops what cannot be one", () => {
+    const raw = clone(fixture) as any;
+    raw.snakes[0].pu = [{ e: "Magnet", t: 12000 }, { e: "Invulnerable", t: 1500.5 }, { t: 3000 }, { e: "Armor" }, { e: "AutoFire", t: -4 }, "x"];
+
+    expect(parseSnapshot(raw)!.snakes[0].powerUps).toEqual([
+      { effect: "Magnet", msLeft: 12000 },
+      { effect: "Invulnerable", msLeft: 1500.5 },
+    ]);
+  });
+
+  it("reads a snake from a server that sends no power-ups as having none", () => {
+    expect(parseSnapshot(clone(fixture))!.snakes[0].powerUps).toBeUndefined();
+
+    const raw = clone(fixture) as any;
+    raw.snakes[0].pu = [];
+    expect(parseSnapshot(raw)!.snakes[0].powerUps).toBeUndefined();
+  });
+
   it("reads the perks, foods eaten and auto fire of a snake", () => {
     const raw = clone(fixture) as any;
     raw.snakes[0].perks = ["swift", 5, "twin-shot"];

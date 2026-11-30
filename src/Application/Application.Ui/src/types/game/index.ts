@@ -47,6 +47,8 @@ export interface SnakeSnapshot {
   protectedMs?: number;
   /** The cooldown perks of the snake. Left out: none. */
   abilities?: AbilitySnapshot[];
+  /** The power-ups a reward gave the snake, with the time each has left. Left out: none (and from a server that sends none). */
+  powerUps?: PowerUpSnapshot[];
   /** The id of the skin the snake wears (docs/COSMETICS.md). Left out: none, drawn in its plain colour. */
   skin?: string;
   /** The id of the glow around the snake. Left out: none. */
@@ -60,6 +62,12 @@ export interface AbilitySnapshot {
   id: string;
   readyMs: number;
   activeMs: number;
+}
+
+/** A power-up of a snake: its effect, as the server names it, and the milliseconds until it wears off, when the snapshot was sent. */
+export interface PowerUpSnapshot {
+  effect: string;
+  msLeft: number;
 }
 
 export type FoodKind = "normal" | "prize";
