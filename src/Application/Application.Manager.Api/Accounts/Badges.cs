@@ -55,6 +55,9 @@ public sealed class BadgeService
         return badges;
     }
 
+    /// <summary>How many accounts hold each achievement, by id, as last counted (<see cref="CountsKeptFor"/>). One nobody holds is not in it.</summary>
+    public IReadOnlyDictionary<string, int> Holders() => Counts();
+
     private IReadOnlyDictionary<string, int> Counts()
     {
         lock (_lock)
