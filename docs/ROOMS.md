@@ -49,6 +49,13 @@ The client reads the size from each snapshot (`room.width`, `room.height`), as i
 hints follow it, and the camera never shows more than the room (`viewLayout` with `world`). The create dialog says under the max players that
 the map is made for that many. The lobby lists each public room with its people and its capacity (`players/maxPlayers`).
 
+## Bots in a private room
+
+A private room has no bots, unless its host switches them on in the **Create private room** dialog and picks how many (1 up to the max
+players minus one, 3 to start with) and how good (easy, normal, hard). They play openly as bots, named `BOT_` and a name, in that room only,
+with no account and on no score board. They travel with the other choices of the room, in its gameplay: `"bots": "3"` and `"botDifficulty":
+"hard"`. The dialog shows the choice only when `GET /gameplay/toggles` says a host may (`bots`). See [BOTS.md](BOTS.md#bots-a-host-asks-for).
+
 ## Gameplay of a room
 
 The dialog also has a **Gameplay** panel: the perks, prizes, rewards and world events **the administrator made**, each *Default*, *On* or *Off* for
@@ -62,7 +69,7 @@ room, which can also start an event in it. See [WORLD_EVENTS.md](WORLD_EVENTS.md
 
 | Step | Call |
 | --- | --- |
-| Host asks for a room | `POST /rooms { id: <manager hub connection id>, name?, maxPlayers }` (202, `{ code }`) |
+| Host asks for a room | `POST /rooms { id: <manager hub connection id>, name?, maxPlayers, gameplay? }` (202, `{ code }`); `gameplay` may hold `bots` and `botDifficulty` ([Bots in a private room](#bots-in-a-private-room)) |
 | Manager to game servers | RabbitMQ `room-create-request` (`RoomCreatePayload`), first server with capacity takes it |
 | Game server answers | `POST /rooms/{requesterId}/created` or `/failed` (API key), manager hub event `onRoomCreated` / `onRoomCreateFailed` |
 | Invite preview | `GET /rooms/code/{code}` (404 when unknown) |

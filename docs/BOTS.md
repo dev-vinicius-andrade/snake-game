@@ -12,7 +12,43 @@ Computer players that keep a room alive, so nobody plays alone. They live in the
 - A bot never has the name of a real player either: the game server asks the manager every five minutes which of the bot names are the username or display name of an account (`POST accounts/names/in-use`, API key) and leaves those out. With every name out, a bot gets one with a number.
 - Bots differ: each gets a random skill (how far it sees, how fast it reacts, how aggressive it is), so some are easy to trap and some are not.
 - When the last person leaves or dies, the bots play on for `LingerSeconds`, so a player who comes back finds the room as it was. After that they leave and the empty room costs nothing.
-- Private rooms (joined by invite) get no bots unless `InPrivateRooms` is on.
+- Private rooms (joined by invite) get no bots unless `InPrivateRooms` is on, or their host asked for some (below).
+
+## Bots a host asks for
+
+The host of a private room may switch bots **on** when creating it (the **Create private room** dialog), and pick **how many** (1 up to the
+max players minus one, 3 to start with) and **how good**: easy, normal or hard. Without that a private room has no bots, as before.
+
+- **They are openly bots.** Each plays under `BOT_` and a name of the pool (`BOT_luca_07`, `BOT_Mari`; `OpenBots.NameFor`), and that name is
+  all that tells them: no field anywhere says "bot". This is the one exception to bots passing for people, and it holds in that room only.
+- **They exist only in that room.** No account (not the bot accounts, not any): so no stats, achievements, badge, coins or experience, and
+  they are on no score board (`GameStateService.ReportScore` skips them, `OpenBots.IsOpenBot`). They are in the ranking of the room, under
+  their names, like every snake in it. A person's kill of one counts for the person, like any kill.
+- **They take the place they leave.** A room never holds more snakes than its capacity: with the host and the bots it asked for the room is
+  at most full, and each person who comes in beyond that takes the place of a bot (`OpenBots.Wanted`). Bots never keep a person out. The game
+  server keeps the number under the capacity minus one when it makes the room (`RoomsService`). `TargetSnakes` and `MaxBotsPerRoom` are for
+  the bots that fill rooms by themselves and do not cap these.
+- **Only in a private room.** A public room never has them, whatever its gameplay says (`OpenBots.Asked`), and its bots stay disguised. With
+  `Enabled` off there are none at all.
+- **The difficulty** (`BotDifficulties`, `Domain.Game/Rules/BotDifficulties.cs`) draws each trait of `BotSkill` from a band of its own:
+
+  | Difficulty | Sees ahead | Senses food | Aggression | Reacts in |
+  | --- | --- | --- | --- | --- |
+  | Easy | 140 to 196 | 350 to 508 | 0 to 0.3 | 266 to 350 ms |
+  | Normal | 140 to 300 | 350 to 800 | 0 to 1 | 110 to 350 ms (as the bots of a public room) |
+  | Hard | 244 to 300 | 642 to 800 | 0.6 to 1 | 110 to 194 ms |
+
+  The bands do not overlap, so the best easy bot is worse than the worst hard one. Aggression also scales how often a bot shoots
+  (`ShotChance`) and whether it chases rich food.
+- **Nobody else is named `BOT_`.** Account names and display names may not start with it (`UsernameRules`), nor guest nicknames (the manager's
+  `GuestNicknames` and the client's `isGuestNicknameAllowed`), and a game server takes it off the name of any person who joins it some other
+  way (`OpenBots.PersonName`, in `JoinNewPlayerCommand`). The bots that pass for people never take such a name either. Any case counts.
+
+On the wire it travels with the other choices of the room, in its gameplay (`RoomGameplay.Bots`, `BotDifficulty`): `"bots": "3"` and
+`"botDifficulty": "hard"` in `POST /rooms { gameplay }`, in the room created and in the heartbeat; both are left out of a room without bots.
+`GET /gameplay/toggles` says a host may ask for them: `bots: { difficulties: ["easy", "normal", "hard"], defaultDifficulty: "normal", max: 63 }`;
+a site that is not told offers none, and a server that does not know the keys ignores them. An administrator's **Configure** of the room keeps
+the bots when it says nothing of them. Rooms are in memory, so nothing is stored and there is no migration.
 
 ## What they do not count for
 
@@ -23,7 +59,8 @@ Computer players that keep a room alive, so nobody plays alone. They live in the
 ## Bot accounts
 
 A bot is a disguise of a player, so it has what a registered player has: an account, with stats, achievements and a place on the rankings
-([ACHIEVEMENTS.md](ACHIEVEMENTS.md)).
+([ACHIEVEMENTS.md](ACHIEVEMENTS.md)). Not the bots a host asks for in a private room ([above](#bots-a-host-asks-for)): those are openly bots and
+have no account.
 
 - The manager makes one account per bot name the first time a game server asks (`POST accounts/bots`, API key, `BotAccountService`): the
   name as username, a random tag, no phrase and no device, so nobody can sign in to it.
@@ -74,6 +111,8 @@ Distances are the short way round the world, which wraps. Maze walls are not avo
 | What | Where |
 | --- | --- |
 | Settings, names, telling a bot from a person (`BotIdentity`) | `src/Domain/Domain.Game/Rules/BotOptions.cs` |
+| The bots a host asks for: their names, how many, who may not be named so | `src/Domain/Domain.Game/Rules/OpenBots.cs` |
+| What easy, normal and hard make of a bot | `src/Domain/Domain.Game/Rules/BotDifficulties.cs` |
 | The decision | `src/Domain/Domain.Game/Rules/BotBrain.cs` |
 | Bringing bots in and out, acting on decisions | `src/Domain/Domain.Game/Services/BotRunner.cs` |
 | Called every frame, per room | `GameWorkerService.ProcessRoomAsync` |
@@ -81,7 +120,7 @@ Distances are the short way round the world, which wraps. Maze walls are not avo
 
 A bot is a player whose id (the connection id of a person) starts with `bot:`. `BotRunner` runs in the loop of the room, like the world event runners, because it reads and changes the room: a separate worker would race the simulation.
 
-Tests: `BotBrainTests`, `BotRunnerTests` (Domain.Game.Tests), and `BotPlayTests` (Application.Game.Server.Tests), which steps a real room with one person for two minutes and checks that the bots come, eat and mostly stay alive.
+Tests: `BotBrainTests`, `BotRunnerTests`, `OpenBotsTests`, `BotDifficultiesTests` (Domain.Game.Tests), and `BotPlayTests` (Application.Game.Server.Tests), which steps a real room with one person for two minutes and checks that the bots come, eat and mostly stay alive, and a private room for four whose host asked for three hard bots.
 
 ## Settings
 
@@ -91,8 +130,8 @@ Section `BotConfiguration` of the game server's `appsettings.json` (env vars: `B
 "BotConfiguration": {
   "Enabled": true,             // one switch for every bot
   "TargetSnakes": 8,           // snakes a room is filled up to, people and bots together (never above the room capacity)
-  "MaxBotsPerRoom": 8,         // never more bots than this
-  "InPrivateRooms": false,     // bots in rooms joined by invite
+  "MaxBotsPerRoom": 8,         // never more bots than this (the bots a host asks for are not capped by it)
+  "InPrivateRooms": false,     // bots in rooms joined by invite, without their host asking for them
   "SpawnIntervalSeconds": 4,   // from one bot coming in to the next
   "FillAtOnce": true,          // the first person in a room finds all of its bots there
   "MaxStartScore": 40,         // the most mass a bot that fills a room starts with (random up to it)

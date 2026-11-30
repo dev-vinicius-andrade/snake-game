@@ -6,11 +6,14 @@ they do today: a nickname, no tag, no achievements.
 ## Identity
 
 - `username`: what people see. **Not unique.** 2 to 20 characters: letters (any language), digits, space, `_`, `-`, `.`; never `#`; trimmed, runs
-  of spaces collapsed; no name from the blocklist.
+  of spaces collapsed; no name from the blocklist; never a name that starts with `BOT_` (any case), which is how the bots a host asks for in
+  a private room are named ([BOTS.md](BOTS.md#bots-a-host-asks-for)).
 - `tag`: 5 digits, `00000` to `99999`. Unique **per username** (case does not matter): `Vini#09291` and `vini#09291` are the same account.
 - A player may ask for a tag. If it is free they get it, otherwise (or when they ask for none) a random free one. Only when all 100 000 are taken
   for a username is there an error.
-- Display: `Name#09291`. Guests cannot use a nickname that ends in `#` and digits, so nobody can pose as an account.
+- Display: `Name#09291`. Guests cannot use a nickname that ends in `#` and digits, so nobody can pose as an account, nor one that starts
+  with `BOT_`, so nobody can pose as an open bot (the manager answers `400 invalidNickname`; a game server takes the `BOT_` off the name of
+  any person that joins it some other way).
 
 ## What proves who you are
 
