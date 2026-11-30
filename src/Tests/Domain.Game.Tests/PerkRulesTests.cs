@@ -119,12 +119,40 @@ public sealed class PerkRulesTests
     }
 
     [Theory]
-    [InlineData(0, 1)]
+    [InlineData(-1, 1)]
     [InlineData(5, 0)]
     [InlineData(5, -1)]
-    public void Constructor_NeedsAPositiveThresholdAndAmount(int foods, double amount)
+    public void Constructor_NeedsAThresholdThatIsNotNegativeAndAPositiveAmount(int foods, double amount)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Rules(Perk("x", foods, PerkEffect.BoostSpeed, amount)));
+    }
+
+    [Fact]
+    public void APerkThatNeedsNoFoods_IsNeverEarnedByEating_OnlyGiven()
+    {
+        var rules = Rules(Perk("pierce", 0, PerkEffect.PiercingShot, 1), Perk("twin", 5, PerkEffect.ExtraShots, 1));
+
+        Assert.Equal(["twin"], rules.UnlockedIds(100_000));
+        Assert.False(rules.EffectsFor(100_000).Piercing);
+        Assert.True(rules.EffectsFor(0, granted: ["pierce"]).Piercing);
+    }
+
+    [Fact]
+    public void APerkThatNeedsNoFoods_IsAmongWhatARandomPerkRewardCanGive()
+    {
+        var rules = Rules(Perk("pierce", 0, PerkEffect.PiercingShot, 1), Perk("twin", 5, PerkEffect.ExtraShots, 1));
+
+        Assert.Equal(["pierce"], rules.UnownedPerkIds(100));
+    }
+
+    [Fact]
+    public void BuiltInPerks_NoAmountOfEatingGivesThePiercingShot()
+    {
+        var rules = new PerkRules(new PerkOptions());
+
+        Assert.DoesNotContain("piercing-shot", rules.UnlockedIds(100_000));
+        Assert.False(rules.EffectsFor(100_000).Piercing);
+        Assert.True(rules.EffectsFor(0, granted: ["piercing-shot"]).Piercing);
     }
 
     [Theory]
@@ -258,7 +286,7 @@ public sealed class PerkRulesTests
     {
         var rules = Rules(Perk("a", 1, PerkEffect.ExtraShots, 1));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => rules.Reconfigure(new PerkOptions { Perks = [Perk("b", 0, PerkEffect.BoostSpeed, 0.5)] }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => rules.Reconfigure(new PerkOptions { Perks = [Perk("b", -1, PerkEffect.BoostSpeed, 0.5)] }));
 
         Assert.Equal(1, rules.EffectsFor(1).ExtraShots);
     }

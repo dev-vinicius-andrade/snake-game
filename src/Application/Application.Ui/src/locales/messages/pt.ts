@@ -538,7 +538,7 @@ export const messages = {
       burstInterval: "Tempo entre os tiros da rajada (ms)",
       perkId: "Id",
       perkName: "Nome",
-      perkFoods: "Comidas necessárias",
+      perkFoods: "Comidas necessárias (0: só como recompensa)",
       perkEffect: "Efeito",
       perkAmount: "Quantidade",
       addPerk: "Adicionar um poder",

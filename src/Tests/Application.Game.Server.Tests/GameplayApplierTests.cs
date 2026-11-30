@@ -80,7 +80,7 @@ public sealed class GameplayApplierTests
     {
         _applier.Apply(Document("r1", Config(prizeValue: 77)));
 
-        var applied = _applier.Apply(Document("r2", Config(foods: 0)));
+        var applied = _applier.Apply(Document("r2", Config(foods: -1)));
 
         Assert.False(applied);
         Assert.Equal(77, _prize.Options.Value);
@@ -101,7 +101,7 @@ public sealed class GameplayApplierTests
     [Fact]
     public void Apply_AfterARefusedRevision_TheSameOneIsTriedAgainLater()
     {
-        _applier.Apply(Document("r2", Config(foods: 0)));
+        _applier.Apply(Document("r2", Config(foods: -1)));
 
         Assert.True(_applier.Apply(Document("r2", Config())));
     }

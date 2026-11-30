@@ -59,7 +59,7 @@ public sealed class GameplayConfigStoreTests : IDisposable
         store.Update(Config(prizeValue: 30));
         var before = store.Current;
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => store.Update(Config(perkFoods: 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.Update(Config(perkFoods: -1)));
 
         Assert.Equal(before, store.Current);
     }
@@ -93,7 +93,7 @@ public sealed class GameplayConfigStoreTests : IDisposable
     {
         var first = new GameplayConfigStore(StorePath);
         first.Update(Config());
-        File.WriteAllText(StorePath, File.ReadAllText(StorePath).Replace("\"foodsRequired\": 5", "\"foodsRequired\": 0"));
+        File.WriteAllText(StorePath, File.ReadAllText(StorePath).Replace("\"foodsRequired\": 5", "\"foodsRequired\": -1"));
 
         var store = new GameplayConfigStore(StorePath);
 

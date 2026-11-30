@@ -538,7 +538,7 @@ export const messages = {
       burstInterval: "Time between burst shots (ms)",
       perkId: "Id",
       perkName: "Name",
-      perkFoods: "Foods needed",
+      perkFoods: "Foods needed (0: only a reward gives it)",
       perkEffect: "Effect",
       perkAmount: "Amount",
       addPerk: "Add a perk",

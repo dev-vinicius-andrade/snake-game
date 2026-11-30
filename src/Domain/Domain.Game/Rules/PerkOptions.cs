@@ -37,7 +37,19 @@ public sealed record PerkDefinition
 {
     public string Id { get; init; } = string.Empty;
     public string Name { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Foods a snake must have eaten to have the perk. 0: eating never gives it, only a reward does (a prize, a boss, a random perk),
+    /// for the life of the snake that got it.
+    /// </summary>
     public int FoodsRequired { get; init; }
+
+    /// <summary>True for a perk that eating never gives: only a reward does.</summary>
+    [JsonIgnore]
+    public bool RewardOnly => FoodsRequired <= 0;
+
+    /// <summary>True when a snake that has eaten this many foods has the perk for it.</summary>
+    public bool EarnedWith(int foodsEaten) => !RewardOnly && FoodsRequired <= foodsEaten;
 
     /// <summary>A perk that is switched off is kept in the list but nobody gets it.</summary>
     public bool Enabled { get; init; } = true;
@@ -145,7 +157,8 @@ public sealed record PerkOptions
         new() { Id = "regeneration", Name = "Regeneration", FoodsRequired = 40, Effect = PerkEffect.Regeneration, Amount = 3, Tiers = BuiltInTiers(40) },
         new() { Id = "auto-fire", Name = "Auto fire", FoodsRequired = 45, Effect = PerkEffect.AutoFire, Amount = 1 },
         new() { Id = "triple-shot", Name = "Triple shot", FoodsRequired = 50, Effect = PerkEffect.ExtraShots, Amount = 1 },
-        new() { Id = "piercing-shot", Name = "Piercing shot", FoodsRequired = 60, Effect = PerkEffect.PiercingShot, Amount = 1 },
+        // Shots that go through snakes are strong, so no amount of eating gives them: only a reward does.
+        new() { Id = "piercing-shot", Name = "Piercing shot", FoodsRequired = 0, Effect = PerkEffect.PiercingShot, Amount = 1 },
         new() { Id = "turbo", Name = "Turbo", FoodsRequired = 70, Effect = PerkEffect.BoostSpeed, Amount = 0.3, Tiers = BuiltInTiers(70) },
         new() { Id = "dash", Name = "Dash", FoodsRequired = 18, Effect = PerkEffect.Dash, Amount = 0.8, CooldownSeconds = 15, DurationSeconds = 2, Tiers = BuiltInTiers(18) },
         new() { Id = "steady-aim", Name = "Steady aim", FoodsRequired = 22, Effect = PerkEffect.Precision, Amount = 0.4, Tiers = BuiltInTiers(22) },

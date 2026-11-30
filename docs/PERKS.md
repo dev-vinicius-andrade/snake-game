@@ -39,7 +39,14 @@ Each perk has `Id`, `Name`, `FoodsRequired` (at least 1), `Effect` and `Amount` 
 
 Perks of the same effect add up. The snake's earned perk ids are sent in the snapshot (`perks`, `foodsEaten`) and shown on the HUD.
 
-Built-in set: magnet (6 foods), swift (8), quick-shot (12), twin-shot (15), dash (18), armor (20), steady-aim (22), quick-reload (25), stormproof (28), burst-shot (30), shield-burst (33), deep-lungs (35), heal-pulse (38), regeneration (40), vacuum (42), auto-fire (45), triple-shot (50), second-chance (55), piercing-shot (60), plunder (65), turbo (70). A `Perks` list in the configuration replaces the whole set, so leave it out to get the built-in one.
+Built-in set: magnet (6 foods), swift (8), quick-shot (12), twin-shot (15), dash (18), armor (20), steady-aim (22), quick-reload (25), stormproof (28), burst-shot (30), shield-burst (33), deep-lungs (35), heal-pulse (38), regeneration (40), vacuum (42), auto-fire (45), triple-shot (50), second-chance (55), plunder (65), turbo (70), and piercing-shot, which no amount of eating gives (0 foods: see below). A `Perks` list in the configuration replaces the whole set, so leave it out to get the built-in one.
+
+### A perk that only a reward gives
+
+A perk with `FoodsRequired` 0 is never earned by eating. A snake has it only when something gives it, for that life: a prize, the
+turret or the prize of a maze that names it (`GrantsPerk`), or a reward that gives a random perk the snake lacks. The piercing shot is
+one: a shot stops at the first snake it hits, and one that goes on through is rare on purpose. Nothing gives it as shipped, so name it
+in a prize or in the turret (admin page) for it to be in the game at all.
 
 ## Tiers
 

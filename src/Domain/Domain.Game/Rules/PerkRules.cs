@@ -330,7 +330,7 @@ public sealed class PerkRules
     {
         var settings = _settings;
         return settings.Enabled && !room.GameplayOf().PerksOff
-            ? settings.Perks.Where(perk => (perk.FoodsRequired <= foodsEaten || granted?.Contains(perk.Id) == true) && perk.AppliesTo(room))
+            ? settings.Perks.Where(perk => (perk.EarnedWith(foodsEaten) || granted?.Contains(perk.Id) == true) && perk.AppliesTo(room))
             : [];
     }
 
@@ -379,8 +379,8 @@ public sealed class PerkRules
     {
         if (string.IsNullOrWhiteSpace(perk.Id))
             throw new ArgumentException("A perk needs an id.", nameof(perk));
-        if (perk.FoodsRequired < 1)
-            throw new ArgumentOutOfRangeException(nameof(perk), perk.FoodsRequired, $"Perk '{perk.Id}' needs at least 1 food.");
+        if (perk.FoodsRequired < 0)
+            throw new ArgumentOutOfRangeException(nameof(perk), perk.FoodsRequired, $"Perk '{perk.Id}': the foods needed must be 1 or more, or 0 for a perk that only a reward gives.");
         var effects = perk.AllEffects();
         if (effects.Count == 0 && !perk.HasScript)
             throw new ArgumentException($"Perk '{perk.Id}' needs at least one effect, or a script.", nameof(perk));

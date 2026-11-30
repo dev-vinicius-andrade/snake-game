@@ -33,7 +33,7 @@ public sealed class GameplayConfigTests
     {
         var config = new GameplayConfig
         {
-            Perks = new PerkOptions { Perks = [new() { Id = "x", Name = "X", FoodsRequired = 0, Effect = PerkEffect.Magnet, Amount = 1 }] }
+            Perks = new PerkOptions { Perks = [new() { Id = "x", Name = "X", FoodsRequired = -1, Effect = PerkEffect.Magnet, Amount = 1 }] }
         };
 
         Assert.Throws<ArgumentOutOfRangeException>(config.EnsureValid);
