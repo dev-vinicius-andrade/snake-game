@@ -3,7 +3,8 @@ import { computed, onMounted, ref } from "vue";
 import GameIcon from "@/components/game/GameIcon.vue";
 import type { AdminAchievement, useAdminAchievements } from "@/composables/useAdminAchievements";
 import { useLocale } from "@/composables/useLocale";
-import { achievementText, mergeAchievementTexts } from "@/game/achievements";
+import { achievementText, mergeAchievementTexts, parseTier, type AchievementTier } from "@/game/achievements";
+import { BADGE_RARITY_COLORS } from "@/game/badges";
 import { ACHIEVEMENT_TEXTS } from "@/game/achievementTexts";
 import { PERK_ICON_CHOICES } from "@/game/perkInfo";
 import { getText } from "@/helpers";
@@ -34,9 +35,14 @@ const shownTexts = computed(() => mergeAchievementTexts(ACHIEVEMENT_TEXTS, entri
 const nameOf = (id: string) => achievementText(shownTexts.value, locale.value, id).name;
 
 const statLabel = (stat: string) => getText({ key: `profile.stats.${stat}` });
+const tierLabel = (tier: string) => getText({ key: `badges.rarity.${tier}` });
+const tierColor = (tier: AchievementTier | undefined) => BADGE_RARITY_COLORS[parseTier(tier) ?? "common"];
+const tierChoices = computed(() => props.achievements.tiers.value.map((tier) => ({ title: tierLabel(tier), value: tier })));
+/** A title is for a unique achievement on a stat that keeps a record. */
+const canBeTitle = computed(() => editing.value?.tier === "unique" && props.achievements.titleStats.value.includes(editing.value.stat));
 
 function blank(): AdminAchievement {
-  return { id: "", icon: "game-icons:trophy", stat: props.achievements.stats.value[0] ?? "games", threshold: 1, enabled: true, texts: { en: { name: "", description: "" }, pt: { name: "", description: "" } } };
+  return { id: "", icon: "game-icons:trophy", stat: props.achievements.stats.value[0] ?? "games", threshold: 1, enabled: true, tier: "common", title: false, texts: { en: { name: "", description: "" }, pt: { name: "", description: "" } } };
 }
 
 /** The texts of the form: what is written here, else the site's own words, so saving a built-in one keeps them. */
@@ -59,7 +65,12 @@ function edit(entry: AdminAchievement) {
 async function save() {
   if (!editing.value) return;
   busy.value = true;
-  const saved = await props.achievements.save({ ...editing.value, id: editing.value.id.trim(), threshold: Number(editing.value.threshold) });
+  const saved = await props.achievements.save({
+    ...editing.value,
+    id: editing.value.id.trim(),
+    threshold: Number(editing.value.threshold),
+    title: canBeTitle.value && editing.value.title === true,
+  });
   busy.value = false;
   if (saved) editing.value = null;
 }
@@ -94,6 +105,7 @@ onMounted(() => void props.achievements.load());
           <th />
           <th>{{ getText({ key: "admin.achievements.colName" }) }}</th>
           <th>{{ getText({ key: "admin.achievements.colRule" }) }}</th>
+          <th>{{ getText({ key: "admin.achievements.tier" }) }}</th>
           <th>{{ getText({ key: "admin.achievements.colOn" }) }}</th>
           <th />
           <th />
@@ -107,6 +119,9 @@ onMounted(() => void props.achievements.load());
             <div class="text-caption id">{{ entry.id }}</div>
           </td>
           <td>{{ statLabel(entry.stat) }} &ge; {{ entry.threshold }}</td>
+          <td :style="{ color: tierColor(entry.tier) }" :data-test="`achievement-tier-${entry.id}`">
+            {{ entry.tier ? tierLabel(entry.tier) : "" }}<template v-if="entry.title"> · {{ getText({ key: "admin.achievements.titleShort" }) }}</template>
+          </td>
           <td>
             <VSwitch :model-value="entry.enabled" :disabled="!writable" density="compact" hide-details :aria-label="getText({ key: 'admin.achievements.colOn' })" @update:model-value="toggle(entry)" />
           </td>
@@ -130,6 +145,8 @@ onMounted(() => void props.achievements.load());
             <VSelect v-model="editing.stat" :items="achievements.stats.value.map((stat) => ({ title: statLabel(stat), value: stat }))" :label="getText({ key: 'admin.achievements.stat' })" density="compact" hide-details data-test="achievement-stat" />
             <VTextField v-model.number="editing.threshold" type="number" min="1" :label="getText({ key: 'admin.achievements.threshold' })" density="compact" hide-details data-test="achievement-threshold" />
           </div>
+          <VSelect v-if="tierChoices.length > 0" v-model="editing.tier" :items="tierChoices" :label="getText({ key: 'admin.achievements.tier' })" :hint="getText({ key: 'admin.achievements.tierHint' })" persistent-hint density="compact" class="mb-3" data-test="achievement-tier" />
+          <VSwitch v-if="canBeTitle" v-model="editing.title" :label="getText({ key: 'admin.achievements.title' })" density="compact" hide-details class="mb-2" data-test="achievement-title" />
           <VSwitch v-model="editing.enabled" :label="getText({ key: 'admin.achievements.enabled' })" density="compact" hide-details class="mb-2" />
           <div v-for="code in LOCALES" :key="code" class="texts mb-2" :data-test="`achievement-texts-${code}`">
             <div class="text-subtitle-2">{{ code.toUpperCase() }}</div>

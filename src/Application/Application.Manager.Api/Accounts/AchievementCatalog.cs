@@ -11,6 +11,7 @@ public static class AchievementErrors
     public const string InvalidStat = "invalidStat";
     public const string InvalidThreshold = "invalidThreshold";
     public const string InvalidText = "invalidText";
+    public const string InvalidTier = "invalidTier";
     public const string ReadOnly = "readOnly";
     public const string InUse = "inUse";
     public const string NotFound = "notFound";
@@ -23,10 +24,23 @@ public sealed record AchievementText(string Name, string Description);
 /// An achievement as the catalog keeps it: what unlocks it, whether it is on, and the texts an administrator gave it, by language. The built-in
 /// achievements have no texts here: the site has them (and they are what is shown when none is given for a language).
 /// </summary>
+/// <param name="Tier">
+/// The tier an administrator gave it (<see cref="AchievementTiers"/>); null when none was given, and then it is the one the game has
+/// for that id, or common (<see cref="EffectiveTier"/>).
+/// </param>
+/// <param name="Title">For the unique tier: held by the record holder (see <see cref="AchievementDefinition"/>).</param>
 public sealed record AchievementEntry(string Id, string Icon, string Stat, long Threshold, bool Enabled = true,
-    IReadOnlyDictionary<string, AchievementText>? Texts = null)
+    IReadOnlyDictionary<string, AchievementText>? Texts = null, string? Tier = null, bool Title = false)
 {
-    public AchievementDefinition ToDefinition() => new(Id, Icon, Stat, Threshold);
+    /// <summary>The tier it has: the one given, else the one of the game for its id, else common.</summary>
+    public string EffectiveTier => Tier ?? Achievements.TierOf(Id) ?? AchievementTiers.Common;
+
+    public bool IsUnique => EffectiveTier == AchievementTiers.Unique;
+
+    public AchievementDefinition ToDefinition() => new(Id, Icon, Stat, Threshold, EffectiveTier, Title && IsUnique);
+
+    public static AchievementEntry From(AchievementDefinition definition)
+        => new(definition.Id, definition.Icon, definition.Stat, definition.Threshold, Tier: definition.Tier, Title: definition.Title);
 }
 
 public enum AchievementChange
@@ -87,6 +101,9 @@ public static partial class AchievementRules
         if (entry.Icon is not { Length: > 0 and <= 128 } || !IconName().IsMatch(entry.Icon)) return AchievementErrors.InvalidIcon;
         if (!StatKeys.IsCounter(entry.Stat ?? "") && !StatKeys.IsMaximum(entry.Stat ?? "")) return AchievementErrors.InvalidStat;
         if (entry.Threshold is < 1 or > MaxThreshold) return AchievementErrors.InvalidThreshold;
+        if (entry.Tier is not null && !AchievementTiers.IsKnown(entry.Tier)) return AchievementErrors.InvalidTier;
+        // A title goes to whoever has the record, and only a maximum has one; and only one player holds a unique achievement.
+        if (entry.Title && (!entry.IsUnique || !StatKeys.IsMaximum(entry.Stat))) return AchievementErrors.InvalidTier;
         return entry.Texts is null || entry.Texts.All(text => TextIsValid(text.Key, text.Value)) ? null : AchievementErrors.InvalidText;
     }
 
@@ -101,7 +118,7 @@ public static partial class AchievementRules
 public sealed class CodeAchievementCatalog : IAchievementCatalog
 {
     private static readonly IReadOnlyList<AchievementEntry> Entries = Achievements.Defaults
-        .Select(definition => new AchievementEntry(definition.Id, definition.Icon, definition.Stat, definition.Threshold))
+        .Select(AchievementEntry.From)
         .ToList()
         .AsReadOnly();
 

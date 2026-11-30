@@ -19,16 +19,21 @@ const props = defineProps<{
 const state = computed(() => getText({ key: props.badge.worn ? "badges.worn" : props.badge.held ? "badges.held" : "badges.locked" }));
 const color = computed(() => BADGE_RARITY_COLORS[props.badge.rarity]);
 const rarityName = computed(() => getText({ key: `badges.rarity.${props.badge.rarity}` }));
+const unique = computed(() => props.badge.rarity === "unique");
 const rarity = computed(() => {
   if (props.badge.share === null) return null;
-  return props.badge.share === 0 ? getText({ key: "badges.nobody" }) : getText({ key: "badges.share", params: { percent: props.badge.share } });
+  if (props.badge.share === 0) return getText({ key: "badges.nobody" });
+  // A unique one has a single holder: a share of the players would say nothing.
+  return unique.value ? getText({ key: "badges.oneHolder" }) : getText({ key: "badges.share", params: { percent: props.badge.share } });
 });
+/** What makes a unique one unique: kept by the first to get there, or passed on to whoever beats the record. */
+const uniqueRule = computed(() => (unique.value ? getText({ key: props.badge.title ? "badges.uniqueTitle" : "badges.uniqueFirst" }) : null));
 </script>
 
 <template>
   <li
     class="badge"
-    :class="{ held: badge.held, locked: !badge.held, worn: badge.worn }"
+    :class="{ held: badge.held, locked: !badge.held, worn: badge.worn, unique }"
     :style="{ '--badge-rarity': color }"
     :data-test="`badge-${badge.id}`"
     :data-held="badge.held"
@@ -48,6 +53,7 @@ const rarity = computed(() => {
         <span class="rarity-name" data-test="badge-rarity-name">{{ rarityName }}</span>
         <template v-if="rarity"> · {{ rarity }}</template>
       </div>
+      <div v-if="uniqueRule" class="text-caption unique-rule" data-test="badge-unique-rule">{{ uniqueRule }}</div>
       <div v-if="since" class="text-caption" data-test="badge-since">{{ getText({ key: "badges.heldSince", params: { date: since } }) }}</div>
     </div>
   </li>
@@ -68,6 +74,14 @@ const rarity = computed(() => {
 .badge.worn {
   border-color: var(--snake-amber);
   box-shadow: inset 0 0 0 1px var(--snake-amber);
+}
+.badge.unique {
+  border-color: var(--badge-rarity);
+  border-width: 2px;
+}
+.unique-rule {
+  font-style: italic;
+  opacity: 0.85;
 }
 .icon {
   display: inline-flex;

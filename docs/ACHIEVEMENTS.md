@@ -90,10 +90,9 @@ meteors, every world event but the mine field, the fruit shower and the sugar ru
 
 A badge is the icon shown next to the name of a player: on both rankings of the lobby and on the ranking of the room.
 
-- It is the icon of **the rarest achievement the account unlocked** (`BadgeService`): the one the fewest accounts have, bot snakes counted
-  (they are players). Between two that are as rare, the one later in the list of the game. So a badge means something without anybody
-  keeping the list in order of difficulty, and it changes by itself as the game is played: a feat many reach stops being a badge to show.
-  Who has what is counted at most once a minute (`IStatsStore.UnlockCounts`, one grouped query over `unlocked_achievements`). An account that unlocked nothing has no badge; a snake without an account (a guest) never has one.
+- It is the icon of **the hardest achievement the account unlocked** (`BadgeService`): the one of the highest tier ([Tiers](#tiers)).
+  Among those of that tier, the one the fewest accounts have, bot snakes counted (they are players), then the one later in the list of
+  the game. Who has what is counted at most once a minute (`IStatsStore.UnlockCounts`, one grouped query over `unlocked_achievements`). An account that unlocked nothing has no badge; a snake without an account (a guest) never has one.
 - Bot snakes play on accounts ([BOTS.md](BOTS.md)), so they unlock achievements and wear badges like anyone.
 - Lobby: `GET /leaderboard` has `badge` (an icon name such as `game-icons:crown`) and `badgeId` (the id of the achievement) on the entries that have one.
 - Pointing at a badge says the name of the achievement and what it is for (`components/game/PlayerBadge.vue`, by `badgeId`, in the language of the site). A row without a badge keeps the place of one, so names stay in line.
@@ -104,11 +103,50 @@ A badge is the icon shown next to the name of a player: on both rankings of the 
   (the share of players that hold it: `holders` of `players` from `GET /badges`, `BadgeCatalog`). Signed in, the ones held look held and the
   one worn is marked; a guest sees them all locked with a hint to sign in. The counts are of all accounts together, bot snakes included,
   and say nothing of any one account.
-- **Colour by rarity.** A badge is shown in the colour of how rare it is, wherever it shows (next to a name and on the badges page):
-  legendary (gold) when at most 1% of the players hold it, epic (purple) up to 5%, rare (blue) up to 15%, uncommon (green) up to 40%,
-  common (grey) above (`badgeRarity`, `BADGE_RARITY_COLORS` in `game/badges.ts`). The page works it out from `GET /badges`, read once
-  for every badge on it (`composables/useBadgeRarities.ts`); until that answers, or if it fails, a badge keeps its plain colour.
+- **Colour by tier.** A badge is shown in the colour of the tier of its achievement, wherever it shows (next to a name and on the
+  badges page): common grey, uncommon green, rare blue, epic purple, legendary gold, unique red (`BADGE_RARITY_COLORS`, `rarityOf` in
+  `game/badges.ts`). The tier comes with `GET /badges`, read once for every badge on a page (`composables/useBadgeRarities.ts`); until
+  that answers, or if it fails, a badge keeps its plain colour. From a manager that says no tier (an older one) the colour is worked
+  out from the share of players that hold the badge, as it was before (`badgeRarity`), and is never unique.
 - Not yet: the badge over the snake itself (names in the arena are drawn on the canvas), and letting a player choose which achievement to wear.
+
+## Tiers
+
+Every achievement has a tier that says **how hard it is, by design**: `common`, `uncommon`, `rare`, `epic`, `legendary`, and above them
+`unique` (`AchievementTiers`, `AchievementDefinition.Tier`). It does not follow how many players hold the achievement: with few accounts,
+most of them bot snakes that each stop after a dozen achievements, "few hold it" said nothing about difficulty, and most bots wore a
+badge that read as epic.
+
+- The game gives each of its achievements a tier in `Achievements.Defaults`. In the database the column `achievements.tier` is empty for
+  them, which means "the tier the game has for this id" (`AchievementEntry.EffectiveTier`), so a tier changed in the code is seen without
+  touching the table. An administrator can give any achievement a tier in the admin page; that one is stored and wins. An achievement
+  made in the admin page with no tier is common.
+- `GET /achievements`, `GET /badges` and `GET /admin/achievements` say `tier` (and `title`) for each achievement. `PUT
+  /admin/achievements/{id}` takes `tier` and `title`; `invalidTier` when the tier is not one, or a title is asked for something that is
+  not unique or not on a maximum.
+- **Bot snakes unlock nothing above rare** (`AchievementService.HighestTierOfBots`), next to the rule that they unlock nothing for time
+  played. A bot plays far more lives than a person, so the hard tiers would end up mostly on bots. With the easier ones a bot still
+  reads as a player; nothing a browser can read says why an account lacks a hard one. Bots that unlocked an epic or legendary one
+  before this rule keep it.
+
+### Unique
+
+A unique achievement has **one holder at a time, always a person** (`AchievementService.ClaimUniques`, after each report of a life):
+
+- **First ever** (`Title` false): the first account whose stat reaches the threshold gets it and keeps it for good. In the game:
+  `pioneer` (score 10000), `first-reaper` (1000 kills), `first-siege` (100 turrets).
+- **Title** (`Title` true, only on a maximum): it belongs to the account with the highest value of the stat, once that is at least the
+  threshold. When another person reports a higher value it is taken from the holder and given to them, with the time it changed hands;
+  a tie keeps it where it is. In the game: `score-king` (best score, 2000 or more), `apex-killer` (most kills in one life, 10 or more),
+  `eternal` (longest life, 15 minutes or more). A title nobody holds yet is not given to an account while another person has a higher
+  value: that person takes it with their next life.
+- A bot snake never holds one, and its records keep no person from a title.
+- The holder is the one row of `unlocked_achievements` for that achievement (`IStatsStore.HoldersOf`, `Grant`, `Revoke`). Giving one is
+  done one at a time on a manager; two managers giving the same one in the same instant is not guarded against.
+- On the badges page a unique one says which kind it is, and "one player holds it" instead of a share of the players.
+
+**Migration that waits:** `AchievementTiers` adds `achievements.tier` (text, empty allowed) and `achievements.title` (boolean, false).
+Until it is applied the manager cannot read the achievements from the database.
 
 ## Leaderboard
 

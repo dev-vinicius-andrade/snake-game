@@ -22,6 +22,12 @@ public sealed class BadgeResponse
     /// <summary>The texts an administrator gave it, by language. Empty for a built-in one: the site has those.</summary>
     public IReadOnlyDictionary<string, AchievementTextResponse> Texts { get; set; } = new Dictionary<string, AchievementTextResponse>();
 
+    /// <summary>How hard it is, by design: <c>common</c> up to <c>legendary</c>, or <c>unique</c> (one holder). The colour of the badge.</summary>
+    public string Tier { get; set; } = null!;
+
+    /// <summary>For a unique one: true when it belongs to whoever has the record and passes on.</summary>
+    public bool Title { get; set; }
+
     /// <summary>How many players hold it.</summary>
     public int Holders { get; set; }
 
@@ -39,6 +45,8 @@ public sealed class BadgeResponse
             Stat = achievement.Stat,
             Threshold = achievement.Threshold,
             Texts = achievement.Texts,
+            Tier = achievement.Tier,
+            Title = achievement.Title,
             Holders = badge.Holders,
             UnlockedAt = badge.UnlockedAt,
         };

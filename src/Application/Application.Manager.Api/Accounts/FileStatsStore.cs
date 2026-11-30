@@ -61,6 +61,38 @@ public sealed class FileStatsStore : IStatsStore
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
     }
 
+    public IReadOnlyList<Guid> HoldersOf(string achievementId)
+    {
+        ArgumentNullException.ThrowIfNull(achievementId);
+        IReadOnlyDictionary<Guid, AccountStats> byAccount;
+        lock (_lock) byAccount = _byAccount;
+        return byAccount.Where(entry => entry.Value.Unlocked.ContainsKey(achievementId)).Select(entry => entry.Key).Order().ToList().AsReadOnly();
+    }
+
+    public bool Grant(Guid accountId, AchievementDefinition definition, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        lock (_lock) return Change(accountId, stats => stats.WithUnlock(definition.Id, at));
+    }
+
+    public bool Revoke(Guid accountId, string achievementId)
+    {
+        ArgumentNullException.ThrowIfNull(achievementId);
+        lock (_lock) return Change(accountId, stats => stats.WithoutUnlock(achievementId));
+    }
+
+    /// <summary>Saves the stats of the account as <paramref name="change"/> leaves them; false, and nothing saved, when it leaves them as they were.</summary>
+    private bool Change(Guid accountId, Func<AccountStats, AccountStats> change)
+    {
+        var current = _byAccount.GetValueOrDefault(accountId) ?? AccountStats.Empty;
+        var changed = change(current);
+        if (ReferenceEquals(changed, current)) return false;
+        var updated = new Dictionary<Guid, AccountStats>(_byAccount) { [accountId] = changed };
+        Save(updated);
+        _byAccount = updated;
+        return true;
+    }
+
     public IReadOnlyList<TopStat> Top(string maximum, int count)
     {
         ArgumentNullException.ThrowIfNull(maximum);

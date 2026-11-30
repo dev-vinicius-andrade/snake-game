@@ -8,6 +8,19 @@ export interface AchievementDefinition {
   threshold: number;
   /** The name and description an administrator gave it, by language. The built-in ones have none here: the site has their texts. */
   texts?: Record<string, { name: string; description: string }>;
+  /** How hard it is, by design (`ACHIEVEMENT_TIERS`). Missing from a manager that does not say it yet. */
+  tier?: AchievementTier;
+  /** For a unique one: it belongs to whoever has the record, and passes on when that is beaten. */
+  title?: boolean;
+}
+
+/** The tiers of an achievement, easiest first. One of the last has a single holder. */
+export const ACHIEVEMENT_TIERS = ["common", "uncommon", "rare", "epic", "legendary", "unique"] as const;
+export type AchievementTier = (typeof ACHIEVEMENT_TIERS)[number];
+
+/** The tier a manager said, or undefined when it is not one. */
+export function parseTier(raw: unknown): AchievementTier | undefined {
+  return ACHIEVEMENT_TIERS.find((tier) => tier === raw);
 }
 
 export interface AchievementUnlock {

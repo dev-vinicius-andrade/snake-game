@@ -137,7 +137,8 @@ public sealed class BadgeCatalogTests
         Assert.Equal(1, body.GetProperty("players").GetInt32());
         Assert.False(body.GetProperty("signedIn").GetBoolean());
         Assert.Equal(new[] { "first-steps", "high-score", "champion" }, body.GetProperty("badges").EnumerateArray().Select(badge => badge.GetProperty("id").GetString()));
-        Assert.Equal(new[] { "id", "icon", "stat", "threshold", "texts", "holders" }, Names(Badge(body, "high-score")));
+        Assert.Equal(new[] { "id", "icon", "stat", "threshold", "texts", "tier", "title", "holders" }, Names(Badge(body, "high-score")));
+        Assert.Equal(AchievementTiers.Common, Badge(body, "high-score").GetProperty("tier").GetString());
         Assert.Equal(("game-icons:trophy", StatKeys.BestScore, 200L, 1),
             (Badge(body, "high-score").GetProperty("icon").GetString(), Badge(body, "high-score").GetProperty("stat").GetString(),
                 Badge(body, "high-score").GetProperty("threshold").GetInt64(), Badge(body, "high-score").GetProperty("holders").GetInt32()));

@@ -9,7 +9,8 @@ const csPath = fileURLToPath(
 )
 const csSource = readFileSync(csPath, 'utf8')
 
-const DEFAULTS_RE = /new\("([^"]+)",\s*"[^"]*",\s*StatKeys\.(\w+),\s*(\d+)\)/g
+// After the threshold a definition may say its tier, and whether it is a title.
+const DEFAULTS_RE = /new\("([^"]+)",\s*"[^"]*",\s*StatKeys\.(\w+),\s*(\d+)(?:,[^)]*)?\)/g
 const defaults = [...csSource.matchAll(DEFAULTS_RE)].map((m) => ({
   id: m[1],
   stat: m[2],

@@ -49,6 +49,42 @@ public sealed class EfStatsStore(IDbContextFactory<SnakeDbContext> factory) : IS
             .ToDictionary(row => row.Id, row => row.Count, StringComparer.Ordinal);
     }
 
+    public IReadOnlyList<Guid> HoldersOf(string achievementId)
+    {
+        ArgumentNullException.ThrowIfNull(achievementId);
+        using var context = factory.CreateDbContext();
+        return context.UnlockedAchievements.AsNoTracking()
+            .Where(row => row.AchievementId == achievementId)
+            .OrderBy(row => row.AccountId)
+            .Select(row => row.AccountId)
+            .ToList()
+            .AsReadOnly();
+    }
+
+    public bool Grant(Guid accountId, AchievementDefinition definition, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        using var context = factory.CreateDbContext();
+        if (context.UnlockedAchievements.Any(row => row.AccountId == accountId && row.AchievementId == definition.Id)) return false;
+        // An unlock points at its achievement row: one the catalog does not have yet goes at the end of the list.
+        if (!context.Achievements.Any(row => row.Id == definition.Id))
+            context.Achievements.Add(AchievementCatalog.ToRow(definition, context.Achievements.Any() ? context.Achievements.Max(row => row.SortOrder) + 1 : 0));
+        context.UnlockedAchievements.Add(new UnlockedAchievementRow { AccountId = accountId, AchievementId = definition.Id, UnlockedAt = at });
+        context.SaveChanges();
+        return true;
+    }
+
+    public bool Revoke(Guid accountId, string achievementId)
+    {
+        ArgumentNullException.ThrowIfNull(achievementId);
+        using var context = factory.CreateDbContext();
+        var row = context.UnlockedAchievements.SingleOrDefault(unlocked => unlocked.AccountId == accountId && unlocked.AchievementId == achievementId);
+        if (row is null) return false;
+        context.UnlockedAchievements.Remove(row);
+        context.SaveChanges();
+        return true;
+    }
+
     public IReadOnlyList<TopStat> Top(string maximum, int count)
     {
         ArgumentNullException.ThrowIfNull(maximum);

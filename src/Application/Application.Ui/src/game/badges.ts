@@ -1,6 +1,6 @@
 /** Pure helpers for the list of every badge (docs/ACHIEVEMENTS.md, Badges). */
 
-import type { AchievementDefinition } from "./achievements";
+import { ACHIEVEMENT_TIERS, type AchievementDefinition, type AchievementTier } from "./achievements";
 
 /** A badge as the manager lists it: an achievement, how many players hold it, and when the caller unlocked it. */
 export interface BadgeEntry extends AchievementDefinition {
@@ -20,20 +20,27 @@ export interface BadgeCatalog {
   badges: BadgeEntry[];
 }
 
-/** How rare a badge is, from the one most players hold to the one hardly anyone does. */
-export const BADGE_RARITIES = ["common", "uncommon", "rare", "epic", "legendary"] as const;
-export type BadgeRarity = (typeof BADGE_RARITIES)[number];
+/**
+ * How rare a badge is: the tier of its achievement, from the easy ones to the hardest, and above them the unique ones that a single
+ * player holds. The manager says it (it is set by design, by how hard the achievement is, not by how many players hold it).
+ */
+export const BADGE_RARITIES = ACHIEVEMENT_TIERS;
+export type BadgeRarity = AchievementTier;
 
-/** The colour a badge of each rarity is shown in, wherever it shows: grey, green, blue, purple, gold. */
+/** The colour a badge of each rarity is shown in, wherever it shows: grey, green, blue, purple, gold, and red for a unique one. */
 export const BADGE_RARITY_COLORS: Record<BadgeRarity, string> = {
   common: "#b8c2cc",
   uncommon: "#5fd67a",
   rare: "#5aa9ff",
   epic: "#c084fc",
   legendary: "#ffc940",
+  unique: "#ff5d73",
 };
 
-/** The largest share of the players (in percent) that may hold a badge of each rarity; above the last it is common. */
+/**
+ * For a manager that does not say the tier of its achievements yet: the largest share of the players (in percent) that may hold a
+ * badge of each rarity; above the last it is common. Never unique: only the manager knows that.
+ */
 const RARITY_UP_TO: ReadonlyArray<[BadgeRarity, number]> = [
   ["legendary", 1],
   ["epic", 5],
@@ -51,16 +58,21 @@ export interface BadgeView extends BadgeEntry {
 
 /**
  * How rare a badge is by the share of the players that hold it (`badgeShare`): the fewer, the rarer, and one nobody holds is as rare
- * as it gets. Common when the share is not known.
+ * as it gets. Common when the share is not known. Only what is shown when the manager says no tier (`rarityOf`).
  */
 export function badgeRarity(share: number | null): BadgeRarity {
   if (share === null) return "common";
   return RARITY_UP_TO.find(([, upTo]) => share <= upTo)?.[0] ?? "common";
 }
 
+/** How rare a badge is: the tier the manager gave it, or, from a manager that gives none, what the share of its holders says. */
+export function rarityOf(badge: BadgeEntry, players: number): BadgeRarity {
+  return badge.tier ?? badgeRarity(badgeShare(badge.holders, players));
+}
+
 /** How rare each badge of the list is, by its id. */
 export function badgeRarities(catalog: BadgeCatalog): ReadonlyMap<string, BadgeRarity> {
-  return new Map(catalog.badges.map((badge) => [badge.id, badgeRarity(badgeShare(badge.holders, catalog.players))]));
+  return new Map(catalog.badges.map((badge) => [badge.id, rarityOf(badge, catalog.players)]));
 }
 
 /**
@@ -78,7 +90,7 @@ export function buildBadgeViews(catalog: BadgeCatalog): BadgeView[] {
   return catalog.badges.map((badge) => {
     const held = catalog.signedIn && badge.unlockedAt !== null;
     const share = badgeShare(badge.holders, catalog.players);
-    return { ...badge, held, worn: held && catalog.worn === badge.id, share, rarity: badgeRarity(share) };
+    return { ...badge, held, worn: held && catalog.worn === badge.id, share, rarity: rarityOf(badge, catalog.players) };
   });
 }
 

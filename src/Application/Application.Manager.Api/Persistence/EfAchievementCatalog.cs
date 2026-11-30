@@ -46,6 +46,8 @@ public sealed class EfAchievementCatalog(IDbContextFactory<SnakeDbContext> facto
             row.Stat = entry.Stat;
             row.Threshold = entry.Threshold;
             row.Enabled = entry.Enabled;
+            row.Tier = entry.Tier;
+            row.Title = entry.Title;
             context.SaveChanges();
             ReplaceTexts(context, entry);
             context.SaveChanges();
@@ -82,7 +84,7 @@ public sealed class EfAchievementCatalog(IDbContextFactory<SnakeDbContext> facto
         var texts = context.AchievementTexts.AsNoTracking().ToLookup(row => row.AchievementId);
         _cached = context.Achievements.AsNoTracking().OrderBy(row => row.SortOrder).ToList()
             .Select(row => new AchievementEntry(row.Id, row.Icon, row.Stat, row.Threshold, row.Enabled,
-                texts[row.Id].ToDictionary(text => text.Locale, text => new AchievementText(text.Name, text.Description))))
+                texts[row.Id].ToDictionary(text => text.Locale, text => new AchievementText(text.Name, text.Description)), row.Tier, row.Title))
             .ToList()
             .AsReadOnly();
         _readAt = time.GetUtcNow();

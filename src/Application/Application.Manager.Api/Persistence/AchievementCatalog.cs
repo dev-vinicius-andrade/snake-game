@@ -24,7 +24,8 @@ public static class AchievementCatalog
     }
 
     internal static AchievementRow ToRow(AchievementDefinition definition, int order)
-        => new() { Id = definition.Id, Icon = definition.Icon, Stat = definition.Stat, Threshold = definition.Threshold, SortOrder = order };
+        // No tier is written: the row then has the one the game gives the id, also when the game changes it later.
+        => new() { Id = definition.Id, Icon = definition.Icon, Stat = definition.Stat, Threshold = definition.Threshold, SortOrder = order, Title = definition.Title };
 
     private static void Save(SnakeDbContext context)
     {
