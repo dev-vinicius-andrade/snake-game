@@ -12,8 +12,8 @@ Goal: multiplayer snake game, pixel-art clone of slither.io. Unique feature: con
 
 Rules:
 - Head hits another snake's body = dies. Dead snake's points/fruits drop around where it died; others can grab them.
-- Eating food grows snake. Fruits eaten are also the resource for two abilities: **boost** and **shoot**. Both consume fruits, so snake shrinks again.
-- Shot hitting a head kills a snake with no mass, or one much smaller than the shooter; a bigger one loses a share of its mass instead (`docs/GAME_DESIGN.md`, head hits). Lightning and meteors on a head follow the same rule. A head hit that did not kill marks the head (it has health; food heals it first). Shot hitting body does not kill: it damages that segment, and a segment that breaks cuts the snake there, everything behind it falling as food. A shot stops at the first snake it hits; the piercing shot is a perk only a reward gives (`docs/PERKS.md`).
+- Eating food grows snake, up to a full length (60 segments); past it more mass only makes it wider and tougher (`docs/GAME_DESIGN.md`, 2a). Fruits eaten are also the resource for two abilities: **boost** and **shoot**. Both consume fruits, so snake shrinks again.
+- Shot hitting a head kills a snake with no mass, or one much smaller than the shooter; a bigger one loses a share of its mass instead (`docs/GAME_DESIGN.md`, head hits). Lightning and meteors on a head follow the same rule. A head hit that did not kill marks the head (it has health; food heals it first). Shot hitting body does not kill: it damages that segment, and a segment that breaks cuts the snake there, everything behind it falling as food. A shot stops at the first part of a snake it reaches, so the body shields the head; the piercing shot is a perk only a reward gives (`docs/PERKS.md`).
 - Balance: big snake must not lose body to one shot. Damage = formula of shooter size vs target size (to design).
 - Each body segment has hit points. Eating a fruit after being shot heals the most damaged segment.
 - Damaged segments gradient to red as HP drops.

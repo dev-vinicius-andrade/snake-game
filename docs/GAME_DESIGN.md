@@ -19,6 +19,19 @@ Status: proposal, nothing implemented. All numbers are starting values, expose t
 - Spent mass is not dropped (it is consumed). Boost may leave a small trail pellet worth 50% of spend (optional, tune later).
 - Death: all of `m` drops as pellets around the body, spread along its segments. Pellet count capped (for example 40): pellet value = `m / count`, so food entities stay bounded. Killer gets nothing automatically; they must collect.
 
+## 2a. Length, width and size
+
+- A snake grows one segment per `massPerSegment` of mass **up to its full length**, `maxLength` (60 segments, the head included;
+  `SnakeRulesOptions`, `SnakeSizeRules.TargetLength`). Past it the mass it eats makes it no longer: a huge snake does not cover the
+  screen.
+- It gets **wider** with the square root of its mass, up to `maxWidthScale` (4 times a new snake, at a mass of 900), and a wider snake
+  is easier to hit.
+- Its **size** is what the damage rules compare, the `L` of sections 3 and 4: its segments while it can still get longer, and from its
+  full length on the length its mass would give it with no limit (`SnakeSizeRules.SizeOf`). So a snake at full length goes on
+  getting tougher as it eats: more HP per segment, less damage from a shot, a smaller share of its mass lost to a hit on the head.
+- A segment of a snake at full length **holds more mass**: its mass spread over its body segments (`SnakeSizeRules.SegmentMass`).
+  That is what it loses with each segment that is cut or broken off. It then grows back to its full length, thinner.
+
 ## 3. Segment HP
 
 `H0 = 100` is the base segment HP. Bigger snakes get sturdier segments, so a big snake is slow to dismantle:
@@ -80,6 +93,10 @@ Lightning, meteors and mines do not cut: they break the segments within their re
 - `headShotMassShare` of 1 or more makes a hit by a snake of the same length lethal again; a very large one, every hit.
 - Optional: spawn protection of ~2 s (no head kill, no body damage) to avoid spawn camping. Not in the rules given, add only if playtesting needs it.
 - Friendly fire: a shot never hits its own shooter.
+- **The body shields the head.** A shot is spent on the first part of a snake it reaches: of the segments it touches, the one nearest
+  to where it was a tick before (`BodyShotRules.FindHit`, `cameFrom`); the head only wins a tie. So a snake coiled round its head
+  takes the shot on its body.
+- A **piercing** shot is not stopped: it hurts the body of a snake once, goes on, and can still hit its head, once.
 
 ### Healing
 
