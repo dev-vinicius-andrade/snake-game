@@ -5,6 +5,7 @@ import RoomConfigPanel from "@/components/rooms/RoomConfigPanel.vue";
 import { useRoomCreation } from "@/composables/useRoomCreation";
 import { useRoomToggleCatalog } from "@/composables/useRoomToggleCatalog";
 import { choicesBody, defaultChoices } from "@/game/roomGameplay";
+import { botCountChoices, clampBotChoice, defaultBotChoice, withBots } from "@/game/roomBots";
 import { getText } from "@/helpers";
 import { isValidInviteCode, normalizeInviteCode } from "@/game/invite";
 
@@ -30,6 +31,20 @@ const playerChoices = MAX_PLAYER_CHOICES.map((value) => ({
   title: value === 0 ? getText({ key: "rooms.anyPlayers" }) : String(value),
 }));
 
+/** Bots the host asks for: openly bots, in this room only (docs/BOTS.md). Offered only when the manager says a host may. */
+const bots = ref(defaultBotChoice());
+const botOffer = computed(() => toggles.catalog.value.bots);
+const botCounts = computed(() => botCountChoices(maxPlayers.value, botOffer.value?.max));
+const difficultyItems = computed(() =>
+  (botOffer.value?.difficulties ?? []).map((value) => ({ value, title: getText({ key: `rooms.bots.difficulties.${value}` }) }))
+);
+watch(maxPlayers, (value) => {
+  bots.value = clampBotChoice(bots.value, value, botOffer.value?.max);
+});
+watch(botOffer, (offer) => {
+  if (offer && !offer.difficulties.includes(bots.value.difficulty)) bots.value = { ...bots.value, difficulty: offer.defaultDifficulty };
+});
+
 const code = computed(() => normalizeInviteCode(codeInput.value));
 const codeError = computed(() => (code.value && !isValidInviteCode(code.value) ? getText({ key: "rooms.invalidCode" }) : ""));
 const canJoinWithCode = computed(() => !props.disabled && isValidInviteCode(code.value));
@@ -37,7 +52,8 @@ const creating = computed(() => creation.status.value === "connecting" || creati
 
 async function createRoom() {
   try {
-    const created = await creation.create({ name: roomName.value, maxPlayers: maxPlayers.value, gameplay: choicesBody(gameplay.value) });
+    const choices = withBots(choicesBody(gameplay.value), bots.value, maxPlayers.value, botOffer.value);
+    const created = await creation.create({ name: roomName.value, maxPlayers: maxPlayers.value, gameplay: choices });
     dialog.value = false;
     await router.push({ name: "/game/snake/2d", query: { room: created.roomId, code: created.code } });
   } catch {
@@ -91,6 +107,27 @@ function close() {
           :hint="getText({ key: 'rooms.maxPlayersHint' })"
           persistent-hint
         />
+        <section v-if="botOffer" class="bots" data-test="room-bots">
+          <VSwitch
+            v-model="bots.enabled"
+            :label="getText({ key: 'rooms.bots.switch' })"
+            :hint="getText({ key: 'rooms.bots.hint' })"
+            persistent-hint
+            color="secondary"
+            density="compact"
+          />
+          <div v-if="bots.enabled" class="bots-row">
+            <VSelect v-model="bots.count" :items="botCounts" :label="getText({ key: 'rooms.bots.count' })" data-test="room-bots-count" />
+            <VSelect
+              v-model="bots.difficulty"
+              :items="difficultyItems"
+              item-title="title"
+              item-value="value"
+              :label="getText({ key: 'rooms.bots.difficulty' })"
+              data-test="room-bots-difficulty"
+            />
+          </div>
+        </section>
         <VExpansionPanels variant="accordion">
           <VExpansionPanel>
             <VExpansionPanelTitle>{{ getText({ key: "gameplayPicker.title" }) }}</VExpansionPanelTitle>
@@ -149,6 +186,16 @@ function close() {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+.bots-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+.bots-row .v-select {
+  flex: 1 1 160px;
+  min-width: 0;
 }
 .note {
   font-size: 0.9rem;

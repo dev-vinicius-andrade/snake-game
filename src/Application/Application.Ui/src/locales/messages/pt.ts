@@ -206,6 +206,17 @@ export const messages = {
     notFound: "Essa sala não existe mais. Peça um novo convite.",
     loading: "Procurando a sala...",
     closed: "A sala foi fechada por um administrador.",
+    bots: {
+      switch: "Adicionar bots",
+      hint: "Eles jogam abertamente como bots, chamados BOT_ e um nome, só nesta sala: nada do que fazem conta em lugar nenhum.",
+      count: "Quantos bots",
+      difficulty: "Dificuldade",
+      difficulties: {
+        easy: "Fácil",
+        normal: "Normal",
+        hard: "Difícil",
+      },
+    },
   },
   account: {
     title: "Conta",
@@ -243,6 +254,7 @@ export const messages = {
     back: "Voltar ao jogo",
     loading: "Procurando sua conta...",
     guestNickname: "O apelido não pode terminar com # e dígitos: isso parece uma conta.",
+    guestNicknameBot: "O apelido não pode começar com BOT_: é assim que os bots são chamados.",
     displayName: "Nome de exibição",
     displayNameHint: "O que os outros jogadores veem. Opcional: é o seu usuário, a menos que escolha outro. Nunca mostra o seu tag.",
     displayNameSave: "Salvar nome de exibição",
@@ -278,7 +290,7 @@ export const messages = {
       providerInUse: "Sua conta já tem outra conta desse provedor vinculada.",
     },
     errors: {
-      invalidUsername: "Esse nome não é permitido. Use de 2 a 20 letras, dígitos, espaços, _ - ou . (sem #).",
+      invalidUsername: "Esse nome não é permitido. Use de 2 a 20 letras, dígitos, espaços, _ - ou . (sem #, e sem começar com BOT_).",
       invalidDisplayName: "Esse nome de exibição não é permitido. Use de 2 a 20 letras, dígitos, espaços, _ - ou . (sem #).",
       invalidTag: "A tag deve ter até 5 dígitos.",
       nameTaken: "Alguém já tem esse nome e tag. Tente outra tag.",

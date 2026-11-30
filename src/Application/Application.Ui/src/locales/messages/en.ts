@@ -206,6 +206,17 @@ export const messages = {
     notFound: "This room does not exist anymore. Ask for a new invite.",
     loading: "Looking for the room...",
     closed: "The room was closed by an administrator.",
+    bots: {
+      switch: "Add bots",
+      hint: "They play openly as bots, named BOT_ and a name, only in this room: nothing they do counts anywhere.",
+      count: "How many bots",
+      difficulty: "Difficulty",
+      difficulties: {
+        easy: "Easy",
+        normal: "Normal",
+        hard: "Hard",
+      },
+    },
   },
   account: {
     title: "Account",
@@ -243,6 +254,7 @@ export const messages = {
     back: "Back to the game",
     loading: "Looking for your account...",
     guestNickname: "A nickname cannot end with # and digits: that looks like an account.",
+    guestNicknameBot: "A nickname cannot start with BOT_: that is how bots are named.",
     displayName: "Display name",
     displayNameHint: "What other players see. Optional: it is your username unless you pick another. It never shows your tag.",
     displayNameSave: "Save display name",
@@ -278,7 +290,7 @@ export const messages = {
       providerInUse: "Your account already has another account of that kind linked.",
     },
     errors: {
-      invalidUsername: "That name is not allowed. Use 2 to 20 letters, digits, spaces, _ - or . (no #).",
+      invalidUsername: "That name is not allowed. Use 2 to 20 letters, digits, spaces, _ - or . (no #, and not starting with BOT_).",
       invalidDisplayName: "That display name is not allowed. Use 2 to 20 letters, digits, spaces, _ - or . (no #).",
       invalidTag: "The tag must be up to 5 digits.",
       nameTaken: "Someone already has that name and tag. Try another tag.",

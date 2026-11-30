@@ -111,6 +111,17 @@ describe("catalogFromReply", () => {
     expect(catalog.events.map((event) => [event.id, event.onByDefault, event.intensity])).toEqual([["maze", false, false], ["zone", true, true]]);
   });
 
+  it("reads whether a host may ask for bots, and of which difficulties", () => {
+    const catalog = catalogFromReply({ bots: { difficulties: ["easy", "normal", "hard"], defaultDifficulty: "normal", max: 63 } });
+
+    expect(catalog.bots).toEqual({ difficulties: ["easy", "normal", "hard"], defaultDifficulty: "normal", max: 63 });
+  });
+
+  it("offers no bots when the manager says nothing of them", () => {
+    expect(catalogFromReply({ perks: [] }).bots).toBeUndefined();
+    expect(catalogFromReply(null).bots).toBeUndefined();
+  });
+
   it("is an empty catalog for something that is not a list, and skips entries it cannot use", () => {
     expect(catalogFromReply(null).perks).toEqual([]);
     expect(catalogFromReply("nope").events).toEqual([]);

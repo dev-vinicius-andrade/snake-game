@@ -5,7 +5,7 @@ import { useRouter } from "vue-router";
 import { useAccount } from "@/composables/useAccount";
 import { resolveManagerUrl } from "@/config/env";
 import { getText } from "@/helpers";
-import { isGuestNicknameAllowed } from "@/game/accountName";
+import { guestNicknameErrorKey, isGuestNicknameAllowed } from "@/game/accountName";
 import { isValidInviteCode, normalizeInviteCode } from "@/game/invite";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
@@ -30,6 +30,10 @@ const nickname = computed({
   set: (value) => playerStore.setNickname(value),
 });
 const nicknameAllowed = computed(() => isGuestNicknameAllowed(nickname.value));
+const nicknameError = computed(() => {
+  const key = guestNicknameErrorKey(nickname.value);
+  return key ? getText({ key }) : "";
+});
 const canJoin = computed(() => state.value === "ready" && (signedIn.value || (nickname.value.trim().length > 0 && nicknameAllowed.value)));
 const players = computed(() => {
   if (!preview.value) return "";
@@ -78,7 +82,7 @@ onMounted(() => {
               v-model="nickname"
               :label="getText({ key: 'variations.nickname.Text' })"
               variant="outlined"
-              :error-messages="nicknameAllowed ? '' : getText({ key: 'account.guestNickname' })"
+              :error-messages="nicknameError"
               @keyup.enter="canJoin && join()"
             />
           </template>

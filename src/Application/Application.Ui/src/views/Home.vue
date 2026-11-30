@@ -11,7 +11,7 @@ import RoomActions from "@/components/rooms/RoomActions.vue";
 import CoinBalance from "@/components/shop/CoinBalance.vue";
 import { tokenRejected, useAccount } from "@/composables/useAccount";
 import { useWallet } from "@/composables/useWallet";
-import { isGuestNicknameAllowed } from "@/game/accountName";
+import { guestNicknameErrorKey, isGuestNicknameAllowed } from "@/game/accountName";
 import { getText } from "@/helpers";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
@@ -33,7 +33,10 @@ const nickname = computed({
   set: (value) => playerStore.setNickname(value),
 });
 const nicknameAllowed = computed(() => isGuestNicknameAllowed(nickname.value));
-const nicknameError = computed(() => (nicknameAllowed.value ? "" : getText({ key: "account.guestNickname" })));
+const nicknameError = computed(() => {
+  const key = guestNicknameErrorKey(nickname.value);
+  return key ? getText({ key }) : "";
+});
 const isPlayerNameValid = computed(() => signedIn.value || (nickname.value.trim().length > 0 && nicknameAllowed.value));
 
 function playNow() {

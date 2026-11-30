@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanUsername, formatDisplay, formatTag, isGuestNicknameAllowed, parseTag } from "./accountName";
+import { cleanUsername, formatDisplay, formatTag, guestNicknameErrorKey, isGuestNicknameAllowed, isOpenBotName, parseTag } from "./accountName";
 
 describe("parseTag", () => {
   it("reads 1 to 5 digits, with or without #", () => {
@@ -38,6 +38,28 @@ describe("isGuestNicknameAllowed", () => {
     expect(isGuestNicknameAllowed("Vini#")).toBe(true);
     expect(isGuestNicknameAllowed("#12 Vini")).toBe(true);
     expect(isGuestNicknameAllowed("Vini#12a")).toBe(true);
+  });
+});
+
+describe("names of open bots", () => {
+  it("knows a name that starts with BOT_, whatever its case", () => {
+    for (const name of ["BOT_luca", "bot_luca", "  Bot_x", "BOT_"]) expect(isOpenBotName(name)).toBe(true);
+    for (const name of ["ROBOT_luca", "bot", "Botafogo", "luca_BOT_", ""]) expect(isOpenBotName(name)).toBe(false);
+  });
+
+  it("refuses such a nickname for a guest, as the manager does", () => {
+    expect(isGuestNicknameAllowed("BOT_ana")).toBe(false);
+    expect(isGuestNicknameAllowed("bot_ana")).toBe(false);
+    expect(isGuestNicknameAllowed("Robot_ana")).toBe(true);
+  });
+});
+
+describe("guestNicknameErrorKey", () => {
+  it("says what is wrong with a nickname, or nothing", () => {
+    expect(guestNicknameErrorKey("ana")).toBeNull();
+    expect(guestNicknameErrorKey("")).toBeNull();
+    expect(guestNicknameErrorKey("Vini#09291")).toBe("account.guestNickname");
+    expect(guestNicknameErrorKey("BOT_ana")).toBe("account.guestNicknameBot");
   });
 });
 
