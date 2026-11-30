@@ -2,13 +2,52 @@
 
 ## Player flow
 
-1. **Create room** (start page): optional name, optional max players. The manager picks a 6 character invite code
+1. **Create room** (start page): optional name, optional max players (the capacity of the room, which also sets the size of its map, see
+   [The map of a room](#the-map-of-a-room)). The manager picks a 6 character invite code
    (letters and digits without 0, O, 1, I, L) and asks a game server for a *private* room.
 2. The host lands in the game with `?room=<id>&code=<code>`. A badge shows the code and copies the invite link
    `https://<site>/join/<code>`.
 3. A friend opens the link (or types the code on the start page). The join page shows the room name and player count,
    asks for a nickname and joins through `POST /join/code/{code}`.
 4. Private rooms are never picked by **Join random room**. Public rooms behave as before.
+
+## The map of a room
+
+A room is made for a number of people, its **capacity**, and the size of its map follows from it (`RoomSizeRules.For`,
+`src/Domain/Domain.Game/Rules/RoomSizeRules.cs`). The size is worked out once, when the room is made (`RoomsService.CreateRoom`), and kept
+for the life of the room: it does not grow or shrink as people come and go.
+
+- A **public** room is for `RoomsConfiguration:MaxPlayersPerRoom` (30) and has the full map, `RoomsConfiguration:Width` x `Height`
+  (5760 x 3240), as before.
+- A **private** room is for the max players its host picked: 2 up to the server's maximum (*Server default*, the default, is the maximum).
+  The area of its map is in proportion to its capacity, the shape of the full map (16:9) is kept, and no side is under about 40% of the
+  full one (`MinShare`), so a room for two still plays. Each side is a whole number of 120 world units (`Unit`): a multiple of the head
+  size (15), so maze blocks and snake steps fit it, and of the floor grid the client draws (120), so the grid is seamless where the world
+  wraps. A capacity of the full one or more, or none, is the full map as configured.
+
+| Capacity | Map | Foods | Longest snake | Shot range |
+| --- | --- | --- | --- | --- |
+| 2 | 2280 x 1320 | 73 | 76 | 528 |
+| 4 | 2280 x 1320 | 73 | 76 | 528 |
+| 8 | 3000 x 1680 | 122 | 100 | 672 |
+| 16 | 4200 x 2400 | 243 | 140 | 900 |
+| 30 | 5760 x 3240 | 450 | 192 | 900 |
+
+What follows the map of the room instead of the configured one:
+
+- **Foods** kept on it: `MaxFoods` (450) on the full map, in proportion to the area, at least one (`RoomSizeRules.FoodsFor`); the food
+  generator tops each room up to its own number.
+- **The longest a snake gets**: half the width of the room, in segments of 15 (`RoomSizeRules.SnakeLengthLimit`), with
+  `SnakeRules:MaxLength` (192) as the ceiling ([GAME_DESIGN.md](GAME_DESIGN.md#2a-length-width-and-size)).
+- **The range of a shot**: never more than 40% of the smaller side of the room (`RoomSizeRules.ShotRangeLimit`), whatever adds to it
+  ([GAME_DESIGN.md](GAME_DESIGN.md#head-hits), Range).
+- **The bots** that fill a room by themselves: in proportion to its capacity ([BOTS.md](BOTS.md)).
+- **World events**: one whose area does not fit the room is not started there ([WORLD_EVENTS.md](WORLD_EVENTS.md#events-in-a-small-room)).
+- Spawning, wrapping, strikes, mines, the zone, the turret and the maze already took the room's own width and height.
+
+The client reads the size from each snapshot (`room.width`, `room.height`), as it always did: the floor, the wrap, the compass and the
+hints follow it, and the camera never shows more than the room (`viewLayout` with `world`). The create dialog says under the max players that
+the map is made for that many. The lobby lists each public room with its people and its capacity (`players/maxPlayers`).
 
 ## Gameplay of a room
 

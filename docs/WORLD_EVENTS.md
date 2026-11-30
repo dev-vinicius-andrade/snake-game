@@ -44,7 +44,8 @@ A strike, whether lightning or meteor, does this where it falls (`GameStateServi
 | Aimed share | 0.25 | 0.2 |
 | Looks like | dashed rim, growing yellow ring, white flicker and flash | striped dark shadow, dashed rim, growing orange ring, a meteor with a streak falling in, fire-coloured flash |
 
-A segment is 15 units, a room 5760 x 3240 as configured (1920 x 1080 when the configuration says nothing).
+A segment is 15 units, a public room 5760 x 3240 as configured (1920 x 1080 when the configuration says nothing); a private room for fewer
+people is smaller ([Events in a small room](#events-in-a-small-room)).
 
 ## Turret boss
 
@@ -207,6 +208,27 @@ A saved config from before the maze has no `maze` section and gets its defaults,
 `world_event_maze` (one row, see [DATABASE.md](DATABASE.md)); the migration `WorldEventMaze` writes the default row, and a config read
 from a database with no such row gets the defaults too. On the wire, in the snapshot (left out while there is none): `maze: { x, y, c,
 r, k, v, s, u, t }` (corner, cells across and down, blocks across a corridor, twistiness, seed, world units per block, milliseconds left).
+
+## Events in a small room
+
+A private room for few people has a smaller map ([ROOMS.md](ROOMS.md#the-map-of-a-room)), down to 2280 x 1320 for a room for two. Every
+event already takes the size of its own room: strikes and mines land inside it, the zone starts at half its diagonal, the turret stands half
+its size from the edges, the maze gets smaller to fit or does not rise. On top of that, **an event whose area does not fit the room is not
+started there** (`RoomSizeRules.Holds`: the area may be no wider than the smaller side of the room), and an administrator's start answers
+"not now" (409).
+
+| Event | Its area | In the smallest room (1320 high) it is skipped from |
+| --- | --- | --- |
+| Lightning, meteors | a strike, `radius` (a wild room: 1.2 times it) | a radius over 660 |
+| Turret | its square, `size`, standing half its size from each edge | a size over 660 (the settings stop at 300: never) |
+| Shrinking zone | the safe circle at the end, `finalRadius` (a calm room: 1.3 times it) | a final radius over 660 |
+| Mine field | the blast of a mine, `radius` | a radius over 660 |
+| Maze | its own rule, above: smaller, down to 3 x 3 cells, else none | (12 x 8 cells of 4 heads is 915 x 615: it fits) |
+| Fruit shower, bounty, sugar rush | no area | never |
+
+With the default settings (lightning 90, meteors 130, turret 60, zone 160, mines 60) **no event is skipped in any room**, from two people
+to thirty: only an administrator's numbers past those limits keep an event out of the smaller rooms. The number of strikes, mines and fruits
+and the timing are not scaled to the room: a storm on the map of a room for two is felt more.
 
 ## What a strike costs, and how it is felt
 

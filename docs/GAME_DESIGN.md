@@ -21,9 +21,11 @@ Status: proposal, nothing implemented. All numbers are starting values, expose t
 
 ## 2a. Length, width and size
 
-- A snake grows one segment per `massPerSegment` of mass **up to its full length**, `maxLength` (192 segments, the head included: half the width of the map;
-  `SnakeRulesOptions`, `SnakeSizeRules.TargetLength`). Past it the mass it eats makes it no longer: a huge snake does not cover the
-  screen.
+- A snake grows one segment per `massPerSegment` of mass **up to its full length**: **half the width of its room**, the head included,
+  with `maxLength` (192 segments, half the width of the full map) as the ceiling (`SnakeRulesOptions`, `SnakeSizeRules.TargetLength`
+  with the room's limit from `RoomSizeRules.SnakeLengthLimit`). A room for fewer people has a smaller map ([ROOMS.md](ROOMS.md#the-map-of-a-room)),
+  so its snakes stop sooner: 76 segments in a room for two, 100 for eight, 140 for sixteen. Past it the mass it eats makes it no longer: a
+  huge snake does not cover the screen.
 - It gets **wider** with the square root of its mass, up to `maxWidthScale` (6 times a new snake, at a mass of 2500), and a wider snake
   is easier to hit.
 - Its **size** is what the damage rules compare, the `L` of sections 3 and 4: its segments while it can still get longer, and from its
@@ -97,7 +99,9 @@ Lightning, meteors and mines do not cut: they break the segments within their re
   or from the turret. The world wraps for it as for a snake: a shot that leaves on a side comes back on the other
   (`ShotRangeRules`, `SnakeRulesOptions`). Before it had a range a shot ended at the edge, so a snake by the edge could not shoot across it. What a snake has may add to the range of its
   shots (`PerkEffects.ShotRangeFactor`; nothing sets it yet, it is there for the skills of [PROGRESSION.md](PROGRESSION.md)), but never
-  past `maxShotRangeFactor` times the base (2, so 1800 units).
+  past `maxShotRangeFactor` times the base (2, so 1800 units). **And never past 40% of the smaller side of the room**
+  (`RoomSizeRules.ShotRangeLimit`), whatever adds to it, so a shot never comes round the world at its shooter: 1296 on the full map (the
+  base 900 is under it), 528 in a room for two, 672 for eight ([ROOMS.md](ROOMS.md#the-map-of-a-room)). The turret's shots too.
 - **The body shields the head.** A shot is spent on the first part of a snake it reaches: of the segments it touches, the one nearest
   to where it was a tick before (`BodyShotRules.FindHit`, `cameFrom`); the head only wins a tie. So a snake coiled round its head
   takes the shot on its body.
@@ -161,7 +165,7 @@ Why events-then-apply: with parallel or sequential in-place mutation, who dies i
 
 - Input messages: `{ angle | direction, boost, shoot, seq }`. Eye tracking client sends gaze angle (continuous), so add angle input next to the 8 discrete directions. Server clamps turn rate per step (`RotationSpeed` already in README config), which also smooths noisy gaze.
 - Snapshot: tick id, snakes (id, head pos, segment positions, per-segment hp byte, length), projectiles, fruits as add/remove deltas, leaderboard top 10 at 1 Hz. Binary (MessagePack, already supported by SignalR) over JSON.
-- Interest management: the room is 5760x3240, several screens, so a player is sent the snakes, shots and foods of its own view
+- Interest management: a public room is 5760x3240 (a private one for fewer people is smaller, [ROOMS.md](ROOMS.md#the-map-of-a-room)), several screens, so a player is sent the snakes, shots and foods of its own view
   (the screen it reported with `SetView`, plus a margin) and not of the whole room. Strikes, mines, the zone, the boss and the maze
   are few and are sent to everyone.
 - Foods go out as changes: a client that sends `foodChanges: true` with `SetView` gets every food of its view once (`FoodsUpdated`
