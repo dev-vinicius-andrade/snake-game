@@ -45,6 +45,11 @@ not running. A store never answers "no such account" for a database it could not
 | `cosmetic_claims` | which account has the only copy of a cosmetic with `is_unique`; the key is what lets the database give it to one account | cosmetic |
 | `equipped_cosmetics` | the cosmetic an account wears of one kind; points at `cosmetics` | account + kind |
 
+The migration `Progression` creates `progress` (the experience of an account, [PROGRESSION.md](PROGRESSION.md)) and fills it for every
+account from the stats it already has (hand-written SQL in the migration, after the table is created; it reads `stat_values` and
+`unlocked_achievements` and writes nothing else). It only adds: an older manager keeps working on the new schema, and a new manager on a
+database without it still counts stats and gives no experience. Ready, **not applied**.
+
 The migration `CoinsAndCosmetics` creates those five tables and changes nothing else: an older manager keeps working on the new schema, and
 a manager with coins on a database without them still counts stats (it logs that it could not give coins, and the shop answers `500`).
 Ready, **not applied**: run `dotnet dotnet-ef database update --project src/Application/Application.Manager.Api` as the user that owns

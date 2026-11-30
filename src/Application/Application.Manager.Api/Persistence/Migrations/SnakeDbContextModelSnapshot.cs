@@ -1089,6 +1089,33 @@ namespace Application.Manager.Api.Persistence.Migrations
                     b.ToTable("prizes", (string)null);
                 });
 
+            modelBuilder.Entity("Application.Manager.Api.Persistence.ProgressRow", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("LastDailyOn")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("last_daily_on");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<long>("Xp")
+                        .HasColumnType("bigint")
+                        .HasColumnName("xp");
+
+                    b.HasKey("AccountId")
+                        .HasName("pk_progress");
+
+                    b.ToTable("progress", (string)null);
+                });
+
             modelBuilder.Entity("Application.Manager.Api.Persistence.RewardRow", b =>
                 {
                     b.Property<string>("Id")

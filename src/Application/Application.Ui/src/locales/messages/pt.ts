@@ -352,6 +352,15 @@ export const messages = {
     guestHint: "Entre para ganhar moedas para a loja.",
     nextJoin: "O que você usa aparece a partir do próximo jogo.",
   },
+  progress: {
+    level: "Nível {level}",
+    levelShort: "Nv {level}",
+    levelTitle: "Nível {level}: ganho jogando com uma conta",
+    xpOf: "{xp} / {of} XP",
+    top: "Nível máximo",
+    earned: "+{xp} XP",
+    levelUp: "Nível {level} alcançado!",
+  },
   players: {
     link: "Todos os jogadores",
     title: "Jogadores",

@@ -6,7 +6,8 @@ namespace Application.Manager.Api.Accounts;
 
 /// <summary>A player on the list of all players: its place by best score, and what shows of it at a glance.</summary>
 /// <param name="Key">What the player is asked for by (<see cref="PlayerDirectory.KeyOf"/>): not its account id, not its tag.</param>
-public sealed record PlayerSummary(string Key, int Rank, string Name, long Score, int Achievements, PlayerBadge? Badge);
+/// <param name="Level">The level of the player (docs/PROGRESSION.md).</param>
+public sealed record PlayerSummary(string Key, int Rank, string Name, long Score, int Achievements, PlayerBadge? Badge, int Level = 1);
 
 public sealed record PlayerPage(int Total, int Page, int PageSize, IReadOnlyList<PlayerSummary> Players);
 
@@ -37,10 +38,13 @@ public sealed class PlayerDirectory
     private readonly AchievementService _achievements;
     private readonly BadgeService _badges;
     private readonly TimeProvider _time;
+    private readonly ProgressionService? _progression;
     private readonly object _lock = new();
     private (IReadOnlyList<Listed> Players, IReadOnlyDictionary<string, Listed> ByKey, DateTimeOffset At)? _kept;
 
-    public PlayerDirectory(IAccountStore accounts, IStatsStore stats, AchievementService achievements, BadgeService badges, TimeProvider time)
+    /// <param name="progression">Where the levels come from; left out, everybody is at the first.</param>
+    public PlayerDirectory(IAccountStore accounts, IStatsStore stats, AchievementService achievements, BadgeService badges, TimeProvider time,
+        ProgressionService? progression = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(stats);
@@ -52,6 +56,7 @@ public sealed class PlayerDirectory
         _achievements = achievements;
         _badges = badges;
         _time = time;
+        _progression = progression;
     }
 
     /// <summary>The key a player is asked for by: the same for the same account, and of no use to find the account.</summary>
@@ -67,8 +72,10 @@ public sealed class PlayerDirectory
         var found = wanted.Length == 0 ? Listing().Players : Listing().Players.Where(player => player.Name.Contains(wanted, StringComparison.OrdinalIgnoreCase)).ToList();
         var number = Math.Clamp(page, 1, Math.Max(1, (found.Count + size - 1) / size));
         var shown = found.Skip((number - 1) * size).Take(size).ToList();
-        var badges = _badges.Of(shown.Select(player => player.AccountId).ToList());
-        var players = shown.Select(player => Summary(player, badges.GetValueOrDefault(player.AccountId))).ToList().AsReadOnly();
+        var ids = shown.Select(player => player.AccountId).ToList();
+        var badges = _badges.Of(ids);
+        var levels = _progression?.LevelsOf(ids);
+        var players = shown.Select(player => Summary(player, badges.GetValueOrDefault(player.AccountId), levels?.GetValueOrDefault(player.AccountId) ?? 1)).ToList().AsReadOnly();
         return new PlayerPage(found.Count, number, size, players);
     }
 
@@ -77,11 +84,11 @@ public sealed class PlayerDirectory
     {
         if (string.IsNullOrWhiteSpace(key) || !Listing().ByKey.TryGetValue(key.Trim().ToLowerInvariant(), out var player)) return null;
         if (_achievements.Profile(player.AccountId) is not { } profile) return null;
-        return new PlayerDetail(Summary(player, _badges.Of(player.AccountId)), profile.Account.CreatedAt, profile.Stats, profile.Achievements);
+        return new PlayerDetail(Summary(player, _badges.Of(player.AccountId), _progression?.StandingOf(player.AccountId).Level ?? 1), profile.Account.CreatedAt, profile.Stats, profile.Achievements);
     }
 
-    private PlayerSummary Summary(Listed player, PlayerBadge? badge)
-        => new(player.Key, player.Rank, player.Name, player.Score, _stats.Get(player.AccountId).Unlocked.Count, badge);
+    private PlayerSummary Summary(Listed player, PlayerBadge? badge, int level)
+        => new(player.Key, player.Rank, player.Name, player.Score, _stats.Get(player.AccountId).Unlocked.Count, badge, level);
 
     private (IReadOnlyList<Listed> Players, IReadOnlyDictionary<string, Listed> ByKey) Listing()
     {

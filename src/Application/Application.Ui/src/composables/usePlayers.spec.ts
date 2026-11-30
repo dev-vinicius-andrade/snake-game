@@ -23,6 +23,14 @@ describe("parsePlayerSummary", () => {
   });
 });
 
+describe("the level of a player", () => {
+  it("is read when the manager tells it, and left out when it does not or it makes no sense", () => {
+    expect(parsePlayerSummary({ key: "k", name: "A", score: 1, level: 7 })?.level).toBe(7);
+    expect(parsePlayerSummary({ key: "k", name: "A", score: 1 })).not.toHaveProperty("level");
+    expect(parsePlayerSummary({ key: "k", name: "A", score: 1, level: 0 })).not.toHaveProperty("level");
+  });
+});
+
 describe("parsePlayersPage", () => {
   it("reads the page and leaves out a player that makes no sense", () => {
     const page = parsePlayersPage({ total: 40, page: 2, pageSize: 25, players: [row, { name: "no key" }] });

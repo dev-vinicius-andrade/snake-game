@@ -28,11 +28,49 @@ public sealed class StatsReportResponse
     /// <summary>The coins the report gave and what the account now has (docs/COSMETICS.md); null when it gave none to tell of.</summary>
     public CoinsEarnedResponse? Coins { get; set; }
 
+    /// <summary>The experience the report gave and where the account now stands (docs/PROGRESSION.md); null when it gave none to tell of.</summary>
+    public XpEarnedResponse? Xp { get; set; }
+
     public static implicit operator StatsReportResponse(UnlockedAchievements unlocked) => new()
     {
         Unlocked = [.. unlocked.Ids],
         Coins = unlocked.Coins is { } coins ? new CoinsEarnedResponse { Earned = coins.Earned, Balance = coins.Balance } : null,
+        Xp = unlocked.Xp is { } xp
+            ? new XpEarnedResponse
+            {
+                Earned = xp.Earned, Total = xp.Standing.Xp, Level = xp.Standing.Level, IntoLevel = xp.Standing.IntoLevel, ForNext = xp.Standing.ForNext,
+                LeveledUp = xp.LeveledUp,
+            }
+            : null,
     };
+}
+
+/// <summary>Where an account stands (docs/PROGRESSION.md). At the highest level <see cref="IntoLevel"/> and <see cref="ForNext"/> are 0.</summary>
+public class ProgressResponse
+{
+    /// <summary>All the experience the account ever earned.</summary>
+    public long Total { get; set; }
+
+    public int Level { get; set; }
+
+    /// <summary>Experience earned since the level was reached.</summary>
+    public long IntoLevel { get; set; }
+
+    /// <summary>Experience the level takes, from reaching it to the next.</summary>
+    public long ForNext { get; set; }
+
+    public static implicit operator ProgressResponse(Standing standing) => new()
+    {
+        Total = standing.Xp, Level = standing.Level, IntoLevel = standing.IntoLevel, ForNext = standing.ForNext,
+    };
+}
+
+public sealed class XpEarnedResponse : ProgressResponse
+{
+    public long Earned { get; set; }
+
+    /// <summary>Whether the report took the account to a new level.</summary>
+    public bool LeveledUp { get; set; }
 }
 
 public sealed class CoinsEarnedResponse
@@ -60,6 +98,9 @@ public sealed class ProfileResponse
     public Dictionary<string, long> Stats { get; set; } = [];
     /// <summary>Earliest unlocked first.</summary>
     public List<UnlockedAchievementResponse> Achievements { get; set; } = [];
+
+    /// <summary>The level of the account and how far it is into it (docs/PROGRESSION.md).</summary>
+    public ProgressResponse Progress { get; set; } = new() { Level = 1, ForNext = XpRules.XpToReach(2) };
 
     public static implicit operator ProfileResponse(AccountProfile profile) => new()
     {
@@ -104,7 +145,7 @@ public sealed class AchievementResponse
 [ApiController]
 [AllowAnonymous]
 [Produces("application/json")]
-public sealed class AccountStatsController(AchievementService achievements, AccountService accounts) : Controller
+public sealed class AccountStatsController(AchievementService achievements, AccountService accounts, ProgressionService? progression = null) : Controller
 {
     private const string BearerScheme = "Bearer";
 
@@ -127,7 +168,10 @@ public sealed class AccountStatsController(AchievementService achievements, Acco
     {
         var account = accounts.Authenticate(BearerToken());
         var profile = account is null ? null : achievements.Profile(account.Id);
-        return profile is null ? Refusal(AccountErrors.InvalidToken) : Ok((ProfileResponse)profile);
+        if (profile is null) return Refusal(AccountErrors.InvalidToken);
+        ProfileResponse response = profile;
+        if (progression is not null) response.Progress = progression.StandingOf(profile.Account.Id);
+        return Ok(response);
     }
 
     [HttpGet("achievements")]

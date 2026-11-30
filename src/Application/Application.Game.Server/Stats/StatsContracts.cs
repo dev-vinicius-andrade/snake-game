@@ -17,14 +17,21 @@ public enum StatsDeliveryOutcome
 /// <summary>The coins a report gave an account and what it now has (docs/COSMETICS.md).</summary>
 public sealed record CoinsGiven(long Earned, long Balance);
 
-/// <summary>What became of one sending of a report, and on acceptance the achievements it unlocked and the coins it gave.</summary>
-public sealed record StatsDelivery(StatsDeliveryOutcome Outcome, IReadOnlyList<string> Unlocked, CoinsGiven? Coins = null)
+/// <summary>
+/// The experience a report gave an account and where it now stands (docs/PROGRESSION.md): all it ever earned, its level, how far it is
+/// into the level and what the level takes (both 0 at the highest level), and whether the report took it to a new level.
+/// </summary>
+public sealed record XpGiven(long Earned, long Total, int Level, long IntoLevel, long ForNext, bool LeveledUp);
+
+/// <summary>What became of one sending of a report, and on acceptance the achievements it unlocked, the coins and the experience it gave.</summary>
+public sealed record StatsDelivery(StatsDeliveryOutcome Outcome, IReadOnlyList<string> Unlocked, CoinsGiven? Coins = null, XpGiven? Xp = null)
 {
     public static StatsDelivery Refused { get; } = new(StatsDeliveryOutcome.Refused, []);
 
     public static StatsDelivery Failed { get; } = new(StatsDeliveryOutcome.Failed, []);
 
-    public static StatsDelivery Accepted(IReadOnlyList<string> unlocked, CoinsGiven? coins = null) => new(StatsDeliveryOutcome.Accepted, unlocked, coins);
+    public static StatsDelivery Accepted(IReadOnlyList<string> unlocked, CoinsGiven? coins = null, XpGiven? xp = null)
+        => new(StatsDeliveryOutcome.Accepted, unlocked, coins, xp);
 }
 
 /// <summary>Sends one report to the manager: <c>POST /accounts/{id}/stats</c> (docs/ACHIEVEMENTS.md). Never throws but on cancellation.</summary>
@@ -40,6 +47,9 @@ public interface IAchievementsNotifier
 
     /// <summary>Tells the player the coins its life gave. Players already gone are skipped.</summary>
     Task NotifyCoinsAsync(Guid accountId, CoinsGiven coins, CancellationToken cancellationToken = default);
+
+    /// <summary>Tells the player the experience its life gave and its level. Players already gone are skipped.</summary>
+    Task NotifyXpAsync(Guid accountId, XpGiven xp, CancellationToken cancellationToken = default);
 }
 
 /// <summary>How reports wait and are tried again.</summary>

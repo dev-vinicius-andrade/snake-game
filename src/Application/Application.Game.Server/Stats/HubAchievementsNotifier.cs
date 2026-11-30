@@ -28,4 +28,16 @@ public sealed class HubAchievementsNotifier(IHubContext<GameHub, IGameHubSendEve
             return Task.CompletedTask;
         return hub.Clients.Clients(targets).CoinsEarned(new CoinsEarnedEvent { Earned = coins.Earned, Balance = coins.Balance });
     }
+
+    public Task NotifyXpAsync(Guid accountId, XpGiven xp, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(xp);
+        var targets = connections.Of(accountId);
+        if (xp.Earned <= 0 || targets.Count == 0)
+            return Task.CompletedTask;
+        return hub.Clients.Clients(targets).XpEarned(new XpEarnedEvent
+        {
+            Earned = xp.Earned, Total = xp.Total, Level = xp.Level, IntoLevel = xp.IntoLevel, ForNext = xp.ForNext, LeveledUp = xp.LeveledUp,
+        });
+    }
 }

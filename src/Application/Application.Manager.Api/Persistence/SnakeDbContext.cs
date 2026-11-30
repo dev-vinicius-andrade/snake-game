@@ -80,6 +80,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
 
     public DbSet<WalletRow> Wallets => Set<WalletRow>();
 
+    public DbSet<ProgressRow> Progress => Set<ProgressRow>();
+
     public DbSet<CosmeticRow> Cosmetics => Set<CosmeticRow>();
 
     public DbSet<CosmeticTextRow> CosmeticTexts => Set<CosmeticTextRow>();
@@ -181,6 +183,13 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
             wallet.HasKey(row => row.AccountId);
             wallet.Property(row => row.LastDailyOn).HasMaxLength(10);
             wallet.Property(row => row.Version).IsConcurrencyToken();
+        });
+        model.Entity<ProgressRow>(progress =>
+        {
+            progress.ToTable("progress");
+            progress.HasKey(row => row.AccountId);
+            progress.Property(row => row.LastDailyOn).HasMaxLength(10);
+            progress.Property(row => row.Version).IsConcurrencyToken();
         });
         model.Entity<CosmeticRow>(cosmetic =>
         {

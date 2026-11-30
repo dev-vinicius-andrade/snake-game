@@ -131,6 +131,19 @@ describe("useGameConnection achievements", () => {
     expect(connection.coins.value).toBeNull();
   });
 
+  it("keeps the experience the server says a life gave, ignores what is not experience, and starts fresh on the next connect", async () => {
+    const { client, connection } = await connected();
+    expect(connection.xp.value).toBeNull();
+
+    client.emit("XpEarned", { earned: 0, level: 2 });
+    expect(connection.xp.value).toBeNull();
+    client.emitXpEarned(65, 3, 65, 300, true);
+    expect(connection.xp.value).toEqual({ earned: 65, total: 65, level: 3, intoLevel: 65, forNext: 300, leveledUp: true });
+
+    await connection.connect(assignment);
+    expect(connection.xp.value).toBeNull();
+  });
+
   it("ignores an event without ids and starts fresh on the next connect", async () => {
     const { client, connection } = await connected();
     client.emit("AchievementsUnlocked", {});

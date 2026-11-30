@@ -154,6 +154,22 @@ public sealed class WalletRow
     public int Version { get; set; }
 }
 
+/// <summary>
+/// The experience of an account (docs/PROGRESSION.md); its level follows from it. <see cref="Version"/> is bumped by every change and is
+/// a concurrency token, as for the wallet.
+/// </summary>
+public sealed class ProgressRow
+{
+    public Guid AccountId { get; set; }
+
+    public long Xp { get; set; }
+
+    /// <summary>The UTC day the account last got the daily experience, as <c>2026-11-30</c>; null when it never did.</summary>
+    public string? LastDailyOn { get; set; }
+
+    public int Version { get; set; }
+}
+
 /// <summary>A cosmetic of the game: its kind, price and colours (<c>#rrggbb</c>, separated by commas). Changed from the admin page.</summary>
 public sealed class CosmeticRow
 {

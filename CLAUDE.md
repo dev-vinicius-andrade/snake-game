@@ -58,6 +58,7 @@ Three cooperating apps (diagram: `docs/images/architecture.png`):
 
 - **Application.Game.Server** — owns game state per room (snakes, food, collisions). Many instances can run. Background workers in `Workers/`: `EventbusWorkerService` (consumes RabbitMQ `player-join-request` queue), `GameWorkerService` (game loop), `FoodGeneratorWorkerService`. `Hubs/GameHub.cs` is the SignalR hub players connect to for gameplay.
   Coins and cosmetics (skins, glows, backgrounds bought with coins earned by playing; looks only, never rules): see `docs/COSMETICS.md`.
+  Experience and levels of accounts (earned per life like coins; shown, no rule reads them yet; skill tree and room tiers are designed, not built): see `docs/PROGRESSION.md`.
   Bot snakes fill rooms so nobody plays alone: `BotRunner` + `BotBrain` (Domain.Game), run inside the room loop; a bot is a player whose id starts with `bot:` and is not counted as a person. See `docs/BOTS.md`.
 - **Application.Manager.Api** — middleware between UI and game servers. `Controllers/JoinController` receives join requests and publishes to RabbitMQ; `Hubs/ManagerHub` pushes the chosen game server's connection data back to the UI over SignalR. Auth via API keys (`AuthConfiguration:ApiKeys`).
 - **Application.Ui** (Vue) — intended client; talks to Manager Api (REST + SignalR) then connects to assigned game server's SignalR hub. (Existing Angular UI follows same protocol but is legacy.)

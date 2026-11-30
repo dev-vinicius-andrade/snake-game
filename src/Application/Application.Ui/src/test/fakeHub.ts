@@ -83,6 +83,11 @@ export class FakeHubClient implements HubClient {
     this.emit("CoinsEarned", { earned, balance });
   }
 
+  /** The game server telling the player the experience its life gave (docs/PROGRESSION.md). */
+  emitXpEarned(earned: number, level: number, intoLevel = 0, forNext = 100, leveledUp = false) {
+    this.emit("XpEarned", { earned, total: earned, level, intoLevel, forNext, leveledUp });
+  }
+
   simulateClose(error?: Error) {
     this.state = "disconnected";
     this.closeHandlers.forEach((handler) => handler(error));

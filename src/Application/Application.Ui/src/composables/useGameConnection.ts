@@ -1,6 +1,7 @@
 import { computed, getCurrentScope, nextTick, onScopeDispose, shallowRef } from "vue";
 import { parseUnlockedIds } from "@/game/achievements";
 import { parseCoinsEarned, type CoinsEarned } from "@/game/coins";
+import { parseXpEarned, type XpEarned } from "@/game/progress";
 import { parseDamage } from "@/game/damage";
 import { recentDamage } from "@/render/damageNumbers";
 import { markArrival } from "@/render/perfTiming";
@@ -83,6 +84,8 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
   let unlockedSeq = 0;
   /** The coins the life that just ended gave the account (docs/COSMETICS.md); null until the server says, and for a guest. */
   const coins = shallowRef<CoinsEarned | null>(null);
+  /** The experience the life that just ended gave the account (docs/PROGRESSION.md); null until the server says, and for a guest. */
+  const xp = shallowRef<XpEarned | null>(null);
 
   let client: HubClient | null = null;
   let session: JoinAssignment | null = null;
@@ -158,6 +161,10 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
         const earned = parseCoinsEarned(raw);
         if (earned) coins.value = earned;
       },
+      XpEarned: (raw: unknown) => {
+        const earned = parseXpEarned(raw);
+        if (earned) xp.value = earned;
+      },
       PlayerDied: (raw: { score?: number } | null) => {
         death.value = { score: typeof raw?.score === "number" ? raw.score : score.value };
       },
@@ -176,6 +183,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     damage.value = [];
     unlocked.value = [];
     coins.value = null;
+    xp.value = null;
     ping.value = null;
     error.value = null;
     connectionId.value = null;
@@ -397,6 +405,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     damage,
     unlocked,
     coins,
+    xp,
     ping,
     roomClosed,
     connectionId,

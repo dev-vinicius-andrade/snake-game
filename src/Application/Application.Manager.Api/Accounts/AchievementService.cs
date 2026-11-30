@@ -17,14 +17,16 @@ public sealed class AchievementService
     private readonly IAchievementCatalog? _catalog;
     private readonly BotCareer? _career;
     private readonly CosmeticsService? _cosmetics;
+    private readonly ProgressionService? _progression;
 
     /// <param name="definitions">The achievements that can be unlocked, when they are fixed; <see cref="Achievements.Defaults"/> when null.</param>
     /// <param name="catalog">Where the achievements are kept. When given, it decides what can be unlocked, and a change to it is seen at once.</param>
     /// <param name="career">When a bot snake stops playing; left out, none ever does.</param>
     /// <param name="cosmetics">Gives the coins of a life (docs/COSMETICS.md); left out, playing gives none.</param>
+    /// <param name="progression">Gives the experience of a life (docs/PROGRESSION.md); left out, playing gives none.</param>
     public AchievementService(IAccountStore accounts, IStatsStore stats, TimeProvider time, IReadOnlyList<AchievementDefinition>? definitions = null,
         ILogger<AchievementService>? logger = null, IAchievementCatalog? catalog = null, BotCareer? career = null,
-        CosmeticsService? cosmetics = null)
+        CosmeticsService? cosmetics = null, ProgressionService? progression = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(stats);
@@ -37,6 +39,7 @@ public sealed class AchievementService
         _catalog = catalog;
         _career = career;
         _cosmetics = cosmetics;
+        _progression = progression;
     }
 
     /// <summary>The achievements that can be unlocked now: the ones the catalog has switched on, or the fixed list.</summary>
@@ -62,8 +65,10 @@ public sealed class AchievementService
         var applied = _stats.Apply(accountId, id, counters, maxima, _time.GetUtcNow(), account.IsBot ? EarnedByBots() : Definitions);
         RetireWhenDone(account);
         if (applied.Status == StatsApplyStatus.Rejected) return Refuse(accountId, id);
-        var coins = applied.Status == StatsApplyStatus.Applied ? CoinsFor(account, counters, maxima, applied.Unlocked.Count) : null;
-        return Unlocked(accountId, applied.Unlocked, coins);
+        var isNew = applied.Status == StatsApplyStatus.Applied;
+        var coins = isNew ? CoinsFor(account, counters, maxima, applied.Unlocked.Count) : null;
+        var xp = isNew ? XpFor(account, counters, applied.Unlocked.Count) : null;
+        return Unlocked(accountId, applied.Unlocked, coins, xp);
     }
 
     /// <summary>
@@ -80,6 +85,24 @@ public sealed class AchievementService
         catch (Exception exception)
         {
             _logger?.LogError(exception, "Could not give account {AccountId} the coins of a life", account.Id);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The experience of a life that was just counted. Like the coins, it never fails the report: a manager whose database has no
+    /// progress table yet must go on counting stats.
+    /// </summary>
+    private XpEarned? XpFor(Account account, IReadOnlyDictionary<string, long>? counters, int unlocked)
+    {
+        if (_progression is null) return null;
+        try
+        {
+            return _progression.Earn(account.Id, counters, unlocked);
+        }
+        catch (Exception exception)
+        {
+            _logger?.LogError(exception, "Could not give account {AccountId} the experience of a life", account.Id);
             return null;
         }
     }
@@ -122,11 +145,11 @@ public sealed class AchievementService
         return AccountResult<UnlockedAchievements>.Failure(StatsErrors.InvalidStats);
     }
 
-    private AccountResult<UnlockedAchievements> Unlocked(Guid accountId, IReadOnlyList<string> unlocked, CoinsEarned? coins)
+    private AccountResult<UnlockedAchievements> Unlocked(Guid accountId, IReadOnlyList<string> unlocked, CoinsEarned? coins, XpEarned? xp)
     {
         if (unlocked.Count > 0)
             _logger?.LogInformation("Account {AccountId} unlocked {Achievements}", accountId, unlocked);
-        return AccountResult<UnlockedAchievements>.Success(new UnlockedAchievements(unlocked, coins));
+        return AccountResult<UnlockedAchievements>.Success(new UnlockedAchievements(unlocked, coins, xp));
     }
 
     private static IReadOnlyDictionary<string, long> EveryStat(AccountStats stats)

@@ -74,6 +74,11 @@ public static class AccountsServiceCollectionExtensions
             services.AddSingleton<IWalletStore, MemoryWalletStore>();
             services.AddSingleton<ICosmeticCatalog, CodeCosmeticCatalog>();
         }
+        if (configuration.HasDatabase())
+            services.AddSingleton<IProgressStore, EfProgressStore>();
+        else
+            services.AddSingleton<IProgressStore, MemoryProgressStore>();
+        services.AddSingleton(provider => new ProgressionService(provider.GetRequiredService<IProgressStore>(), provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(provider => new CosmeticsService(
             provider.GetRequiredService<IWalletStore>(), provider.GetRequiredService<ICosmeticCatalog>(), provider.GetRequiredService<TimeProvider>(),
             stats: provider.GetRequiredService<IStatsStore>(), offerPercent: CoinRules.OfferPercent));
@@ -84,7 +89,8 @@ public static class AccountsServiceCollectionExtensions
             logger: provider.GetService<ILogger<AchievementService>>(),
             catalog: provider.GetRequiredService<IAchievementCatalog>(),
             career: new BotCareer(configuration.GetSection(BotCareerOptions.SectionName).Get<BotCareerOptions>() ?? new BotCareerOptions()),
-            cosmetics: provider.GetRequiredService<CosmeticsService>()));
+            cosmetics: provider.GetRequiredService<CosmeticsService>(),
+            progression: provider.GetRequiredService<ProgressionService>()));
         if (configuration.HasDatabase())
             services.AddSingleton<IScoreBoardStore, EfScoreBoardStore>();
         else
@@ -101,7 +107,8 @@ public static class AccountsServiceCollectionExtensions
             provider.GetRequiredService<IStatsStore>(),
             provider.GetRequiredService<AchievementService>(),
             provider.GetRequiredService<BadgeService>(),
-            provider.GetRequiredService<TimeProvider>()));
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ProgressionService>()));
         services.AddSingleton(provider => new BadgeCatalog(
             provider.GetRequiredService<AchievementService>(),
             provider.GetRequiredService<BadgeService>(),
@@ -112,7 +119,8 @@ public static class AccountsServiceCollectionExtensions
             provider.GetRequiredService<IStatsStore>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IScoreBoardStore>(),
-            provider.GetRequiredService<BadgeService>()));
+            provider.GetRequiredService<BadgeService>(),
+            provider.GetRequiredService<ProgressionService>()));
         return services;
     }
 }

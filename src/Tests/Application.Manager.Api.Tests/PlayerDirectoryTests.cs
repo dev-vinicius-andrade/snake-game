@@ -149,8 +149,8 @@ public sealed class PlayerDirectoryTests
         var one = Json(controller.One(PlayerDirectory.KeyOf(bot.Id)));
         var text = list.GetRawText() + one.GetRawText();
 
-        Assert.Equal(new[] { "key", "rank", "name", "score", "achievements", "badge", "badgeId" }, list.GetProperty("players")[0].EnumerateObject().Select(property => property.Name));
-        Assert.Equal(new[] { "since", "stats", "unlocked", "key", "rank", "name", "score", "achievements", "badge", "badgeId" }, one.EnumerateObject().Select(property => property.Name));
+        Assert.Equal(new[] { "key", "rank", "name", "score", "achievements", "level", "badge", "badgeId" }, list.GetProperty("players")[0].EnumerateObject().Select(property => property.Name));
+        Assert.Equal(new[] { "since", "stats", "unlocked", "key", "rank", "name", "score", "achievements", "level", "badge", "badgeId" }, one.EnumerateObject().Select(property => property.Name));
         Assert.DoesNotContain("bot", text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("retired", text, StringComparison.OrdinalIgnoreCase);
         foreach (var account in new[] { person, bot })

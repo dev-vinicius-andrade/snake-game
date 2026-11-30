@@ -276,6 +276,7 @@ onBeforeUnmount(() => {
       :score="game.death.value?.score ?? 0"
       :error="session.error.value"
       :coins="game.coins.value"
+      :xp="game.xp.value"
       :guest="!hasAccountToken"
       @play-again="play"
       @leave="leave"

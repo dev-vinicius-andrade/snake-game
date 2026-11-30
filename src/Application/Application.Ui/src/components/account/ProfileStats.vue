@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
 import PlayerRecord from "@/components/players/PlayerRecord.vue";
+import LevelBar from "@/components/progress/LevelBar.vue";
 import { tokenRejected } from "@/composables/useAccount";
 import { useProfile } from "@/composables/useProfile";
 import { getText } from "@/helpers";
@@ -38,6 +39,9 @@ onMounted(async () => {
     <VBtn class="mt-4" @click="profile.load()">{{ getText({ key: "profile.retry" }) }}</VBtn>
   </template>
 
-  <PlayerRecord v-else :stats="stats" :achievements="profile.profile.value?.achievements ?? []" :definitions="profile.definitions.value" />
+  <template v-else>
+    <LevelBar v-if="profile.profile.value?.progress" :standing="profile.profile.value.progress" class="mb-4" />
+    <PlayerRecord :stats="stats" :achievements="profile.profile.value?.achievements ?? []" :definitions="profile.definitions.value" />
+  </template>
   </div>
 </template>

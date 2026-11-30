@@ -20,6 +20,9 @@ public class PlayerSummaryResponse
     /// <summary>How many achievements the player unlocked.</summary>
     public int Achievements { get; set; }
 
+    /// <summary>The level of the player (docs/PROGRESSION.md), from 1.</summary>
+    public int Level { get; set; } = 1;
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Badge { get; set; }
 
@@ -33,6 +36,7 @@ public class PlayerSummaryResponse
         Name = summary.Name;
         Score = summary.Score;
         Achievements = summary.Achievements;
+        Level = summary.Level;
         Badge = summary.Badge?.Icon;
         BadgeId = summary.Badge?.Id;
     }

@@ -6,7 +6,8 @@ namespace Application.Manager.Api.Accounts;
 /// <param name="Badge">The icon of the badge of the account (<see cref="BadgeService"/>); null without one, and for a snake without an account.</param>
 /// <param name="BadgeId">The id of the achievement the badge is, for its name; null without a badge.</param>
 /// <param name="Player">The key the player is looked at by (<see cref="PlayerDirectory.KeyOf"/>); null for a snake without an account.</param>
-public sealed record LeaderboardEntry(int Rank, string Name, long Score, string? Badge = null, string? BadgeId = null, string? Player = null);
+/// <param name="Level">The level of the account (docs/PROGRESSION.md); null for a snake without an account.</param>
+public sealed record LeaderboardEntry(int Rank, string Name, long Score, string? Badge = null, string? BadgeId = null, string? Player = null, int? Level = null);
 
 /// <summary>
 /// The rankings of the lobby (docs/ACHIEVEMENTS.md), <see cref="Size"/> places each.
@@ -30,13 +31,16 @@ public sealed class LeaderboardService
     private readonly IStatsStore _stats;
     private readonly IScoreBoardStore? _scores;
     private readonly BadgeService? _badges;
+    private readonly ProgressionService? _progression;
     private readonly TimeProvider _time;
     private readonly object _lock = new();
     private Kept? _kept;
 
     /// <param name="scores">The score boards; left out, the rankings are the accounts of all time only and nobody of today.</param>
     /// <param name="badges">Where the badges come from; left out, nobody has one.</param>
-    public LeaderboardService(IAccountStore accounts, IStatsStore stats, TimeProvider time, IScoreBoardStore? scores = null, BadgeService? badges = null)
+    /// <param name="progression">Where the levels come from; left out, nobody has one.</param>
+    public LeaderboardService(IAccountStore accounts, IStatsStore stats, TimeProvider time, IScoreBoardStore? scores = null, BadgeService? badges = null,
+        ProgressionService? progression = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(stats);
@@ -46,6 +50,7 @@ public sealed class LeaderboardService
         _time = time;
         _scores = scores;
         _badges = badges;
+        _progression = progression;
     }
 
     /// <summary>The top <see cref="Size"/> scores of all time, highest first; players with the same score share its rank.</summary>
@@ -86,13 +91,16 @@ public sealed class LeaderboardService
     private IReadOnlyList<LeaderboardEntry> Ranked(IEnumerable<Scored> scored)
     {
         var best = scored.OrderByDescending(entry => entry.Score).Take(Size).ToList();
-        var badges = _badges?.Of(best.Where(entry => entry.AccountId is not null).Select(entry => entry.AccountId!.Value).ToList());
+        var accounts = best.Where(entry => entry.AccountId is not null).Select(entry => entry.AccountId!.Value).ToList();
+        var badges = _badges?.Of(accounts);
+        var levels = _progression?.LevelsOf(accounts);
         var entries = new List<LeaderboardEntry>(Size);
         foreach (var top in best)
         {
             var rank = entries.Count > 0 && entries[^1].Score == top.Score ? entries[^1].Rank : entries.Count + 1;
             var badge = top.AccountId is Guid account ? badges?.GetValueOrDefault(account) : null;
-            entries.Add(new LeaderboardEntry(rank, top.Name, top.Score, badge?.Icon, badge?.Id, top.AccountId is Guid id ? PlayerDirectory.KeyOf(id) : null));
+            entries.Add(new LeaderboardEntry(rank, top.Name, top.Score, badge?.Icon, badge?.Id, top.AccountId is Guid id ? PlayerDirectory.KeyOf(id) : null,
+                top.AccountId is Guid leveled && levels is not null ? levels.GetValueOrDefault(leveled, 1) : null));
         }
         return entries.AsReadOnly();
     }

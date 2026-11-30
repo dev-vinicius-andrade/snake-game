@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import LevelBar from "@/components/progress/LevelBar.vue";
 import CoinBalance from "@/components/shop/CoinBalance.vue";
 import { getText } from "@/helpers";
 import type { SessionPhase } from "@/composables/useSnakeSession";
 import type { CoinsEarned } from "@/game/coins";
+import type { XpEarned } from "@/game/progress";
 
 const props = defineProps<{
   phase: SessionPhase;
@@ -11,6 +13,8 @@ const props = defineProps<{
   error: string | null;
   /** The coins the life gave (docs/COSMETICS.md); left out until the server says, and for a guest. */
   coins?: CoinsEarned | null;
+  /** The experience the life gave (docs/PROGRESSION.md); left out until the server says, and for a guest. */
+  xp?: XpEarned | null;
   /** True for a player without an account, who is told that an account earns coins. */
   guest?: boolean;
 }>();
@@ -40,6 +44,13 @@ const title = computed(() => {
         <span class="overlay-muted">{{ getText({ key: "shop.earnedBalance", params: { coins: coins.balance } }) }}</span>
       </p>
       <p v-else-if="phase === 'dead' && guest" class="overlay-text overlay-muted" data-test="coins-guest">{{ getText({ key: "shop.guestHint" }) }}</p>
+      <div v-if="phase === 'dead' && xp" class="overlay-text overlay-xp" data-test="xp-earned">
+        <p v-if="xp.leveledUp" class="overlay-level-up" role="status" data-test="level-up">
+          {{ getText({ key: "progress.levelUp", params: { level: xp.level } }) }}
+        </p>
+        <p class="overlay-xp-line">{{ getText({ key: "progress.earned", params: { xp: xp.earned } }) }}</p>
+        <LevelBar :standing="xp" />
+      </div>
       <p v-if="phase === 'error' && error" class="overlay-text">{{ error }}</p>
       <div v-if="phase !== 'joining'" class="overlay-actions">
         <VBtn color="primary" @click="emit('play-again')">
@@ -86,6 +97,22 @@ const title = computed(() => {
   align-items: center;
   justify-content: center;
   gap: 6px;
+}
+.overlay-xp p {
+  margin: 0 0 6px;
+}
+.overlay-xp {
+  text-align: left;
+}
+.overlay-xp-line {
+  text-align: center;
+}
+.overlay-level-up {
+  font-family: var(--snake-pixel-font);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--snake-accent, #ffd23f);
+  text-align: center;
 }
 .overlay-muted {
   color: var(--snake-muted);

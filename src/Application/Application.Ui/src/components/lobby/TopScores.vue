@@ -2,6 +2,7 @@
 import { computed, onMounted } from "vue";
 import { RouterLink } from "vue-router";
 import PlayerBadge from "@/components/game/PlayerBadge.vue";
+import LevelTag from "@/components/progress/LevelTag.vue";
 import { useLeaderboard, type LeaderboardEntry } from "@/composables/useLeaderboard";
 import { getText } from "@/helpers";
 
@@ -34,6 +35,7 @@ const boards = computed(() => [
           <PlayerBadge :icon="row.badge" :id="row.badgeId" :size="16" />
           <RouterLink v-if="row.player" :to="{ name: 'player', params: { key: row.player } }" class="player-link">{{ row.name }}</RouterLink>
           <template v-else>{{ row.name }}</template>
+          <LevelTag :level="row.level" />
         </span>
         <span class="lobby-value">{{ row.score }}</span>
       </li>

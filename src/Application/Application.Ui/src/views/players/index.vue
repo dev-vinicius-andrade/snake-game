@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import PlayerBadge from "@/components/game/PlayerBadge.vue";
+import LevelTag from "@/components/progress/LevelTag.vue";
 import { PLAYERS_PAGE_SIZE, usePlayers, type PlayersPage } from "@/composables/usePlayers";
 import { getText } from "@/helpers";
 
@@ -83,6 +84,7 @@ onMounted(load);
                   <td>
                     <PlayerBadge :icon="row.badge" :id="row.badgeId" :size="18" />
                     <RouterLink :to="{ name: 'player', params: { key: row.key } }" class="player-link">{{ row.name }}</RouterLink>
+                    <LevelTag :level="row.level" />
                   </td>
                   <td class="num">{{ row.score }}</td>
                   <td class="num">{{ row.achievements }}</td>

@@ -1,6 +1,7 @@
 import { shallowRef } from "vue";
 import { resolveManagerUrl } from "@/config/env";
 import type { AchievementDefinition, AchievementUnlock } from "@/game/achievements";
+import { parseStanding, type Standing } from "@/game/progress";
 import {
   axiosHttp,
   clearStoredAccountToken,
@@ -24,6 +25,8 @@ export interface Profile {
   account: ProfileAccount;
   stats: Record<string, number>;
   achievements: AchievementUnlock[];
+  /** The level of the account and how far it is into it (docs/PROGRESSION.md); null from a manager that does not tell. */
+  progress: Standing | null;
 }
 
 export interface UseProfileOptions {
@@ -76,7 +79,7 @@ export function parseProfile(data: unknown): Profile {
     const unlock = asRecord(raw);
     return typeof unlock.id === "string" ? [{ id: unlock.id, unlockedAt: typeof unlock.unlockedAt === "string" ? unlock.unlockedAt : "" }] : [];
   });
-  return { account: { id, username, tag, display, createdAt: typeof createdAt === "string" ? createdAt : "" }, stats, achievements };
+  return { account: { id, username, tag, display, createdAt: typeof createdAt === "string" ? createdAt : "" }, stats, achievements, progress: parseStanding(body.progress) };
 }
 
 /** The signed-in player's stats and unlocked achievements, and the list of every achievement. A 401 means signed out. */

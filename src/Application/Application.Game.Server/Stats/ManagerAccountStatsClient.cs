@@ -26,6 +26,19 @@ public sealed class StatsAnswerBody
 
     /// <summary>The coins the report gave (docs/COSMETICS.md). A manager that does not know coins leaves it out.</summary>
     public CoinsAnswerBody? Coins { get; set; }
+
+    /// <summary>The experience the report gave (docs/PROGRESSION.md). A manager that does not know experience leaves it out.</summary>
+    public XpAnswerBody? Xp { get; set; }
+}
+
+public sealed class XpAnswerBody
+{
+    public long Earned { get; set; }
+    public long Total { get; set; }
+    public int Level { get; set; }
+    public long IntoLevel { get; set; }
+    public long ForNext { get; set; }
+    public bool LeveledUp { get; set; }
 }
 
 public sealed class CoinsAnswerBody
@@ -73,7 +86,8 @@ public sealed class ManagerAccountStatsClient(IHttpClientFactory clients) : IAcc
             var answer = await response.Content.ReadFromJsonAsync<StatsAnswerBody>(WebJson, cancellationToken);
             return StatsDelivery.Accepted(
                 answer?.Unlocked?.Where(id => !string.IsNullOrWhiteSpace(id)).ToList() ?? [],
-                answer?.Coins is { } coins ? new CoinsGiven(coins.Earned, coins.Balance) : null);
+                answer?.Coins is { } coins ? new CoinsGiven(coins.Earned, coins.Balance) : null,
+                answer?.Xp is { Level: >= 1 } xp ? new XpGiven(xp.Earned, xp.Total, xp.Level, xp.IntoLevel, xp.ForNext, xp.LeveledUp) : null);
         }
         catch (JsonException)
         {

@@ -1,5 +1,6 @@
 import { resolveManagerUrl } from "@/config/env";
 import type { AchievementUnlock } from "@/game/achievements";
+import { parseLevel } from "@/game/progress";
 import { axiosHttp, type AccountHttp } from "./useAccount";
 
 /** A player on the list of all players. */
@@ -12,6 +13,8 @@ export interface PlayerSummary {
   score: number;
   /** How many achievements the player unlocked. */
   achievements: number;
+  /** The level of the player (docs/PROGRESSION.md); left out by a manager that does not tell. */
+  level?: number;
   badge?: string;
   badgeId?: string;
 }
@@ -58,6 +61,8 @@ export function parsePlayerSummary(raw: unknown): PlayerSummary | null {
   const score = whole(body.score);
   if (key === null || name === null || score === null) return null;
   const player: PlayerSummary = { key, rank: Math.max(1, whole(body.rank) ?? 1), name, score, achievements: whole(body.achievements) ?? 0 };
+  const level = parseLevel(body.level);
+  if (level !== null) player.level = level;
   const badge = text(body.badge);
   const badgeId = text(body.badgeId);
   if (badge !== null) player.badge = badge;

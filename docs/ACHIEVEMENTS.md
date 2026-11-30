@@ -41,7 +41,7 @@ its label in both languages (`profile.stats`).
 
 | Call | Auth | Body | Answer |
 | --- | --- | --- | --- |
-| `POST /accounts/{id}/stats` | api key (like the other game server calls) | `{ "counters": { "kills": 3 }, "maxima": { "bestScore": 120 } }` | `200 { "unlocked": ["first-blood"], "coins": { "earned": 32, "balance": 480 } }` (`coins` is null when the report gave none, [COSMETICS.md](COSMETICS.md)), `404` unknown account |
+| `POST /accounts/{id}/stats` | api key (like the other game server calls) | `{ "counters": { "kills": 3 }, "maxima": { "bestScore": 120 } }` | `200 { "unlocked": ["first-blood"], "coins": { "earned": 32, "balance": 480 } }` (`coins` is null when the report gave none, [COSMETICS.md](COSMETICS.md); the answer also has `xp`, the experience the report gave, [PROGRESSION.md](PROGRESSION.md)), `404` unknown account |
 | `GET /accounts/me/profile` | bearer | | `200 { account: { id, username, tag, display, createdAt }, stats: { kills: 3, ... all keys, 0 when none }, achievements: [ { id, unlockedAt } ] }`, `401 invalidToken` |
 | `GET /achievements` | none | | `200 [ { id, icon, stat, threshold } ]` |
 | `GET /leaderboard` | none | | `200 { entries: [ { rank, name, score } ], today: [ ... ] }`, see [Leaderboard](#leaderboard) |

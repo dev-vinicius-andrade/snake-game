@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import PlayerBadge from "@/components/game/PlayerBadge.vue";
 import PlayerRecord from "@/components/players/PlayerRecord.vue";
+import LevelTag from "@/components/progress/LevelTag.vue";
 import { useLocale } from "@/composables/useLocale";
 import { usePlayers, type PlayerDetail } from "@/composables/usePlayers";
 import { useProfile } from "@/composables/useProfile";
@@ -55,7 +56,7 @@ onMounted(load);
 
           <template v-else-if="player">
             <h1 class="text-h5 mb-1" data-test="player-name">
-              <PlayerBadge :icon="player.badge" :id="player.badgeId" :size="26" />{{ player.name }}
+              <PlayerBadge :icon="player.badge" :id="player.badgeId" :size="26" />{{ player.name }}<LevelTag :level="player.level" />
             </h1>
             <p class="text-body-2 mb-4" data-test="player-place">
               {{ getText({ key: "players.place", params: { rank: player.rank, score: player.score } }) }}

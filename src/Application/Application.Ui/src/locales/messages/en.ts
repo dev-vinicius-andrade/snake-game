@@ -352,6 +352,15 @@ export const messages = {
     guestHint: "Sign in to earn coins for the shop.",
     nextJoin: "What you wear shows from your next game.",
   },
+  progress: {
+    level: "Level {level}",
+    levelShort: "Lv {level}",
+    levelTitle: "Level {level}: earned by playing with an account",
+    xpOf: "{xp} / {of} XP",
+    top: "Highest level",
+    earned: "+{xp} XP",
+    levelUp: "Level {level} reached!",
+  },
   players: {
     link: "All players",
     title: "Players",

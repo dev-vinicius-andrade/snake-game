@@ -121,6 +121,8 @@ public sealed class HttpStatsReporter : IStatsReporter
                 await _notifier.NotifyAsync(queued.AccountId, delivery.Unlocked, cancellationToken);
             if (delivery.Coins is { Earned: > 0 } coins)
                 await _notifier.NotifyCoinsAsync(queued.AccountId, coins, cancellationToken);
+            if (delivery.Xp is { Earned: > 0 } xp)
+                await _notifier.NotifyXpAsync(queued.AccountId, xp, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
