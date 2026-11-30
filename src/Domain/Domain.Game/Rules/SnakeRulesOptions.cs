@@ -32,13 +32,15 @@ public sealed record SnakeRulesOptions
     /// <summary>
     /// The most segments a snake has, the head included. Past it the mass a snake eats makes it no longer, only wider and tougher, so
     /// a huge snake does not cover the map. A snake is never shorter than a new one, whatever this says. 192 segments, 15 units
-    /// apart, are half the width of the shipped map (5760): a map of another size wants another number.
+    /// apart, are half the width of the full map (5760). It is the ceiling: in a smaller room a snake is at most half the width of that
+    /// room long (<see cref="RoomSizeRules.SnakeLengthLimit"/>).
     /// </summary>
     public int MaxLength { get; init; } = 192;
 
     /// <summary>
     /// How far a shot flies, in world units, from a snake or from the turret: 900 is two seconds of flight and the length of 60
-    /// segments. A shot used to fly to the edge of the room, across screens of players who never saw who fired it.
+    /// segments. A shot used to fly to the edge of the room, across screens of players who never saw who fired it. In a room, whatever
+    /// adds to it, a shot never flies farther than <see cref="RoomSizeRules.ShotRangeLimit"/> (40% of its smaller side).
     /// </summary>
     public double ShotRange { get; init; } = 900;
 

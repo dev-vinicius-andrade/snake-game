@@ -1,6 +1,10 @@
 namespace Domain.Game.Rules;
 
-/// <summary>Maps mass (eaten fruit value) to body length and width.</summary>
+/// <summary>
+/// Maps mass (eaten fruit value) to body length and width. The longest a snake gets is <see cref="SnakeRulesOptions.MaxLength"/>, and less
+/// in a smaller room: the room's own limit is passed in as <c>longest</c> (<see cref="RoomSizeRules.SnakeLengthLimit"/>); left out, there
+/// is none but the options'.
+/// </summary>
 public sealed class SnakeSizeRules
 {
     private readonly SnakeRulesOptions _options;
@@ -13,8 +17,8 @@ public sealed class SnakeSizeRules
     }
 
     /// <summary>The segments a snake of this mass has: its <see cref="Size"/>, but never more than the longest a snake gets.</summary>
-    public int TargetLength(int initialLength, long mass)
-        => Math.Min(Size(initialLength, mass), FullLength(initialLength));
+    public int TargetLength(int initialLength, long mass, int longest = int.MaxValue)
+        => Math.Min(Size(initialLength, mass), FullLength(initialLength, longest));
 
     /// <summary>
     /// How big a snake of this mass is, in segments it would have if nothing limited its length:
@@ -27,22 +31,25 @@ public sealed class SnakeSizeRules
         return (int)Math.Min(int.MaxValue, initialLength + Math.Floor(Math.Max(mass, 0) / _options.MassPerSegment));
     }
 
-    /// <summary>The longest a snake gets.</summary>
-    public int FullLength(int initialLength) => Math.Max(initialLength, _options.MaxLength);
+    /// <summary>
+    /// The longest a snake gets: <see cref="SnakeRulesOptions.MaxLength"/>, or the limit of its room when that is shorter, but never
+    /// shorter than a new snake.
+    /// </summary>
+    public int FullLength(int initialLength, int longest = int.MaxValue) => Math.Max(initialLength, Math.Min(_options.MaxLength, longest));
 
     /// <summary>
     /// How big a snake with this many segments and this mass counts for: its segments while it can still get longer, and from its full
     /// length on what its mass makes of it.
     /// </summary>
-    public int SizeOf(int initialLength, int length, long mass)
-        => length >= FullLength(initialLength) ? Math.Max(length, Size(initialLength, mass)) : Math.Max(length, 1);
+    public int SizeOf(int initialLength, int length, long mass, int longest = int.MaxValue)
+        => length >= FullLength(initialLength, longest) ? Math.Max(length, Size(initialLength, mass)) : Math.Max(length, 1);
 
     /// <summary>
     /// The mass one body segment holds, which is what the snake loses with it: massPerSegment, and more in a snake at its full length,
     /// whose mass is spread over the segments it has.
     /// </summary>
-    public double SegmentMass(int initialLength, int length, long mass)
-        => length >= FullLength(initialLength) && length > initialLength
+    public double SegmentMass(int initialLength, int length, long mass, int longest = int.MaxValue)
+        => length >= FullLength(initialLength, longest) && length > initialLength
             ? Math.Max(_options.MassPerSegment, (double)Math.Max(mass, 0) / (length - initialLength))
             : _options.MassPerSegment;
 

@@ -56,6 +56,37 @@ public sealed class SnakeSizeRulesTests
     public void SegmentMass_IsMoreInASnakeAtFullLength_WhoseMassIsSpreadOverItsSegments(int length, long mass, double expected)
         => Assert.Equal(expected, _rules.SegmentMass(6, length, mass), 9);
 
+    [Theory]
+    [InlineData(76, 76)]
+    [InlineData(100, 100)]
+    [InlineData(500, 192)]
+    public void FullLength_InASmallerRoom_IsItsLimit_NeverMoreThanTheLongestASnakeGets(int roomLimit, int expected)
+        => Assert.Equal(expected, _rules.FullLength(6, roomLimit));
+
+    [Fact]
+    public void FullLength_ARoomLimitShorterThanANewSnake_IsNotUsed()
+        => Assert.Equal(6, _rules.FullLength(6, 3));
+
+    [Theory]
+    [InlineData(60, 66)]
+    [InlineData(70, 76)]
+    [InlineData(5000, 76)]
+    public void TargetLength_InARoomForTwo_StopsAtHalfItsWidth(long mass, int expected)
+        => Assert.Equal(expected, _rules.TargetLength(6, mass, longest: 76));
+
+    [Theory]
+    [InlineData(76, 70, 76)]
+    [InlineData(76, 700, 706)]
+    [InlineData(60, 700, 60)]
+    public void SizeOf_InASmallerRoom_CountsTheMassFromTheFullLengthOfThatRoom(int length, long mass, int expected)
+        => Assert.Equal(expected, _rules.SizeOf(6, length, mass, longest: 76));
+
+    [Theory]
+    [InlineData(76, 700, 10.0)]
+    [InlineData(60, 700, 1.0)]
+    public void SegmentMass_InASmallerRoom_IsSpreadFromTheFullLengthOfThatRoom(int length, long mass, double expected)
+        => Assert.Equal(expected, _rules.SegmentMass(6, length, mass, longest: 76), 9);
+
     [Fact]
     public void Constructor_AFullLengthUnderTwo_Throws()
         => Assert.Throws<ArgumentOutOfRangeException>(() => new SnakeSizeRules(new SnakeRulesOptions { MaxLength = 1 }));

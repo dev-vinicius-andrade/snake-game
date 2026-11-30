@@ -602,6 +602,8 @@ public sealed partial class GameStateServiceTests
     [Fact]
     public async Task Shoot_TheShotFliesAsFarAsTheRulesSay()
     {
+        // On the full map: a smaller room keeps shots shorter (GameStateServiceRoomSizeTests).
+        SizeRoom(5760, 3240);
         var player = AddPlayer("shooter", 500, 500, score: 5);
 
         await _service.Shoot(_state, _room, player);
@@ -614,6 +616,7 @@ public sealed partial class GameStateServiceTests
     [Fact]
     public void FireTurret_ItsShotsFlyAsFarAsTheRulesSay()
     {
+        SizeRoom(5760, 3240);
         _state.Boss = new WorldBoss { Id = Guid.NewGuid(), X = 900, Y = 500 };
 
         _service.FireTurret(_state, [0, Math.PI]);
