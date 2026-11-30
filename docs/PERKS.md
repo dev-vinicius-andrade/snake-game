@@ -140,14 +140,35 @@ Beyond foods and mass, a prize, the turret, a bounty or the maze prize can give 
 | `TierSurgePerk` | The perk to lift. Empty: a random perk the snake has that can still go up. If it is named and cannot go up (not owned, or at its last tier), nothing happens. |
 | `BonusMass` | Mass given at once, 0 to 10000. |
 | `Mend` | Heals the whole body. |
+| `PowerUpEffect`, `PowerUpAmount`, `PowerUpSeconds` | A **power-up**: the effect for that many seconds (1 to 120), then it wears off. Empty effect: none. See [Power-ups](#power-ups). |
 
 The catalog is `Rewards` in the gameplay config (`{ "id": "life", "name": "Extra life", "reward": { "extraLives": 1 } }`); a prize kind, the turret, the bounty and the maze list the ids they give in `RewardIds`. Saving is refused when an id is missing, repeated or a reward is out of range. On the admin page the catalog is the **Rewards** tab of **Gameplay** (make, name, delete; deleting a reward takes it out of everything that picked it), and each prize, the turret, the bounty and the maze have a **Rewards it gives** picker.
 
-Several rewards are given together: lives and mass add up (lives still stop at 5), the random perk and the mend join, and two tier surges are both given (the second as a reward of its own, `PerkReward.Alongside`). The order of giving: the named perk, mass, lives, mend, the random perk, then the tier surge (so a surge can lift the perk that was just given).
+Several rewards are given together: lives and mass add up (lives still stop at 5), the random perk and the mend join, and two tier surges or two power-ups are both given (the second as a reward of its own, `PerkReward.Alongside`). The order of giving: the named perk, mass, lives, mend, the random perk, the tier surge (so a surge can lift the perk that was just given), then the power-up.
 
 A room can switch a reward off for itself (see [Perks, prizes, rewards and events per room](#perks-prizes-rewards-and-events-per-room)): a prize picked there then gives the rewards it picked, but that one.
 
 **Before the catalog**, a prize, the turret, the bounty and the maze each carried their own reward (`Reward`, `PrizeReward`). Nothing is lost: when a config like that is saved or read, each of them that gave something becomes a catalog entry (`prize-<id>-reward`, `turret-reward`, `bounty-reward`, `maze-reward`) that it picks, and the migration `RewardsCatalog` does the same for the database (see [DATABASE.md](DATABASE.md)). The resolved reward is still sent to game servers as `Reward` next to `RewardIds`, so an older game server keeps working; editors never send it back.
+
+### Power-ups
+
+A reward can give a **power-up**: an effect the snake has for some seconds on top of its perks, which then wears off by itself. It is
+how a boss kill, a bounty or a prize can feel strong for a moment without making a snake strong for its whole life.
+
+| `PowerUpEffect` | What `PowerUpAmount` does |
+| --- | --- |
+| `ShotSpeed`, `BoostSpeed`, `ExtraShots`, `Regeneration`, `Magnet` | Added, as the perk of that effect adds (above 0; at most 10 for the speeds and the shots, 1000 for regeneration and the magnet). |
+| `FasterReload`, `Armor`, `Precision` | A share (above 0, below 1) of what is left, as the perk of that effect takes. The floors of the perks hold: the cooldown and the damage never go below a fifth, the fan never closes below a tenth. |
+| `AutoFire`, `PiercingShot` | Switched on. The amount is not read. |
+| `Invulnerable` | Nothing can hurt the snake, as under a shield burst, and it blinks with the same ring (`prot`). The amount is not read. |
+
+- The effect is checked when the config is saved: an effect a power-up cannot have, seconds outside 1 to 120 or an amount out of range is refused.
+- Given again while it is on, the same power-up **starts over** with the new amount and seconds; it does not stack. Different power-ups run side by side.
+- All power-ups end when the snake dies. A life saved by an extra life is not a death: they go on.
+- Bots get them like anyone.
+- The rule is `PowerUpRules` (`Domain/Domain.Game/Rules/PowerUpRules.cs`): which are on at a moment and what they add to the perks. The game server keeps each snake's power-ups with the moment they end (`IPlayer.PowerUps`, never sent as such).
+- On the wire each snake carries `pu`, a list of `{ e: effect, t: milliseconds left }`, left out while it has none (an older client ignores it, a newer client reads a server that sends none as none). The HUD shows each power-up of the own snake next to its perks, with the icon of its effect (a shield for invulnerable), in the colour of an ability that is on, and the seconds left.
+- **To make the turret give one (admin page):** tab **Gameplay**, then **Rewards**, **Add a reward**, give it a **Name**, and in its **Power-up** box pick the **Effect**, type the **Amount** and the **Seconds**; then tab **World events**, card **Turret boss**, add that reward in **Rewards it gives**, and **Save**. The same reward can be picked by a prize, the bounty or the maze.
 
 ### Tier surges
 

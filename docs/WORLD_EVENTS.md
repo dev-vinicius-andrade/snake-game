@@ -60,7 +60,9 @@ so the volleys sweep round it like a bullet-hell turret.
   once and goes on. The shooter sees the damage numbers.
 - **Bringing it down.** The snake that lands the last shot gets the reward: `rewardMass` (60) falls as food in a ring round the
   turret for anyone to grab, and, if `grantsPerk` names a perk, the snake gets that perk for the rest of its life (the perk must
-  exist in the list). Then the next turret is scheduled from that moment.
+  exist in the list). It also gets every catalog reward the turret picked (`rewardIds`, see [Rewards](#rewards)), a
+  [power-up](PERKS.md#power-ups) among them: for example faster shots or invulnerability for some seconds. Then the next turret is
+  scheduled from that moment.
 - **Leaving.** A turret nobody brings down leaves after `lifetimeSeconds` (90); the next is scheduled from then. A room that loses
   all its players loses its turret.
 - It does not hurt snakes by itself: touching it is safe. Only its shots do harm.
@@ -218,7 +220,7 @@ r, k, v, s, u, t }` (corner, cells across and down, blocks across a corridor, tw
 
 ## Rewards
 
-The turret, the bounty and the maze prize can give a **reward** besides mass and foods (a random perk, extra lives, a tier surge, bonus mass, a mend), picked from the reward catalog: `rewardIds` on the turret, the bounty and the maze, and a **Rewards it gives** picker on the admin page (the rewards themselves are made in the **Rewards** tab). None picked by default, and several can be picked, all of them given; see [PERKS.md](PERKS.md#rewards) for the fields, the catalog and the tier surge rule. The turret gives it to the snake that lands the last shot, the bounty to the killer of the wanted snake (a snake saved by an extra life is not killed, so the bounty stays), the maze to the snake that takes the prize.
+The turret, the bounty and the maze prize can give a **reward** besides mass and foods (a random perk, extra lives, a tier surge, bonus mass, a mend, a power-up for some seconds), picked from the reward catalog: `rewardIds` on the turret, the bounty and the maze, and a **Rewards it gives** picker on the admin page (the rewards themselves are made in the **Rewards** tab). None picked by default, and several can be picked, all of them given; see [PERKS.md](PERKS.md#rewards) for the fields, the catalog and the tier surge rule. The turret gives it to the snake that lands the last shot, the bounty to the killer of the wanted snake (a snake saved by an extra life is not killed, so the bounty stays), the maze to the snake that takes the prize.
 
 ## Resisting events
 
