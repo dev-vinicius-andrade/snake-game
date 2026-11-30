@@ -4,7 +4,7 @@ import LevelBar from "@/components/progress/LevelBar.vue";
 import CoinBalance from "@/components/shop/CoinBalance.vue";
 import { getText } from "@/helpers";
 import type { SessionPhase } from "@/composables/useSnakeSession";
-import type { CoinsEarned } from "@/game/coins";
+import { coinParts, type CoinsEarned } from "@/game/coins";
 import type { XpEarned } from "@/game/progress";
 
 const props = defineProps<{
@@ -42,6 +42,11 @@ const title = computed(() => {
       <p v-if="phase === 'dead' && coins" class="overlay-text overlay-coins" data-test="coins-earned">
         {{ getText({ key: "shop.earned" }) }} <CoinBalance :coins="coins.earned" plus />
         <span class="overlay-muted">{{ getText({ key: "shop.earnedBalance", params: { coins: coins.balance } }) }}</span>
+      </p>
+      <p v-if="phase === 'dead' && coins && coinParts(coins).length > 0" class="overlay-text overlay-muted overlay-parts" data-test="coins-parts">
+        <span v-for="entry in coinParts(coins)" :key="entry.part" :data-test="`coins-part-${entry.part}`">
+          {{ getText({ key: `shop.earnedFor.${entry.part}`, params: { coins: entry.coins } }) }}
+        </span>
       </p>
       <p v-else-if="phase === 'dead' && guest" class="overlay-text overlay-muted" data-test="coins-guest">{{ getText({ key: "shop.guestHint" }) }}</p>
       <div v-if="phase === 'dead' && xp" class="overlay-text overlay-xp" data-test="xp-earned">
@@ -113,6 +118,13 @@ const title = computed(() => {
   line-height: 1.5;
   color: var(--snake-accent, #ffd23f);
   text-align: center;
+}
+.overlay-parts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  margin-top: -10px;
 }
 .overlay-muted {
   color: var(--snake-muted);

@@ -34,7 +34,9 @@ public sealed class StatsReportResponse
     public static implicit operator StatsReportResponse(UnlockedAchievements unlocked) => new()
     {
         Unlocked = [.. unlocked.Ids],
-        Coins = unlocked.Coins is { } coins ? new CoinsEarnedResponse { Earned = coins.Earned, Balance = coins.Balance } : null,
+        Coins = unlocked.Coins is { } coins
+            ? new CoinsEarnedResponse { Earned = coins.Earned, Balance = coins.Balance, Life = coins.Life, Achievements = coins.Achievements, Daily = coins.Daily }
+            : null,
         Xp = unlocked.Xp is { } xp
             ? new XpEarnedResponse
             {
@@ -77,6 +79,11 @@ public sealed class CoinsEarnedResponse
 {
     public long Earned { get; set; }
     public long Balance { get; set; }
+
+    /// <summary>What <see cref="Earned"/> is made of: the life itself, the achievements it unlocked, the first life of the day.</summary>
+    public long Life { get; set; }
+    public long Achievements { get; set; }
+    public long Daily { get; set; }
 }
 
 public sealed class UnlockedAchievementResponse

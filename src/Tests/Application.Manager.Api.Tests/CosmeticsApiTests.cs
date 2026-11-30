@@ -74,8 +74,9 @@ public sealed class CosmeticsApiTests
 
         var result = _achievements.Report(account.Id, Guid.NewGuid(), Of(StatKeys.Kills, 1), Of(StatKeys.BestScore, 50));
 
-        var expected = 5 + CoinRules.PerKill + CoinRules.Daily + result.Value!.Ids.Count * CoinRules.PerAchievement;
-        Assert.Equal(new CoinsEarned(expected, expected), result.Value.Coins);
+        var achievements = result.Value!.Ids.Count * CoinRules.PerAchievement;
+        var expected = 5 + CoinRules.PerKill + CoinRules.Daily + achievements;
+        Assert.Equal(new CoinsEarned(expected, expected, 5 + CoinRules.PerKill, achievements, CoinRules.Daily), result.Value.Coins);
         Assert.Equal(expected, _wallets.Get(account.Id).Coins);
     }
 

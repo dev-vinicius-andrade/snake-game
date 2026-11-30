@@ -19,6 +19,19 @@ public sealed class CoinRulesTests
     }
 
     [Fact]
+    public void ALife_AlsoGivesForTheFoodsEaten_AndForTheTimeItLasted()
+    {
+        // 45 foods are 2 coins, 95 seconds are 3.
+        var coins = CoinRules.ForLife(Of((StatKeys.Foods, 45), (StatKeys.PlaySeconds, 95)), null);
+
+        Assert.Equal(2 + 3, coins);
+    }
+
+    [Fact]
+    public void ALife_ThatDiedAtOnceWithNothingDone_GivesNothing()
+        => Assert.Equal(0, CoinRules.ForLife(Of((StatKeys.Games, 1), (StatKeys.Deaths, 1), (StatKeys.PlaySeconds, 8), (StatKeys.Foods, 3)), Of((StatKeys.BestScore, 3))));
+
+    [Fact]
     public void ALife_NeverGivesMoreThanTheCap()
         => Assert.Equal(CoinRules.MaxPerLife, CoinRules.ForLife(Of((StatKeys.Kills, 500)), Of((StatKeys.BestScore, 100_000))));
 
@@ -142,6 +155,34 @@ public sealed class CosmeticsServiceTests
         Assert.Equal(14 + 2 * CoinRules.PerAchievement + CoinRules.Daily, earned.Earned);
         Assert.Equal(earned.Earned, earned.Balance);
         Assert.Equal(earned.Balance, Service().WalletOf(_player.Id).Coins);
+    }
+
+    [Fact]
+    public void Earn_SaysWhatTheCoinsAreFor()
+    {
+        var earned = Service().Earn(_player, Of((StatKeys.Kills, 2)), Of((StatKeys.BestScore, 100)), unlocked: 2);
+
+        Assert.Equal((14L, 2L * CoinRules.PerAchievement, (long)CoinRules.Daily), (earned.Life, earned.Achievements, earned.Daily));
+    }
+
+    [Fact]
+    public void Earn_ALifeThatDidNothing_GivesNoDailyCoins_AndTheyWaitForALifeThatDoes()
+    {
+        var service = Service();
+
+        var nothing = service.Earn(_player, Of((StatKeys.Deaths, 1)), Of((StatKeys.BestScore, 0)), 0);
+        var later = service.Earn(_player, null, Of((StatKeys.BestScore, 10)), 0);
+
+        Assert.Equal(0, nothing.Earned);
+        Assert.Equal(1 + CoinRules.Daily, later.Earned);
+    }
+
+    [Fact]
+    public void Earn_ALifeThatDidNothingButUnlockedAnAchievement_GivesOnlyTheCoinsOfTheAchievement()
+    {
+        var earned = Service().Earn(_player, Of((StatKeys.Deaths, 1)), null, unlocked: 1);
+
+        Assert.Equal((0L, (long)CoinRules.PerAchievement, 0L, (long)CoinRules.PerAchievement), (earned.Life, earned.Achievements, earned.Daily, earned.Earned));
     }
 
     [Fact]

@@ -2,12 +2,37 @@
 export interface CoinsEarned {
   earned: number;
   balance: number;
+  /** What `earned` is made of. Left out by a server that does not say. */
+  parts?: CoinParts;
+}
+
+/** The coins of what the life did, of the achievements it unlocked, and of the first life of the day. */
+export interface CoinParts {
+  life: number;
+  achievements: number;
+  daily: number;
+}
+
+export type CoinPart = keyof CoinParts;
+
+const PART_ORDER: readonly CoinPart[] = ["life", "achievements", "daily"];
+
+const whole = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0);
+
+/** The parts that gave something, in the order they are shown: so a player sees why a life that did nothing still gave coins. */
+export function coinParts(coins: CoinsEarned): Array<{ part: CoinPart; coins: number }> {
+  const parts = coins.parts;
+  if (!parts) return [];
+  return PART_ORDER.filter((part) => parts[part] > 0).map((part) => ({ part, coins: parts[part] }));
 }
 
 /** The hub event `CoinsEarned` ({ earned, balance }); anything that is not coins earned gives null. */
 export function parseCoinsEarned(raw: unknown): CoinsEarned | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { earned, balance } = raw as Record<string, unknown>;
+  const { earned, balance, life, achievements, daily } = raw as Record<string, unknown>;
   if (typeof earned !== "number" || !Number.isFinite(earned) || earned <= 0) return null;
-  return { earned: Math.floor(earned), balance: typeof balance === "number" && Number.isFinite(balance) && balance > 0 ? Math.floor(balance) : 0 };
+  const coins: CoinsEarned = { earned: Math.floor(earned), balance: whole(balance) };
+  const said = [life, achievements, daily].some((part) => typeof part === "number");
+  if (said) coins.parts = { life: whole(life), achievements: whole(achievements), daily: whole(daily) };
+  return coins;
 }

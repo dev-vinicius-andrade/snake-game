@@ -213,9 +213,13 @@ public static class CoinRules
     public const int ScorePerCoin = 10;
     public const int PerKill = 2;
     public const int PerFeat = 5;
+    /// <summary>Foods eaten for one coin.</summary>
+    public const int FoodsPerCoin = 20;
+    /// <summary>Seconds alive for one coin.</summary>
+    public const int SecondsPerCoin = 30;
     public const int PerAchievement = 25;
 
-    /// <summary>For the first life reported in a UTC day.</summary>
+    /// <summary>For the first life of a UTC day that earned coins by what it did: a life that dies at once with nothing done gives none.</summary>
     public const int Daily = 20;
 
     /// <summary>How much cheaper the offer of the day is, in percent.</summary>
@@ -239,11 +243,18 @@ public static class CoinRules
     /// <summary>The counters that are feats of an event: each one counted gives <see cref="PerFeat"/>.</summary>
     public static IReadOnlyList<string> Feats { get; } = [StatKeys.Bounties, StatKeys.MazePrizes, StatKeys.ZonesSurvived, StatKeys.BossKills];
 
-    /// <summary>The coins of one life, from what a game server reported of it.</summary>
+    /// <summary>
+    /// The coins of one life, from what a game server reported of it: a mix of how big it got, what it killed and ate, the feats of
+    /// events and how long it lasted. A life that did nothing gives nothing.
+    /// </summary>
     public static int ForLife(IReadOnlyDictionary<string, long>? counters, IReadOnlyDictionary<string, long>? maxima)
     {
         static long Of(IReadOnlyDictionary<string, long>? values, string key) => Math.Max(0, values?.GetValueOrDefault(key) ?? 0);
-        var coins = Of(maxima, StatKeys.BestScore) / ScorePerCoin + Of(counters, StatKeys.Kills) * PerKill + Feats.Sum(feat => Of(counters, feat)) * PerFeat;
+        var coins = Of(maxima, StatKeys.BestScore) / ScorePerCoin
+                    + Of(counters, StatKeys.Kills) * PerKill
+                    + Feats.Sum(feat => Of(counters, feat)) * PerFeat
+                    + Of(counters, StatKeys.Foods) / FoodsPerCoin
+                    + Of(counters, StatKeys.PlaySeconds) / SecondsPerCoin;
         return (int)Math.Min(MaxPerLife, coins);
     }
 }
@@ -381,7 +392,10 @@ public sealed class CodeCosmeticCatalog : ICosmeticCatalog
 }
 
 /// <summary>The coins a report gave and what the account now has.</summary>
-public sealed record CoinsEarned(long Earned, long Balance);
+/// <param name="Life">What the life gave by what it did.</param>
+/// <param name="Achievements">What the achievements it unlocked gave.</param>
+/// <param name="Daily">The coins of the first life of the day, 0 when it was not that.</param>
+public sealed record CoinsEarned(long Earned, long Balance, long Life = 0, long Achievements = 0, long Daily = 0);
 
 /// <summary>
 /// What other players see an account wear: the ids of its skin and its glow, and in <see cref="Wears"/> the ids of what it wears of the
@@ -498,22 +512,25 @@ public sealed class CosmeticsService
 
     /// <summary>
     /// Gives the account the coins of a life that was just counted: those of the life, of the achievements it unlocked, and of the first
-    /// life of the day. Call it once per report applied. A bot snake then spends like a player would (<see cref="BotBuysChance"/>).
+    /// life of the day that earned coins by what it did. Call it once per report applied. A bot snake then spends like a player would (<see cref="BotBuysChance"/>).
     /// </summary>
     public CoinsEarned Earn(Account account, IReadOnlyDictionary<string, long>? counters, IReadOnlyDictionary<string, long>? maxima, int unlocked)
     {
         ArgumentNullException.ThrowIfNull(account);
         var today = Today;
-        var played = CoinRules.ForLife(counters, maxima) + Math.Max(0, unlocked) * CoinRules.PerAchievement;
-        long earned = 0;
+        long life = CoinRules.ForLife(counters, maxima);
+        long achievements = (long)Math.Max(0, unlocked) * CoinRules.PerAchievement;
+        long daily = 0;
         var wallet = _wallets.Change(account.Id, kept =>
         {
-            earned = played + (kept.LastDailyOn == today ? 0 : CoinRules.Daily);
-            return kept with { Coins = kept.Coins + earned, LastDailyOn = today };
+            // The coins of the day are for a life that did something: until one does, the day is not used up.
+            daily = life > 0 && kept.LastDailyOn != today ? CoinRules.Daily : 0;
+            return kept with { Coins = kept.Coins + life + achievements + daily, LastDailyOn = daily > 0 ? today : kept.LastDailyOn };
         });
+        var earned = life + achievements + daily;
         wallet = WithWhatWasEarned(account.Id, wallet);
         if (account.IsBot && earned > 0) wallet = SpendAsABot(account.Id, wallet);
-        return new CoinsEarned(earned, wallet.Coins);
+        return new CoinsEarned(earned, wallet.Coins, life, achievements, daily);
     }
 
     /// <summary>A bot wears what it buys: anything others see. It has no use for a background.</summary>

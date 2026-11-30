@@ -349,6 +349,7 @@ export const messages = {
     },
     earned: "Moedas ganhas:",
     earnedBalance: "Você tem {coins} agora.",
+    earnedFor: { life: "Esta vida +{coins}", achievements: "Conquistas +{coins}", daily: "Primeira vida do dia +{coins}" },
     guestHint: "Entre para ganhar moedas para a loja.",
     nextJoin: "O que você usa aparece a partir do próximo jogo.",
   },

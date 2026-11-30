@@ -45,6 +45,9 @@ public sealed class CoinsAnswerBody
 {
     public long Earned { get; set; }
     public long Balance { get; set; }
+    public long Life { get; set; }
+    public long Achievements { get; set; }
+    public long Daily { get; set; }
 }
 
 /// <summary>
@@ -86,7 +89,7 @@ public sealed class ManagerAccountStatsClient(IHttpClientFactory clients) : IAcc
             var answer = await response.Content.ReadFromJsonAsync<StatsAnswerBody>(WebJson, cancellationToken);
             return StatsDelivery.Accepted(
                 answer?.Unlocked?.Where(id => !string.IsNullOrWhiteSpace(id)).ToList() ?? [],
-                answer?.Coins is { } coins ? new CoinsGiven(coins.Earned, coins.Balance) : null,
+                answer?.Coins is { } coins ? new CoinsGiven(coins.Earned, coins.Balance, coins.Life, coins.Achievements, coins.Daily) : null,
                 answer?.Xp is { Level: >= 1 } xp ? new XpGiven(xp.Earned, xp.Total, xp.Level, xp.IntoLevel, xp.ForNext, xp.LeveledUp) : null);
         }
         catch (JsonException)

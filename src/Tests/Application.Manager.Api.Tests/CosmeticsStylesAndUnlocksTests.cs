@@ -147,7 +147,7 @@ public sealed class CosmeticsStylesAndUnlocksTests
         _catalog.Save(new CosmeticItem("skin-red", CosmeticKinds.Skin, 5000, ["#ff0000"]));
         _catalog.Save(new CosmeticItem("eyes-one", CosmeticKinds.Eyes, 100, ["#ffffff"]));
 
-        Service(roll: 0).Earn(_bot, null, null, 0);
+        Service(roll: 0).Earn(_bot, null, new Dictionary<string, long> { [StatKeys.BestScore] = 10 }, 0);
 
         var wallet = _wallets.Get(_bot.Id);
         Assert.Equal(["eyes-one"], wallet.Owned);

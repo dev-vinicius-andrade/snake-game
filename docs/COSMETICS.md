@@ -11,11 +11,14 @@ server counts nothing new and a client never says what it earned.
 
 | For | Coins (`CoinRules`) |
 |---|---|
-| A life | its best score / 10, plus 2 per kill, plus 5 per feat of an event (a bounty claimed, a maze prize taken, a zone survived, a turret brought down); at most 60 for one life |
+| A life | a mix of what it did: its best score / 10, plus 2 per kill, plus 5 per feat of an event (a bounty claimed, a maze prize taken, a zone survived, a turret brought down), plus 1 per 20 foods eaten, plus 1 per 30 seconds alive; at most 60 for one life. A life that dies at once with nothing done gives 0 |
 | An achievement the life unlocked | 25 each |
-| The first life reported in a UTC day | 20 |
+| The first life of a UTC day that gave coins by what it did | 20 (a life that gave 0 does not use the day up) |
 
 - A report that was already applied gives nothing: coins are given once per report, like the stats.
+- The answer says what the coins are for (`coins: { earned, balance, life, achievements, daily }`), the game server passes it on
+  (`CoinsEarned`), and the death screen lists the parts that gave something, so coins after a life that did nothing (an achievement
+  unlocked by dying, for example) are explained.
 - The coins are added right after the stats of the report are saved, not in the same transaction. A manager that stops between the two
   loses the coins of that one life; nothing is ever given twice. A failure to give coins is logged and never fails the report, so a manager on a
   database that does not have the tables yet (the migration below) still counts stats.

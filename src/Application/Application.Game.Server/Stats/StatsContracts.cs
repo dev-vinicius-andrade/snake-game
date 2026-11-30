@@ -15,7 +15,7 @@ public enum StatsDeliveryOutcome
 }
 
 /// <summary>The coins a report gave an account and what it now has (docs/COSMETICS.md).</summary>
-public sealed record CoinsGiven(long Earned, long Balance);
+public sealed record CoinsGiven(long Earned, long Balance, long Life = 0, long Achievements = 0, long Daily = 0);
 
 /// <summary>
 /// The experience a report gave an account and where it now stands (docs/PROGRESSION.md): all it ever earned, its level, how far it is
