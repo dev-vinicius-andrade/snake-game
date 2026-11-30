@@ -32,6 +32,14 @@ const errorText = computed(() => {
 
 const nameOf = (entry: AdminCosmetic) => cosmeticName(entry, locale.value);
 const kindLabel = (kind: string) => getText({ key: `shop.kinds.${kind}` });
+/** The ways a cosmetic of the kind in the form can be drawn: the plain one first. Empty for a kind with one way only. */
+const styleItems = computed(() => {
+  const styles = editing.value ? (props.cosmetics.styles.value[editing.value.kind] ?? []) : [];
+  if (styles.length === 0) return [];
+  return [{ title: getText({ key: "admin.cosmetics.styles.plain" }), value: null as string | null }].concat(
+    styles.map((style) => ({ title: getText({ key: `admin.cosmetics.styles.${style}` }), value: style }))
+  );
+});
 
 /** The cosmetic as the renderer would draw it; null while what is typed cannot be drawn. */
 const drawn = (entry: AdminCosmetic): Cosmetic | null => parseCosmetics([entry])[0] ?? null;
@@ -44,19 +52,21 @@ function formNames(entry: AdminCosmetic): Record<string, string> {
 
 function add() {
   isNew.value = true;
-  editing.value = { id: "", kind: props.cosmetics.kinds.value[0] ?? "skin", price: 100, colors: [], colorText: "#ffffff", step: 1, enabled: true, names: { en: "", pt: "" } };
+  editing.value = { id: "", kind: props.cosmetics.kinds.value[0] ?? "skin", price: 100, colors: [], colorText: "#ffffff", step: 1, enabled: true, names: { en: "", pt: "" }, style: null, unlockedBy: "" };
 }
 
 function edit(entry: AdminCosmetic) {
   isNew.value = false;
-  editing.value = { ...entry, colorText: entry.colors.join(", "), names: formNames(entry) };
+  editing.value = { ...entry, colorText: entry.colors.join(", "), names: formNames(entry), style: entry.style ?? null, unlockedBy: entry.unlockedBy ?? "" };
 }
 
 async function save() {
   if (!editing.value) return;
   busy.value = true;
   const { colorText, ...entry } = editing.value;
-  const saved = await props.cosmetics.save({ ...entry, id: entry.id.trim(), price: Number(entry.price), step: Number(entry.step), colors: parseColorList(colorText) });
+  // A style belongs to a kind: one left over from another kind picked before is not sent.
+  const style = styleItems.value.some((item) => item.value === entry.style) ? entry.style : null;
+  const saved = await props.cosmetics.save({ ...entry, style, id: entry.id.trim(), price: Number(entry.price), step: Number(entry.step), colors: parseColorList(colorText) });
   busy.value = false;
   if (saved) editing.value = null;
 }
@@ -92,6 +102,7 @@ onMounted(() => void props.cosmetics.load());
           <th>{{ getText({ key: "admin.cosmetics.colName" }) }}</th>
           <th>{{ getText({ key: "admin.cosmetics.colKind" }) }}</th>
           <th>{{ getText({ key: "admin.cosmetics.colPrice" }) }}</th>
+          <th>{{ getText({ key: "admin.cosmetics.colUnlock" }) }}</th>
           <th>{{ getText({ key: "admin.cosmetics.colOn" }) }}</th>
           <th />
           <th />
@@ -105,7 +116,8 @@ onMounted(() => void props.cosmetics.load());
             <div class="text-caption id">{{ entry.id }}</div>
           </td>
           <td>{{ kindLabel(entry.kind) }}</td>
-          <td>{{ entry.price }}</td>
+          <td>{{ entry.unlockedBy ? "" : entry.price }}</td>
+          <td class="text-caption id">{{ entry.unlockedBy ?? "" }}</td>
           <td>
             <VSwitch :model-value="entry.enabled" :disabled="!writable" density="compact" hide-details :aria-label="getText({ key: 'admin.cosmetics.colOn' })" @update:model-value="toggle(entry)" />
           </td>
@@ -124,6 +136,8 @@ onMounted(() => void props.cosmetics.load());
             <VTextField v-model.number="editing.price" type="number" min="0" :label="getText({ key: 'admin.cosmetics.price' })" density="compact" hide-details data-test="cosmetic-price" />
           </div>
           <VTextField v-model="editing.colorText" :label="getText({ key: 'admin.cosmetics.colors' })" :hint="getText({ key: `admin.cosmetics.colorHints.${editing.kind}` })" persistent-hint density="compact" class="mb-3" data-test="cosmetic-colors" />
+          <VSelect v-if="styleItems.length > 0" v-model="editing.style" :items="styleItems" :label="getText({ key: 'admin.cosmetics.style' })" density="compact" hide-details class="mb-3" data-test="cosmetic-style" />
+          <VTextField v-model="editing.unlockedBy" :label="getText({ key: 'admin.cosmetics.unlockedBy' })" :hint="getText({ key: 'admin.cosmetics.unlockedByHint' })" persistent-hint density="compact" class="mb-3" data-test="cosmetic-unlocked-by" />
           <VTextField v-if="editing.kind === 'skin'" v-model.number="editing.step" type="number" min="1" max="20" :label="getText({ key: 'admin.cosmetics.step' })" density="compact" hide-details class="mb-3" />
           <CosmeticPreview v-if="formPreview" :cosmetic="formPreview" class="mb-3" />
           <VSwitch v-model="editing.enabled" :label="getText({ key: 'admin.cosmetics.enabled' })" density="compact" hide-details class="mb-2" />

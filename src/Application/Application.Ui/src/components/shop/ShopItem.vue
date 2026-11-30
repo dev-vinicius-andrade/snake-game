@@ -4,6 +4,7 @@ import CoinBalance from "@/components/shop/CoinBalance.vue";
 import CosmeticPreview from "@/components/shop/CosmeticPreview.vue";
 import { cosmeticName } from "@/composables/useCosmetics";
 import { useLocale } from "@/composables/useLocale";
+import { unlockName } from "@/game/shop";
 import { getText } from "@/helpers";
 import type { Cosmetic } from "@/render/cosmetics";
 
@@ -26,15 +27,25 @@ const emit = defineEmits<{
 const { locale } = useLocale();
 const name = computed(() => cosmeticName(props.cosmetic, locale.value));
 const missing = computed(() => (props.coins === null ? 0 : Math.max(0, props.cosmetic.price - props.coins)));
+/** The achievement that gives it, for one that is not sold. */
+const earnedWith = computed(() => (props.cosmetic.unlockedBy ? unlockName(props.cosmetic.unlockedBy, locale.value) : null));
+const onOffer = computed(() => props.cosmetic.was !== undefined && !props.owned);
 </script>
 
 <template>
-  <article class="item pixel-card" :class="{ worn: equipped }" :data-test="`shop-item-${cosmetic.id}`">
+  <article class="item pixel-card" :class="{ worn: equipped, offer: onOffer }" :data-test="`shop-item-${cosmetic.id}`">
     <CosmeticPreview :cosmetic="cosmetic" />
     <h3 class="name">{{ name }}</h3>
     <p v-if="equipped" class="state" data-test="shop-item-state">{{ getText({ key: "shop.wearing" }) }}</p>
     <p v-else-if="owned" class="state" data-test="shop-item-state">{{ getText({ key: "shop.owned" }) }}</p>
-    <p v-else class="state"><CoinBalance :coins="cosmetic.price" /></p>
+    <p v-else-if="earnedWith" class="state" data-test="shop-item-locked">{{ getText({ key: "shop.unlockedBy", params: { name: earnedWith } }) }}</p>
+    <p v-else class="state">
+      <CoinBalance :coins="cosmetic.price" />
+      <template v-if="onOffer">
+        <s class="was" data-test="shop-item-was">{{ cosmetic.was }}</s>
+        <span class="tag" data-test="shop-item-offer">{{ getText({ key: "shop.offer" }) }}</span>
+      </template>
+    </p>
 
     <VBtn v-if="equipped" variant="text" block :disabled="busy" data-test="shop-take-off" @click="emit('take-off')">
       {{ getText({ key: "shop.takeOff" }) }}
@@ -42,7 +53,7 @@ const missing = computed(() => (props.coins === null ? 0 : Math.max(0, props.cos
     <VBtn v-else-if="owned" color="primary" block :disabled="busy" data-test="shop-wear" @click="emit('wear')">
       {{ getText({ key: "shop.wear" }) }}
     </VBtn>
-    <template v-else-if="coins !== null">
+    <template v-else-if="coins !== null && !earnedWith">
       <VBtn color="primary" block :disabled="busy || missing > 0" data-test="shop-buy" @click="emit('buy')">
         {{ getText({ key: "shop.buy" }) }}
       </VBtn>
@@ -62,14 +73,30 @@ const missing = computed(() => (props.coins === null ? 0 : Math.max(0, props.cos
 .item.worn {
   border-color: var(--snake-green);
 }
+.item.offer {
+  border-color: var(--snake-gold, #ffd23f);
+}
 .name {
   margin: 0;
   font-size: 1rem;
 }
 .state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   min-height: 1.5em;
   color: var(--snake-muted);
+}
+.was {
+  opacity: 0.7;
+}
+.tag {
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  color: var(--snake-gold, #ffd23f);
+  font-size: 0.8rem;
 }
 .missing {
   margin: 0;

@@ -85,8 +85,29 @@ describe("useAdminCosmetics", () => {
       step: 1,
       enabled: true,
       names: { en: "Red" },
+      style: null,
+      unlockedBy: null,
     });
     expect(http.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves the style and the achievement that gives a cosmetic, and loads the styles of each kind", async () => {
+    http.get.mockResolvedValue({ ...payload, styles: { skin: ["flow", "gradient"] } });
+    const admin = create();
+
+    await admin.load();
+    await admin.save({ ...crimson, style: "flow", unlockedBy: " slayer " });
+
+    expect(admin.styles.value).toEqual({ skin: ["flow", "gradient"] });
+    expect(http.put.mock.calls[0][2]).toMatchObject({ style: "flow", unlockedBy: "slayer" });
+  });
+
+  it("has no styles when an older manager says none", async () => {
+    const admin = create();
+
+    await admin.load();
+
+    expect(admin.styles.value).toEqual({});
   });
 
   it("says what the server refused in a save, and does not read the list again", async () => {

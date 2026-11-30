@@ -1,4 +1,11 @@
+import { ACHIEVEMENT_TEXTS } from "@/game/achievementTexts";
 import { COSMETIC_KINDS, type Cosmetic, type CosmeticKind } from "@/render/cosmetics";
+
+/** The name of the achievement that gives a cosmetic, in the language asked, else in English, else its id (one an administrator made). */
+export function unlockName(achievementId: string, locale: string): string {
+  const texts = ACHIEVEMENT_TEXTS as Record<string, Record<string, { name: string }>>;
+  return texts[locale]?.[achievementId]?.name ?? texts.en[achievementId]?.name ?? achievementId;
+}
 
 /** What the shop shows of one cosmetic for the player looking at it. */
 export interface ShopEntry {

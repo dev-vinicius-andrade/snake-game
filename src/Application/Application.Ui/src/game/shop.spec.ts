@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Cosmetic } from "@/render/cosmetics";
-import { shopShelves } from "./shop";
+import { shopShelves, unlockName } from "./shop";
+
+describe("unlockName", () => {
+  it("is the name of the achievement in the language asked, in English for another language, and the id of one the site does not know", () => {
+    expect(unlockName("first-blood", "pt")).toBe("Primeiro Sangue");
+    expect(unlockName("first-blood", "fr")).toBe("First Blood");
+    expect(unlockName("made-by-an-admin", "en")).toBe("made-by-an-admin");
+  });
+});
 
 const item = (id: string, kind: Cosmetic["kind"]): Cosmetic => ({ id, kind, price: 10, colors: kind === "background" ? ["#000000", "#111111"] : ["#ffffff"], step: 1, names: {} });
 const cosmetics = [item("bg-a", "background"), item("skin-a", "skin"), item("skin-b", "skin")];

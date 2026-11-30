@@ -7,7 +7,7 @@ import { ADMIN_KEY_STORAGE_KEY, type KeyStorage } from "./useAdminRooms";
 /** A cosmetic as the admin api has it (docs/COSMETICS.md). `names` has only the languages an administrator wrote. */
 export interface AdminCosmetic {
   id: string;
-  /** `skin`, `glow` or `background`. Of a cosmetic that exists it cannot change. */
+  /** `skin`, `glow`, `background`, `eyes`, `trail` or `burst`. Of a cosmetic that exists it cannot change. */
   kind: string;
   price: number;
   /** `#rrggbb` colours. */
@@ -15,11 +15,17 @@ export interface AdminCosmetic {
   step: number;
   enabled: boolean;
   names: Record<string, string>;
+  /** How it is drawn, when its kind has more than one way. Null or left out: the plain way. */
+  style?: string | null;
+  /** The id of the achievement that gives it. Null or left out: it is sold. */
+  unlockedBy?: string | null;
 }
 
 export interface CosmeticsPayload {
   cosmetics: AdminCosmetic[];
   kinds: string[];
+  /** The styles each kind has besides its plain one. Left out by an older manager: none. */
+  styles?: Record<string, string[]>;
   /** False when the manager has no database: the cosmetics are the code's and cannot be changed. */
   writable: boolean;
 }
@@ -89,10 +95,11 @@ export function useAdminCosmetics(options: UseAdminCosmeticsOptions = {}) {
   const storage = options.storage === undefined ? defaultStorage() : options.storage;
 
   const status = shallowRef<CosmeticsStatus>("idle");
-  /** `unavailable`, `invalidKey`, or a code of the server: `invalidId`, `invalidKind`, `invalidPrice`, `invalidColors`, `invalidStep`, `invalidText`, `readOnly`, `inUse`, `notFound`. */
+  /** `unavailable`, `invalidKey`, or a code of the server: `invalidId`, `invalidKind`, `invalidPrice`, `invalidColors`, `invalidStep`, `invalidText`, `invalidStyle`, `invalidUnlock`, `readOnly`, `inUse`, `notFound`. */
   const error = shallowRef<string | null>(null);
   const entries = shallowRef<AdminCosmetic[]>([]);
   const kinds = shallowRef<string[]>([]);
+  const styles = shallowRef<Record<string, string[]>>({});
   const writable = shallowRef(true);
 
   function key(): string | null {
@@ -125,6 +132,7 @@ export function useAdminCosmetics(options: UseAdminCosmeticsOptions = {}) {
       if (!isPayload(data)) throw new Error("Unexpected answer");
       entries.value = data.cosmetics;
       kinds.value = data.kinds;
+      styles.value = data.styles ?? {};
       writable.value = data.writable;
       status.value = "ready";
     } catch (failure) {
@@ -149,6 +157,8 @@ export function useAdminCosmetics(options: UseAdminCosmeticsOptions = {}) {
         step: entry.step,
         enabled: entry.enabled,
         names,
+        style: entry.style || null,
+        unlockedBy: entry.unlockedBy?.trim() || null,
       });
     } catch (failure) {
       failWith(failure);
@@ -172,5 +182,5 @@ export function useAdminCosmetics(options: UseAdminCosmeticsOptions = {}) {
     return true;
   }
 
-  return { status, error, entries, kinds, writable, load, save, remove };
+  return { status, error, entries, kinds, styles, writable, load, save, remove };
 }
