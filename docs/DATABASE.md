@@ -39,9 +39,10 @@ not running. A store never answers "no such account" for a database it could not
 | `scores` | the score boards of the lobby (docs/ACHIEVEMENTS.md): the best score under one key in one period. `period` is `all` or a UTC day (`2026-11-29`); `key` is `a:` and an account id, or `n:` and the lowered name of a snake without an account | period + key |
 
 | `wallets` | the coins of an account, the UTC day it last got the daily coins, and `version`, a concurrency token (docs/COSMETICS.md) | account |
-| `cosmetics` | the catalogue of the shop: id, kind, price, colours (`#rrggbb` separated by commas), step, `enabled`, sort order, `style` (how it is drawn, empty for the plain way) and `unlocked_by` (the achievement that gives it, empty for one that is sold). Filled from the code when the manager starts (only the ones not there yet), then **changed from the admin page** | id |
+| `cosmetics` | the catalogue of the shop: id, kind, price, colours (`#rrggbb` separated by commas), step, `enabled`, sort order, `style` (how it is drawn, empty for the plain way), `unlocked_by` (the achievement that gives it, empty for one that is sold), `available_until` (when it leaves the shop, empty for one that stays) and `is_unique` (only one account can own it). Filled from the code when the manager starts (only the ones not there yet), then **changed from the admin page** | id |
 | `cosmetic_texts` | the name of a cosmetic an administrator wrote, by language | cosmetic + language |
 | `owned_cosmetics` | which cosmetic an account bought, and when; points at `cosmetics` | account + cosmetic |
+| `cosmetic_claims` | which account has the only copy of a cosmetic with `is_unique`; the key is what lets the database give it to one account | cosmetic |
 | `equipped_cosmetics` | the cosmetic an account wears of one kind; points at `cosmetics` | account + kind |
 
 The migration `CoinsAndCosmetics` creates those five tables and changes nothing else: an older manager keeps working on the new schema, and
@@ -52,6 +53,10 @@ the tables before a manager that has this change goes live (or give the manager'
 The migration `CosmeticStylesAndUnlocks` adds `style` and `unlocked_by` to `cosmetics`, both may be empty, and changes nothing else: an
 older manager keeps working on the new schema. A manager that has them in its code cannot read the catalogue without them, so this one
 goes **before** that manager goes live. Ready, **not applied**: the same command.
+
+The migration `CosmeticDropsAndUniques` adds `available_until` and `is_unique` to `cosmetics` and creates `cosmetic_claims`, and changes
+nothing else. Like the one before it: an older manager keeps working on the new schema, and it goes **before** a manager that has it in
+its code. Ready, **not applied**: the same command.
 
 `accounts.is_bot` marks the account of a bot snake (docs/BOTS.md). It is for the servers only: no api tells it to a browser.
 `accounts.bot_retired_at` is when the career of a bot ended (null for a person and for a bot still playing); migration `BotCareers`, which

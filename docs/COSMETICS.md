@@ -87,13 +87,56 @@ One cosmetic that is sold for a price is 30% cheaper each UTC day (`CoinRules.Of
 every day, worked out from the date, so nothing is stored and every manager agrees. `GET /cosmetics` says it with the cheaper `price` and
 the usual one in `was`; buying takes the cheaper price.
 
+### Drops and uniques
+
+The manager makes cosmetics by itself (`CosmeticGenerator`, `CosmeticDrops`), every UTC day:
+
+- **Drops**: 3 a day (`CosmeticDrops:PerDay`), id `drop-20261201-1`. Anyone buys them while they are in the shop.
+- **The unique one**: one a day (`CosmeticDrops:Unique`), id `unique-20261201`. It has **one copy in the whole game**: the first account
+  that buys it is the only one that ever has it, and for everyone else it is sold out (`409 soldOut`). It is always a skin, a glow or a
+  trail, shows three colours of its theme at least, and costs four times what the same drop would.
+- Both leave the shop 48 hours after their day began (`CosmeticDrops:Hours`). Who owns one keeps it and can wear it. A unique one
+  nobody bought is gone for good.
+- Off by default (`CosmeticDrops:Enabled`). Nothing is made without a database: the catalogue is then the code's.
+
+What is made looks like it belongs to the game, because chance does not make colours. It only **picks**:
+
+- a **theme** (`CosmeticGenerator.Themes`): a few colours chosen by hand to go together, with the dark floor of the game and with its
+  signals, the floor and marks that go with them, and the word of the theme in English and Portuguese (Ember, Frost, Forest, Synthwave,
+  Toxic, Candy, Royal, Ocean, Sunset, Bone, Gold, Neon). Nothing is ever made of a colour that is not in a theme;
+- the kind, which colours of the theme and from which one on, the style, and for a skin how many segments each colour covers;
+- the name: the word of the theme and one of the kind ("Frost Aura", "Aura de Gelo").
+
+A new look for made cosmetics is a new theme in that list. Everything made passes `CosmeticRules` like anything an administrator adds
+(a test makes a whole year and checks every one), so nothing made is harder to see than the game allows.
+
+The same day gives the same cosmetics on every manager and every machine (the numbers come from the day, by a generator written out in
+the code), and one is only added when its id is not in the table yet. So two managers never make two different ones, and making runs
+when the manager starts and every five minutes with nothing to coordinate.
+
+The only copy is kept in `cosmetic_claims`, whose key is the cosmetic: of two accounts that buy at once the database lets one in. A
+purchase looks first (owned already? coins enough?), then takes the claim, then pays, and gives the claim back if the payment did not go
+through. A manager that stops between the claim and the payment leaves that one cosmetic claimed and owned by nobody.
+
+A bot buys drops like anyone and never the unique one. The offer of the day is never something made.
+
+**The shop lists what is on sale, not everything there ever was**, or it would grow by more than a thousand cosmetics a year. A client
+that needs one that left the shop (a snake wears it, or the player owns it) asks for it by id: `GET /cosmetics?ids=a,b` (50 at most),
+which answers those whether they are on sale or not. The site does that by itself, once per id (`useCosmetics`: `ensure`, and `lookup`
+for what the renderer does not find).
+
+The admin page shows what would be made in the days to come (**Samples**, `GET /admin/cosmetics/samples?days=7`, 14 at most) without
+making it, also while making is off: the way to judge how made cosmetics look before switching them on. A made cosmetic can be changed
+or switched off there like any other; when it leaves the shop and that it has one copy stay as made.
+
 ## HTTP (manager)
 
 | Call | Auth | Answer |
 |---|---|---|
-| `GET /cosmetics` | none | `[ { id, kind, price, colors, step, names: { en, pt }, style?, unlockedBy?, was? } ]`: what is on, in the order of the shop, at the price of today |
+| `GET /cosmetics` | none | `[ { id, kind, price, colors, step, names: { en, pt }, style?, unlockedBy?, was?, until?, unique?, soldOut? } ]`: what is on sale, in the order of the shop, at the price of today. `until`: when it leaves the shop; `unique`: one copy; `soldOut`: that copy is somebody's |
+| `GET /cosmetics?ids=a,b` | none | the same shape for those ids, on sale or not; an id nobody knows is left out |
 | `GET /accounts/me/wallet` | bearer | `{ coins, owned: [ id ], equipped: { skin?, glow?, background? } }` |
-| `POST /accounts/me/cosmetics/{id}/buy` | bearer | the wallet; `404 notFound`, `409 alreadyOwned`, `409 notEnoughCoins`, `409 locked` |
+| `POST /accounts/me/cosmetics/{id}/buy` | bearer | the wallet; `404 notFound` (also for one whose time is over), `409 alreadyOwned`, `409 notEnoughCoins`, `409 locked`, `409 soldOut` |
 | `PUT /accounts/me/equipped/{kind}` | bearer | body `{ id }` (null takes it off); the wallet; `400 invalidKind`, `409 notOwned` |
 | `POST /accounts/{id}/stats` | api key | as before, and `coins: { earned, balance }` when the report gave coins |
 
@@ -134,13 +177,19 @@ Migration `CosmeticStylesAndUnlocks` adds two columns that may be empty to `cosm
 Apply it before a manager with styles goes live: without the columns that manager cannot read the catalogue (the shop answers `500`,
 everybody plays plain, coins are still given but the game server is not told how many). An older manager keeps working with them.
 
+Migration `CosmeticDropsAndUniques` adds `available_until` (may be empty) and `is_unique` (false for every row there is) to `cosmetics`,
+and the table `cosmetic_claims` (which account has the only copy of a cosmetic). **Ready, not applied.** The same holds: apply it before a
+manager that has it in its code goes live, and an older manager keeps working with it.
+
 Without a database: memory only, gone at restart, and the catalogue is the code's.
 
 ## The shop (site)
 
 `/shop`, linked from the lobby next to the balance: a shelf per kind (skins, glows, backgrounds, eyes, trails, bursts), each item with a
 preview drawn by the renderer of the game, its price, and Buy, Wear or Take off. The offer of the day shows its usual price struck
-through; one an achievement gives shows the name of the achievement in place of a price and has no Buy. Anyone may look; without an account nothing can be bought. The death screen
+through; one an achievement gives shows the name of the achievement in place of a price and has no Buy. Before the shelves of the kinds
+comes the one of what is in the shop for a while only, each with the hours it has left; the unique one says so, and that somebody has it
+once it is sold. What the player owns that left the shop is shown with the others of its kind. Anyone may look; without an account nothing can be bought. The death screen
 says the coins the life gave, and tells a guest that an account earns them. Code: `views/shop`, `components/shop`, `game/shop.ts`,
 `composables/useWallet.ts`, `composables/useCosmetics.ts` (the list, asked once for the whole page), `render/cosmetics.ts` (what the
 renderer draws), `game/cosmeticTexts.ts` (the names of the built-in ones, en and pt).
@@ -154,7 +203,8 @@ The **Cosmetics** tab of the admin page, for administrators (`/admin/cosmetics`,
 
 | | |
 |---|---|
-| `GET` | every cosmetic (the off ones too) at its usual price, the kinds, the `styles` of each kind, and `writable` |
+| `GET` | every cosmetic (the off ones too, and the made ones whose time is over) at its usual price, the kinds, the `styles` of each kind, `drops` (`{ enabled, perDay, hours, unique }`), and `writable` |
+| `GET /samples?days=7` | `{ days: [ { day, cosmetics } ] }`: what would be made today and after, without making it |
 | `PUT /{id}` | `{ kind, price, colors, step, enabled, names: { en, pt }, style, unlockedBy }` adds or changes. `400 invalidId`, `invalidKind`, `invalidPrice`, `invalidColors`, `invalidStep`, `invalidStyle`, `invalidUnlock`, `invalidText`; `409 readOnly` |
 | `DELETE /{id}` | `204`; `404 notFound`; `409 inUse` (somebody owns it: switch it off instead) or `readOnly` |
 
