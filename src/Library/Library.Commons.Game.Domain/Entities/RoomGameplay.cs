@@ -33,6 +33,24 @@ public sealed record RoomGameplay
     public FeaturePreset Turret { get; init; }
     public FeaturePreset Zone { get; init; }
 
+    /// <summary>The wire name of <see cref="Bots"/>: the number, as text.</summary>
+    public const string BotsKey = "bots";
+
+    /// <summary>The wire name of <see cref="BotDifficulty"/>: <c>easy</c>, <c>normal</c> or <c>hard</c>.</summary>
+    public const string BotDifficultyKey = "botDifficulty";
+
+    /// <summary>The most bots a room can ask for; the game server also keeps them under the capacity of the room.</summary>
+    public const int MaxBots = 63;
+
+    /// <summary>
+    /// How many bots the host of a private room asked for: they play openly as bots, under names that start with <c>BOT_</c>, and are
+    /// in that room only (docs/BOTS.md). 0, the default: none, and the room has bots only as the server's settings say.
+    /// </summary>
+    public int Bots { get; init; }
+
+    /// <summary>How good those bots are. Means nothing without <see cref="Bots"/>.</summary>
+    public BotDifficulty BotDifficulty { get; init; }
+
     /// <summary>The kinds of thing a room can switch, as the first part of a toggle key (<c>perk:magnet</c>).</summary>
     public static IReadOnlyList<string> ToggleKinds { get; } = ["perk", "prize", "reward", "event"];
 
@@ -57,14 +75,19 @@ public sealed record RoomGameplay
     }
 
     /// <summary>True when the room changes nothing: it is just the default.</summary>
-    public bool IsDefault => Toggles.Count == 0 && Features.All(feature => PresetOf(feature) == FeaturePreset.Inherit);
+    public bool IsDefault => Toggles.Count == 0 && Bots <= 0 && Features.All(feature => PresetOf(feature) == FeaturePreset.Inherit);
+
+    /// <summary>The difficulty that counts: none without bots.</summary>
+    private BotDifficulty DifficultyInForce => Bots > 0 ? BotDifficulty : BotDifficulty.Normal;
 
     public bool Equals(RoomGameplay? other)
         => other is not null && Perks == other.Perks && Prizes == other.Prizes && Lightning == other.Lightning && Meteors == other.Meteors
-           && Turret == other.Turret && Zone == other.Zone && Toggles.Count == other.Toggles.Count
+           && Turret == other.Turret && Zone == other.Zone && Math.Max(0, Bots) == Math.Max(0, other.Bots)
+           && DifficultyInForce == other.DifficultyInForce && Toggles.Count == other.Toggles.Count
            && Toggles.All(pair => other.Toggles.TryGetValue(pair.Key, out var on) && on == pair.Value);
 
-    public override int GetHashCode() => HashCode.Combine(Perks, Prizes, Lightning, Meteors, Turret, Zone, Toggles.Count);
+    public override int GetHashCode()
+        => HashCode.Combine(HashCode.Combine(Perks, Prizes, Lightning, Meteors, Turret, Zone, Toggles.Count), Math.Max(0, Bots), DifficultyInForce);
 
     public bool PerksOff => Perks == FeaturePreset.Off;
 
@@ -81,11 +104,17 @@ public sealed record RoomGameplay
         _ => FeaturePreset.Inherit
     };
 
-    /// <summary>The wire form: every feature, with its preset in lower case, then each toggle as <c>kind:id</c> to <c>on</c> or <c>off</c>.</summary>
+    /// <summary>
+    /// The wire form: every feature, with its preset in lower case, then each toggle as <c>kind:id</c> to <c>on</c> or <c>off</c>, and the
+    /// bots (<see cref="BotsKey"/>, <see cref="BotDifficultyKey"/>) when there are any.
+    /// </summary>
     public IReadOnlyDictionary<string, string> ToMap()
     {
         var map = Features.ToDictionary(feature => feature, feature => PresetOf(feature).ToString().ToLowerInvariant());
         foreach (var (key, on) in Toggles) map[key] = on ? "on" : "off";
+        if (Bots <= 0) return map;
+        map[BotsKey] = Bots.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        map[BotDifficultyKey] = BotDifficulty.ToString().ToLowerInvariant();
         return map;
     }
 
@@ -100,12 +129,31 @@ public sealed record RoomGameplay
                 ? preset
                 : FeaturePreset.Inherit;
         }
+        var bots = ReadBots(map);
         return new RoomGameplay
         {
             Perks = Read("perks"), Prizes = Read("prizes"), Lightning = Read("lightning"),
             Meteors = Read("meteors"), Turret = Read("turret"), Zone = Read("zone"),
-            Toggles = ReadToggles(map)
+            Toggles = ReadToggles(map),
+            Bots = bots,
+            BotDifficulty = bots > 0 ? ReadDifficulty(map) : BotDifficulty.Normal
         };
+    }
+
+    private static string? ValueOf(IReadOnlyDictionary<string, string> map, string key)
+        => map.FirstOrDefault(pair => string.Equals(pair.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
+
+    /// <summary>A whole number from 0 to <see cref="MaxBots"/>; anything else is none.</summary>
+    private static int ReadBots(IReadOnlyDictionary<string, string> map)
+        => int.TryParse(ValueOf(map, BotsKey)?.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var bots)
+            ? Math.Clamp(bots, 0, MaxBots)
+            : 0;
+
+    /// <summary>The difficulty by its name, any case; anything else is <see cref="BotDifficulty.Normal"/>.</summary>
+    private static BotDifficulty ReadDifficulty(IReadOnlyDictionary<string, string> map)
+    {
+        var value = ValueOf(map, BotDifficultyKey)?.Trim();
+        return Enum.GetValues<BotDifficulty>().FirstOrDefault(difficulty => string.Equals(difficulty.ToString(), value, StringComparison.OrdinalIgnoreCase));
     }
 
     private static Dictionary<string, bool> ReadToggles(IReadOnlyDictionary<string, string> map)
