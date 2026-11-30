@@ -118,6 +118,28 @@ public sealed class PlayerDirectoryTests
     }
 
     [Fact]
+    public void Find_BotsMadeAtTheSameMoment_AreEachSaidToPlaySinceADayOfTheirOwn_BeforeTheyWereMade_AndAlwaysTheSame()
+    {
+        var bots = Enumerable.Range(1, 12).Select(number => Player($"bot_{number:00}", 100 + number, isBot: true)).ToList();
+
+        var since = bots.Select(bot => _players.Find(PlayerDirectory.KeyOf(bot.Id))!.Since).ToList();
+
+        Assert.All(since, moment => Assert.InRange(moment, _time.GetUtcNow() - BotAccountService.SinceSpread, _time.GetUtcNow()));
+        Assert.True(since.Select(moment => moment.UtcDateTime.Date).Distinct().Count() >= 6, "the bots share too few days");
+        Assert.Equal(since, bots.Select(bot => _players.Find(PlayerDirectory.KeyOf(bot.Id))!.Since));
+        Assert.Equal(since, bots.Select(BotAccountService.PlayingSince));
+    }
+
+    [Fact]
+    public void Find_APerson_PlaysSinceTheAccountWasMade()
+    {
+        var person = Player("Ana", 300);
+
+        Assert.Equal(person.CreatedAt, BotAccountService.PlayingSince(person));
+        Assert.Equal(person.CreatedAt, _players.Find(PlayerDirectory.KeyOf(person.Id))!.Since);
+    }
+
+    [Fact]
     public void Find_AKeyOfNobody_IsNull()
     {
         Player("Ana", 300);

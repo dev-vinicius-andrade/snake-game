@@ -56,6 +56,24 @@ public sealed class BotAccountService
         return new BotRoster(accounts, retired.AsReadOnly());
     }
 
+    /// <summary>How far back the day a bot is said to play since may be from the day its account was made.</summary>
+    public static readonly TimeSpan SinceSpread = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// Since when the account is said to play, on its page. For a person, when the account was made. Bot accounts are made many at
+    /// once (when a room first fills, and whenever one stops playing), so the same day on all of them would give them away: each is
+    /// said to play since a moment of its own, up to <see cref="SinceSpread"/> before it was made. It comes from the account id, so it
+    /// is always the same for an account, and nothing stored changes.
+    /// </summary>
+    public static DateTimeOffset PlayingSince(Account account)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        if (!account.IsBot) return account.CreatedAt;
+        var bytes = account.Id.ToByteArray();
+        var unit = (BitConverter.ToUInt32(bytes, 4) ^ BitConverter.ToUInt32(bytes, 12)) / (double)uint.MaxValue;
+        return account.CreatedAt - TimeSpan.FromMinutes(Math.Floor(unit * SinceSpread.TotalMinutes));
+    }
+
     private static bool IsUsable(string? name) => !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= MaxNameLength;
 
     private static Dictionary<string, Guid> Named(IEnumerable<Account> bots)

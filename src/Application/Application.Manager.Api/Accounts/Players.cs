@@ -84,7 +84,7 @@ public sealed class PlayerDirectory
     {
         if (string.IsNullOrWhiteSpace(key) || !Listing().ByKey.TryGetValue(key.Trim().ToLowerInvariant(), out var player)) return null;
         if (_achievements.Profile(player.AccountId) is not { } profile) return null;
-        return new PlayerDetail(Summary(player, _badges.Of(player.AccountId), _progression?.StandingOf(player.AccountId).Level ?? 1), profile.Account.CreatedAt, profile.Stats, profile.Achievements);
+        return new PlayerDetail(Summary(player, _badges.Of(player.AccountId), _progression?.StandingOf(player.AccountId).Level ?? 1), BotAccountService.PlayingSince(profile.Account), profile.Stats, profile.Achievements);
     }
 
     private PlayerSummary Summary(Listed player, PlayerBadge? badge, int level)
