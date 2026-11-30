@@ -98,7 +98,11 @@ A badge is the icon shown next to the name of a player: on both rankings of the 
 - Pointing at a badge says the name of the achievement and what it is for (`components/game/PlayerBadge.vue`, by `badgeId`, in the language of the site). A row without a badge keeps the place of one, so names stay in line.
 - Room: a game server asks `POST /accounts/badges` (API key, `{ accountIds }`, answers `{ badges: [ { accountId, id, icon } ] }`) every 20 s
   for the accounts playing on it (`BadgeSyncWorkerService`) and sends the icon with the ranking of the room (`ScoreUpdated`, fields `badge` and `badgeId`).
-  A badge earned while playing shows up within that time.
+  A badge earned while playing shows up within that time. A snake that just came does not wait for the round: the worker looks every 2 s for snakes it has
+  not asked for yet and asks at once, so the ranking shows badges right after a join.
+- The ranking of the room is sent to each player on its own (`RoomRanking`): the 10 biggest snakes, each row with its place (`rank`), the
+  player's own row marked (`me`) and added after them with its real place when it is not among them. The HUD shows the place, the own
+  row in its own colour, and a dashed line above it when it stands apart (`game/ranking.ts`, `GameHud.vue`).
 - The badges page (`/badges`, `views/badges/index.vue`, `composables/useBadges.ts`) lists every badge with how to earn it and how rare it is
   (the share of players that hold it: `holders` of `players` from `GET /badges`, `BadgeCatalog`). Signed in, the ones held look held and the
   one worn is marked; a guest sees them all locked with a hint to sign in. The counts are of all accounts together, bot snakes included,

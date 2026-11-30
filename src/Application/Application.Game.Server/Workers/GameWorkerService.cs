@@ -44,7 +44,8 @@ public class GameWorkerService : BackgroundService
     private readonly PlayerViews _views;
     private readonly ConcurrentDictionary<Guid, FixedTimestepClock> _clocks = new();
     /// <summary>What each room last heard as its ranking, and what each player last heard as their score: said again only when it changes.</summary>
-    private readonly ConcurrentDictionary<Guid, string> _lastRanking = new();
+    /// <summary>The ranking each connection was last sent, as <see cref="RoomRanking.Signature"/> has it.</summary>
+    private readonly ConcurrentDictionary<string, string> _lastRanking = new();
     private readonly ConcurrentDictionary<string, long> _lastScores = new();
     /// <summary>A snapshot goes to each player on its own, so a player on a slow link skips ahead instead of holding the room (and itself) back.</summary>
     private readonly LatestOnlySender<SnapshotEvent> _snapshots;
@@ -205,7 +206,7 @@ public class GameWorkerService : BackgroundService
 
     private async Task BroadcastSnapshotAsync(Guid roomId, IGameState gameState, long gameMs)
     {
-        await SendRankingAsync(roomId, gameState);
+        SendRanking(gameState);
         SendPlayerScores(gameState);
         var snapshot = SnapshotBuilder.Build(gameState, _time.GetUtcNow(), includeFoods: false, gameMs);
         var lean = new Dictionary<Guid, SnapshotSnake>();
@@ -234,13 +235,18 @@ public class GameWorkerService : BackgroundService
         if (news is not null) _foods.Send(player.Id, news);
     }
 
-    private async Task SendRankingAsync(Guid roomId, IGameState gameState)
+    /// <summary>Each player is sent the biggest snakes with their places and its own row, when what it would see changed.</summary>
+    private void SendRanking(IGameState gameState)
     {
-        var ranking = await _gameStateService.GetScore(gameState);
-        var signature = string.Join('|', ranking.Select(entry => $"{entry.Nickname}:{entry.CurrentScore}:{entry.Badge}"));
-        if (_lastRanking.TryGetValue(roomId, out var last) && last == signature) return;
-        _lastRanking[roomId] = signature;
-        foreach (var player in PeopleOf(gameState)) _rankings.Send(player.Id, ranking);
+        var ordered = RoomRanking.Ordered(gameState.Players.Values);
+        foreach (var player in PeopleOf(gameState))
+        {
+            var ranking = RoomRanking.For(ordered, player);
+            var signature = RoomRanking.Signature(ranking);
+            if (_lastRanking.TryGetValue(player.Id, out var last) && last == signature) continue;
+            _lastRanking[player.Id] = signature;
+            _rankings.Send(player.Id, ranking);
+        }
     }
 
     /// <summary>The players there is somebody to tell: a bot snake has no connection.</summary>
@@ -267,6 +273,7 @@ public class GameWorkerService : BackgroundService
         foreach (var player in diedPlayers)
         {
             _lastScores.TryRemove(player.Id, out _);
+            _lastRanking.TryRemove(player.Id, out _);
             _foodsTold.Forget(player.Id);
             _snakesTold.Forget(player.Id);
             await _gameStateService.DisconnectPlayer(gameState.Room, player);
@@ -280,7 +287,6 @@ public class GameWorkerService : BackgroundService
         {
             _clocks.TryRemove(closedRoomId, out _);
             _bots.Forget(closedRoomId);
-            _lastRanking.TryRemove(closedRoomId, out _);
         }
     }
 

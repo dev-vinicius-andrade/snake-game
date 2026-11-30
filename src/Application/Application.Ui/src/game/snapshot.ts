@@ -344,5 +344,7 @@ export function parseLeaderboard(raw: unknown): LeaderboardEntry[] {
       currentScore: entry.currentScore as number,
       ...(typeof entry.badge === "string" && entry.badge !== "" ? { badge: entry.badge } : {}),
       ...(typeof entry.badgeId === "string" && entry.badgeId !== "" ? { badgeId: entry.badgeId } : {}),
+      ...(isFinite(entry.rank) && entry.rank >= 1 ? { rank: Math.floor(entry.rank) } : {}),
+      ...(entry.me === true ? { me: true } : {}),
     }));
 }

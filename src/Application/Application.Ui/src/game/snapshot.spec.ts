@@ -524,6 +524,27 @@ describe("parseRoomSize", () => {
   });
 });
 
+describe("parseLeaderboard places", () => {
+  it("reads the place of each row and which one is the player's own", () => {
+    const rows = parseLeaderboard([
+      { nickname: "ana", currentScore: 90, rank: 1, me: false },
+      { nickname: "me", currentScore: 3, rank: 18, me: true },
+    ]);
+
+    expect(rows).toEqual([
+      { nickname: "ana", currentScore: 90, rank: 1 },
+      { nickname: "me", currentScore: 3, rank: 18, me: true },
+    ]);
+  });
+
+  it("has no place for a row of a server that says none, or says nonsense", () => {
+    expect(parseLeaderboard([{ nickname: "ana", currentScore: 90 }, { nickname: "bia", currentScore: 80, rank: 0 }])).toEqual([
+      { nickname: "ana", currentScore: 90 },
+      { nickname: "bia", currentScore: 80 },
+    ]);
+  });
+});
+
 describe("parseLeaderboard", () => {
   it("keeps the server order", () => {
     const raw = [

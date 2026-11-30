@@ -3,6 +3,7 @@ import ProfileButton from "@/components/account/ProfileButton.vue";
 import PlayerBadge from "@/components/game/PlayerBadge.vue";
 import { computed } from "vue";
 import { useConfirmClick } from "@/composables/useConfirmClick";
+import { rankingRows } from "@/game/ranking";
 import { getText } from "@/helpers";
 import type { GameConnectionStatus, LeaderboardEntry } from "@/types/game";
 
@@ -46,6 +47,9 @@ const pingClass = computed(() => {
   return props.ping < 150 ? "ping-fair" : "ping-bad";
 });
 
+/** The ranking with the place of each snake and the player's own row marked. */
+const ranking = computed(() => rankingRows(props.leaderboard, props.nickname));
+
 const controls = computed(() => [
   getText({ key: "game.controls.move" }),
   getText({ key: "game.controls.shoot" }),
@@ -57,11 +61,17 @@ const controls = computed(() => [
 <template>
   <!-- Top left: the player panel, and under it whatever the screen adds (the invite of a private room), so they never overlap. -->
   <div class="hud-left">
-    <section class="hud-panel hud-player">
+    <section class="hud-panel hud-self" data-test="hud-self">
       <ProfileButton variant="icon" class="hud-profile" />
-      <div class="hud-name">{{ nickname }}</div>
-      <div class="hud-score">{{ getText({ key: "game.score" }) }}: {{ score }}</div>
-      <div v-if="ping !== null" class="hud-ping" :class="pingClass">{{ getText({ key: "game.ping" }) }} {{ ping }} ms</div>
+      <div class="hud-name" data-test="hud-name">{{ nickname }}</div>
+      <div class="hud-score" data-test="hud-score">
+        <span class="hud-label">{{ getText({ key: "game.score" }) }}</span>
+        <span class="hud-value">{{ score }}</span>
+      </div>
+      <div v-if="ping !== null" class="hud-ping" :class="pingClass" data-test="hud-ping">
+        <span class="hud-label">{{ getText({ key: "game.ping" }) }}</span>
+        <span class="hud-value">{{ ping }} ms</span>
+      </div>
       <div v-if="connectionNotice" class="hud-notice">{{ connectionNotice }}</div>
     </section>
     <slot name="below-player" />
@@ -71,10 +81,18 @@ const controls = computed(() => [
   <div class="hud-right">
     <section class="hud-panel hud-ranking">
       <div class="hud-title">{{ getText({ key: "game.leaderboard" }) }}</div>
-      <ol class="hud-list">
-        <li v-for="entry in leaderboard" :key="entry.nickname" class="hud-row">
-          <span class="hud-player"><PlayerBadge :icon="entry.badge" :id="entry.badgeId" :size="14" />{{ entry.nickname }}</span>
-          <span>{{ entry.currentScore }}</span>
+      <ol class="hud-list" data-test="hud-ranking">
+        <li
+          v-for="entry in ranking"
+          :key="`${entry.place}:${entry.nickname}`"
+          class="hud-row"
+          :class="{ 'is-own': entry.own, 'is-apart': entry.apart }"
+          :data-own="entry.own || undefined"
+          data-test="hud-ranking-row"
+        >
+          <span class="hud-place">{{ entry.place }}</span>
+          <span class="hud-entry"><PlayerBadge :icon="entry.badge" :id="entry.badgeId" :size="14" />{{ entry.nickname }}</span>
+          <span class="hud-points">{{ entry.currentScore }}</span>
         </li>
       </ol>
     </section>
@@ -160,9 +178,22 @@ const controls = computed(() => [
 .hud-left .hud-panel {
   position: static;
 }
-.hud-player {
+.hud-self {
   position: relative !important;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 150px;
   padding-right: 44px;
+}
+.hud-score,
+.hud-ping {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hud-label {
+  opacity: 0.7;
 }
 .hud-profile {
   position: absolute;
@@ -294,19 +325,45 @@ const controls = computed(() => [
 }
 .hud-list {
   margin: 0;
-  padding-left: 18px;
+  padding: 0;
+  list-style: none;
 }
 .hud-row {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-.hud-player {
-  display: inline-flex;
   align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+.hud-place {
+  flex: none;
+  width: 2ch;
+  text-align: right;
+  opacity: 0.6;
+}
+.hud-entry {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+.hud-points {
+  flex: none;
+}
+/* The player's own row: always there, in its own colour, and set apart when it is below the biggest snakes. */
+.hud-row.is-own {
+  color: var(--snake-green);
+  font-weight: bold;
+  background: rgba(95, 214, 122, 0.12);
+}
+.hud-row.is-own .hud-place {
+  opacity: 1;
+}
+.hud-row.is-apart {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--snake-line);
 }
 .hud-ping {
-  margin-top: 2px;
   font-size: 12px;
 }
 .ping-good {

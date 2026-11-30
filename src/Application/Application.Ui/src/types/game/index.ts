@@ -225,6 +225,10 @@ export interface LeaderboardEntry {
   badge?: string;
   /** The id of the achievement the badge is, which its name is looked up by. */
   badgeId?: string;
+  /** The place of the snake in the room, 1 for the biggest. Left out by a server that does not say. */
+  rank?: number;
+  /** True on the row of the player the ranking was sent to. */
+  me?: boolean;
 }
 
 /** What the manager api tells the browser once a game server accepted the player. */
