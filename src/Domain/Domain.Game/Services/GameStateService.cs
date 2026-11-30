@@ -255,7 +255,7 @@ public class GameStateService : IGameStateService
 
     private void HealByPulse(IPlayer player, double hitPoints)
     {
-        var maxHp = _damageCalculator.MaxSegmentHp(Math.Max(player.Path.Count, 1));
+        var maxHp = _damageCalculator.MaxSegmentHp(SizeOf(player));
         player.SegmentHealth = _bodyHealthRules.Heal(player.SegmentHealth.ToArray(), maxHp, hitPoints).ToList();
     }
 
@@ -611,7 +611,7 @@ public class GameStateService : IGameStateService
     private void RegenerateBody(IPlayer player, PerkEffects perks)
     {
         if (perks.RegenPerSecond <= 0 || player.SegmentHealth.All(ratio => ratio >= 1)) return;
-        var maxHp = _damageCalculator.MaxSegmentHp(Math.Max(player.Path.Count, 1));
+        var maxHp = _damageCalculator.MaxSegmentHp(SizeOf(player));
         var amount = perks.RegenPerSecond * _tickRateService.TickRate.TotalSeconds;
         player.SegmentHealth = _bodyHealthRules.Heal(player.SegmentHealth.ToArray(), maxHp, amount).ToList();
     }
@@ -687,7 +687,7 @@ public class GameStateService : IGameStateService
         if (!player.IsAlive) return;
         var impact = FindShotImpact(gameState, player);
         if (impact is null) return;
-        if (impact.Shot.Piercing) impact.Shot.HitPlayers.Add(player.Guid);
+        if (impact.Shot.Piercing) RememberPierced(impact, player);
         else gameState.Obstacles.Remove(impact.Shot.Guid);
         if (EffectsOf(gameState, player).Invulnerable) return;
         if (impact.Hit.IsHead)
@@ -710,10 +710,42 @@ public class GameStateService : IGameStateService
 
     private sealed record ShotImpact(IObstacle Shot, ShotHit Hit);
 
+    /// <summary>A piercing shot hurts the body of a snake once and its head once: the body does not shield the head from it.</summary>
+    private static void RememberPierced(ShotImpact impact, IPlayer player)
+    {
+        impact.Shot.HitPlayers.Add(player.Guid);
+        if (impact.Hit.IsHead) impact.Shot.HitHeads.Add(player.Guid);
+    }
+
+    /// <summary>
+    /// Where a shot was a tick ago: a step back the way it flies, or where it is when it has not moved yet. A shot hits the part of a
+    /// snake nearest to there, so a snake can shield its head with its body.
+    /// </summary>
+    private Point CameFrom(IObstacle shot)
+    {
+        var at = ToPoint(shot.CurrentPosition);
+        if (shot.InitialPosition is null || (shot.InitialPosition.X == at.X && shot.InitialPosition.Y == at.Y)) return at;
+        var step = ShotStep(shot);
+        return new Point(at.X - shot.Direction.Axis.X * step, at.Y - shot.Direction.Axis.Y * step);
+    }
+
+    /// <summary>World units a shot flies in a tick.</summary>
+    private double ShotStep(IObstacle shot)
+        => _snakeConfiguration.Value.Speed * 2 * shot.SpeedFactor / (1000 / _tickRateService.TickRate.TotalMilliseconds) * _snakeConfiguration.Value.HeadSize;
+
     /// <summary>How wide the head and body of a snake are, in world units. A snake that was never moved is as wide as a new one.</summary>
     private double WidthOf(IPlayer player) => _snakeConfiguration.Value.HeadSize * Math.Max(1, player.WidthScale);
 
     private int InitialLength => _snakeConfiguration.Value.InitialSnakeSize + 1;
+
+    /// <summary>
+    /// How big a snake counts for in the damage rules: its segments, and for a snake at its full length what its mass would make of it
+    /// (<see cref="SnakeSizeRules.SizeOf"/>). A snake that cannot get longer gets wider and tougher instead.
+    /// </summary>
+    private int SizeOf(IPlayer player) => _snakeSizeRules.SizeOf(InitialLength, player.Path.Count, player.Score);
+
+    /// <summary>The mass a snake loses with one segment of its body.</summary>
+    private double SegmentMassOf(IPlayer player) => _snakeSizeRules.SegmentMass(InitialLength, player.Path.Count, player.Score);
 
     /// <summary>The first shot that hits the snake. The path is only copied once there is a shot to test: most ticks there is none.</summary>
     private ShotImpact? FindShotImpact(IGameState gameState, IPlayer player)
@@ -726,7 +758,10 @@ public class GameStateService : IGameStateService
         var reach = (width + headSize) / 2.0;
         foreach (var (_, shot) in gameState.Obstacles)
         {
-            if (IsOwnShot(shot, player) || shot.HitPlayers.Contains(player.Guid)) continue;
+            if (IsOwnShot(shot, player)) continue;
+            // A piercing shot that went through the body of the snake can still reach its head, once.
+            var pierced = shot.HitPlayers.Contains(player.Guid);
+            if (pierced && (!shot.Piercing || shot.HitHeads.Contains(player.Guid))) continue;
             if (segments is null)
             {
                 segments = ToPoints(player.Path);
@@ -735,7 +770,9 @@ public class GameStateService : IGameStateService
             // Most shots are nowhere near most snakes: the box around the body tells without a look at each segment.
             var at = ToPoint(shot.CurrentPosition);
             if (bounds is not null && !bounds.IsWithin(at.X, at.Y, reach)) continue;
-            if (_bodyShotRules.FindHit(segments, at, headSize, width) is { } hit) return new ShotImpact(shot, hit);
+            if (_bodyShotRules.FindHit(segments, at, headSize, width, shot.Piercing ? null : CameFrom(shot)) is not { } hit) continue;
+            if (pierced && !hit.IsHead) continue;
+            return new ShotImpact(shot, hit);
         }
         return null;
     }
@@ -747,7 +784,7 @@ public class GameStateService : IGameStateService
     private long? HeadHitCost(IPlayer player, int hitterLength, double factor = 1)
     {
         if (player.Score <= 0) return null;
-        var share = _damageCalculator.HeadShotShare(Math.Max(hitterLength, 1), Math.Max(player.Path.Count, 1));
+        var share = _damageCalculator.HeadShotShare(Math.Max(hitterLength, 1), SizeOf(player));
         if (share >= 1) return null;
         share *= factor;
         return share <= 0 ? 0 : Math.Max(1, (long)Math.Ceiling(player.Score * share));
@@ -758,7 +795,7 @@ public class GameStateService : IGameStateService
     {
         var lost = Math.Min(mass, player.Score);
         if (lost <= 0) return;
-        var segments = (int)Math.Clamp(Math.Ceiling(lost / _rulesOptions.MassPerSegment), 1, Math.Max(player.Path.Count - 1, 1));
+        var segments = (int)Math.Clamp(Math.Ceiling(lost / SegmentMassOf(player)), 1, Math.Max(player.Path.Count - 1, 1));
         var tail = ToPoints(player.Path).Take(segments).ToArray();
         player.Score -= lost;
         foreach (var drop in _deathDropRules.Plan(lost, tail)) AddPellet(gameState, drop, player.BackgroundColor);
@@ -769,7 +806,7 @@ public class GameStateService : IGameStateService
     private void HitHeadByShot(IGameState gameState, IPlayer player, ShotImpact impact)
     {
         var shooter = GetPlayer(gameState, impact.Shot.CreatedyBy);
-        var cost = HeadHitCost(player, shooter?.Path.Count ?? InitialLength, EffectsOf(gameState, player).DamageFactor);
+        var cost = HeadHitCost(player, shooter is null ? InitialLength : SizeOf(shooter), EffectsOf(gameState, player).DamageFactor);
         if (cost is not { } lost)
         {
             KillByShot(gameState, player, impact);
@@ -808,26 +845,29 @@ public class GameStateService : IGameStateService
     private void DamageBody(IGameState gameState, IPlayer player, ShotImpact impact)
     {
         var targetLength = player.Path.Count;
+        var targetSize = SizeOf(player);
         var shooter = GetPlayer(gameState, impact.Shot.CreatedyBy);
-        var shooterLength = shooter?.Path.Count ?? InitialLength;
-        var damage = _damageCalculator.ShotDamage(shooterLength, targetLength) * EffectsOf(gameState, player).DamageFactor;
-        var maxHp = _damageCalculator.MaxSegmentHp(targetLength);
+        var shooterSize = shooter is null ? InitialLength : SizeOf(shooter);
+        var damage = _damageCalculator.ShotDamage(shooterSize, targetSize) * EffectsOf(gameState, player).DamageFactor;
+        var maxHp = _damageCalculator.MaxSegmentHp(targetSize);
         var hitAt = player.Path[impact.Hit.SegmentIndex];
         var hpBefore = player.SegmentHealth[impact.Hit.SegmentIndex] * maxHp;
         var outcome = _bodyShotRules.ApplyDamage(ToBodyState(player), impact.Hit.SegmentIndex, damage,
             maxHp, canBreak: targetLength > InitialLength, keep: InitialLength);
         RecordDamage(gameState, impact, player, hitAt, Math.Min(damage, hpBefore), outcome.SegmentBroken);
         CountBodyShot(shooter, Math.Min(damage, hpBefore), outcome.SegmentBroken);
+        // What a segment holds is asked of the snake as it was hit, before the cut made it shorter.
+        var segmentMass = SegmentMassOf(player);
         ApplyBody(player, outcome.Body);
-        DropCutTail(gameState, player, outcome.Fallen);
+        DropCutTail(gameState, player, outcome.Fallen, segmentMass);
         UpdatePlayer(player);
     }
 
     /// <summary>The part of its body a break cut off a snake: it lies as food where it was, and the snake loses its mass.</summary>
-    private void DropCutTail(IGameState gameState, IPlayer player, IReadOnlyList<Point> fallen)
+    private void DropCutTail(IGameState gameState, IPlayer player, IReadOnlyList<Point> fallen, double segmentMass)
     {
         if (fallen.Count == 0) return;
-        var lost = Math.Min(player.Score, (long)Math.Ceiling(fallen.Count * _rulesOptions.MassPerSegment));
+        var lost = Math.Min(player.Score, (long)Math.Ceiling(fallen.Count * segmentMass));
         if (lost <= 0) return;
         player.Score -= lost;
         foreach (var drop in _deathDropRules.Plan(lost, fallen)) AddPellet(gameState, drop, player.BackgroundColor);
@@ -1057,6 +1097,7 @@ public class GameStateService : IGameStateService
 
     private void BreakSegments(IGameState gameState, IPlayer player, IReadOnlyList<int> indices)
     {
+        var mass = (long)Math.Ceiling(SegmentMassOf(player));
         var body = ToBodyState(player);
         var lost = indices.ToHashSet();
         var kept = Enumerable.Range(0, body.Segments.Count).Where(index => !lost.Contains(index)).ToArray();
@@ -1065,7 +1106,7 @@ public class GameStateService : IGameStateService
             Segments = kept.Select(index => body.Segments[index]).ToArray(),
             Health = kept.Select(index => body.Health[index]).ToArray()
         });
-        foreach (var index in indices) DropBrokenSegment(gameState, player, body.Segments[index]);
+        foreach (var index in indices) DropBrokenSegment(gameState, player, body.Segments[index], mass);
         UpdatePlayer(player);
     }
 
@@ -1073,16 +1114,15 @@ public class GameStateService : IGameStateService
         => gameState.Hits.Enqueue(new DamageDealt(
             impact.Shot.CreatedyBy.Guid, target.Guid, at.X, at.Y, damage, broke ? DamageKind.Broke : DamageKind.Hit));
 
-    private void DropBrokenSegment(IGameState gameState, IPlayer player, Point at)
+    private void DropBrokenSegment(IGameState gameState, IPlayer player, Point at, long lostMass)
     {
-        var lostMass = (long)Math.Ceiling(_rulesOptions.MassPerSegment);
         player.Score = Math.Max(0, player.Score - lostMass);
         AddPellet(gameState, new PelletDrop(at, lostMass), player.BackgroundColor);
     }
 
     private void HealBody(IPlayer player, long fruitValue)
     {
-        var maxHp = _damageCalculator.MaxSegmentHp(Math.Max(player.Path.Count, 1));
+        var maxHp = _damageCalculator.MaxSegmentHp(SizeOf(player));
         var healed = _bodyHealthRules.Heal(player.SegmentHealth.ToArray(), maxHp, _damageCalculator.HealAmount(fruitValue));
         player.SegmentHealth = healed.ToList();
     }
@@ -1248,7 +1288,7 @@ public class GameStateService : IGameStateService
     {
         player.Score += rewards.Mass;
         if (rewards.Heal <= 0) return;
-        var maxHp = _damageCalculator.MaxSegmentHp(Math.Max(player.Path.Count, 1));
+        var maxHp = _damageCalculator.MaxSegmentHp(SizeOf(player));
         player.SegmentHealth = _bodyHealthRules.Heal(player.SegmentHealth.ToArray(), maxHp, rewards.Heal).ToList();
     }
 

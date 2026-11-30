@@ -50,6 +50,38 @@ public sealed class BodyShotRulesTests
         => Assert.Null(_rules.FindHit(Line(4), new Point(50, 50), HitSize));
 
     [Fact]
+    public void FindHit_ShotThatTouchesHeadAndNeck_ComingFromTheNeckSide_HitsTheNeck()
+    {
+        var segments = new[] { new Point(0, 0), new Point(15, 0), new Point(30, 0) };
+
+        var hit = _rules.FindHit(segments, new Point(22, 10), 15, cameFrom: new Point(16, 18));
+
+        Assert.Equal(new ShotHit(1, false), hit);
+    }
+
+    [Fact]
+    public void FindHit_ShotThatTouchesHeadAndNeck_ComingFromTheFront_HitsTheHead()
+    {
+        var segments = new[] { new Point(0, 0), new Point(15, 0), new Point(30, 0) };
+
+        var hit = _rules.FindHit(segments, new Point(22, 10), 15, cameFrom: new Point(29, 18));
+
+        Assert.Equal(new ShotHit(2, true), hit);
+    }
+
+    [Fact]
+    public void FindHit_AsNearToTheHeadAsToTheNeck_TheHeadWins()
+    {
+        var segments = new[] { new Point(0, 0), new Point(20, 0) };
+
+        Assert.True(_rules.FindHit(segments, new Point(10, 0), 15, cameFrom: new Point(10, 0))!.Value.IsHead);
+    }
+
+    [Fact]
+    public void FindHit_WithWhereItCameFrom_AShotThatTouchesNothing_ReturnsNull()
+        => Assert.Null(_rules.FindHit(Line(4), new Point(50, 50), HitSize, cameFrom: new Point(40, 40)));
+
+    [Fact]
     public void FindHit_NoSegments_ReturnsNull()
         => Assert.Null(_rules.FindHit(Array.Empty<Point>(), new Point(0, 0), HitSize));
 

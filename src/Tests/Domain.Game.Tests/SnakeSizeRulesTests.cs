@@ -21,6 +21,45 @@ public sealed class SnakeSizeRulesTests
     public void TargetLength_MassPerSegmentTwo_NeedsTwoFruitsPerSegment(long mass, int expected)
         => Assert.Equal(expected, new SnakeSizeRules(new SnakeRulesOptions { MassPerSegment = 2 }).TargetLength(6, mass));
 
+    [Theory]
+    [InlineData(53, 59)]
+    [InlineData(54, 60)]
+    [InlineData(55, 60)]
+    [InlineData(5000, 60)]
+    public void TargetLength_ASnakeStopsGettingLongerAtItsFullLength(long mass, int expected)
+        => Assert.Equal(expected, _rules.TargetLength(6, mass));
+
+    [Fact]
+    public void TargetLength_AFullLengthShorterThanANewSnake_IsNotUsed()
+        => Assert.Equal(6, new SnakeSizeRules(new SnakeRulesOptions { MaxLength = 3 }).TargetLength(6, 40));
+
+    [Theory]
+    [InlineData(10, 16)]
+    [InlineData(5000, 5006)]
+    public void Size_IsTheLengthTheMassWouldGive_WithNoLimit(long mass, int expected)
+        => Assert.Equal(expected, _rules.Size(6, mass));
+
+    [Theory]
+    [InlineData(11, 10, 11)]
+    [InlineData(24, 500, 24)]
+    [InlineData(60, 54, 60)]
+    [InlineData(60, 540, 546)]
+    public void SizeOf_IsTheSegmentsOfASnake_AndWhatItsMassMakesOfItOnceItIsAtFullLength(int length, long mass, int expected)
+        => Assert.Equal(expected, _rules.SizeOf(6, length, mass));
+
+    [Theory]
+    [InlineData(24, 18, 1.0)]
+    [InlineData(24, 500, 1.0)]
+    [InlineData(60, 54, 1.0)]
+    [InlineData(60, 540, 10.0)]
+    [InlineData(60, 10, 1.0)]
+    public void SegmentMass_IsMoreInASnakeAtFullLength_WhoseMassIsSpreadOverItsSegments(int length, long mass, double expected)
+        => Assert.Equal(expected, _rules.SegmentMass(6, length, mass), 9);
+
+    [Fact]
+    public void Constructor_AFullLengthUnderTwo_Throws()
+        => Assert.Throws<ArgumentOutOfRangeException>(() => new SnakeSizeRules(new SnakeRulesOptions { MaxLength = 1 }));
+
     [Fact]
     public void TargetLength_InitialLengthBelowOne_Throws()
         => Assert.Throws<ArgumentOutOfRangeException>(() => _rules.TargetLength(0, 3));
@@ -36,7 +75,8 @@ public sealed class SnakeSizeRulesTests
     [InlineData(25, 1.5)]
     [InlineData(100, 2.0)]
     [InlineData(400, 3.0)]
-    [InlineData(10000, 3.0)]
+    [InlineData(900, 4.0)]
+    [InlineData(10000, 4.0)]
     public void WidthScale_GrowsWithTheRootOfTheMass_UpToTheLimit(long mass, double expected)
         => Assert.Equal(expected, _rules.WidthScale(mass), 9);
 

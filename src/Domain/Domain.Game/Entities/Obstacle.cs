@@ -20,6 +20,8 @@ public record Obstacle(Guid Guid, long Size, IRoom Room, ITrackableId CreatedyBy
     public bool Piercing { get; set; }
     [JsonIgnore]
     public ISet<Guid> HitPlayers { get; } = new HashSet<Guid>();
+    [JsonIgnore]
+    public ISet<Guid> HitHeads { get; } = new HashSet<Guid>();
 
 
 }

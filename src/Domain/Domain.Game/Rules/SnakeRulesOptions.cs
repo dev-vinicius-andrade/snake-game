@@ -27,7 +27,13 @@ public sealed record SnakeRulesOptions
     public double WidthDoublesAtMass { get; init; } = 100;
 
     /// <summary>How many times wider than a new snake a snake can get. 1 keeps every snake thin.</summary>
-    public double MaxWidthScale { get; init; } = 3;
+    public double MaxWidthScale { get; init; } = 4;
+
+    /// <summary>
+    /// The most segments a snake has, the head included. Past it the mass a snake eats makes it no longer, only wider and tougher, so
+    /// a huge snake does not cover the screen. A snake is never shorter than a new one, whatever this says.
+    /// </summary>
+    public int MaxLength { get; init; } = 60;
 
     public void EnsureValid()
     {
@@ -35,6 +41,8 @@ public sealed record SnakeRulesOptions
             throw new ArgumentOutOfRangeException(nameof(WidthDoublesAtMass), WidthDoublesAtMass, "Must be greater than zero.");
         if (MaxWidthScale < 1)
             throw new ArgumentOutOfRangeException(nameof(MaxWidthScale), MaxWidthScale, "Must be at least 1.");
+        if (MaxLength < 2)
+            throw new ArgumentOutOfRangeException(nameof(MaxLength), MaxLength, "Must be at least 2.");
         if (MassPerSegment <= 0)
             throw new ArgumentOutOfRangeException(nameof(MassPerSegment), MassPerSegment, "Must be greater than zero.");
         if (MaxDeathPellets < 1)

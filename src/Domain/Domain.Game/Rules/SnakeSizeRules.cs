@@ -12,12 +12,39 @@ public sealed class SnakeSizeRules
         _options = options;
     }
 
-    /// <summary>initialLength + floor(max(mass, 0) / massPerSegment).</summary>
+    /// <summary>The segments a snake of this mass has: its <see cref="Size"/>, but never more than the longest a snake gets.</summary>
     public int TargetLength(int initialLength, long mass)
+        => Math.Min(Size(initialLength, mass), FullLength(initialLength));
+
+    /// <summary>
+    /// How big a snake of this mass is, in segments it would have if nothing limited its length:
+    /// initialLength + floor(max(mass, 0) / massPerSegment). It is what the damage rules compare: a snake at its full length goes on
+    /// getting tougher as it eats.
+    /// </summary>
+    public int Size(int initialLength, long mass)
     {
         EnsureAtLeastOne(initialLength, nameof(initialLength));
-        return initialLength + (int)Math.Floor(Math.Max(mass, 0) / _options.MassPerSegment);
+        return (int)Math.Min(int.MaxValue, initialLength + Math.Floor(Math.Max(mass, 0) / _options.MassPerSegment));
     }
+
+    /// <summary>The longest a snake gets.</summary>
+    public int FullLength(int initialLength) => Math.Max(initialLength, _options.MaxLength);
+
+    /// <summary>
+    /// How big a snake with this many segments and this mass counts for: its segments while it can still get longer, and from its full
+    /// length on what its mass makes of it.
+    /// </summary>
+    public int SizeOf(int initialLength, int length, long mass)
+        => length >= FullLength(initialLength) ? Math.Max(length, Size(initialLength, mass)) : Math.Max(length, 1);
+
+    /// <summary>
+    /// The mass one body segment holds, which is what the snake loses with it: massPerSegment, and more in a snake at its full length,
+    /// whose mass is spread over the segments it has.
+    /// </summary>
+    public double SegmentMass(int initialLength, int length, long mass)
+        => length >= FullLength(initialLength) && length > initialLength
+            ? Math.Max(_options.MassPerSegment, (double)Math.Max(mass, 0) / (length - initialLength))
+            : _options.MassPerSegment;
 
     /// <summary>
     /// How many times wider than a new snake a snake of this mass is: 1 + sqrt(mass / widthDoublesAtMass), up to the limit. The root makes

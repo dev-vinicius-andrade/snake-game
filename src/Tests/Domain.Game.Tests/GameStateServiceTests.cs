@@ -434,14 +434,44 @@ public sealed partial class GameStateServiceTests
     [Fact]
     public async Task CheckObstacleCollision_ShotOnHead_FromASmallSnake_CostsABigOneLittle()
     {
-        var target = AddPlayer("target", 800, 500, length: 60, score: 100);
+        var target = AddPlayer("target", 800, 500, length: 59, score: 100);
         var shooter = AddPlayer("shooter", 1500, 100);
         AddShot(shooter, target.CurrentPosition.X, 500);
 
         await AsShipped().CheckObstacleCollision(_state, target);
 
         Assert.True(target.IsAlive);
-        Assert.Equal(81, target.Score);
+        Assert.Equal(80, target.Score);
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_ShotOnHead_OfASnakeAtFullLength_CostsLessTheFatterItIs()
+    {
+        // 60 segments is as long as a snake gets: with a mass of 540 it counts for one of 546, and loses 6.3% of it.
+        var target = AddPlayer("target", 1200, 500, length: 60, score: 540);
+        var shooter = AddPlayer("shooter", 1500, 100);
+        AddShot(shooter, target.CurrentPosition.X, 500);
+
+        await AsShipped().CheckObstacleCollision(_state, target);
+
+        Assert.True(target.IsAlive);
+        Assert.Equal(506, target.Score);
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_BreakOfASnakeAtFullLength_CostsTheMassItsSegmentsHold()
+    {
+        // 540 of mass over 54 body segments: each holds 10.
+        var target = AddPlayer("target", 1200, 500, length: 60, score: 540);
+        target.SegmentHealth[9] = 0.0001;
+        var shooter = AddPlayer("shooter", 1500, 100);
+        AddShot(shooter, target.Path[9].X - 0.1, 500);
+
+        await _service.CheckObstacleCollision(_state, target);
+
+        Assert.Equal(50, target.Path.Count);
+        Assert.Equal(440, target.Score);
+        Assert.Equal(100, _state.Foods.Values.Sum(food => food.Value));
     }
 
     [Fact]
@@ -470,6 +500,48 @@ public sealed partial class GameStateServiceTests
         Assert.Equal(6, _state.Foods.Values.Sum(food => food.Value));
         var lost = Assert.Single(_state.Hits, hit => hit.Kind == DamageKind.Lost);
         Assert.Equal((victim.Guid, 6.0), (lost.TargetGuid, lost.Damage));
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_ShotThatReachesTheNeckBeforeTheHead_HurtsTheBody_AndTheHeadIsSpared()
+    {
+        var target = AddPlayer("target", 500, 500, length: 11, score: 10);
+        var shooter = AddPlayer("shooter", 1500, 100);
+        // It flies to the right, along the body, and now touches both the neck and the head: it came through the neck.
+        var shot = AddShot(shooter, 100, 500);
+        shot.CurrentPosition = At(target.CurrentPosition.X - 8, 500);
+
+        await _service.CheckObstacleCollision(_state, target);
+
+        Assert.True(target.IsAlive);
+        Assert.Equal(10, target.Score);
+        Assert.Equal(1, target.SegmentHealth[^1]);
+        Assert.True(target.SegmentHealth[^2] < 1);
+        Assert.DoesNotContain(shot.Guid, _state.Obstacles.Keys);
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_PiercingShot_GoesThroughTheBodyAndStillHitsTheHead_Once()
+    {
+        var target = AddPlayer("target", 500, 500, length: 11, score: 10);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 11, score: 10);
+        var shot = AddShot(shooter, target.Path[2].X - 0.1, 500);
+        shot.Piercing = true;
+        var shipped = AsShipped();
+
+        await shipped.CheckObstacleCollision(_state, target);
+        var afterBody = target.Score;
+        await shipped.CheckObstacleCollision(_state, target);
+        shot.CurrentPosition = At(target.CurrentPosition.X, 500);
+        await shipped.CheckObstacleCollision(_state, target);
+        var afterHead = target.Score;
+        await shipped.CheckObstacleCollision(_state, target);
+
+        Assert.Equal(10, afterBody);
+        Assert.True(target.SegmentHealth[2] < 1);
+        Assert.Equal(4, afterHead);
+        Assert.Equal(4, target.Score);
+        Assert.Contains(shot.Guid, _state.Obstacles.Keys);
     }
 
     [Fact]

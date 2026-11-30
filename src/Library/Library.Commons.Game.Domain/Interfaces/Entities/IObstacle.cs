@@ -15,4 +15,7 @@ public interface IObstacle: ITrackableId
     /// <summary>Snakes a piercing shot has already hit, so each is hit once.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     ISet<Guid> HitPlayers { get; }
+    /// <summary>Snakes a piercing shot has already hit on the head: after their body it can still reach their head, once.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    ISet<Guid> HitHeads { get; }
 }
