@@ -111,6 +111,21 @@ public sealed class SnapshotBuilderTests
         => Assert.Equal(expected, SnapshotBuilder.GameMs(tick, TimeSpan.FromSeconds(1) / 60));
 
     [Fact]
+    public void Build_ABotSnake_IsNotToldByTheIdItIsSentWith()
+    {
+        var bot = AddPlayer("luca_07", (10, 10));
+        bot.Id.Returns(Domain.Game.Rules.BotIdentity.NewId());
+        AddPlayer("ana", (50, 50));
+
+        var text = JsonSerializer.Serialize(SnapshotBuilder.Build(_state), Options);
+
+        Assert.DoesNotContain("bot:", text);
+        var ids = JsonDocument.Parse(text).RootElement.GetProperty("snakes").EnumerateArray().Select(snake => snake.GetProperty("id").GetString()).ToList();
+        Assert.Contains("conn-ana", ids);
+        Assert.All(ids, id => Assert.False(string.IsNullOrEmpty(id)));
+    }
+
+    [Fact]
     public void Build_HasTheRoom()
     {
         var room = Json().GetProperty("room");

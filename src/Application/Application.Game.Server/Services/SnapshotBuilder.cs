@@ -284,7 +284,8 @@ public static class SnapshotBuilder
     private static SnapshotSnake ToSnake(IPlayer player, DateTimeOffset now) => new()
     {
         Guid = player.Guid,
-        Id = player.Id,
+        // Never the id of a bot snake as it is: it says what the snake is (BotIdentity.PublicId).
+        Id = Domain.Game.Rules.BotIdentity.PublicId(player.Id),
         Name = player.Name,
         Dead = !player.IsAlive,
         Boost = player.IsBoosting,

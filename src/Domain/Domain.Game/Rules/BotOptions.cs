@@ -195,4 +195,16 @@ public static class BotIdentity
     public static string NewId() => Prefix + Guid.NewGuid().ToString("N");
 
     public static bool IsBot(string? playerId) => playerId is not null && playerId.StartsWith(Prefix, StringComparison.Ordinal);
+
+    /// <summary>
+    /// The id of a snake as anything outside the server is told it. A person's is its connection id. A bot snake's own id says what it
+    /// is, so it is never sent: what is sent in its place is made from it, always the same for the same snake, and has the shape of a
+    /// connection id (22 characters of the url-safe base64 alphabet), so the two cannot be told apart.
+    /// </summary>
+    public static string? PublicId(string? playerId)
+    {
+        if (!IsBot(playerId)) return playerId;
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(playerId!));
+        return Convert.ToBase64String(hash, 0, 16).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    }
 }
