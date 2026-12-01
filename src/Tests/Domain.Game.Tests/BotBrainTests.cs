@@ -9,10 +9,14 @@ public sealed class BotBrainTests
 
     private static BotView View(
         double headX = 500, double headY = 500, double heading = 0, long score = 20, double wander = 0,
-        BotFood[]? foods = null, (double X, double Y)[]? snakes = null, BotThreat[]? hazards = null, BotZone? zone = null)
+        BotFood[]? foods = null, (double X, double Y)[]? snakes = null, BotThreat[]? hazards = null, BotZone? zone = null,
+        (double X, double Y)[]? heads = null, (double X, double Y)[]? ways = null)
         => new(new Point(headX, headY), heading, score, Width: 15, RoomWidth: 2000, RoomHeight: 2000, wander,
             foods ?? [],
-            (snakes ?? []).Select(at => new BotThreat(new Point(at.X, at.Y), 15)).ToArray(),
+            (snakes ?? []).Select(at => new BotThreat(new Point(at.X, at.Y), 15))
+                .Concat((heads ?? []).Select(at => new BotThreat(new Point(at.X, at.Y), 15, BotSnakePart.Head)))
+                .Concat((ways ?? []).Select(at => new BotThreat(new Point(at.X, at.Y), 15, BotSnakePart.Way)))
+                .ToArray(),
             hazards ?? [],
             zone);
 
@@ -164,6 +168,71 @@ public sealed class BotBrainTests
         var decision = _brain.Decide(View(snakes: [(x, y)]), Sharp);
 
         Assert.False(decision.ShotLinedUp);
+    }
+
+    [Fact]
+    public void Decide_AHeadStraightAhead_ThatNoBodyCovers_IsAHeadLinedUp()
+    {
+        var decision = _brain.Decide(View(heads: [(850, 505)]), Sharp);
+
+        Assert.True(decision.ShotLinedUp);
+        Assert.True(decision.HeadLinedUp);
+    }
+
+    [Fact]
+    public void Decide_ABodyStraightAhead_IsAShotLinedUp_ButNoHead()
+    {
+        var decision = _brain.Decide(View(snakes: [(850, 505)]), Sharp);
+
+        Assert.True(decision.ShotLinedUp);
+        Assert.False(decision.HeadLinedUp);
+    }
+
+    [Fact]
+    public void Decide_AHeadBehindABody_IsCoveredByIt()
+    {
+        var decision = _brain.Decide(View(snakes: [(800, 500)], heads: [(880, 500)]), Sharp);
+
+        Assert.True(decision.ShotLinedUp);
+        Assert.False(decision.HeadLinedUp);
+    }
+
+    [Fact]
+    public void Decide_WhereAHeadIsGoing_DoesNotCoverIt()
+    {
+        var decision = _brain.Decide(View(heads: [(880, 500)], ways: [(820, 500)]), Sharp);
+
+        Assert.True(decision.HeadLinedUp);
+    }
+
+    [Fact]
+    public void Decide_ABotThatLikesAFight_TurnsToAnUncoveredHeadNearItsWay_RatherThanToFood()
+    {
+        var decision = _brain.Decide(View(heads: [(500 + 380 * Math.Cos(0.44), 500 + 380 * Math.Sin(0.44))], foods: [Food(500, 300, value: 3)]), Sharp);
+
+        Assert.True(decision.Angle > 0.3);
+        Assert.True(decision.Angle < 0.6);
+    }
+
+    [Theory]
+    [InlineData(0.4, 20)]
+    [InlineData(1, 5)]
+    public void Decide_ABotThatIsShy_OrHasNoMassToShoot_DoesNotTurnToAHead(double aggression, long score)
+    {
+        var decision = _brain.Decide(View(score: score, heads: [(500 + 380 * Math.Cos(0.44), 500 + 380 * Math.Sin(0.44))]), Sharp with { Aggression = aggression });
+
+        Assert.Equal(0, decision.Angle, 9);
+    }
+
+    [Fact]
+    public void Decide_AHeadCoveredByItsBody_IsNotTurnedTo()
+    {
+        var head = (X: 500 + 380 * Math.Cos(0.44), Y: 500 + 380 * Math.Sin(0.44));
+        var body = (X: 500 + 300 * Math.Cos(0.44), Y: 500 + 300 * Math.Sin(0.44));
+
+        var decision = _brain.Decide(View(heads: [head], snakes: [body]), Sharp);
+
+        Assert.Equal(0, decision.Angle, 9);
     }
 
     [Fact]

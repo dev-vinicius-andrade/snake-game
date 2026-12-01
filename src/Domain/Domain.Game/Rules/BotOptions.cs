@@ -46,6 +46,12 @@ public sealed record BotOptions
     /// </summary>
     public double ShotChance { get; init; } = 0.1;
 
+    /// <summary>
+    /// How many times as likely a bot is to shoot when what a shot would reach first is the head of another snake, not its body: a hit
+    /// on the head takes about three times as much. The chance never passes 1.
+    /// </summary>
+    public double HeadShotEagerness { get; init; } = 3;
+
     /// <summary>Mass a bot keeps before it spends any on boosting.</summary>
     public long MinScoreToBoost { get; init; } = 15;
 

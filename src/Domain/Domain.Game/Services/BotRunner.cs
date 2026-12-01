@@ -263,8 +263,15 @@ public sealed class BotRunner
     {
         _gameStates.SteerByPlayerId(bot.Id, decision.Angle);
         if (bot.IsBoosting != decision.Boost) _gameStates.SetBoostByPlayerId(bot.Id, decision.Boost);
-        if (decision.ShotLinedUp && bot.ShotCooldownTicks <= 0 && _random() < skill.Aggression * _options.ShotChance)
+        if (decision.ShotLinedUp && bot.ShotCooldownTicks <= 0 && _random() < ShotChanceOf(skill, decision))
             await _gameStates.Shoot(gameState, gameState.Room, bot);
+    }
+
+    /// <summary>How likely the bot is to shoot now: its aggression times the shot chance, and as many times more as the options say when a head is lined up.</summary>
+    private double ShotChanceOf(BotSkill skill, BotDecision decision)
+    {
+        var chance = skill.Aggression * _options.ShotChance;
+        return decision.HeadLinedUp ? Math.Min(1, chance * _options.HeadShotEagerness) : chance;
     }
 
     private BotView ViewOf(IGameState gameState, IPlayer bot, double wander, BotSkill skill)
@@ -338,17 +345,17 @@ public sealed class BotRunner
             {
                 // The box around the body tells of most snakes that no part of them is near, without a look at each segment.
                 if (path.Bounds is { } bounds && bounds.IsWithin(head.X, head.Y, reach, reach, room.Width, room.Height))
-                    foreach (var point in path.Points)
+                    for (var index = 0; index < path.Points.Length; index++)
                     {
-                        var threat = new BotThreat(point, width);
+                        var threat = new BotThreat(path.Points[index], width, PartAt(index, path.Points.Length));
                         if (IsNear(room, head, threat)) near.Add(threat);
                     }
             }
             else
             {
-                foreach (var segment in other.Path)
+                for (var index = 0; index < other.Path.Count; index++)
                 {
-                    var threat = new BotThreat(ToPoint(segment), width);
+                    var threat = new BotThreat(ToPoint(other.Path[index]), width, PartAt(index, other.Path.Count));
                     if (IsNear(room, head, threat)) near.Add(threat);
                 }
             }
@@ -358,11 +365,14 @@ public sealed class BotRunner
         return near.ToArray();
     }
 
+    /// <summary>The last point of a path, tail first, is the head.</summary>
+    private static BotSnakePart PartAt(int index, int count) => index == count - 1 ? BotSnakePart.Head : BotSnakePart.Body;
+
     private IEnumerable<BotThreat> WayOf(IPlayer snake)
     {
         var (head, width) = (ToPoint(snake.CurrentPosition), WidthOf(snake));
         var (cos, sin) = (Math.Cos(snake.Heading), Math.Sin(snake.Heading));
-        return HeadsAhead.Select(heads => new BotThreat(new Point(head.X + cos * heads * width, head.Y + sin * heads * width), width));
+        return HeadsAhead.Select(heads => new BotThreat(new Point(head.X + cos * heads * width, head.Y + sin * heads * width), width, BotSnakePart.Way));
     }
 
     /// <summary>A shot and where it is going: a bot gets out of its line, it does not wait for it.</summary>

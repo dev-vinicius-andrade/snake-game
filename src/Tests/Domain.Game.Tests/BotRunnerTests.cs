@@ -690,6 +690,39 @@ public sealed class BotRunnerTests
     }
 
     [Fact]
+    public async Task Update_AHeadLinedUp_ABotIsThreeTimesAsKeenToShoot()
+    {
+        // Aggression 0.9 and a shot chance of 0.6: 0.54 for a body, all of it for a head.
+        AddPerson(x: 700, y: 500);
+        var runner = Runner(Options(options => options with { TargetSnakes = 2 }));
+        _roll = 0.9;
+        await PlayAsync(runner, 5);
+        var bot = Assert.Single(Bots());
+        bot.Score = 10;
+        _roll = 0.7;
+
+        await PassAsync(runner, 1);
+
+        await _gameStates.Received(1).Shoot(_state, _room, bot);
+    }
+
+    [Fact]
+    public async Task Update_ABodyLinedUp_ABotShootsOnlyAsKeenlyAsUsual()
+    {
+        var person = AddPerson(x: 700, y: 900);
+        person.Path = [new PointAxis { X = 700, Y = 500 }, new PointAxis { X = 700, Y = 900 }];
+        var runner = Runner(Options(options => options with { TargetSnakes = 2 }));
+        _roll = 0.9;
+        await PlayAsync(runner, 5);
+        Bots()[0].Score = 10;
+        _roll = 0.7;
+
+        await PassAsync(runner, 1);
+
+        await _gameStates.DidNotReceiveWithAnyArgs().Shoot(default!, default!, default!);
+    }
+
+    [Fact]
     public async Task Update_WithTheShotChanceAtZero_BotsNeverShoot()
     {
         AddPerson(x: 700, y: 500);
