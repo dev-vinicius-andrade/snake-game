@@ -17,6 +17,21 @@ public sealed record SnakeRulesOptions
     /// <summary>Simulation ticks of boosting that cost one mass (30 ticks is 2 mass per second at 60 Hz).</summary>
     public int BoostTicksPerMass { get; init; } = 30;
 
+    /// <summary>
+    /// Share of the mass a boost spends that is left behind the snake's tail as food in its own colour (0 to 1; 0 leaves no trail). Half,
+    /// so a snake cannot boost in circles for ever eating its own trail: a round trip always loses mass.
+    /// </summary>
+    public double BoostTrailShare { get; init; } = 0.5;
+
+    /// <summary>
+    /// The least mass each shot costs the snake that fires it (0 to 1000). A shot costs this, or <see cref="ShotCostShare"/> of the mass
+    /// the snake has before the volley (rounded down), whichever is more. See <see cref="ShotCostRules"/>.
+    /// </summary>
+    public long ShotCostMass { get; init; } = 1;
+
+    /// <summary>Share of its mass (0 to 0.1) a shot costs the snake that fires it, rounded down, when that is more than <see cref="ShotCostMass"/>: 0.005 is 0.5%.</summary>
+    public double ShotCostShare { get; init; } = 0.005;
+
     /// <summary>Minimum time between two shots of the same snake.</summary>
     public int ShotCooldownMilliseconds { get; init; } = 250;
 
@@ -77,6 +92,14 @@ public sealed record SnakeRulesOptions
             throw new ArgumentOutOfRangeException(nameof(TurnRateDegreesPerSecond), TurnRateDegreesPerSecond, "Must be in (0, 3600].");
         if (ShotCooldownMilliseconds < 1)
             throw new ArgumentOutOfRangeException(nameof(ShotCooldownMilliseconds), ShotCooldownMilliseconds, "Must be at least 1.");
+        if (BoostTrailShare is < 0 or > 1 || double.IsNaN(BoostTrailShare))
+            throw new ArgumentOutOfRangeException(nameof(BoostTrailShare), BoostTrailShare, "Must be 0 to 1.");
+        if (ShotCostMass is < 0 or > 1000)
+            throw new ArgumentOutOfRangeException(nameof(ShotCostMass), ShotCostMass, "Must be 0 to 1000.");
+        if (ShotCostShare is < 0 or > 0.1 || double.IsNaN(ShotCostShare))
+            throw new ArgumentOutOfRangeException(nameof(ShotCostShare), ShotCostShare, "Must be 0 to 0.1.");
+        if (ShotCostMass == 0 && ShotCostShare == 0)
+            throw new ArgumentException("ShotCostMass and ShotCostShare cannot both be 0: a shot must cost something.", nameof(ShotCostMass));
         if (BoostTicksPerMass < 1)
             throw new ArgumentOutOfRangeException(nameof(BoostTicksPerMass), BoostTicksPerMass, "Must be at least 1.");
     }

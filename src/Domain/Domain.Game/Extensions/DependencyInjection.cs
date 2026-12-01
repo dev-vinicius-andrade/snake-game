@@ -74,6 +74,7 @@ public static class DependencyInjection
         services.AddSingleton<SnakeBodyRules>();
         services.AddSingleton<BodyShotRules>();
         services.AddSingleton<BoostRules>();
+        services.AddSingleton<ShotCostRules>();
         services.AddSingleton<ShotCooldownRules>();
         services.AddSingleton<HeadingRules>();
         services.AddSingleton<ShotRangeRules>();

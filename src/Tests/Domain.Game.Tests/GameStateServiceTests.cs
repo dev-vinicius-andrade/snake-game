@@ -961,7 +961,7 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
-    public async Task Shoot_WithAnExtraShotPerk_FiresAFanForTheCostOfOne()
+    public async Task Shoot_WithAnExtraShotPerk_FiresAFanThatCostsOneMassPerShot()
     {
         var player = AddPlayer("a", 500, 500, score: 5);
         player.FoodsEaten = 2;
@@ -970,7 +970,7 @@ public sealed partial class GameStateServiceTests
 
         var shots = _state.Obstacles.Values.OrderBy(shot => shot.Direction.Axis.Y).ToArray();
         Assert.Equal(2, shots.Length);
-        Assert.Equal(4, player.Score);
+        Assert.Equal(3, player.Score);
         Assert.True(shots[0].Direction.Axis.Y < 0);
         Assert.True(shots[1].Direction.Axis.Y > 0);
         Assert.Equal(-shots[0].Direction.Axis.Y, shots[1].Direction.Axis.Y, 6);
@@ -1118,7 +1118,7 @@ public sealed partial class GameStateServiceTests
         for (var tick = 0; tick < 5; tick++) await service.MovePlayer(_state, player);
         Assert.Equal(3, _state.Obstacles.Count);
         Assert.Equal(0, player.BurstRemaining);
-        Assert.Equal(4, player.Score);
+        Assert.Equal(2, player.Score);
     }
 
     [Fact]

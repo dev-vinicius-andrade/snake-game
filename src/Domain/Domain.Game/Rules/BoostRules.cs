@@ -2,7 +2,13 @@ namespace Domain.Game.Rules;
 
 public readonly record struct BoostResult(bool Active, int BoostTicks, long MassSpent, double SpeedMultiplier);
 
-/// <summary>Boost speeds a snake up and burns one mass every <see cref="SnakeRulesOptions.BoostTicksPerMass"/> ticks.</summary>
+/// <summary>The mass of food to leave behind a boosting snake now (whole mass, 0 for none), and the fraction still owed for later.</summary>
+public readonly record struct BoostTrail(long Drop, double Owed);
+
+/// <summary>
+/// Boost speeds a snake up and burns one mass every <see cref="SnakeRulesOptions.BoostTicksPerMass"/> ticks, and leaves
+/// <see cref="SnakeRulesOptions.BoostTrailShare"/> of what it burns behind its tail as food.
+/// </summary>
 public sealed class BoostRules
 {
     private readonly SnakeRulesOptions _options;
@@ -12,6 +18,22 @@ public sealed class BoostRules
         ArgumentNullException.ThrowIfNull(options);
         options.EnsureValid();
         _options = options;
+    }
+
+    /// <summary>Added before rounding down, so a fraction that adds up to a whole one on paper does in the double's arithmetic.</summary>
+    private const double Slack = 1e-9;
+
+    /// <summary>
+    /// What a boost that has just spent <paramref name="massSpent"/> leaves on the floor: the share of it the options say adds to what was
+    /// <paramref name="owed"/>, and a pellet of whole mass whenever at least 1 is owed. The rest is owed for the next time.
+    /// </summary>
+    public BoostTrail Trail(double owed, long massSpent)
+    {
+        if (owed < 0) throw new ArgumentOutOfRangeException(nameof(owed), owed, "Must not be negative.");
+        if (massSpent < 0) throw new ArgumentOutOfRangeException(nameof(massSpent), massSpent, "Must not be negative.");
+        var total = owed + massSpent * _options.BoostTrailShare;
+        var whole = Math.Floor(total + Slack);
+        return new BoostTrail((long)whole, Math.Max(0, total - whole));
     }
 
     /// <param name="requested">Player holds the boost control.</param>

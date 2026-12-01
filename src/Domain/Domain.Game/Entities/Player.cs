@@ -68,5 +68,7 @@ internal record Player(Guid Guid, string Name) : IPlayer
     public double WidthScale { get; set; } = 1;
     [JsonIgnore]
     public double RegeneratedMass { get; set; }
+    [JsonIgnore]
+    public double BoostTrailOwed { get; set; }
     public string Id { get; set; } = null!;
 }

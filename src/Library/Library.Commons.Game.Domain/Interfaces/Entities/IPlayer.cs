@@ -50,6 +50,9 @@ public interface IPlayer : IId, ITrackableId
     /// <summary>Mass regeneration has given that does not make a whole one yet (0 to 1); it goes to the score once it does. Never sent to clients.</summary>
     [JsonIgnore]
     double RegeneratedMass { get; set; }
+    /// <summary>Mass of food a boost owes the floor behind the snake that does not make a whole pellet yet (0 to 1); it drops once it does. Never sent to clients.</summary>
+    [JsonIgnore]
+    double BoostTrailOwed { get; set; }
     /// <summary>True while the player holds the boost control.</summary>
     /// <summary>Foods eaten in this life. Perks are earned from it.</summary>
     int FoodsEaten { get; set; }

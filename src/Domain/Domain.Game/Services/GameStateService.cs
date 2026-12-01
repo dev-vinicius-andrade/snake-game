@@ -42,6 +42,7 @@ public partial class GameStateService : IGameStateService
     private readonly SnakeBodyRules _snakeBodyRules;
     private readonly BodyShotRules _bodyShotRules;
     private readonly BoostRules _boostRules;
+    private readonly ShotCostRules _shotCost;
     private readonly MassDamageRules _massDamage;
     private readonly SnakeRulesOptions _rulesOptions;
     private readonly ShotCooldownRules _shotCooldownRules;
@@ -112,8 +113,10 @@ public partial class GameStateService : IGameStateService
         TimeProvider? clock = null,
         IStatsReporter? statsReporter = null,
         IScoreReporter? scoreReporter = null,
-        SurvivalOptions? survival = null)
+        SurvivalOptions? survival = null,
+        ShotCostRules? shotCost = null)
     {
+        _shotCost = shotCost ?? new ShotCostRules(rulesOptions);
         _swarmRules = new SwarmRules(survival ?? new SurvivalOptions(), Random.Shared.NextDouble);
         _swarmDropColor = new Color(_swarmRules.Options.DropColor, _swarmRules.Options.DropColor);
         _perkRules = perkRules;
@@ -324,6 +327,7 @@ public partial class GameStateService : IGameStateService
 
         player.CurrentPosition = newCurrentPosition;
         MoveBody(gameState, player, newCurrentPosition);
+        LeaveBoostTrail(gameState, player, boost.MassSpent);
         Regenerate(player, perks);
         ContinueBurst(gameState, player, perks);
         StatsOf(player)?.Observe(player.Score, player.Path.Count);
@@ -331,6 +335,21 @@ public partial class GameStateService : IGameStateService
 
         _playerService.Save(player);
     }
+    /// <summary>
+    /// Half of the mass a boost spends (<see cref="SnakeRulesOptions.BoostTrailShare"/>) is left on the floor at the snake's tail, as food in
+    /// its own colour: the parts add up in <see cref="IPlayer.BoostTrailOwed"/> until they make a whole mass, which drops as one pellet. Like
+    /// the other mass that falls as food it is dropped whatever the room's food limit, which only slows the food the room makes.
+    /// </summary>
+    private void LeaveBoostTrail(IGameState gameState, IPlayer player, long massSpent)
+    {
+        var trail = _boostRules.Trail(player.BoostTrailOwed, massSpent);
+        player.BoostTrailOwed = trail.Owed;
+        if (trail.Drop <= 0 || player.Path.Count == 0) return;
+        var tail = player.Path[0];
+        var room = gameState.Room;
+        AddPellet(gameState, new PelletDrop(new Point(Wrapped(tail.X, room.Width), Wrapped(tail.Y, room.Height)), trail.Drop), player.BackgroundColor);
+    }
+
     /// <summary>A snake that touches a wall pays at most this often, so scraping along one is not charged every frame.</summary>
     private static readonly TimeSpan WallHitCooldown = TimeSpan.FromMilliseconds(500);
 
@@ -611,11 +630,9 @@ public partial class GameStateService : IGameStateService
     {
         if (!player.IsAlive || !_shotCooldownRules.CanShoot(player.ShotCooldownTicks)) return;
         var perks = EffectsOf(gameState, player);
-        if (player.Score <= 0 && !perks.FreeShots) return;
-        FireVolley(gameState, room, player, perks);
+        if (!FireVolley(gameState, room, player, perks)) return;
         EndSpawnProtection(player);
 
-        if (!perks.FreeShots) player.Score = Math.Max(0, player.Score - 1);
         player.BurstRemaining = perks.BurstExtraShots;
         player.BurstTicks = BurstIntervalTicks;
         player.ShotCooldownTicks = ReloadTicks(perks) + perks.BurstExtraShots * BurstIntervalTicks;
@@ -626,13 +643,24 @@ public partial class GameStateService : IGameStateService
     private int BurstIntervalTicks
         => Math.Max(1, (int)Math.Ceiling(_perkRules.BurstIntervalMilliseconds / _tickRateService.TickRate.TotalMilliseconds - 0.01));
 
-    private void FireVolley(IGameState gameState, IRoom room, IPlayer player, PerkEffects perks)
+    /// <summary>
+    /// Fires a volley, and takes what it costs (<see cref="ShotCostRules"/>, from the mass before it fires). A snake fires only the shots
+    /// it can pay for, laid out as a volley of that many; free shots (<see cref="PerkEffects.FreeShots"/>) fire the whole volley and cost
+    /// nothing. False when it cannot pay for one shot: nothing fires and nothing is taken.
+    /// </summary>
+    private bool FireVolley(IGameState gameState, IRoom room, IPlayer player, PerkEffects perks)
     {
-        foreach (var (from, direction) in Volley(room, player, 1 + perks.ExtraShots, perks.SpreadFactor))
+        var wanted = 1 + perks.ExtraShots;
+        var shots = perks.FreeShots ? wanted : _shotCost.ShotsPaidBy(player.Score, wanted);
+        if (shots == 0) return false;
+        var cost = perks.FreeShots ? 0 : _shotCost.TotalFor(player.Score, shots);
+        foreach (var (from, direction) in Volley(room, player, shots, perks.SpreadFactor))
             FireShot(gameState, room, player, from, direction, perks);
+        player.Score = Math.Max(0, player.Score - cost);
+        return true;
     }
 
-    /// <summary>The rest of a burst: one volley each time the burst timer runs out, for free.</summary>
+    /// <summary>The rest of a burst: one volley each time the burst timer runs out, paid for like the first. It ends when the snake cannot pay for a shot.</summary>
     private void ContinueBurst(IGameState gameState, IPlayer player, PerkEffects perks)
     {
         if (player.BurstRemaining <= 0) return;
@@ -643,7 +671,11 @@ public partial class GameStateService : IGameStateService
         }
         player.BurstTicks--;
         if (player.BurstTicks > 0) return;
-        FireVolley(gameState, gameState.Room, player, perks);
+        if (!FireVolley(gameState, gameState.Room, player, perks))
+        {
+            player.BurstRemaining = 0;
+            return;
+        }
         player.BurstRemaining--;
         player.BurstTicks = BurstIntervalTicks;
     }
@@ -1413,6 +1445,7 @@ public partial class GameStateService : IGameStateService
         if (!player.IsAlive) return false;
         if (TrySaveWithLife(gameState, player)) return false;
         player.IsAlive = false;
+        player.BoostTrailOwed = 0;
         player.PowerUps = new List<ActivePowerUp>();
         ForgetLife(player);
         StatsOf(player)?.Died();
