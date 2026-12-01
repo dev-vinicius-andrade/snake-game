@@ -1,0 +1,100 @@
+<!doctype html>
+<!-- The cover of the game's page on itch.io, 630 x 500: open it in a browser sized to that and take a picture of it. See docs/ITCH.md. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Vue.JSnake cover</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
+    <style>
+      :root {
+        --bg: #0b0d17;
+        --surface: #161a2b;
+        --line: #2c3558;
+        --green: #4ade80;
+        --green-dark: #22a45a;
+        --amber: #fbbf24;
+        --purple: #a78bfa;
+        --red: #f87171;
+        --blue: #60a5fa;
+        --text: #e6e9f5;
+        --muted: #8b93b8;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: var(--bg); }
+      .cover {
+        position: relative;
+        width: 630px;
+        height: 500px;
+        overflow: hidden;
+        font-family: "Press Start 2P", ui-monospace, Consolas, monospace;
+        color: var(--text);
+        background:
+          radial-gradient(circle, #2c3558 1.5px, transparent 2px) 0 0 / 30px 30px,
+          var(--bg);
+      }
+      .title { position: absolute; top: 46px; left: 0; right: 0; text-align: center; font-size: 46px; letter-spacing: 2px; text-shadow: 4px 4px 0 #000; }
+      .title .a { color: var(--green); }
+      .title .b { color: var(--amber); }
+      .title .c { color: var(--purple); }
+      .tag { position: absolute; top: 122px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--muted); letter-spacing: 1px; }
+      .words { position: absolute; bottom: 44px; left: 0; right: 0; text-align: center; font-size: 20px; text-shadow: 3px 3px 0 #000; }
+      .words span { margin: 0 8px; }
+      .foot { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; font-size: 9px; color: var(--muted); }
+      .px { position: absolute; width: 15px; height: 15px; }
+      .food { width: 9px; height: 9px; }
+      .shot { width: 9px; height: 9px; background: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25); }
+    </style>
+  </head>
+  <body>
+    <div class="cover" id="cover">
+      <div class="title"><span class="a">Vue.</span><span class="b">JS</span><span class="c">nake</span></div>
+      <div class="tag">MULTIPLAYER PIXEL SNAKE</div>
+      <div class="words"><span style="color: var(--green)">EAT.</span><span style="color: var(--amber)">GROW.</span><span style="color: var(--purple)">SHOOT.</span></div>
+      <div class="foot">PLAY WITH KEYS, MOUSE, TOUCH OR JUST YOUR FACE</div>
+    </div>
+    <script>
+      // Snakes are drawn the way the game draws them: blocks along a path, the head a lighter one with eyes.
+      const cover = document.getElementById("cover");
+      function block(x, y, color, cls = "px", size) {
+        const el = document.createElement("div");
+        el.className = cls === "px" ? "px" : `px ${cls}`;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        el.style.background = color;
+        if (size) { el.style.width = `${size}px`; el.style.height = `${size}px`; }
+        cover.appendChild(el);
+        return el;
+      }
+      function snake(points, colors, headColor, size = 15) {
+        points.forEach(([x, y], index) => {
+          const head = index === points.length - 1;
+          const el = block(x, y, head ? headColor : colors[index % colors.length], "px", size);
+          if (head) {
+            for (const dx of [3, size - 6]) {
+              const eye = document.createElement("div");
+              eye.style.cssText = `position:absolute;top:3px;left:${dx}px;width:3px;height:3px;background:#0b0d17`;
+              el.appendChild(eye);
+            }
+          }
+        });
+      }
+      const wave = (x0, y0, n, step, amp, period, phase = 0) =>
+        Array.from({ length: n }, (_, i) => [x0 + i * step, Math.round((y0 + Math.sin((i + phase) / period) * amp) / 5) * 5]);
+
+      // The big green one, coming in from the left.
+      snake(wave(-20, 250, 26, 15, 34, 3.2), ["#4ade80", "#22a45a"], "#bbf7d0", 22);
+      // An amber one above, going the other way.
+      snake(wave(600, 190, 14, -15, 14, 2.4, 2), ["#fbbf24", "#d97706"], "#fde68a");
+      // A purple one below.
+      snake(wave(250, 365, 18, 15, 18, 2.8, 1), ["#a78bfa", "#7c3aed"], "#ddd6fe");
+      // A small red one.
+      snake(wave(60, 340, 7, 15, 8, 2, 0), ["#f87171", "#dc2626"], "#fecaca");
+
+      // Shots from the green head, and food on the floor.
+      [[430, 262], [468, 258], [506, 254]].forEach(([x, y]) => block(x, y, "#fff", "shot"));
+      [[70, 180, "#60a5fa"], [150, 410, "#fbbf24"], [330, 200, "#f87171"], [545, 320, "#4ade80"], [470, 160, "#a78bfa"], [215, 320, "#60a5fa"],
+       [580, 400, "#fbbf24"], [40, 420, "#4ade80"], [395, 330, "#f87171"]].forEach(([x, y, c]) => block(x, y, c, "food"));
+    </script>
+  </body>
+</html>
