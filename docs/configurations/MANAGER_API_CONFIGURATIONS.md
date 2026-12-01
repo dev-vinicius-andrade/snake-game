@@ -131,8 +131,12 @@ As I said before, I didn't focus on adding a reliable authentication mechanism, 
 | Property | Description | Default Value | Required |
 | --- | --- | --- | --- |
 | ApiKeys | The list of valid api keys | - | false |
+| McpReadKeys | Keys of the MCP server (`/mcp`, [MCP.md](../MCP.md)) that may only read (env `AuthConfiguration__McpReadKeys__0`). At least 32 characters; never a site admin key | Empty List | false |
+| McpAdminKeys | Keys of the MCP server that may also change the gameplay config, two calls per change (env `AuthConfiguration__McpAdminKeys__0`). Same rules | Empty List | false |
 
 If the ApiKeys is not set, the manager api will not require any api key to authenticate the game server.
+
+With no McpReadKeys and no McpAdminKeys, the MCP server is off and `/mcp` answers 404.
 
 ## Accounts Configuration
 Where the player accounts are kept (see [ACCOUNTS.md](../ACCOUNTS.md)). Like `AuthConfiguration`, this section is at the root of the
