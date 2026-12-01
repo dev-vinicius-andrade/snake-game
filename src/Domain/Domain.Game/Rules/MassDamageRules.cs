@@ -57,13 +57,15 @@ public sealed class MassDamageRules
 
     /// <summary>
     /// The mass a heal of this many points gives a snake that has <paramref name="mass"/>: what a hit on its body by a snake of its own size
-    /// would take, once for every <see cref="MassDamageOptions.HealPointsPerBodyHit"/> points.
+    /// would take, once for every <see cref="MassDamageOptions.HealPointsPerBodyHit"/> points, and never more than
+    /// <see cref="MassDamageOptions.HealMost"/>.
     /// </summary>
     public long HealMass(double points, long mass)
     {
         if (points < 0) throw new ArgumentOutOfRangeException(nameof(points), points, "Must not be negative.");
         var bodyHit = Math.Max(_options.BodyMinimum, _options.BodyShare * Math.Max(mass, 0));
-        return (long)Math.Round(points / _options.HealPointsPerBodyHit * bodyHit, MidpointRounding.AwayFromZero);
+        var healed = (long)Math.Round(points / _options.HealPointsPerBodyHit * bodyHit, MidpointRounding.AwayFromZero);
+        return Math.Min(healed, _options.HealMost);
     }
 
     /// <summary>The mass a mend gives a snake that has <paramref name="mass"/>: what a hit on its head by a snake of its own size would take.</summary>

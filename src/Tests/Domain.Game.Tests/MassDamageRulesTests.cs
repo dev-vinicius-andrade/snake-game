@@ -184,8 +184,6 @@ public sealed class MassDamageRulesTests
     [InlineData(60, 0, 5)]
     [InlineData(60, 20, 5)]
     [InlineData(60, 200, 24)]
-    [InlineData(60, 2000, 240)]
-    [InlineData(120, 200, 48)]
     [InlineData(40, 200, 16)]
     [InlineData(0, 200, 0)]
     public void HealMass_GivesBackWhatAHitOnTheBodyByASnakeOfItsSizeTakes_ForEach40Points(double points, long mass, long expected)
@@ -209,6 +207,17 @@ public sealed class MassDamageRulesTests
     [Fact]
     public void MassLost_ANegativeFactor_Throws()
         => Assert.Throws<ArgumentOutOfRangeException>(() => _rules.MassLost(HitPart.Body, 10, 10, 10, factor: -0.1));
+
+    [Theory]
+    [InlineData(60, 2000)]
+    [InlineData(500, 200)]
+    [InlineData(60, 100_000)]
+    public void HealMass_IsNeverMoreThanTheMostAHealGives_SoABigSnakeDoesNotGrowByHealing(double points, long mass)
+        => Assert.Equal(new MassDamageOptions().HealMost, _rules.HealMass(points, mass));
+
+    [Fact]
+    public void HealMass_BelowTheMost_IsNotCut()
+        => Assert.True(_rules.HealMass(60, 200) < new MassDamageOptions().HealMost);
 
     [Fact]
     public void HealMass_NegativePoints_Throws()

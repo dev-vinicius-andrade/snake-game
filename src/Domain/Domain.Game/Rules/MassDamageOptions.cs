@@ -33,6 +33,12 @@ public sealed record MassDamageOptions
     /// <summary>The points of a heal (a heal pulse, a script's heal) that give back what one hit on the body by a snake of the same size takes.</summary>
     public double HealPointsPerBodyHit { get; init; } = 40;
 
+    /// <summary>
+    /// The most mass one heal gives, whatever the snake's size and the points of the heal: a heal answers a hit, it is not a way to
+    /// grow. Without it a snake of 2000 would get 240 from a heal pulse, more than it could eat in the time the pulse takes to be ready.
+    /// </summary>
+    public long HealMost { get; init; } = 40;
+
     public void EnsureValid()
     {
         EnsureShare(BodyShare, nameof(BodyShare));
@@ -45,6 +51,8 @@ public sealed record MassDamageOptions
         EnsureNotNegative(HeadMinimum, nameof(HeadMinimum));
         EnsureNotNegative(SizeRatioExponent, nameof(SizeRatioExponent));
         EnsureNotNegative(RegenerationMassPerPoint, nameof(RegenerationMassPerPoint));
+        if (HealMost < 1)
+            throw new ArgumentOutOfRangeException(nameof(HealMost), HealMost, "Must be at least 1.");
         if (HealPointsPerBodyHit <= 0)
             throw new ArgumentOutOfRangeException(nameof(HealPointsPerBodyHit), HealPointsPerBodyHit, "Must be greater than zero.");
     }

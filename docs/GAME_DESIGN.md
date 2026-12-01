@@ -121,7 +121,7 @@ Healing gives mass, never more than that: there is no most a snake can heal to.
   9 a minute, far less than eating; tier III, 18 a minute.
 - **A heal pulse** (the cooldown perk, and a script's `heal` from `onEat` or `onKill`) gives at once what a hit on the body by a snake of
   the same size would take, once for every 40 points (`MassDamageRules.HealMass`): the built-in 60 points give one and a half such hits,
-  at least 5 mass, 24 to a snake of 200, 240 to one of 2000, every 25 seconds.
+  at least 5 mass, 24 to a snake of 200, and never more than 40 (`healMost`): a heal answers a hit, it is no way to grow, and without the limit a snake of 2000 would get 240 every 25 seconds.
 - **A mend** (a reward) gives at once what a hit on the head by a snake of the same size would take (`MassDamageRules.MendMass`): a
   quarter of the mass, at least 10.
 
