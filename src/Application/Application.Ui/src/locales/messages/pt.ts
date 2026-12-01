@@ -1045,5 +1045,10 @@ export const messages = {
       },
     },
   },
+  customEvent: {
+    event: "Evento",
+    startsIn: "começa em {seconds}s",
+    secondsLeft: "{seconds}s",
+  },
 };
 export default messages;

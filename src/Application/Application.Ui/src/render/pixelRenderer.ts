@@ -22,6 +22,7 @@ import {
 } from "./cosmetics";
 import { burstSparks, type Burst } from "./bursts";
 import { drawEnemies, miteSprites } from "./enemies";
+import { drawCustomAreas, drawCustomTint, strikeGroups, tintedPainter, type CustomEventView } from "./customEvents";
 
 /** The 2D canvas methods the renderer needs, so it can be tested without a browser. */
 export interface PixelContext {
@@ -67,6 +68,8 @@ export interface RenderOptions {
   strikes?: StrikeView;
   /** Mines and the blasts of those that went off. The mines are drawn under the snakes, the blasts over everything. */
   mines?: MineView;
+  /** The areas, the screen tint and the strike colours of the custom events going on (docs/CUSTOM_EVENTS.md). */
+  customEvents?: CustomEventView;
 }
 
 const BACKGROUND = "#16161d";
@@ -660,9 +663,12 @@ export function drawFrame(ctx: PixelContext, snapshot: GameSnapshot, options: Re
       : { left: 0, top: 0, right: snapshot.room.width, bottom: snapshot.room.height };
     drawMaze(painter, snapshot.maze, clip, snapshot.room, pixelSize, options.timeMs ?? 0);
   }
-  if (options.strikes) drawStrikeWarning(painter, options.strikes, pixelSize, options.timeMs ?? 0);
+  if (options.strikes)
+    for (const group of strikeGroups(options.strikes, options.customEvents))
+      drawStrikeWarning(group.color ? tintedPainter(painter, group.color) : painter, group.view, pixelSize, options.timeMs ?? 0);
   snapshot.foods.forEach((food) => drawFood(painter, food, options.timeMs ?? 0));
   if (snapshot.zone) drawZone(painter, snapshot.zone, pixelSize);
+  if (options.customEvents) drawCustomAreas(painter, options.customEvents, pixelSize);
   options.mines?.mines.forEach((mark) => drawMine(painter, mark, snapshot, pixelSize, options.timeMs ?? 0));
   if (snapshot.vault) drawVault(painter, snapshot.vault, pixelSize);
   if (snapshot.boss) drawBoss(painter, snapshot.boss, pixelSize);
@@ -691,8 +697,11 @@ export function drawFrame(ctx: PixelContext, snapshot: GameSnapshot, options: Re
     const block = blockOf(wanted, segmentPixels, pixelSize);
     drawBountyMark(painter, block.at(wanted.head), block.pixels, pixelSize, options.timeMs ?? 0);
   }
-  if (options.strikes) drawStrikeFlash(painter, options.strikes, pixelSize);
+  if (options.strikes)
+    for (const group of strikeGroups(options.strikes, options.customEvents))
+      drawStrikeFlash(group.color ? tintedPainter(painter, group.color) : painter, group.view, pixelSize);
   options.mines?.blasts.forEach((blast) => drawMineBlast(painter, blast, pixelSize));
+  if (options.customEvents) drawCustomTint(ctx, options.customEvents, options.view?.width ?? room.width, options.view?.height ?? room.height);
   const now = options.timeMs;
   if (now !== undefined)
     (options.damage ?? []).filter((entry) => isVisible(entry, now)).forEach((entry) => drawDamage(painter, entry, options.selfGuid, now, pixelSize));

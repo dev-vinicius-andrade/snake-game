@@ -46,6 +46,8 @@ export interface StrikeRing {
   center: GamePoint;
   radius: number;
   progress: number;
+  /** The custom event it belongs to, drawn in its colour. */
+  event?: number;
 }
 
 /** The flash of a strike that fell: `age` goes from 0 (just now) to 1 (gone). */
@@ -54,6 +56,8 @@ export interface StrikeFlash {
   center: GamePoint;
   radius: number;
   age: number;
+  /** The custom event it belongs to, drawn in its colour. */
+  event?: number;
 }
 
 /** Bits thrown off a body that was struck: `age` goes from 0 (just now) to 1 (gone). */
@@ -63,6 +67,8 @@ export interface StrikeSplash {
   age: number;
   /** Makes the bits of one splash fly differently from those of another, the same every frame. */
   seed: number;
+  /** The custom event it belongs to, drawn in its colour. */
+  event?: number;
 }
 
 export interface StrikeView {
@@ -84,8 +90,8 @@ interface Seen {
  */
 export class StrikeTracker {
   private seen = new Map<string, Seen>();
-  private flashes: Array<{ kind: StrikeKind; center: GamePoint; radius: number; bornMs: number }> = [];
-  private splashes: Array<{ kind: StrikeKind; center: GamePoint; bornMs: number; seed: number }> = [];
+  private flashes: Array<{ kind: StrikeKind; center: GamePoint; radius: number; bornMs: number; event?: number }> = [];
+  private splashes: Array<{ kind: StrikeKind; center: GamePoint; bornMs: number; seed: number; event?: number }> = [];
   private previous: GameSnapshot | null = null;
   private gone: StrikeSnapshot[] = [];
 
@@ -99,7 +105,7 @@ export class StrikeTracker {
     this.gone = [];
     for (const [key, gone] of this.seen)
       if (!next.has(key)) {
-        this.flashes.push({ kind: gone.spot.kind, center: gone.spot.position, radius: gone.spot.radius, bornMs: nowMs });
+        this.flashes.push({ kind: gone.spot.kind, center: gone.spot.position, radius: gone.spot.radius, bornMs: nowMs, ...eventOf(gone.spot) });
         this.gone.push(gone.spot);
       }
     this.seen = next;
@@ -115,7 +121,7 @@ export class StrikeTracker {
     if (before)
       for (const spot of this.gone)
         for (const center of splashPoints(before, spot))
-          this.splashes.push({ kind: spot.kind, center, bornMs: nowMs, seed: Math.abs(Math.round(center.x * 31 + center.y * 17)) });
+          this.splashes.push({ kind: spot.kind, center, bornMs: nowMs, seed: Math.abs(Math.round(center.x * 31 + center.y * 17)), ...eventOf(spot) });
     this.previous = snapshot;
   }
 
@@ -128,11 +134,12 @@ export class StrikeTracker {
         center: spot.position,
         radius: spot.radius,
         progress: Math.min(1, Math.max(0, 1 - (spot.msLeft - (nowMs - seenAtMs)) / total)),
+        ...eventOf(spot),
       })),
       splashes: this.splashes
         .filter((splash) => nowMs - splash.bornMs < SPLASH_MS)
-        .map((splash) => ({ kind: splash.kind, center: splash.center, age: (nowMs - splash.bornMs) / SPLASH_MS, seed: splash.seed })),
-      flashes: this.flashes.map((flash) => ({ kind: flash.kind, center: flash.center, radius: flash.radius, age: (nowMs - flash.bornMs) / FLASH_MS })),
+        .map((splash) => ({ kind: splash.kind, center: splash.center, age: (nowMs - splash.bornMs) / SPLASH_MS, seed: splash.seed, ...eventOf(splash) })),
+      flashes: this.flashes.map((flash) => ({ kind: flash.kind, center: flash.center, radius: flash.radius, age: (nowMs - flash.bornMs) / FLASH_MS, ...eventOf(flash) })),
     };
   }
 
@@ -143,6 +150,11 @@ export class StrikeTracker {
     this.previous = null;
     this.gone = [];
   }
+}
+
+/** The custom event of a strike as a key to spread, none for a built-in one: a built-in strike keeps the same shape as before. */
+function eventOf(from: { event?: number }): { event?: number } {
+  return from.event === undefined ? {} : { event: from.event };
 }
 
 const snap = (value: number, pixelSize: number) => Math.floor(value / pixelSize) * pixelSize;

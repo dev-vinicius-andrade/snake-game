@@ -3,6 +3,7 @@ import { SoundDirector } from "@/audio/soundDirector";
 import { WebAudioEngine, type SoundEngine } from "@/audio/soundEngine";
 import { browserStorage, clampVolume, loadSoundSettings, saveSoundSettings } from "@/audio/soundSettings";
 import type { FloatingDamage, GameSnapshot } from "@/types/game";
+import { soundsToPlay, type EventLooks } from "@/game/customEvents";
 
 export interface UseGameSoundsOptions {
   snapshot: Readonly<Ref<GameSnapshot | null>>;
@@ -14,6 +15,8 @@ export interface UseGameSoundsOptions {
   storage?: Storage | null;
   /** Where the first user gesture is heard. Defaults to `window`. */
   unlockTarget?: EventTarget | null;
+  /** The looks of the custom events going on: the sound of each plays once, when its look arrives. */
+  eventLooks?: Readonly<Ref<EventLooks>>;
 }
 
 /** Events that count as the player touching the page, which is what lets a browser start audio. */
@@ -37,6 +40,11 @@ export function useGameSounds(options: UseGameSoundsOptions) {
   );
   watch(options.damage, (events) => director.damage(events, options.selfGuid()), { flush: "sync" });
   watch(options.death, (death) => death && director.died(), { flush: "sync" });
+  const eventLooks = options.eventLooks;
+  if (eventLooks) {
+    const played = new Set<number>();
+    watch(eventLooks, (looks) => soundsToPlay(looks, played).forEach((id) => engine.play(id)), { flush: "sync", immediate: true });
+  }
 
   const target = options.unlockTarget === undefined ? (typeof window === "undefined" ? null : window) : options.unlockTarget;
   const onGesture = () => {

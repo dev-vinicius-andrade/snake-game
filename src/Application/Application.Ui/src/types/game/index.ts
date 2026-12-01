@@ -97,6 +97,8 @@ export interface StrikeSnapshot {
   /** World units around the spot that the strike reaches. */
   radius: number;
   msLeft: number;
+  /** The custom event this strike belongs to (`e`), drawn in its colour. Left out for a built-in strike. */
+  event?: number;
 }
 
 /** A boss standing in the room: snakes shoot it down for a reward, and it fires back. Its shots have `guid` as their owner. */
@@ -243,6 +245,8 @@ export interface GameSnapshot {
    * read with a `SwarmKeeper`, every enemy kept, not only those this snapshot told of.
    */
   enemies?: EnemyList;
+  /** The custom events going on (`ev`, docs/CUSTOM_EVENTS.md). Left out: none, as from a server that does not know them. */
+  ev?: CustomEventSnapshot[];
 }
 
 /**
@@ -256,6 +260,18 @@ export interface EnemyList {
   xs: Float32Array;
   ys: Float32Array;
   looks: Int32Array;
+}
+
+/** A custom event going on, as each snapshot tells it; how it looks came once, in `EventBegin`. */
+export interface CustomEventSnapshot {
+  /** The instance (`i`), the same as in `EventBegin` and `EventEnd`. */
+  id: number;
+  /** `warning`: shown, nothing happens yet; `on`: it happens. */
+  phase: "warning" | "on";
+  /** Milliseconds left in the phase when the snapshot was sent. */
+  msLeft: number;
+  /** Where it happens; left out, the whole map. */
+  area?: { position: GamePoint; radius: number };
 }
 
 export interface LeaderboardEntry {

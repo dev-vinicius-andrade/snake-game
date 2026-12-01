@@ -17,6 +17,7 @@ import type {
   SnakeSnapshot,
   StrikeSnapshot,
   ZoneSnapshot,
+  CustomEventSnapshot,
 } from "@/types/game";
 import { MAX_CELLS, MAX_CORRIDOR, MIN_CELLS, MIN_CORRIDOR } from "./maze";
 import { parseEnemies, type SwarmKeeper } from "./swarm";
@@ -188,6 +189,7 @@ function parseStrike(strike: unknown): StrikeSnapshot | null {
     position: { x: strike.x, y: strike.y },
     radius: strike.r,
     msLeft: isFinite(strike.t) ? Math.max(0, strike.t) : 0,
+    ...(isFinite(strike.e) && Number.isInteger(strike.e) ? { event: strike.e } : {}),
   };
 }
 
@@ -349,6 +351,7 @@ export function parseSnapshot(raw: unknown, heard?: SnakesHeard, swarm?: SwarmKe
     maze: parseMaze(raw.maze),
     vault: parseVault(raw.vault),
     serverMs: isFinite(raw.t) ? raw.t : undefined,
+    ...customEventsOf(raw.ev),
   };
 }
 
@@ -366,4 +369,30 @@ export function parseLeaderboard(raw: unknown): LeaderboardEntry[] {
       ...(isFinite(entry.rank) && entry.rank >= 1 ? { rank: Math.floor(entry.rank) } : {}),
       ...(entry.me === true ? { me: true } : {}),
     }));
+}
+
+/** The most custom events read from one snapshot: the server runs at most two at once. */
+const MAX_CUSTOM_EVENTS = 4;
+
+/** A custom event going on (`ev`): the instance (`i`), the phase (`p`: 0 warning, 1 on), the milliseconds left in it (`t`) and the area (`a`), if any. */
+export function parseCustomEvent(entry: unknown): CustomEventSnapshot | null {
+  if (!isDictionary(entry) || !isFinite(entry.i) || !Number.isInteger(entry.i)) return null;
+  const area = entry.a;
+  const hasArea = isDictionary(area) && isFinite(area.x) && isFinite(area.y) && isFinite(area.r) && area.r > 0;
+  return {
+    id: entry.i,
+    phase: entry.p === 1 ? "on" : "warning",
+    msLeft: isFinite(entry.t) ? Math.max(0, entry.t) : 0,
+    ...(hasArea ? { area: { position: { x: area.x as number, y: area.y as number }, radius: area.r as number } } : {}),
+  };
+}
+
+/** `ev` of a snapshot, only when there is one: a snapshot without custom events keeps no key for them. */
+function customEventsOf(raw: unknown): { ev?: CustomEventSnapshot[] } {
+  if (!Array.isArray(raw)) return {};
+  const events = raw
+    .map(parseCustomEvent)
+    .filter((event): event is CustomEventSnapshot => event !== null)
+    .slice(0, MAX_CUSTOM_EVENTS);
+  return events.length > 0 ? { ev: events } : {};
 }

@@ -3,6 +3,7 @@ import { parseUnlockedIds } from "@/game/achievements";
 import { parseCoinsEarned, type CoinsEarned } from "@/game/coins";
 import { parseXpEarned, type XpEarned } from "@/game/progress";
 import { parseDamage } from "@/game/damage";
+import { beginLook, endLook, noLooks, parseEventBegin, parseEventEnd, type EventLooks } from "@/game/customEvents";
 import { recentDamage } from "@/render/damageNumbers";
 import { markArrival } from "@/render/perfTiming";
 import { applyFoodChanges, parseFoods, parseLeaderboard, parseRoomSize, parseSnapshot, type SnakesHeard } from "@/game/snapshot";
@@ -89,6 +90,8 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
   const coins = shallowRef<CoinsEarned | null>(null);
   /** The experience the life that just ended gave the account (docs/PROGRESSION.md); null until the server says, and for a guest. */
   const xp = shallowRef<XpEarned | null>(null);
+  /** How each custom event going on looks, told once by `EventBegin` and forgotten at `EventEnd` (docs/CUSTOM_EVENTS.md). */
+  const eventLooks = shallowRef<EventLooks>(noLooks());
 
   let client: HubClient | null = null;
   let session: JoinAssignment | null = null;
@@ -168,6 +171,14 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
         const earned = parseXpEarned(raw);
         if (earned) xp.value = earned;
       },
+      EventBegin: (raw: unknown) => {
+        const look = parseEventBegin(raw);
+        if (look) eventLooks.value = beginLook(eventLooks.value, look);
+      },
+      EventEnd: (raw: unknown) => {
+        const id = parseEventEnd(raw);
+        if (id !== null) eventLooks.value = endLook(eventLooks.value, id);
+      },
       PlayerDied: (raw: { score?: number } | null) => {
         death.value = { score: typeof raw?.score === "number" ? raw.score : score.value };
       },
@@ -188,6 +199,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     unlocked.value = [];
     coins.value = null;
     xp.value = null;
+    eventLooks.value = noLooks();
     ping.value = null;
     error.value = null;
     connectionId.value = null;
@@ -410,6 +422,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     unlocked,
     coins,
     xp,
+    eventLooks,
     ping,
     roomClosed,
     connectionId,

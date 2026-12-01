@@ -22,6 +22,10 @@ import VaultHint from "@/components/game/VaultHint.vue";
 import TimedEventHint from "@/components/game/TimedEventHint.vue";
 import StrikeHint from "@/components/game/StrikeHint.vue";
 import PrizeHint from "@/components/game/PrizeHint.vue";
+import EventHint from "@/components/game/EventHint.vue";
+import { eventBanners } from "@/game/customEvents";
+import { useLocale } from "@/composables/useLocale";
+import { getText } from "@/helpers";
 import { readStoredAccountToken, tokenRejected, useAccount } from "@/composables/useAccount";
 import { useAchievementToasts } from "@/composables/useAchievementToasts";
 import { useEyeControl } from "@/composables/useEyeControl";
@@ -76,7 +80,7 @@ onMounted(() => {
   void shop.load();
   void wallet.load();
 });
-const sounds = useGameSounds({ snapshot: game.snapshot, damage: game.damage, death: game.death, selfGuid: () => game.self.value?.guid });
+const sounds = useGameSounds({ snapshot: game.snapshot, damage: game.damage, death: game.death, selfGuid: () => game.self.value?.guid, eventLooks: game.eventLooks });
 const perkCatalog = usePerkCatalog();
 const stage = ref<InstanceType<typeof GameStage> | null>(null);
 const ownSnake = computed(() => game.snapshot.value?.snakes.find((snake) => snake.guid === game.self.value?.guid) ?? null);
@@ -115,6 +119,11 @@ const bounty = computed(() => (game.snapshot.value ? bountyWarning(game.snapshot
 const maze = computed(() => (game.snapshot.value ? mazeWarning(game.snapshot.value, game.self.value?.guid) : null));
 const vault = computed(() => (game.snapshot.value ? vaultCompass(game.snapshot.value, game.self.value?.guid) : null));
 const timed = computed(() => (game.snapshot.value ? timedEvents(game.snapshot.value) : []));
+const { locale } = useLocale();
+/** The banners of the custom events going on whose look arrived (docs/CUSTOM_EVENTS.md). */
+const customEvents = computed(() =>
+  game.snapshot.value ? eventBanners(game.snapshot.value, game.eventLooks.value, game.self.value?.guid, locale.value, getText({ key: "customEvent.event" })) : []
+);
 const mouseAim = useStorage("snake.mouseAim", false);
 /** Controls, mouse aim and face control settings: out of the way until asked for. */
 const showDetails = useStorage("snake.hudDetails", false);
@@ -235,6 +244,7 @@ onBeforeUnmount(() => {
       :damage="game.damage.value"
       :cosmetics="shop.lookup"
       :floor="floor"
+      :event-looks="game.eventLooks.value"
       @view="(size) => game.setView(size.width, size.height)"
     />
     <GameHud
@@ -286,6 +296,7 @@ onBeforeUnmount(() => {
       <MazeHint :warning="maze" />
       <VaultHint :compass="vault" />
       <TimedEventHint :events="timed" />
+      <EventHint :banners="customEvents" />
     </template>
     <TouchControls v-if="perfSwitches.touch && session.phase.value === 'playing'" :abilities="(ownSnake?.abilities?.length ?? 0) > 0" @intent="session.handleIntent" />
     <EyeControlPanel

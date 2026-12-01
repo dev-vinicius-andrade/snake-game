@@ -18,6 +18,8 @@ import { cameraZoom, widthScaleOf } from "@/render/snakeWidth";
 import { SnapshotBuffer } from "@/render/snapshotBuffer";
 import { headCenter, type StageRect } from "@/render/stageGeometry";
 import type { CosmeticLookup } from "@/render/cosmetics";
+import { customEventView } from "@/render/customEvents";
+import type { EventLooks } from "@/game/customEvents";
 import type { FloatingDamage, GamePoint, GameSnapshot } from "@/types/game";
 
 const props = defineProps<{
@@ -28,7 +30,11 @@ const props = defineProps<{
   cosmetics?: CosmeticLookup;
   /** The floor the player chose for its own screen. Left out: the floor of the game. */
   floor?: { backgroundColor?: string; gridColor?: string; gridStyle?: string };
+  /** How the custom events going on look (docs/CUSTOM_EVENTS.md). Left out: their areas, tint and strike colours are not drawn. */
+  eventLooks?: EventLooks;
 }>();
+/** With the perf meter on (`?perf`), the custom event areas keep only their rim and the screen tint is dropped. */
+const liteEvents = currentPerfMode() !== "off";
 
 const emit = defineEmits<{
   /** How much of the world the screen shows, in world units: said at the start and whenever it changes. */
@@ -202,6 +208,7 @@ useCanvasRenderer(
       gridColor: props.floor?.gridColor,
       gridStyle: props.floor?.gridStyle,
       bursts: burstTracker.view(performance.now(), props.cosmetics),
+      customEvents: frame ? customEventView(frame.snapshot, props.eventLooks, liteEvents) : undefined,
     },
   };
   },
