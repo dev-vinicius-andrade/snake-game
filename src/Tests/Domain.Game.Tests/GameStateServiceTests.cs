@@ -1013,6 +1013,46 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
+    public async Task Shoot_WithExtraShots_FiresThemSideBySide_TheMiddleOneFromTheHeadAndStraight()
+    {
+        var player = AddPlayer("a", 500, 500, score: 5);
+        _perks.Reconfigure(new PerkOptions
+        {
+            ShotSpreadDegrees = 10,
+            Perks = [new() { Id = "twin", Name = "Twin", FoodsRequired = 2, Effect = PerkEffect.ExtraShots, Amount = 2 }]
+        });
+        player.FoodsEaten = 2;
+
+        await _service.Shoot(_state, _room, player);
+
+        // The snake heads right, so the shots stand one above the other, a shot apart.
+        var shots = _state.Obstacles.Values.OrderBy(shot => shot.CurrentPosition.Y).ToArray();
+        Assert.Equal(new[] { 500.0 - HeadSize, 500.0, 500.0 + HeadSize }, shots.Select(shot => shot.CurrentPosition.Y).ToArray());
+        Assert.All(shots, shot => Assert.Equal(500, shot.CurrentPosition.X, 6));
+        Assert.Equal(0, shots[1].Direction.Axis.Y, 6);
+        // Each outer shot leans away from the middle, never across it.
+        Assert.True(shots[0].Direction.Axis.Y < 0);
+        Assert.True(shots[2].Direction.Axis.Y > 0);
+        Assert.NotSame(player.CurrentPosition, shots[1].CurrentPosition);
+    }
+
+    [Fact]
+    public async Task Shoot_WithExtraShots_AtTheEdgeOfTheRoom_StartsTheOuterShotsInsideIt()
+    {
+        var player = AddPlayer("a", 500, 5, score: 5);
+        _perks.Reconfigure(new PerkOptions
+        {
+            Perks = [new() { Id = "twin", Name = "Twin", FoodsRequired = 2, Effect = PerkEffect.ExtraShots, Amount = 2 }]
+        });
+        player.FoodsEaten = 2;
+
+        await _service.Shoot(_state, _room, player);
+
+        Assert.All(_state.Obstacles.Values, shot => Assert.InRange(shot.CurrentPosition.Y, 0, _room.Height));
+        Assert.Contains(_state.Obstacles.Values, shot => Math.Abs(shot.CurrentPosition.Y - (_room.Height + 5 - HeadSize)) < 1e-6);
+    }
+
+    [Fact]
     public async Task Shoot_WithoutPerks_FiresOneShotStraight()
     {
         var player = AddPlayer("a", 500, 500, score: 5);

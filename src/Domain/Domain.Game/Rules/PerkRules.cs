@@ -329,6 +329,18 @@ public sealed class PerkRules
         return Enumerable.Range(0, shots).Select(index => (index - (shots - 1) / 2.0) * spread);
     }
 
+    /// <summary>
+    /// How far to the side of the aim each shot of a volley of <paramref name="shots"/> starts, <paramref name="gap"/> apart and centred on
+    /// the aim: the shots leave side by side like barrels, so with an odd number the middle one flies from the head along the aim.
+    /// The same order as <see cref="ShotOffsets"/>: the shot that starts on a side leans to that side.
+    /// </summary>
+    public IEnumerable<double> ShotLanes(int shots, double gap)
+    {
+        if (shots < 1) throw new ArgumentOutOfRangeException(nameof(shots), shots, "Must be at least 1.");
+        if (!(gap >= 0)) throw new ArgumentOutOfRangeException(nameof(gap), gap, "Must not be negative.");
+        return Enumerable.Range(0, shots).Select(index => (index - (shots - 1) / 2.0) * gap);
+    }
+
     /// <summary>The perks a snake has: those its foods earned and those it was given, that work here.</summary>
     private IEnumerable<PerkDefinition> Unlocked(int foodsEaten, IRoom? room, IReadOnlyCollection<string>? granted = null)
     {

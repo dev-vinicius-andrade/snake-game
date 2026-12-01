@@ -7,7 +7,7 @@ A snake earns perks by eating. Each perk unlocks once the snake has eaten a numb
 | Field | Meaning |
 | --- | --- |
 | `Enabled` | Turn all perks off with `false`. |
-| `ShotSpreadDegrees` | Angle between neighbouring shots of a volley (default 12, must be in (0, 90)). |
+| `ShotSpreadDegrees` | Angle between neighbouring shots of a volley (default 3, must be in (0, 90)). The shots of a volley leave **side by side**, a shot apart, and only lean this much away from each other: with an odd number the middle one flies from the head straight along the aim, so a volley goes where it is aimed. A shot that would start past an edge of the room starts on the other side. |
 | `BurstIntervalMilliseconds` | Time between the shots of a burst (default 80). |
 | `ExtraLifeKeepShare` | Share (0..1) of its mass a snake keeps when an extra life saves it (default 0.5). |
 | `ExtraLifeProtectSeconds` | Seconds a saved snake cannot be hurt (default 3, 0 to 60). |

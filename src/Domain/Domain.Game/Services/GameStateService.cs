@@ -620,8 +620,8 @@ public class GameStateService : IGameStateService
 
     private void FireVolley(IGameState gameState, IRoom room, IPlayer player, PerkEffects perks)
     {
-        foreach (var direction in VolleyDirections(player, 1 + perks.ExtraShots, perks.SpreadFactor))
-            FireShot(gameState, room, player, direction, perks);
+        foreach (var (from, direction) in Volley(room, player, 1 + perks.ExtraShots, perks.SpreadFactor))
+            FireShot(gameState, room, player, from, direction, perks);
     }
 
     /// <summary>The rest of a burst: one volley each time the burst timer runs out, for free.</summary>
@@ -694,12 +694,12 @@ public class GameStateService : IGameStateService
     private int ReloadTicks(PerkEffects perks)
         => Math.Max(1, (int)Math.Ceiling(_shotCooldownRules.CooldownTicks(_tickRateService.TickRate) * perks.ReloadFactor));
 
-    private void FireShot(IGameState gameState, IRoom room, IPlayer player, IMovementDirection direction, PerkEffects perks)
+    private void FireShot(IGameState gameState, IRoom room, IPlayer player, IPointAxis from, IMovementDirection direction, PerkEffects perks)
     {
         var id = _trackableIdGeneratorService.Generate(Guid.NewGuid());
         while (gameState.Obstacles.ContainsKey(id.Guid))
             id = _trackableIdGeneratorService.Generate(Guid.NewGuid());
-        var obstacle = _obstacleService.Create(id, room, player.CurrentPosition, direction, _snakeConfiguration.Value.HeadSize, player,
+        var obstacle = _obstacleService.Create(id, room, from, direction, _snakeConfiguration.Value.HeadSize, player,
             ShotRangeOf(room, perks.ShotRangeFactor));
         obstacle.SpeedFactor = perks.ShotSpeedFactor;
         obstacle.Piercing = perks.Piercing;
@@ -707,13 +707,27 @@ public class GameStateService : IGameStateService
         StatsOf(player)?.ShotFired();
     }
 
-    /// <summary>The way each shot of a volley goes: one straight along the snake, more fanned out around it.</summary>
-    private IEnumerable<IMovementDirection> VolleyDirections(IPlayer player, int shots, double spreadFactor = 1)
+    /// <summary>
+    /// Where each shot of a volley starts and the way it goes: one from the head straight along the snake; more leave side by side, a shot
+    /// apart, each leaning a little to its own side (<see cref="PerkRules.ShotLanes"/>, <see cref="PerkRules.ShotOffsets"/>), so the
+    /// volley stays together and goes where the snake aims. A shot that would start past an edge starts on the other side of the room.
+    /// </summary>
+    private IEnumerable<(IPointAxis From, IMovementDirection Direction)> Volley(IRoom room, IPlayer player, int shots, double spreadFactor = 1)
     {
-        if (shots == 1) return [player.Direction];
+        if (shots == 1) return [(player.CurrentPosition, player.Direction)];
         var aim = _headingRules.AngleOf(player.Direction.Axis.X, player.Direction.Axis.Y);
-        return _perkRules.ShotOffsets(shots, spreadFactor).Select(offset => DirectionAt(player, aim + offset)).ToArray();
+        var ahead = _headingRules.AxisOf(aim);
+        var head = player.CurrentPosition;
+        var lanes = _perkRules.ShotLanes(shots, _snakeConfiguration.Value.HeadSize).ToArray();
+        return _perkRules.ShotOffsets(shots, spreadFactor)
+            .Select((offset, index) => (
+                ToAxis(head, new Point(Wrapped(head.X - ahead.Y * lanes[index], room.Width), Wrapped(head.Y + ahead.X * lanes[index], room.Height))),
+                DirectionAt(player, aim + offset)))
+            .ToArray();
     }
+
+    /// <summary>A coordinate brought back into a room of this size, which goes round at its edges.</summary>
+    private static double Wrapped(double value, double size) => size > 0 ? (value % size + size) % size : value;
 
     private IMovementDirection DirectionAt(IPlayer player, double angle) => DirectionAt(player.CurrentPosition, angle);
 

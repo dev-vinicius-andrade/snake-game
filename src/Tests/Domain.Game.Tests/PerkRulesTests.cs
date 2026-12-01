@@ -170,6 +170,25 @@ public sealed class PerkRulesTests
     }
 
     [Fact]
+    public void ShotSpread_ByDefault_IsNarrow_SoAVolleyGoesWhereItIsAimed()
+        => Assert.Equal(3, new PerkOptions().ShotSpreadDegrees);
+
+    [Theory]
+    [InlineData(1, new[] { 0.0 })]
+    [InlineData(2, new[] { -7.5, 7.5 })]
+    [InlineData(3, new[] { -15.0, 0.0, 15.0 })]
+    public void ShotLanes_PutTheShotsSideBySide_CentredOnTheAim(int shots, double[] expected)
+        => Assert.Equal(expected, new PerkRules(new PerkOptions()).ShotLanes(shots, 15).ToArray());
+
+    [Fact]
+    public void ShotLanes_WithoutAShotOrWithANegativeGap_Throw()
+    {
+        var rules = new PerkRules(new PerkOptions());
+        Assert.Throws<ArgumentOutOfRangeException>(() => rules.ShotLanes(0, 15).ToArray());
+        Assert.Throws<ArgumentOutOfRangeException>(() => rules.ShotLanes(2, -1).ToArray());
+    }
+
+    [Fact]
     public void ShotOffsets_ManyShots_FanOutEvenlyAroundTheAim()
     {
         var spread = Math.PI / 12;

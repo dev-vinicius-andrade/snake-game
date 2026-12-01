@@ -122,8 +122,11 @@ public sealed record PerkOptions
 
     public bool Enabled { get; init; } = true;
 
-    /// <summary>Angle between neighbouring shots of one volley.</summary>
-    public double ShotSpreadDegrees { get; init; } = 12;
+    /// <summary>
+    /// Angle between neighbouring shots of one volley. Small on purpose: the shots of a volley leave side by side
+    /// (<see cref="PerkRules.ShotLanes"/>) and only lean a little apart, so a volley goes where it is aimed.
+    /// </summary>
+    public double ShotSpreadDegrees { get; init; } = 3;
 
     /// <summary>Time between the shots of a burst.</summary>
     public int BurstIntervalMilliseconds { get; init; } = 80;
