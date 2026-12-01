@@ -48,6 +48,7 @@ public class GameStateService : IGameStateService
     private readonly ShotCooldownRules _shotCooldownRules;
     private readonly HeadingRules _headingRules;
     private readonly PerkRules _perkRules;
+    private readonly SpawnRules _spawnRules = new();
     private readonly TimeProvider _clock;
     private readonly Random _random = Random.Shared;
 
@@ -147,20 +148,24 @@ public class GameStateService : IGameStateService
     public async Task<IPlayer?> CreatePlayerInRoom(string playerId, string nickname, Guid roomId,
         CancellationToken cancellationToken = default)
     {
-        var randomDirection = RandomDirection();
-        if (randomDirection is null)
+        var directions = KnownDirections();
+        if (directions.Count == 0)
             return null;
         var room = _roomsService.GetRoom(_trackableIdGeneratorService.Generate(roomId));
         if (room is null)
             return null;
         var gameState = CreateGameState(room);
-        var initialDirection = _playerService.CreateDirection(randomDirection.Value.Key, randomDirection.Value.Value);
+        var world = SpawnWorldOf(gameState);
+        var spot = _spawnRules.PickSpot(world, _random.NextDouble);
+        var way = directions[_spawnRules.PickHeading(world, spot, directions.Select(direction => ToPoint(direction.Value)).ToArray(), _random.NextDouble)];
+        var initialDirection = _playerService.CreateDirection(way.Key, way.Value);
         var playerColor = GetAvailableColor(room);
-        var initialPosition = GenerateInitialPosition(2, room.Width, room.Height);
-        var initialPaths = GenerateInitialPath(initialPosition, initialDirection.Axis);
+        var initialPosition = new PointAxis { X = spot.X, Y = spot.Y };
+        var initialPaths = WrapInto(room, GenerateInitialPath(initialPosition, initialDirection.Axis));
         var player = _playerService.Create(playerId, nickname, playerColor, initialDirection, initialPosition, initialPaths);
-        player.CurrentDirection = randomDirection.Value.Key;
+        player.CurrentDirection = way.Key;
         player.Heading = player.TargetHeading = _headingRules.AngleOf(initialDirection.Axis.X, initialDirection.Axis.Y);
+        ProtectNewborn(player);
         _playerService.Save(player);
         if (!gameState.Players.ContainsKey(player.Guid))
             gameState.Players.Add(player.Guid, player);
@@ -607,6 +612,7 @@ public class GameStateService : IGameStateService
         var perks = EffectsOf(gameState, player);
         if (player.Score <= 0 && !perks.FreeShots) return;
         FireVolley(gameState, room, player, perks);
+        EndSpawnProtection(player);
 
         if (!perks.FreeShots) player.Score = Math.Max(0, player.Score - 1);
         player.BurstRemaining = perks.BurstExtraShots;
@@ -737,9 +743,14 @@ public class GameStateService : IGameStateService
             DamageBody(gameState, player, impact);
     }
 
+    /// <summary>
+    /// Kills the snakes whose head ran into another snake. A snake just born is left out of it both ways while its protection lasts: it
+    /// does not die on a body, and nobody dies on its body, which they could not have seen coming.
+    /// </summary>
     public Task ResolveSnakeCollisions(IGameState gameState)
     {
-        var livingPlayers = gameState.Players.Values.Where(player => player.IsAlive).ToArray();
+        var now = _clock.GetUtcNow();
+        var livingPlayers = gameState.Players.Values.Where(player => player.IsAlive && !IsNewborn(player, now)).ToArray();
         var bodies = livingPlayers.Select(player => ToSnakeBody(player) with { Width = WidthOf(player) }).ToArray();
         var collisions = _snakeCollisionRules.FindCollisions(bodies, _snakeConfiguration.Value.HeadSize);
         foreach (var player in livingPlayers.Where(player => collisions.ContainsKey(player.Guid) && !EffectsOf(gameState, player).Invulnerable))
@@ -1622,6 +1633,78 @@ public class GameStateService : IGameStateService
         return false;
     }
 
+    /// <summary>The directions a new snake can first go, as the known directions list them.</summary>
+    private IReadOnlyList<KeyValuePair<Direction, IPointAxis>> KnownDirections()
+    {
+        var known = new List<KeyValuePair<Direction, IPointAxis>>();
+        for (var index = 0; index < _knowDirectionsService.Count; index++)
+            if (_knowDirectionsService.Knows(index) && _knowDirectionsService.Get(index) is { } direction)
+                known.Add(direction);
+        return known;
+    }
+
+    /// <summary>
+    /// The room as the spawn rule sees it: the living snakes, the strikes about to fall, the mines, the turret and the vault, the maze and
+    /// the safe zone. The middles the events measure from are moved by half a head into the frame of the segments.
+    /// </summary>
+    private SpawnWorld SpawnWorldOf(IGameState gameState)
+    {
+        var half = _snakeConfiguration.Value.HeadSize / 2.0;
+        Point Shifted(double x, double y) => new(x - half, y - half);
+        var hazards = new List<SpawnHazard>();
+        foreach (var (_, strike) in gameState.Strikes) hazards.Add(new SpawnHazard(Shifted(strike.X, strike.Y), strike.Radius));
+        foreach (var (_, mine) in gameState.Mines) hazards.Add(new SpawnHazard(Shifted(mine.X, mine.Y), Math.Max(mine.Radius, mine.TriggerRadius)));
+        if (gameState.Boss is { } boss) hazards.Add(new SpawnHazard(Shifted(boss.X, boss.Y), boss.Size / Math.Sqrt(2)));
+        if (gameState.Vault is { } vault) hazards.Add(new SpawnHazard(Shifted(vault.X, vault.Y), vault.Size / Math.Sqrt(2)));
+        var areas = gameState.Maze is { } maze
+            ? new[] { new SpawnArea(maze.X, maze.Y, maze.Walls.BlockColumns * maze.Unit, maze.Walls.BlockRows * maze.Unit) }
+            : [];
+        var zone = gameState.Zone is { } worldZone
+            ? new SpawnZone(Shifted(worldZone.X, worldZone.Y), worldZone.Radius, worldZone.FinalRadius)
+            : (SpawnZone?)null;
+        var snakes = gameState.Players.Values.Where(player => player.IsAlive && player.Path.Count > 0)
+            .Select(player => new SpawnSnake(ToPoints(player.Path), WidthOf(player)))
+            .ToArray();
+        return new SpawnWorld(gameState.Room.Width, gameState.Room.Height, _snakeConfiguration.Value.HeadSize, InitialLength)
+        {
+            Snakes = snakes, Hazards = hazards, Areas = areas, Zone = zone
+        };
+    }
+
+    /// <summary>Brings the points of a body that lie past an edge of the room round to the other side, as the world wraps.</summary>
+    private static IList<IPointAxis> WrapInto(IRoom room, IList<IPointAxis> points)
+    {
+        foreach (var point in points)
+        {
+            point.X = (point.X % room.Width + room.Width) % room.Width;
+            point.Y = (point.Y % room.Height + room.Height) % room.Height;
+        }
+        return points;
+    }
+
+    /// <summary>A new snake cannot be hurt for <see cref="SnakeRulesOptions.SpawnProtectionSeconds"/>, and passes through the others meanwhile.</summary>
+    private void ProtectNewborn(IPlayer player)
+    {
+        if (_rulesOptions.SpawnProtectionSeconds <= 0) return;
+        var until = _clock.GetUtcNow().AddSeconds(_rulesOptions.SpawnProtectionSeconds);
+        player.ProtectedUntil = player.SpawnProtectedUntil = until;
+    }
+
+    /// <summary>
+    /// Ends the protection a snake was born with, when it shoots: it is no cover for an attack. A protection something else gave it for
+    /// longer (a shield, a power-up) is kept.
+    /// </summary>
+    private static void EndSpawnProtection(IPlayer player)
+    {
+        if (player.SpawnProtectedUntil is not { } born) return;
+        if (player.ProtectedUntil == born) player.ProtectedUntil = null;
+        player.SpawnProtectedUntil = null;
+    }
+
+    /// <summary>Whether the snake was born a moment ago and is still protected for it.</summary>
+    private static bool IsNewborn(IPlayer player, DateTimeOffset now) => player.SpawnProtectedUntil > now;
+
+    /// <summary>The body of a new snake, tail first: the rest of it laid out behind the head, against the way it goes, and the head last.</summary>
     public IList<IPointAxis> GenerateInitialPath(IPointAxis initialPosition, IPointAxis initialDirection)
     {
         var initialPath = new List<IPointAxis>().AddValue(initialPosition);
@@ -1630,8 +1713,8 @@ public class GameStateService : IGameStateService
                 .Insert(0, new PointAxis()
                 {
 
-                    X = initialPosition.X + (initialDirection.X * size * _snakeConfiguration.Value.HeadSize),
-                    Y = initialPosition.Y + (initialDirection.Y * size * _snakeConfiguration.Value.HeadSize)
+                    X = initialPosition.X - (initialDirection.X * size * _snakeConfiguration.Value.HeadSize),
+                    Y = initialPosition.Y - (initialDirection.Y * size * _snakeConfiguration.Value.HeadSize)
                 });
         return initialPath;
     }

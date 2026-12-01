@@ -17,6 +17,7 @@ Rules:
 - Balance: big snake must not lose body to one shot. Damage = formula of shooter size vs target size (to design).
 - Each body segment has hit points. Eating a fruit after being shot heals the most damaged segment.
 - Damaged segments gradient to red as HP drops.
+- A snake is born somewhere safe (clear of other snakes, inside the safe zone, out of strikes, mines, the turret, the vault and a maze) and cannot be hurt for its first 3 seconds; meanwhile it neither dies on a body nor kills a snake that runs into its own. Shooting ends that protection at once (`docs/GAME_DESIGN.md`, 5a).
 
 ## Working conventions
 

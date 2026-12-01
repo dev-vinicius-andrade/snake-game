@@ -93,7 +93,7 @@ Lightning, meteors and mines do not cut: they break the segments within their re
   snake lost of its mass. It changes no rule. Every player sees it: the head fades to the damage colour and has a crack down its
   middle. Food heals the head before the body.
 - `headShotMassShare` of 1 or more makes a hit by a snake of the same length lethal again; a very large one, every hit.
-- Optional: spawn protection of ~2 s (no head kill, no body damage) to avoid spawn camping. Not in the rules given, add only if playtesting needs it.
+- A snake just born cannot be hurt for its first 3 seconds, unless it shoots (section 5a).
 - Friendly fire: a shot never hits its own shooter.
 - **Range.** A shot flies `shotRange` world units (900: two seconds of flight, the length of 60 segments) and is gone, from a snake
   or from the turret. The world wraps for it as for a snake: a shot that leaves on a side comes back on the other
@@ -122,6 +122,38 @@ Server sends per-segment `hp` quantized to 0..255 of `maxHp` (one byte). Client 
 - Head vs head: both die. Deterministic and simple; tie-break by length is the alternative.
 - Head vs fruit: eat. Fruit pickup radius slightly larger than head (+50%) for feel and for eye control.
 - World edge: wrap-around today. Slither kills at the edge. Decision needed; wrap is easier for beginners and for eye control.
+
+## 5a. Being born
+
+A snake used to be born at a random point of the room with a random heading, and now and then it died at once: on another snake's body,
+outside a closing safe zone, under a strike. Now every snake, a person's or a bot's (open `BOT_` ones too), is born through one rule,
+`SpawnRules` (`Domain.Game/Rules`, pure and tested), called by `GameStateService.CreatePlayerInRoom` once per join.
+
+- **Where.** 32 or more spots are drawn, one at a random place in each cell of a grid over the room (7 x 5 on the smallest map, 8 x 4 on the
+  full one), so no part of the room is missed; while a safe zone is on, 8 more inside the circle it will end at. A spot is **clear** when:
+  - it is at least the **snake clearance** from every segment of every living snake, plus half the width of that snake and of a new one
+    (a snake up to 6 times as wide is owed that much more room). The clearance is 20 heads (300 units, over a second of travel), or a
+    quarter of the side of the square each snake would get if the room were shared out evenly, whichever is less, and never under 4 heads
+    (60): 300 in any room with few snakes, about 155 in the smallest room with 30 snakes in it;
+  - it is well inside the safe zone, while one is on: 10 heads (150) inside its edge now, or half its radius if that is less;
+  - it is out of every strike about to fall, the blast of every mine, the turret and the vault (half the diagonal of their square), and a
+    maze, by their reach plus the new body and two heads (8 heads, 120 units).
+- **Which.** Of the clear spots, one inside the circle the zone will end at wins, then the one farthest from the nearest snake; ties (an
+  empty room) are drawn. When no spot is clear, the least bad: one inside the zone if any, then the one with the most room to spare from
+  its nearest danger. It never fails. Distances are the short way round the world, which wraps.
+- **First heading**: of the four directions, never one that lays the new body (behind the head) on another snake, unless every one does;
+  then the one with the most free way ahead, up to 24 heads, where a snake, a strike, a mine, the turret, the vault, a maze or the edge of the
+  zone ends it; then the one most towards the middle of the zone; then the draw. The body is laid out behind the head, tail first, and
+  wraps round the edges (before, it was laid out in front of the head, which then ran over it).
+- **Protection at birth** (`SnakeRulesOptions.SpawnProtectionSeconds`, 3, from 0 to 30; 0 is none). For its first 3 seconds the snake
+  cannot be hurt: shots (a snake's or the turret's), lightning, meteors, mines and the zone do nothing to it, and maze walls cost it nothing, as for any
+  invulnerable snake (`ProtectedUntil`; everyone sees the blinking ring, `prot` in the snapshot). On top of that it is **out of the
+  collisions both ways**: running head first into a body does not kill it, and a snake that runs into its body does not die either,
+  since nobody could see it coming. It ends **the moment it shoots** (a shot really fired), so it is no cover for an attack; a longer
+  protection from something else (a shield, a power-up) is kept. Other protections (an extra life, a shield, the invulnerable power-up)
+  work as before: the snake cannot be hurt, and a snake that runs into its body still dies.
+- It runs once per join and looks at every snake then; nothing is added to the work of a tick but one comparison per snake in the
+  collisions.
 
 ## 6. Server game loop
 

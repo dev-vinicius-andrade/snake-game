@@ -47,8 +47,16 @@ public sealed record SnakeRulesOptions
     /// <summary>The most a snake's perks or skills can make of the range of its shots: this many times <see cref="ShotRange"/>.</summary>
     public double MaxShotRangeFactor { get; init; } = 2;
 
+    /// <summary>
+    /// Seconds a snake cannot be hurt after it is born (0 to 30; 0 is none). It ends early the moment the snake shoots, so it is no cover
+    /// for an attack.
+    /// </summary>
+    public double SpawnProtectionSeconds { get; init; } = 3;
+
     public void EnsureValid()
     {
+        if (SpawnProtectionSeconds is < 0 or > 30 || double.IsNaN(SpawnProtectionSeconds))
+            throw new ArgumentOutOfRangeException(nameof(SpawnProtectionSeconds), SpawnProtectionSeconds, "Must be 0 to 30 seconds.");
         if (!(ShotRange > 0))
             throw new ArgumentOutOfRangeException(nameof(ShotRange), ShotRange, "Must be greater than zero.");
         if (MaxShotRangeFactor < 1)

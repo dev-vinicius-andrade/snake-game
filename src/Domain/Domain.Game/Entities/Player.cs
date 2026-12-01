@@ -45,6 +45,8 @@ internal record Player(Guid Guid, string Name) : IPlayer
     [JsonIgnore]
     public DateTimeOffset? ProtectedUntil { get; set; }
     [JsonIgnore]
+    public DateTimeOffset? SpawnProtectedUntil { get; set; }
+    [JsonIgnore]
     public IDictionary<string, AbilityTimer> Abilities { get; set; } = new Dictionary<string, AbilityTimer>();
     [JsonIgnore]
     public IList<ActivePowerUp> PowerUps { get; set; } = new List<ActivePowerUp>();

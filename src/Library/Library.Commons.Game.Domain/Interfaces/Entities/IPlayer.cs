@@ -61,9 +61,15 @@ public interface IPlayer : IId, ITrackableId
     /// <summary>Lives already used up in this life, to be saved from dying.</summary>
     [JsonIgnore]
     int LivesUsed { get; set; }
-    /// <summary>Nothing can hurt the snake until this moment (after a life saved it). Null: not protected.</summary>
+    /// <summary>Nothing can hurt the snake until this moment (after it was born, a life saved it, a shield or a power-up). Null: not protected.</summary>
     [JsonIgnore]
     DateTimeOffset? ProtectedUntil { get; set; }
+    /// <summary>
+    /// Until this moment the snake has just been born: it cannot be hurt, and it neither dies on another snake nor kills one that runs into
+    /// it. Cleared when it shoots. Null: not just born. Never sent to clients.
+    /// </summary>
+    [JsonIgnore]
+    DateTimeOffset? SpawnProtectedUntil { get; set; }
     /// <summary>For each cooldown perk (by id): when it can be used again and until when it is on.</summary>
     [JsonIgnore]
     IDictionary<string, AbilityTimer> Abilities { get; set; }

@@ -148,7 +148,8 @@ form (tab **Gameplay**) and saves.
 While it closes (and holds, if it does), every `damageIntervalMilliseconds` (1000) **each snake whose head is outside it pays**: it loses
 `damageMass` (4) mass, which falls as food right where the snake is, so snakes inside can grab it. **A snake with no mass left that is
 outside dies** (its body is only the starting length, so there is nothing left to drop). A snake that has the invulnerable effect pays
-nothing, a dead one is left alone. A snake whose head is inside is never touched, whatever its tail does.
+nothing, a dead one is left alone. While a zone is on, a snake that joins is born inside the circle it will end at, or else well inside its
+edge, never outside it ([GAME_DESIGN.md](GAME_DESIGN.md), 5a). A snake whose head is inside is never touched, whatever its tail does.
 
 The safe spot is drawn anywhere in the room. The world wraps, so the zone does too: distance is the short way round (a head at the
 right edge is near a centre at the left edge), and the zone at its start, with a radius of half the diagonal of the room, covers it all.
