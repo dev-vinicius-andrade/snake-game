@@ -21,6 +21,7 @@ import {
   type CosmeticLookup,
 } from "./cosmetics";
 import { burstSparks, type Burst } from "./bursts";
+import { drawEnemies, miteSprites } from "./enemies";
 
 /** The 2D canvas methods the renderer needs, so it can be tested without a browser. */
 export interface PixelContext {
@@ -665,6 +666,8 @@ export function drawFrame(ctx: PixelContext, snapshot: GameSnapshot, options: Re
   options.mines?.mines.forEach((mark) => drawMine(painter, mark, snapshot, pixelSize, options.timeMs ?? 0));
   if (snapshot.vault) drawVault(painter, snapshot.vault, pixelSize);
   if (snapshot.boss) drawBoss(painter, snapshot.boss, pixelSize);
+  if (snapshot.enemies && snapshot.enemies.count > 0)
+    drawEnemies(ctx, snapshot.enemies, { pixelSize, origin, view: tiling?.view, period: tiling?.period, timeMs: options.timeMs ?? 0, frames: miteSprites() });
   snapshot.shots.forEach((shot) => drawShot(painter, shot, snapshot.boss?.guid));
   const others = living.filter((snake) => snake.guid !== options.selfGuid);
   const own = living.filter((snake) => snake.guid === options.selfGuid);

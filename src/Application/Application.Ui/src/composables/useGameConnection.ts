@@ -6,6 +6,7 @@ import { parseDamage } from "@/game/damage";
 import { recentDamage } from "@/render/damageNumbers";
 import { markArrival } from "@/render/perfTiming";
 import { applyFoodChanges, parseFoods, parseLeaderboard, parseRoomSize, parseSnapshot, type SnakesHeard } from "@/game/snapshot";
+import { SwarmKeeper } from "@/game/swarm";
 import { angleDistance } from "@/input/angles";
 import { createHubClient, type HubClient, type HubClientFactory } from "@/services/hub";
 import type {
@@ -76,6 +77,8 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
   let foods: FoodSnapshot[] = [];
   /** What the server last said of each snake in what seldom changes; the snapshots in between come without it. */
   const snakesHeard: SnakesHeard = new Map();
+  /** The enemies of a survival room, kept between the snapshots that tell of half of them each. */
+  const swarmKept = new SwarmKeeper();
   let pingTimer: ReturnType<typeof setInterval> | null = null;
   /** Damage numbers still on their way up the screen, oldest first. */
   const damage = shallowRef<FloatingDamage[]>([]);
@@ -121,7 +124,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
       Snapshot: (raw: unknown) => {
         const arrived = performance.now();
         markArrival(arrived);
-        const next = parseSnapshot(raw, snakesHeard);
+        const next = parseSnapshot(raw, snakesHeard, swarmKept);
         const parsed = performance.now();
         if (!next) return;
         // The foods seldom change, so the server tells of them when they do instead of with every snapshot.
@@ -175,6 +178,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     snapshot.value = null;
     foods = [];
     snakesHeard.clear();
+    swarmKept.clear();
     room.value = null;
     leaderboard.value = [];
     score.value = 0;

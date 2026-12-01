@@ -1,4 +1,5 @@
 import type { GamePoint, GameSnapshot, RoomDimensions, ShotSnapshot, SnakeSnapshot } from "@/types/game";
+import { blendEnemies } from "@/game/swarm";
 
 /** How far in the past the world is shown, so there is always a newer snapshot to blend toward. About two server updates. */
 export const DEFAULT_DELAY_MS = 70;
@@ -54,11 +55,13 @@ function blendShot(from: ShotSnapshot | undefined, to: ShotSnapshot, t: number, 
 export function blendSnapshots(from: GameSnapshot, to: GameSnapshot, t: number): GameSnapshot {
   const before = new Map(from.snakes.map((snake) => [snake.guid, snake]));
   const beforeShots = new Map(from.shots.map((shot) => [shot.guid, shot]));
-  return {
+  const blended: GameSnapshot = {
     ...to,
     snakes: to.snakes.map((snake) => blendSnake(before.get(snake.guid), snake, t, to.room)),
     shots: to.shots.map((shot) => blendShot(beforeShots.get(shot.guid), shot, t, to.room)),
   };
+  if (to.enemies) blended.enemies = blendEnemies(from.enemies, to.enemies, t, to.room);
+  return blended;
 }
 
 export interface SnapshotBufferOptions {

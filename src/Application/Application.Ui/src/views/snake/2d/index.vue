@@ -3,6 +3,8 @@ import { useScrollLock, useStorage } from "@vueuse/core";
 import { computed, onBeforeUnmount, onBeforeUpdate, onMounted, onUpdated, ref, shallowRef, watch } from "vue";
 import { hudPlace, mapSizeLabel, samePlace, type HudPlace } from "@/game/hudPlace";
 import { lifeBar, lifePeak } from "@/game/lifeBar";
+import { enemyCountOf } from "@/game/survivalDev";
+import { getText } from "@/helpers";
 import { useRoute, useRouter } from "vue-router";
 import InviteBadge from "@/components/rooms/InviteBadge.vue";
 import type { JoinTarget } from "@/composables/useManagerJoin";
@@ -90,6 +92,8 @@ const powerUpCue = usePowerUpCue(computed(() => ownSnake.value?.powerUps));
  * snapshot, and the HUD has no need to be drawn again thirty times a second for it.
  */
 const place = shallowRef<HudPlace | null>(null);
+/** How many enemies of the swarm are near, in a survival room; null in any other. */
+const enemyCount = computed(() => enemyCountOf(game.snapshot.value));
 const placeTimer = window.setInterval(() => {
   const next = hudPlace(ownSnake.value?.head);
   if (!samePlace(place.value, next)) place.value = next;
@@ -255,6 +259,9 @@ onBeforeUnmount(() => {
     >
       <template #below-player>
         <InviteBadge v-if="inviteCode" :code="inviteCode" />
+        <div v-if="enemyCount !== null" class="swarm-count" role="status" data-test="swarm-count">
+          {{ getText({ key: "survival.enemies", params: { count: enemyCount } }) }}
+        </div>
       </template>
       <template #below-ranking>
         <AchievementToast :id="toasts.current.value" />
@@ -320,6 +327,12 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.swarm-count {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: #e0457b;
+  text-shadow: 1px 1px 0 #000;
+}
 .snake-view {
   position: fixed;
   inset: 0;

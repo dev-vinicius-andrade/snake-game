@@ -238,6 +238,24 @@ export interface GameSnapshot {
   vault?: VaultSnapshot | null;
   /** The game time of the room this snapshot is of, in milliseconds. Left out by a server that does not say. */
   serverMs?: number;
+  /**
+   * The enemies of a survival room (docs/SURVIVAL_MODE.md) near the screen, in the order of their ids. Left out in any other room. Once
+   * read with a `SwarmKeeper`, every enemy kept, not only those this snapshot told of.
+   */
+  enemies?: EnemyList;
+}
+
+/**
+ * Enemies as plain arrays, one entry each and `count` of them, in the order of their ids: no object per enemy, since a swarm is
+ * hundreds and is read 30 times a second. `looks` packs the kind, the health, the heading and a hit (see `game/swarm.ts`).
+ */
+export interface EnemyList {
+  count: number;
+  ids: Int32Array;
+  /** The middle of each, in world units. */
+  xs: Float32Array;
+  ys: Float32Array;
+  looks: Int32Array;
 }
 
 export interface LeaderboardEntry {

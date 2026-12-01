@@ -9,6 +9,7 @@ import { botCountChoices, clampBotChoice, defaultBotChoice, withBots } from "@/g
 import { skillCapKey, withSkills } from "@/game/roomSkills";
 import { getText } from "@/helpers";
 import { isValidInviteCode, normalizeInviteCode } from "@/game/invite";
+import { survivalOffered, withSurvivalMode } from "@/game/survivalDev";
 
 /** Under the nickname on the start page: make a private room to play with friends, or join one with an invite code. */
 const props = defineProps<{ disabled: boolean }>();
@@ -64,9 +65,14 @@ const codeError = computed(() => (code.value && !isValidInviteCode(code.value) ?
 const canJoinWithCode = computed(() => !props.disabled && isValidInviteCode(code.value));
 const creating = computed(() => creation.status.value === "connecting" || creation.status.value === "waiting");
 
+/** Survival against a swarm, offered only to a tab opened with `?survival` while it is being built (game/survivalDev.ts). */
+const survivalOffer = survivalOffered();
+const survival = ref(survivalOffer);
+
 async function createRoom() {
   try {
-    const choices = withSkills(withBots(choicesBody(gameplay.value), bots.value, maxPlayers.value, botOffer.value), skillCap.value, skillOffer.value);
+    const picked = withSkills(withBots(choicesBody(gameplay.value), bots.value, maxPlayers.value, botOffer.value), skillCap.value, skillOffer.value);
+    const choices = survival.value ? withSurvivalMode(picked) : picked;
     const created = await creation.create({ name: roomName.value, maxPlayers: maxPlayers.value, gameplay: choices });
     dialog.value = false;
     await router.push({ name: "/game/snake/2d", query: { room: created.roomId, code: created.code } });
@@ -121,7 +127,17 @@ function close() {
           :hint="getText({ key: 'rooms.maxPlayersHint' })"
           persistent-hint
         />
-        <section v-if="botOffer" class="bots" data-test="room-bots">
+        <VSwitch
+          v-if="survivalOffer"
+          v-model="survival"
+          :label="getText({ key: 'survival.switch' })"
+          :hint="getText({ key: 'survival.hint' })"
+          persistent-hint
+          color="secondary"
+          density="compact"
+          data-test="room-survival"
+        />
+        <section v-if="botOffer && !survival" class="bots" data-test="room-bots">
           <VSwitch
             v-model="bots.enabled"
             :label="getText({ key: 'rooms.bots.switch' })"

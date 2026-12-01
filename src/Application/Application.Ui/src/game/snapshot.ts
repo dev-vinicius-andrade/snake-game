@@ -19,6 +19,7 @@ import type {
   ZoneSnapshot,
 } from "@/types/game";
 import { MAX_CELLS, MAX_CORRIDOR, MIN_CELLS, MIN_CORRIDOR } from "./maze";
+import { parseEnemies, type SwarmKeeper } from "./swarm";
 
 type Dictionary = Record<string, unknown>;
 
@@ -325,13 +326,15 @@ function parseSnakes(raw: unknown, heard?: SnakesHeard): SnakeSnapshot[] {
  * Turns the `Snapshot` payload into the client model. Returns null when it is not a usable snapshot.
  * `heard` is what the connection keeps of the snakes between snapshots (see `SnakesHeard`); it is read and brought up to date.
  */
-export function parseSnapshot(raw: unknown, heard?: SnakesHeard): GameSnapshot | null {
+export function parseSnapshot(raw: unknown, heard?: SnakesHeard, swarm?: SwarmKeeper): GameSnapshot | null {
   if (!isDictionary(raw)) return null;
   const size = parseRoomSize(raw.room);
   if (!size) return null;
 
   const room = raw.room as Dictionary;
+  const enemies = swarm ? swarm.observe(parseEnemies(raw.en), size) : parseEnemies(raw.en);
   return {
+    ...(enemies ? { enemies } : {}),
     room: { guid: asString(room.guid) ?? null, ...size },
     snakes: parseSnakes(raw.snakes, heard),
     foods: parseFoods(raw.foods),
