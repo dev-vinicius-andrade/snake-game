@@ -153,6 +153,29 @@ describe("parseSnapshot", () => {
     expect(parseSnapshot(raw)!.zone).toMatchObject({ finalRadius: 100, msLeft: 0 });
   });
 
+  it("has no vault when the server sends none, as an older server does", () => {
+    expect(parseSnapshot(fixture)!.vault).toBeNull();
+  });
+
+  it("reads the vault: where it stands, how big, how much is left and how long it stays", () => {
+    const raw = clone(fixture) as any;
+    raw.vault = { guid: "v1", x: 800, y: 400, s: 60, hp: 38, t: 42500 };
+
+    expect(parseSnapshot(raw)!.vault).toEqual({ guid: "v1", position: { x: 800, y: 400 }, size: 60, hpRatio: 0.38, msLeft: 42500 });
+  });
+
+  it("keeps a vault's hit points and time sane, and ignores one that is not usable", () => {
+    const raw = clone(fixture) as any;
+    raw.vault = { guid: "v1", x: 1, y: 2, s: 60, hp: 250, t: -5 };
+    expect(parseSnapshot(raw)!.vault).toMatchObject({ hpRatio: 1, msLeft: 0 });
+    raw.vault = { x: 1, y: 2, s: 60 };
+    expect(parseSnapshot(raw)!.vault).toEqual({ guid: "", position: { x: 1, y: 2 }, size: 60, hpRatio: 1, msLeft: 0 });
+    for (const vault of ["nope", { x: 1 }, { guid: "v", x: 1, y: 2, s: 0 }, { guid: "v", x: "1", y: 2, s: 60 }]) {
+      raw.vault = vault;
+      expect(parseSnapshot(raw)!.vault).toBeNull();
+    }
+  });
+
   it("has no boss when the server sends none", () => {
     expect(parseSnapshot(fixture)!.boss).toBeNull();
   });

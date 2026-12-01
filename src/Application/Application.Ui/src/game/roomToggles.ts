@@ -13,7 +13,7 @@ export interface ToggleItem {
 }
 
 export interface EventToggleItem extends ToggleItem {
-  /** The storms and the boss can also be made calm or wild. */
+  /** The storms, the boss and the vault can also be made calm or wild. */
   intensity: boolean;
 }
 
@@ -44,6 +44,7 @@ export const EVENT_TOGGLES = [
   { id: "mine_field", key: "mines", trigger: "mines", intensity: false },
   { id: "sugar_rush", key: "sugarRush", trigger: "sugarrush", intensity: false },
   { id: "maze", key: "maze", trigger: "maze", intensity: false },
+  { id: "vault", key: "vault", trigger: "vault", intensity: true },
 ] as const;
 
 export const emptyCatalog = (): RoomToggleCatalog => ({

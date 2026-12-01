@@ -142,7 +142,7 @@ const config = (overrides: Partial<PrizeDefinition> = {}): GameplayConfig => ({
       excludedRooms: [],
     },
     maze: {
-      enabled: true,
+      enabled: false,
       minIntervalSeconds: 420,
       maxIntervalSeconds: 900,
       durationSeconds: 240,
@@ -157,6 +157,20 @@ const config = (overrides: Partial<PrizeDefinition> = {}): GameplayConfig => ({
       prizeFoodsCredit: 20,
       rewardIds: [],
       prizeColor: "#ffd23f",
+      rooms: [],
+      excludedRooms: [],
+    },
+    vault: {
+      enabled: true,
+      minIntervalSeconds: 180,
+      maxIntervalSeconds: 420,
+      lifetimeSeconds: 90,
+      hitPoints: 40,
+      size: 60,
+      minPlayers: 2,
+      potMass: 160,
+      foodsCredit: 15,
+      rewardIds: [],
       rooms: [],
       excludedRooms: [],
     },
@@ -550,7 +564,56 @@ describe("useAdminGameplay", () => {
         mines: config().worldEvents.mines,
         sugarRush: config().worldEvents.sugarRush,
         maze: config().worldEvents.maze,
+        vault: config().worldEvents.vault,
       });
+    });
+
+    it("fills in the vault for a server that does not know it yet, at its defaults, and sends it on save", async () => {
+      const { vault: _vault, ...older } = config().worldEvents;
+      http.get.mockResolvedValue({ ...payload, current: { revision: "r1", config: { ...config(), worldEvents: older } } });
+      const gameplay = create();
+
+      await gameplay.load();
+      await gameplay.save();
+
+      expect(gameplay.draft.value!.worldEvents.vault).toEqual(config().worldEvents.vault);
+      expect((http.put.mock.calls[0][2] as GameplayConfig).worldEvents.vault).toEqual(config().worldEvents.vault);
+    });
+
+    it("starts with the maze off and the vault on", async () => {
+      const { vault: _vault, maze: _maze, ...older } = config().worldEvents;
+      http.get.mockResolvedValue({ ...payload, current: { revision: "r1", config: { ...config(), worldEvents: older } } });
+      const gameplay = create();
+
+      await gameplay.load();
+
+      expect(gameplay.draft.value!.worldEvents.maze.enabled).toBe(false);
+      expect(gameplay.draft.value!.worldEvents.vault.enabled).toBe(true);
+    });
+
+    it("keeps what the server sent of the vault, forgets the reward it worked out, and sends it without blank rooms or a blank perk", async () => {
+      http.get.mockResolvedValue({
+        ...payload,
+        current: {
+          revision: "r1",
+          config: { ...config(), worldEvents: { ...config().worldEvents, vault: { hitPoints: 77, potMass: 900, grantsPerk: " magnet ", reward: { mend: true } } } },
+        },
+      });
+      const gameplay = create();
+      await gameplay.load();
+      const vault = gameplay.draft.value!.worldEvents.vault;
+      expect(vault).toEqual({ ...config().worldEvents.vault, hitPoints: 77, potMass: 900, grantsPerk: " magnet " });
+      vault.rooms = ["arena", " "];
+      vault.excludedRooms = ["", "calm "];
+
+      await gameplay.save();
+      const sent = (http.put.mock.calls[0][2] as GameplayConfig).worldEvents.vault;
+      expect(sent).toMatchObject({ hitPoints: 77, potMass: 900, grantsPerk: "magnet", rooms: ["arena"], excludedRooms: ["calm"] });
+      expect("reward" in sent).toBe(false);
+
+      gameplay.draft.value!.worldEvents.vault.grantsPerk = "  ";
+      await gameplay.save();
+      expect((http.put.mock.calls[1][2] as GameplayConfig).worldEvents.vault.grantsPerk).toBeUndefined();
     });
 
     it("fills in the maze for a config saved before it, and sends it on save", async () => {
@@ -1057,6 +1120,7 @@ describe("useAdminGameplay rewards and cooldown perks", () => {
     delete old.worldEvents.turret.rewardIds;
     delete old.worldEvents.bounty.rewardIds;
     delete old.worldEvents.maze.rewardIds;
+    delete old.worldEvents.vault.rewardIds;
     return old as GameplayConfig;
   }
 
@@ -1143,6 +1207,7 @@ describe("useAdminGameplay rewards and cooldown perks", () => {
     draft.worldEvents.turret.rewardIds = [drop];
     draft.worldEvents.bounty.rewardIds = [drop, keep];
     draft.worldEvents.maze.rewardIds = [drop];
+    draft.worldEvents.vault.rewardIds = [keep, drop];
 
     gameplay.removeReward(1);
 
@@ -1151,6 +1216,7 @@ describe("useAdminGameplay rewards and cooldown perks", () => {
     expect(draft.worldEvents.turret.rewardIds).toEqual([]);
     expect(draft.worldEvents.bounty.rewardIds).toEqual([keep]);
     expect(draft.worldEvents.maze.rewardIds).toEqual([]);
+    expect(draft.worldEvents.vault.rewardIds).toEqual([keep]);
   });
 
   it("sends a reward without a blank perk to lift, and trims the one it has", async () => {

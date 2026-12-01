@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { FakeSoundEngine } from "@/test/fakeAudio";
-import type { BossSnapshot, FloatingDamage, FoodSnapshot, GameSnapshot, MazeSnapshot, MineSnapshot, ShotSnapshot, SnakeSnapshot, StrikeSnapshot } from "@/types/game";
+import type { BossSnapshot, FloatingDamage, FoodSnapshot, GameSnapshot, MazeSnapshot, MineSnapshot, ShotSnapshot, SnakeSnapshot, StrikeSnapshot, VaultSnapshot } from "@/types/game";
 import { SoundDirector } from "./soundDirector";
 
 const room = { guid: null, width: 4000, height: 4000 };
@@ -180,6 +180,18 @@ describe("SoundDirector", () => {
       director.observe(frame({ boss }), "me");
       director.damage([hit({ shooterGuid: "me", targetGuid: "boss", kind: "hit" })], "me");
       expect(engine.take()).toEqual(["turretHit"]);
+    });
+    it("plays turretHit when the own shot lands on the vault, and vaultOpen when it opens it", () => {
+      const vault: VaultSnapshot = { guid: "vault", position: { x: 0, y: 0 }, size: 60, hpRatio: 0.1, msLeft: 5000 };
+      director.observe(frame({ vault }), "me");
+      director.damage([hit({ shooterGuid: "me", targetGuid: "vault", kind: "hit" }), hit({ shooterGuid: "me", targetGuid: "vault", kind: "kill" })], "me");
+      expect(engine.take()).toEqual(["turretHit", "vaultOpen"]);
+    });
+    it("stays quiet when another snake opens the vault", () => {
+      const vault: VaultSnapshot = { guid: "vault", position: { x: 0, y: 0 }, size: 60, hpRatio: 0.1, msLeft: 5000 };
+      director.observe(frame({ vault }), "me");
+      director.damage([hit({ shooterGuid: "other", targetGuid: "vault", kind: "kill" })], "me");
+      expect(engine.take()).toEqual([]);
     });
     it("stays quiet for the kill that ends the own snake (died does that)", () => {
       director.damage([hit({ kind: "kill" })], "me");

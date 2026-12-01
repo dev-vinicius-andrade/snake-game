@@ -21,6 +21,7 @@ export const SOUND_IDS = [
   "mazeEnter",
   "mazeWall",
   "mazePrize",
+  "vaultOpen",
   "saved",
   "ability",
 ] as const;
@@ -72,6 +73,12 @@ export const SOUNDS: Record<SoundId, Note[]> = {
   saved: [...arpeggio([392, 523, 659, 784, 1047], 0.06, "triangle", 0.3), tone(0.3, 0.35, "square", 1047, 1568, 0.22)],
   ability: [tone(0, 0.1, "square", 330, 660, 0.2), tone(0.08, 0.16, "triangle", 660, 990, 0.22)],
   mazePrize: [...arpeggio([523, 659, 784, 1047, 784, 1047, 1319], 0.08, "square", 0.25), tone(0.56, 0.5, "triangle", 1319, undefined, 0.2)],
+  /** The lock giving way, then coins. */
+  vaultOpen: [
+    tone(0, 0.09, "square", 196, 98, 0.3),
+    tone(0, 0.06, "noise", 0, undefined, 0.15),
+    ...arpeggio([784, 988, 1175, 1568, 1976], 0.06, "triangle", 0.25).map((note) => ({ ...note, start: note.start + 0.1 })),
+  ],
 };
 
 /** Seconds from the start of a sound to the end of its last note. */

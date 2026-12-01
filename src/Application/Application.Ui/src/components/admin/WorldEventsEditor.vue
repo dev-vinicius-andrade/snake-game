@@ -9,6 +9,7 @@ import type {
   MinesConfig,
   SugarRushConfig,
   TurretConfig,
+  VaultConfig,
   ZoneConfig,
   useAdminGameplay,
 } from "@/composables/useAdminGameplay";
@@ -106,7 +107,17 @@ const rushFields: Array<{ key: NumberKeys<SugarRushConfig>; label: string; step?
   { key: "minPlayers", label: "rushMinPlayers" },
 ];
 
-/** The perks the turret can give: none, or any perk of the list. */
+const vaultFields: Array<{ key: NumberKeys<VaultConfig>; label: string; step?: number }> = [
+  { key: "minIntervalSeconds", label: "vaultMin" },
+  { key: "maxIntervalSeconds", label: "vaultMax" },
+  { key: "lifetimeSeconds", label: "vaultLifetime" },
+  { key: "hitPoints", label: "vaultHitPoints" },
+  { key: "size", label: "vaultSize" },
+  { key: "minPlayers", label: "vaultMinPlayers" },
+  { key: "potMass", label: "vaultPot" },
+  { key: "foodsCredit", label: "vaultFoodsCredit" },
+];
+
 const mazeFields: Array<{ key: NumberKeys<MazeConfig>; label: string; step?: number }> = [
   { key: "minIntervalSeconds", label: "mazeMin" },
   { key: "maxIntervalSeconds", label: "mazeMax" },
@@ -121,6 +132,7 @@ const mazeFields: Array<{ key: NumberKeys<MazeConfig>; label: string; step?: num
   { key: "prizeMass", label: "mazePrizeMass" },
   { key: "prizeFoodsCredit", label: "mazePrizeFoods" },
 ];
+/** The perks the turret, the maze prize and the vault can give: none, or any perk of the list. */
 const perkItems = computed(() => [{ id: "", name: getText({ key: "admin.gameplay.prizeGrantsNone" }) }, ...gameplay.perkChoices.value]);
 
 const KNOWN_ERRORS = ["unavailable", "invalidKey"];
@@ -213,6 +225,37 @@ onMounted(() => {
           </div>
           <RewardPicker v-model="draft.worldEvents.turret.rewardIds" :rewards="gameplay.rewardChoices.value" class="mt-3" />
           <LegacyRooms :item="draft.worldEvents.turret" @clear="gameplay.clearRoomLists(draft!.worldEvents.turret)" />
+        </div>
+
+        <div class="event-card" :class="{ 'is-off': !draft.worldEvents.vault.enabled }" data-event="vault">
+          <div class="event-row">
+            <strong>{{ getText({ key: "admin.gameplay.vaultTitle" }) }}</strong>
+            <VSwitch v-model="draft.worldEvents.vault.enabled" class="switch-field" color="primary" hide-details :label="getText({ key: 'admin.gameplay.vaultOn' })" />
+          </div>
+          <div class="event-help">{{ getText({ key: "admin.gameplay.vaultHelp" }) }}</div>
+          <div class="field-grid">
+            <VTextField
+              v-for="field in vaultFields"
+              :key="field.key"
+              v-model.number="draft.worldEvents.vault[field.key]"
+              type="number"
+              :step="field.step"
+              density="compact"
+              hide-details
+              :label="getText({ key: `admin.gameplay.${field.label}` })"
+            />
+            <VSelect
+              v-model="draft.worldEvents.vault.grantsPerk"
+              :items="perkItems"
+              item-title="name"
+              item-value="id"
+              density="compact"
+              hide-details
+              :label="getText({ key: 'admin.gameplay.vaultGrantsPerk' })"
+            />
+          </div>
+          <RewardPicker v-model="draft.worldEvents.vault.rewardIds" :rewards="gameplay.rewardChoices.value" class="mt-3" />
+          <LegacyRooms :item="draft.worldEvents.vault" @clear="gameplay.clearRoomLists(draft!.worldEvents.vault)" />
         </div>
 
         <div class="event-card" :class="{ 'is-off': !draft.worldEvents.zone.enabled }" data-event="zone">

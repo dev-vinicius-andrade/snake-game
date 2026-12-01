@@ -55,14 +55,14 @@ describe("toggles of single things", () => {
 });
 
 describe("GAMEPLAY_FEATURES", () => {
-  it("are the six the game server knows, in the order they are shown", () => {
-    expect(GAMEPLAY_FEATURES.map((feature) => feature.key)).toEqual(["perks", "prizes", "lightning", "meteors", "turret", "zone"]);
+  it("are the seven the game server knows, in the order they are shown", () => {
+    expect(GAMEPLAY_FEATURES.map((feature) => feature.key)).toEqual(["perks", "prizes", "lightning", "meteors", "turret", "zone", "vault"]);
   });
 
   it("offer perks and prizes only on and off, and the events calm and wild as well", () => {
     expect(presetsOf("perks")).toEqual(["inherit", "off", "normal"]);
     expect(presetsOf("prizes")).toEqual(["inherit", "off", "normal"]);
-    for (const key of ["lightning", "meteors", "turret", "zone"]) expect(presetsOf(key)).toEqual(["inherit", "off", "calm", "normal", "wild"]);
+    for (const key of ["lightning", "meteors", "turret", "zone", "vault"]) expect(presetsOf(key)).toEqual(["inherit", "off", "calm", "normal", "wild"]);
   });
 
   it("have a name and a preset text in every language", () => {
@@ -78,7 +78,7 @@ describe("defaultChoices", () => {
   it("inherit everything", () => {
     const choices = defaultChoices();
 
-    expect(Object.keys(choices)).toHaveLength(6);
+    expect(Object.keys(choices)).toHaveLength(7);
     expect(Object.values(choices).every((preset) => preset === "inherit")).toBe(true);
     expect(isDefaultChoices(choices)).toBe(true);
   });
@@ -106,13 +106,14 @@ describe("isDefaultChoices", () => {
 
 describe("parseChoices", () => {
   it("reads what the manager sends for a room", () => {
-    expect(parseChoices({ perks: "off", prizes: "inherit", lightning: "wild", meteors: "inherit", turret: "calm", zone: "normal" })).toEqual({
+    expect(parseChoices({ perks: "off", prizes: "inherit", lightning: "wild", meteors: "inherit", turret: "calm", zone: "normal", vault: "wild" })).toEqual({
       perks: "off",
       prizes: "inherit",
       lightning: "wild",
       meteors: "inherit",
       turret: "calm",
       zone: "normal",
+      vault: "wild",
     });
   });
 

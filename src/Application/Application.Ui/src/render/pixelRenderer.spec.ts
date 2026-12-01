@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { BossSnapshot, FloatingDamage, FoodSnapshot, GameSnapshot, MazeSnapshot, ShotSnapshot, SnakeSnapshot, ZoneSnapshot } from "@/types/game";
+import type { BossSnapshot, FloatingDamage, FoodSnapshot, GameSnapshot, MazeSnapshot, ShotSnapshot, SnakeSnapshot, VaultSnapshot, ZoneSnapshot } from "@/types/game";
 import { mazeLayoutOf } from "./maze";
 import {
   BOSS_BAR_GOOD_COLOR,
@@ -36,6 +36,7 @@ import {
   MAZE_WALL_COLORS,
   MAZE_WALL_LIGHT_COLOR,
   MAZE_WALL_SHADE_COLOR,
+  VAULT_COLORS,
   drawFrame,
   logicalSize,
   type PixelContext,
@@ -615,6 +616,67 @@ describe("drawFrame", () => {
       drawFrame(ctx, snapshot());
 
       expect(styled(BOSS_BODY_COLOR)).toHaveLength(0);
+    });
+  });
+
+  describe("vault", () => {
+    const safe = (overrides: Partial<VaultSnapshot> = {}): VaultSnapshot => ({
+      guid: "v1",
+      position: { x: 800, y: 400 },
+      size: 60,
+      hpRatio: 1,
+      msLeft: 60000,
+      ...overrides,
+    });
+    const styled = (style: string) => ctx.calls.filter((call) => call.style === style);
+
+    it("draws a safe as big as the vault, on the pixel grid: an outline, a gold dial in the middle and hinges on the left", () => {
+      drawFrame(ctx, snapshot({ vault: safe() }));
+
+      // 60 units at 5 a pixel is 12 pixels, from 770 / 5 = 154 to 165.
+      expect(styled(VAULT_COLORS.e)).toContainEqual({ style: VAULT_COLORS.e, x: 154, y: 74, w: 1, h: 1 });
+      expect(styled(VAULT_COLORS.e)).toContainEqual({ style: VAULT_COLORS.e, x: 165, y: 85, w: 1, h: 1 });
+      expect(styled(VAULT_COLORS.c)).toContainEqual({ style: VAULT_COLORS.c, x: 159, y: 79, w: 1, h: 1 });
+      expect(styled(VAULT_COLORS.d)).toHaveLength(12);
+      expect(styled(VAULT_COLORS.h)).toEqual([
+        { style: VAULT_COLORS.h, x: 154, y: 77, w: 1, h: 1 },
+        { style: VAULT_COLORS.h, x: 154, y: 82, w: 1, h: 1 },
+      ]);
+      expect(ctx.calls.filter((call) => call.x >= 154 && call.x <= 165 && call.y >= 74 && call.y <= 85 && call.w === 1)).toHaveLength(144);
+    });
+
+    it("looks nothing like the turret: none of its colours", () => {
+      drawFrame(ctx, snapshot({ vault: safe() }));
+
+      for (const color of [BOSS_BODY_COLOR, BOSS_BARREL_COLOR]) expect(styled(color)).toHaveLength(0);
+    });
+
+    it("shows a hit point bar above it like the turret's, green, then amber, then red", () => {
+      const width = (hpRatio: number, style: string) => {
+        ctx.calls = [];
+        drawFrame(ctx, snapshot({ vault: safe({ hpRatio }) }));
+        return Math.max(0, ...styled(style).map((call) => call.w));
+      };
+
+      expect(width(0.9, BOSS_BAR_GOOD_COLOR)).toBe(11);
+      expect(width(0.4, BOSS_BAR_HURT_COLOR)).toBe(5);
+      expect(width(0.1, BOSS_BAR_LOW_COLOR)).toBe(2);
+      expect(Math.max(...styled(BOSS_BAR_LOW_COLOR).map((call) => call.y))).toBeLessThan(74);
+    });
+
+    it("draws the vault under the snakes and the shots", () => {
+      drawFrame(ctx, snapshot({ vault: safe(), shots: [shot(800, 400)], snakes: [snake({ path: [{ x: 800, y: 400 }] })] }));
+
+      const styles = ctx.calls.map((call) => call.style);
+      expect(styles.lastIndexOf(VAULT_COLORS.c)).toBeLessThan(styles.lastIndexOf(headColor("#00ff00")));
+      expect(styles.lastIndexOf(VAULT_COLORS.c)).toBeLessThan(styles.lastIndexOf("#ffffff"));
+    });
+
+    it("draws nothing without a vault, as from a server that sends none", () => {
+      drawFrame(ctx, snapshot());
+      drawFrame(ctx, snapshot({ vault: null }));
+
+      expect(styled(VAULT_COLORS.d)).toHaveLength(0);
     });
   });
 

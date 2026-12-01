@@ -41,7 +41,7 @@ export function armPixels(boss: BossSnapshot, pixelSize: number): GamePoint[] {
 const BAR_GAP = 15;
 
 /** The hit point bar above the boss: as wide as the boss, in pixels, and how many of them are full. It shows at least one while the boss stands. */
-export function hpBarPixels(boss: BossSnapshot, pixelSize: number): { origin: GamePoint; width: number; filled: number } {
+export function hpBarPixels(boss: Pick<BossSnapshot, "position" | "size" | "hpRatio">, pixelSize: number): { origin: GamePoint; width: number; filled: number } {
   const width = Math.max(1, Math.round(boss.size / pixelSize));
   return {
     origin: { x: snap(boss.position.x - boss.size / 2, pixelSize), y: snap(boss.position.y - boss.size / 2 - BAR_GAP, pixelSize) },

@@ -116,6 +116,19 @@ export interface BossSnapshot {
   arms: number;
 }
 
+/** A vault standing in the open: snakes shoot it open. The damage notices of shots on it have `guid` as their target. */
+export interface VaultSnapshot {
+  guid: string;
+  /** The middle of it, in world units. */
+  position: GamePoint;
+  /** Side of its square, in world units. */
+  size: number;
+  /** Hit points left, 0..1. */
+  hpRatio: number;
+  /** Milliseconds until it goes if nobody opens it. */
+  msLeft: number;
+}
+
 export type ZonePhase = "warning" | "closing" | "holding";
 
 /** The safe zone: a circle snakes had better be in. It first only shows where it will end up, then closes in on it. */
@@ -222,6 +235,8 @@ export interface GameSnapshot {
   rushMsLeft?: number;
   /** The maze standing in the room. Left out or null: none. */
   maze?: MazeSnapshot | null;
+  /** The vault standing in the room. Left out or null: none, as from a server that does not know it. */
+  vault?: VaultSnapshot | null;
   /** The game time of the room this snapshot is of, in milliseconds. Left out by a server that does not say. */
   serverMs?: number;
 }

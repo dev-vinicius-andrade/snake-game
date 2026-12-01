@@ -4,6 +4,7 @@ import type {
   GameColor,
   GamePoint,
   BossSnapshot,
+  VaultSnapshot,
   BountySnapshot,
   GameSnapshot,
   LeaderboardEntry,
@@ -210,6 +211,18 @@ function parseBoss(boss: unknown): BossSnapshot | null {
   };
 }
 
+/** The vault: where (`x`, `y`), how big (`s`), the percent of it left (`hp`) and the milliseconds until it goes (`t`). */
+function parseVault(vault: unknown): VaultSnapshot | null {
+  if (!isDictionary(vault) || !isFinite(vault.x) || !isFinite(vault.y) || !isFinite(vault.s) || vault.s <= 0) return null;
+  return {
+    guid: asString(vault.guid) ?? "",
+    position: { x: vault.x, y: vault.y },
+    size: vault.s,
+    hpRatio: isFinite(vault.hp) ? clamp01(vault.hp / 100) : 1,
+    msLeft: isFinite(vault.t) ? Math.max(0, vault.t) : 0,
+  };
+}
+
 const ZONE_PHASES = ["warning", "closing", "holding"] as const;
 
 /** The safe zone: where (`x`, `y`), how far it reaches now (`r`) and at the end (`f`), the phase (`p`: 0, 1, 2) and the time left in it (`t`). */
@@ -339,6 +352,7 @@ export function parseSnapshot(raw: unknown, heard?: SnakesHeard): GameSnapshot |
     showerMsLeft: msLeftOf(raw.shower),
     rushMsLeft: msLeftOf(raw.rush),
     maze: parseMaze(raw.maze),
+    vault: parseVault(raw.vault),
     serverMs: isFinite(raw.t) ? raw.t : undefined,
   };
 }

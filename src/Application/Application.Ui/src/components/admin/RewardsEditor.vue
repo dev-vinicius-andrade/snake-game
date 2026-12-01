@@ -13,7 +13,7 @@ function usedBy(id: string): string[] {
   const config = draft.value;
   if (!config) return [];
   const prizes = config.prize.prizes.filter((prize) => prize.rewardIds.includes(id)).map((prize) => prize.name || prize.id);
-  const events = (["turret", "bounty", "maze"] as const).filter((key) => config.worldEvents[key].rewardIds.includes(id)).map((key) => getText({ key: `admin.gameplay.rewardUsedBy.${key}` }));
+  const events = (["turret", "bounty", "maze", "vault"] as const).filter((key) => config.worldEvents[key].rewardIds.includes(id)).map((key) => getText({ key: `admin.gameplay.rewardUsedBy.${key}` }));
   return [...prizes, ...events];
 }
 </script>

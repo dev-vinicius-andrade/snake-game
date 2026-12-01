@@ -24,6 +24,7 @@ export const GAMEPLAY_FEATURES: ReadonlyArray<{ key: string; presets: readonly P
   { key: "meteors", presets: EVENT_PRESETS },
   { key: "turret", presets: EVENT_PRESETS },
   { key: "zone", presets: EVENT_PRESETS },
+  { key: "vault", presets: EVENT_PRESETS },
 ];
 
 /** How strong an event is in a room; whether it is on at all is a toggle. */

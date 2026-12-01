@@ -292,6 +292,26 @@ export interface MazeConfig extends WorldEventConfigBase {
   prizeColor: string;
 }
 
+/** The vault: now and then it appears in the open and snakes shoot it open; the last shot wins the prize and the damage shares the pot. */
+export interface VaultConfig extends WorldEventConfigBase {
+  /** Seconds it stays when nobody opens it, 10 to 3600. */
+  lifetimeSeconds: number;
+  /** Shots it takes to open it, 1 to 10000. */
+  hitPoints: number;
+  /** Side of its square, in world units, 20 to 300. */
+  size: number;
+  /** Mass shared, when it opens, among the snakes that damaged it in proportion to the damage each did, 0 to 10000. */
+  potMass: number;
+  /** How many foods opening it counts for toward the perks (and tiers) of the snake that lands the last shot, 0 to 1000. */
+  foodsCredit: number;
+  /** The id of a perk the snake that opens it gets. Empty: none. */
+  grantsPerk?: string | null;
+  /** The ids of the catalog rewards the snake that opens it gets, all of them. */
+  rewardIds: string[];
+  /** Worked out by the server from `rewardIds`; never edited and never sent back. */
+  reward?: RewardConfig;
+}
+
 export interface GameplayConfig {
   perks: {
     enabled: boolean;
@@ -310,7 +330,7 @@ export interface GameplayConfig {
     enabled: boolean;
     prizes: PrizeDefinition[];
   };
-  /** The reward catalog: created here, picked by prizes, the turret, the bounty and the maze. */
+  /** The reward catalog: created here, picked by prizes, the turret, the bounty, the maze and the vault. */
   rewards: RewardEntry[];
   /** How long private rooms live. */
   rooms: {
@@ -332,6 +352,7 @@ export interface GameplayConfig {
     mines: MinesConfig;
     sugarRush: SugarRushConfig;
     maze: MazeConfig;
+    vault: VaultConfig;
   };
 }
 
@@ -533,9 +554,9 @@ const DEFAULT_SUGAR_RUSH: SugarRushConfig = {
   excludedRooms: [],
 };
 
-/** What the maze starts as, and what a config saved before it gets. */
+/** What the maze starts as, and what a config saved before it gets: off, since the vault took its place. */
 const DEFAULT_MAZE: MazeConfig = {
-  enabled: true,
+  enabled: false,
   minIntervalSeconds: 420,
   maxIntervalSeconds: 900,
   durationSeconds: 240,
@@ -554,6 +575,22 @@ const DEFAULT_MAZE: MazeConfig = {
   excludedRooms: [],
 };
 
+/** What the vault starts as, and what a server that does not send it yet gets. */
+const DEFAULT_VAULT: VaultConfig = {
+  enabled: true,
+  minIntervalSeconds: 180,
+  maxIntervalSeconds: 420,
+  lifetimeSeconds: 90,
+  hitPoints: 40,
+  size: 60,
+  minPlayers: 2,
+  potMass: 160,
+  foodsCredit: 15,
+  rewardIds: [],
+  rooms: [],
+  excludedRooms: [],
+};
+
 /** Every world event of a config, each with the rooms it is in and left out of. */
 const eventsOf = (events: GameplayConfig["worldEvents"]) => [
   events.lightning,
@@ -565,6 +602,7 @@ const eventsOf = (events: GameplayConfig["worldEvents"]) => [
   events.mines,
   events.sugarRush,
   events.maze,
+  events.vault,
 ];
 
 /** What a new kind of prize starts as. */
@@ -679,6 +717,7 @@ export function useAdminGameplay(options: UseAdminGameplayOptions = {}) {
       mines: clone(DEFAULT_MINES),
       sugarRush: clone(DEFAULT_SUGAR_RUSH),
       maze: clone(DEFAULT_MAZE),
+      vault: clone(DEFAULT_VAULT),
     });
     events.enabled ??= true;
     // Lightning from before storms had no storm: it is shown with the storm defaults, which is what saving it makes it.
@@ -692,13 +731,16 @@ export function useAdminGameplay(options: UseAdminGameplayOptions = {}) {
     events.mines = { ...DEFAULT_MINES, ...events.mines };
     events.sugarRush = { ...DEFAULT_SUGAR_RUSH, ...events.sugarRush };
     events.maze = { ...DEFAULT_MAZE, ...events.maze };
+    events.vault = { ...DEFAULT_VAULT, ...events.vault };
     // The reward a prize or event gives is worked out by the server from what it picked: only the picks are kept, so one taken away stays away.
     delete events.turret.reward;
     delete events.bounty.reward;
     delete events.maze.prizeReward;
+    delete events.vault.reward;
     events.turret.rewardIds ??= [];
     events.bounty.rewardIds ??= [];
     events.maze.rewardIds ??= [];
+    events.vault.rewardIds ??= [];
     for (const event of eventsOf(events)) {
       event.rooms ??= [];
       event.excludedRooms ??= [];
@@ -800,6 +842,10 @@ export function useAdminGameplay(options: UseAdminGameplayOptions = {}) {
     if (!maze.prizeGrantsPerk?.trim()) delete maze.prizeGrantsPerk;
     else maze.prizeGrantsPerk = maze.prizeGrantsPerk.trim();
     delete maze.prizeReward;
+    const vault = body.worldEvents.vault;
+    if (!vault.grantsPerk?.trim()) delete vault.grantsPerk;
+    else vault.grantsPerk = vault.grantsPerk.trim();
+    delete vault.reward;
     try {
       take(await http.put(url, adminKey, body));
       status.value = "saved";
@@ -860,7 +906,7 @@ export function useAdminGameplay(options: UseAdminGameplayOptions = {}) {
     const gone = config?.rewards[index];
     if (!config || !gone) return;
     config.rewards.splice(index, 1);
-    const owners = [...config.prize.prizes, config.worldEvents.turret, config.worldEvents.bounty, config.worldEvents.maze];
+    const owners = [...config.prize.prizes, config.worldEvents.turret, config.worldEvents.bounty, config.worldEvents.maze, config.worldEvents.vault];
     for (const owner of owners) owner.rewardIds = owner.rewardIds.filter((id) => id !== gone.id);
   }
 

@@ -12,6 +12,7 @@ import BossHint from "@/components/game/BossHint.vue";
 import ZoneHint from "@/components/game/ZoneHint.vue";
 import BountyHint from "@/components/game/BountyHint.vue";
 import MazeHint from "@/components/game/MazeHint.vue";
+import VaultHint from "@/components/game/VaultHint.vue";
 import TimedEventHint from "@/components/game/TimedEventHint.vue";
 import StrikeHint from "@/components/game/StrikeHint.vue";
 import PrizeHint from "@/components/game/PrizeHint.vue";
@@ -38,6 +39,7 @@ import { bossCompass } from "@/render/boss";
 import { zoneWarning } from "@/render/zone";
 import { bountyWarning } from "@/render/bounty";
 import { mazeWarning } from "@/render/maze";
+import { vaultCompass } from "@/render/vault";
 import { timedEvents } from "@/render/timedEvents";
 import { prizeCompass } from "@/render/prizeCompass";
 import { DEFAULT_HEAD_SIZE } from "@/render/pixelRenderer";
@@ -83,6 +85,7 @@ const zone = computed(() => (game.snapshot.value ? zoneWarning(game.snapshot.val
 const strikes = computed(() => (game.snapshot.value ? strikeWarning(game.snapshot.value, game.self.value?.guid) : null));
 const bounty = computed(() => (game.snapshot.value ? bountyWarning(game.snapshot.value, game.self.value?.guid) : null));
 const maze = computed(() => (game.snapshot.value ? mazeWarning(game.snapshot.value, game.self.value?.guid) : null));
+const vault = computed(() => (game.snapshot.value ? vaultCompass(game.snapshot.value, game.self.value?.guid) : null));
 const timed = computed(() => (game.snapshot.value ? timedEvents(game.snapshot.value) : []));
 const mouseAim = useStorage("snake.mouseAim", false);
 /** Controls, mouse aim and face control settings: out of the way until asked for. */
@@ -246,6 +249,7 @@ onBeforeUnmount(() => {
       <ZoneHint :warning="zone" />
       <BountyHint :warning="bounty" />
       <MazeHint :warning="maze" />
+      <VaultHint :compass="vault" />
       <TimedEventHint :events="timed" />
     </template>
     <TouchControls v-if="perfSwitches.touch && session.phase.value === 'playing'" :abilities="(ownSnake?.abilities?.length ?? 0) > 0" @intent="session.handleIntent" />

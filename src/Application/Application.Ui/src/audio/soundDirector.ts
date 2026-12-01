@@ -29,6 +29,7 @@ function insideMaze(maze: MazeSnapshot, point: GamePoint): boolean {
 export class SoundDirector {
   private previous: GameSnapshot | null = null;
   private bossGuid: string | null = null;
+  private vaultGuid: string | null = null;
   private heard = new WeakSet<FloatingDamage>();
 
   constructor(private readonly engine: SoundEngine) {}
@@ -37,12 +38,14 @@ export class SoundDirector {
   reset() {
     this.previous = null;
     this.bossGuid = null;
+    this.vaultGuid = null;
   }
 
   observe(snapshot: GameSnapshot, selfGuid: string | null | undefined) {
     const before = this.previous;
     this.previous = snapshot;
     this.bossGuid = snapshot.boss?.guid ?? null;
+    this.vaultGuid = snapshot.vault?.guid || this.vaultGuid;
     if (!before) return;
     for (const id of this.differences(before, snapshot, selfGuid ?? "")) this.engine.play(id);
   }
@@ -69,8 +72,9 @@ export class SoundDirector {
       return event.kind === "broke" ? "broke" : "hurt";
     }
     if (selfGuid && event.shooterGuid === selfGuid) {
-      if (event.kind === "kill") return "kill";
-      return event.targetGuid === this.bossGuid ? "turretHit" : "hit";
+      const vault = !!this.vaultGuid && event.targetGuid === this.vaultGuid;
+      if (event.kind === "kill") return vault ? "vaultOpen" : "kill";
+      return vault || event.targetGuid === this.bossGuid ? "turretHit" : "hit";
     }
     return null;
   }

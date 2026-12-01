@@ -1,6 +1,7 @@
-import type { BossSnapshot, MazeSnapshot, ZoneSnapshot, FloatingDamage, FoodSnapshot, GamePoint, GameSnapshot, RoomDimensions, ShotSnapshot, SnakeSnapshot } from "@/types/game";
+import type { BossSnapshot, MazeSnapshot, VaultSnapshot, ZoneSnapshot, FloatingDamage, FoodSnapshot, GamePoint, GameSnapshot, RoomDimensions, ShotSnapshot, SnakeSnapshot } from "@/types/game";
 import { GLYPH_HEIGHT, GLYPH_WIDTH, damageColor as damageNumberColor, damageLabel, damagePosition, glyphFor, isVisible } from "./damageNumbers";
 import { armPixels, hpBarPixels } from "./boss";
+import { vaultSprite } from "./vault";
 import { wantedSnake } from "./bounty";
 import { mazeLayoutOf, mazePrizeCenter, visibleBlocks, wallBlocks } from "./maze";
 import { isMineNear, type MineBlast, type MineMark, type MineView } from "./mines";
@@ -365,14 +366,38 @@ function drawBoss(painter: Painter, boss: BossSnapshot, pixelSize: number) {
   painter.block(BOSS_BODY_COLOR, corner, pixels);
   painter.block(BOSS_CORE_COLOR, { x: boss.position.x - pixelSize, y: boss.position.y - pixelSize }, 2);
   armPixels(boss, pixelSize).forEach((point) => painter.block(BOSS_BARREL_COLOR, point, 1));
+  drawHpBar(painter, boss, pixelSize);
+}
 
-  const bar = hpBarPixels(boss, pixelSize);
-  const fill = boss.hpRatio > 0.5 ? BOSS_BAR_GOOD_COLOR : boss.hpRatio > 0.25 ? BOSS_BAR_HURT_COLOR : BOSS_BAR_LOW_COLOR;
+/** The hit point bar above a boss or a vault: as wide as it, filled with what is left, green, then amber, then red. */
+function drawHpBar(painter: Painter, target: Pick<BossSnapshot, "position" | "size" | "hpRatio">, pixelSize: number) {
+  const bar = hpBarPixels(target, pixelSize);
+  const fill = target.hpRatio > 0.5 ? BOSS_BAR_GOOD_COLOR : target.hpRatio > 0.25 ? BOSS_BAR_HURT_COLOR : BOSS_BAR_LOW_COLOR;
   for (let row = 0; row < BOSS_BAR_ROWS; row++) {
     const at = { x: bar.origin.x, y: bar.origin.y + row * pixelSize };
     painter.row(BOSS_BAR_BACK_COLOR, at, bar.width);
     painter.row(fill, at, bar.filled);
   }
+}
+
+/** The colours of the safe, by the letters of its sprite (`VAULT_SPRITE`): steel and gold, so it never reads as the purple turret. */
+export const VAULT_COLORS: Readonly<Record<string, string>> = {
+  e: "#1c2029",
+  l: "#c8d0e0",
+  b: "#7f8aa1",
+  s: "#535c70",
+  h: "#c9a227",
+  d: "#ffd23e",
+  c: "#2a1f05",
+  g: "#eef2fa",
+};
+
+/** A safe as big as the vault, its steel door with a gold dial, a handle and hinges, and the hit point bar of the turret above it. */
+function drawVault(painter: Painter, vault: VaultSnapshot, pixelSize: number) {
+  const pixels = Math.max(1, Math.round(vault.size / pixelSize));
+  const corner = { x: vault.position.x - vault.size / 2, y: vault.position.y - vault.size / 2 };
+  vaultSprite(pixels).forEach((row, dy) => [...row].forEach((part, dx) => painter.pixel(VAULT_COLORS[part], corner, pixels, dx, dy)));
+  drawHpBar(painter, vault, pixelSize);
 }
 
 export const MINE_BODY_COLOR = "#2e3140";
@@ -656,6 +681,7 @@ export function drawFrame(ctx: PixelContext, snapshot: GameSnapshot, options: Re
   snapshot.foods.forEach((food) => drawFood(painter, food, options.timeMs ?? 0));
   if (snapshot.zone) drawZone(painter, snapshot.zone, pixelSize);
   options.mines?.mines.forEach((mark) => drawMine(painter, mark, snapshot, pixelSize, options.timeMs ?? 0));
+  if (snapshot.vault) drawVault(painter, snapshot.vault, pixelSize);
   if (snapshot.boss) drawBoss(painter, snapshot.boss, pixelSize);
   snapshot.shots.forEach((shot) => drawShot(painter, shot, snapshot.boss?.guid));
   const others = living.filter((snake) => snake.guid !== options.selfGuid);

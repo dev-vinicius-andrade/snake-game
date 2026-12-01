@@ -17,6 +17,7 @@ function config(overrides: Partial<Record<"perks" | "prizes" | "rewards" | "even
     mines: {},
     sugarRush: {},
     maze: {},
+    vault: {},
     ...((overrides.events as object) ?? {}),
   })) {
     events[key] = { enabled: true, rooms: [], excludedRooms: [], ...(value as object) };
@@ -37,9 +38,10 @@ function config(overrides: Partial<Record<"perks" | "prizes" | "rewards" | "even
 }
 
 describe("EVENT_TOGGLES", () => {
-  it("are the nine events by the names the server switches them under, the storms with an intensity", () => {
-    expect(EVENT_TOGGLES.map((event) => event.id)).toEqual(["lightning", "meteors", "turret", "zone", "fruit_shower", "bounty", "mine_field", "sugar_rush", "maze"]);
-    expect(EVENT_TOGGLES.filter((event) => event.intensity).map((event) => event.id)).toEqual(["lightning", "meteors", "turret", "zone"]);
+  it("are the ten events by the names the server switches them under, the storms, the boss and the vault with an intensity", () => {
+    expect(EVENT_TOGGLES.map((event) => event.id)).toEqual(["lightning", "meteors", "turret", "zone", "fruit_shower", "bounty", "mine_field", "sugar_rush", "maze", "vault"]);
+    expect(EVENT_TOGGLES.filter((event) => event.intensity).map((event) => event.id)).toEqual(["lightning", "meteors", "turret", "zone", "vault"]);
+    expect(EVENT_TOGGLES.find((event) => event.id === "vault")).toEqual({ id: "vault", key: "vault", trigger: "vault", intensity: true });
   });
 });
 
@@ -54,7 +56,7 @@ describe("catalogFromConfig", () => {
     ]);
     expect(catalog.prizes.map((prize) => [prize.id, prize.onByDefault])).toEqual([["gold", true]]);
     expect(catalog.rewards.map((reward) => [reward.id, reward.name, reward.onByDefault])).toEqual([["life", "Extra life", true]]);
-    expect(catalog.events).toHaveLength(9);
+    expect(catalog.events).toHaveLength(10);
     expect(catalog.events.every((event) => event.onByDefault)).toBe(true);
   });
 
@@ -125,9 +127,9 @@ describe("catalogFromReply", () => {
   it("is an empty catalog for something that is not a list, and skips entries it cannot use", () => {
     expect(catalogFromReply(null).perks).toEqual([]);
     expect(catalogFromReply("nope").events).toEqual([]);
-    const catalog = catalogFromReply({ perks: [{ id: 7 }, null, { id: "ok" }], events: [{ id: "ghost" }, { id: "maze" }] });
+    const catalog = catalogFromReply({ perks: [{ id: 7 }, null, { id: "ok" }], events: [{ id: "ghost" }, { id: "maze" }, { id: "vault" }] });
     expect(catalog.perks.map((perk) => perk.id)).toEqual(["ok"]);
-    expect(catalog.events.map((event) => event.id)).toEqual(["maze"]);
+    expect(catalog.events.map((event) => [event.id, event.intensity])).toEqual([["maze", false], ["vault", true]]);
   });
 });
 
