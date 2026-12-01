@@ -34,8 +34,43 @@ public static class SnapshotBuilder
             Shower = MillisecondsLeft(gameState.FruitShowerEndsAt, at),
             Rush = MillisecondsLeft(gameState.SugarRushEndsAt, at),
             Maze = ToMaze(gameState.Maze, at),
+            En = gameState.Swarm is { } swarm ? ToEnemies(swarm, null) : null,
             T = gameMs,
         };
+    }
+
+    /// <summary>
+    /// The enemies of a swarm as the flat list <see cref="SnapshotEvent.En"/>: four whole numbers each, ids going up. With an area, only
+    /// those in it: on the screen, the half whose id has the parity of the step; in the margin, the quarter whose id matches the step's
+    /// last two bits. Without one, the half of the whole room. Null when none is sent.
+    /// </summary>
+    public static List<int>? ToEnemies(SwarmState swarm, ViewArea? area)
+    {
+        ArgumentNullException.ThrowIfNull(swarm);
+        List<int>? list = null;
+        var previous = 0;
+        var half = (int)(swarm.Steps & 1);
+        var quarter = (int)(swarm.Steps & 3);
+        for (var index = 0; index < swarm.Count; index++)
+        {
+            if (swarm.Hp[index] <= 0) continue;
+            var (id, x, y) = (swarm.Id[index], swarm.X[index], swarm.Y[index]);
+            if (!IsSentNow(area, id, x, y, half, quarter)) continue;
+            list ??= new List<int>(Math.Min(swarm.Count, 128) * 4);
+            list.Add(id - previous);
+            list.Add((int)Math.Round(x));
+            list.Add((int)Math.Round(y));
+            list.Add(Domain.Game.Rules.SwarmRules.Pack(swarm.Kind[index], swarm.Hp[index], swarm.MaxHp[index], swarm.DirX[index], swarm.DirY[index], hit: false));
+            previous = id;
+        }
+        return list;
+    }
+
+    private static bool IsSentNow(ViewArea? area, int id, double x, double y, int half, int quarter)
+    {
+        if (area is not { } seen) return (id & 1) == half;
+        if (!seen.Sees(x, y)) return false;
+        return seen.OnScreen(x, y) ? (id & 1) == half : (id & 3) == quarter;
     }
 
     /// <summary>
@@ -57,7 +92,8 @@ public static class SnapshotBuilder
         var shots = new List<SnapshotShot>();
         foreach (var shot in whole.Shots)
             if (area.Sees(shot.X, shot.Y)) shots.Add(shot);
-        return whole with { Snakes = snakes, Shots = shots };
+        var enemies = gameState.Swarm is { } swarm ? ToEnemies(swarm, area) : whole.En;
+        return whole with { Snakes = snakes, Shots = shots, En = enemies };
     }
 
     /// <summary>The game time of a room that has run <paramref name="tick"/> ticks, in whole milliseconds.</summary>

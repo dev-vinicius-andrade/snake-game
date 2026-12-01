@@ -27,6 +27,10 @@ public readonly record struct ViewArea(double CenterX, double CenterY, double Ha
     public bool Sees(double x, double y)
         => Apart(x - CenterX, RoomWidth) <= HalfWidth && Apart(y - CenterY, RoomHeight) <= HalfHeight;
 
+    /// <summary>Whether a spot is on the screen itself, not only in the margin round it.</summary>
+    public bool OnScreen(double x, double y)
+        => Apart(x - CenterX, RoomWidth) <= HalfWidth - Margin && Apart(y - CenterY, RoomHeight) <= HalfHeight - Margin;
+
     /// <summary>
     /// The same area on a grid of <paramref name="cell"/> units, a cell larger all round. What it holds changes when the head crosses
     /// into another cell and not with every step, which is what the foods need: they are sent again only when the set changes.

@@ -60,6 +60,17 @@ public record SnapshotEvent
     public SnapshotMaze? Maze { get; set; }
 
     /// <summary>
+    /// The enemies of a survival room near the player's view (docs/SURVIVAL_MODE.md, section 6), four whole numbers each, in the order of
+    /// their ids: the id less the id of the one before (the first: its id), x and y of its middle in world units, and one number with its
+    /// kind (bits 0 to 2), its hit points left in 16 steps (bits 3 to 6), its heading in 16 steps clockwise from the right (bits 7 to 10)
+    /// and whether it was hit just now (bit 11). Not every enemy is in every snapshot: those on the screen go in every second one by the
+    /// parity of their id, those in the margin every fourth; a client keeps one until it has not been told of it for a while. Left out in
+    /// any other room, and while none is near.
+    /// </summary>
+    [JsonPropertyName("en")]
+    public List<int>? En { get; set; }
+
+    /// <summary>
     /// The game time of the room the snapshot is of, in milliseconds: its ticks times the length of one. A client places the snapshot on
     /// its timeline by it, so one sent off the beat (when a snake dies) is not shown as a full step. Left out when it is not known.
     /// </summary>
