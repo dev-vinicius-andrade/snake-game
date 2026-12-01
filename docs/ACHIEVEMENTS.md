@@ -137,8 +137,12 @@ badge that read as epic.
 
 A unique achievement has **one holder at a time, always a person** (`AchievementService.ClaimUniques`, after each report of a life):
 
-- **First ever** (`Title` false): the first account whose stat reaches the threshold gets it and keeps it for good. In the game:
-  `pioneer` (score 10000), `first-reaper` (1000 kills), `first-siege` (100 turrets).
+- **First ever** (`Title` false): the first account whose stat reaches the threshold gets it and keeps it for good. The game has none
+  of its own any more: one that is kept for good is out of everybody else's reach. An administrator can still make one.
+- The three the game had (`pioneer`, `first-reaper`, `first-siege`) are **titles** now, under the same ids: the most fruits eaten in one
+  life (300 or more), the most kills within 30 seconds (4 or more), the most turrets brought down in one life (3 or more). When a
+  manager starts, a row of the catalog that is still as the game first made it is brought to this, and whoever held it for what it used
+  to be loses it (`Achievements.Reworks`, `AchievementCatalog.Sync`); a row an administrator changed is left alone.
 - **Title** (`Title` true, only on a maximum): it belongs to the account with the highest value of the stat, once that is at least the
   threshold. When another person reports a higher value it is taken from the holder and given to them, with the time it changed hands;
   a tie keeps it where it is. In the game: `score-king` (best score, 2000 or more), `apex-killer` (most kills in one life, 10 or more),

@@ -92,6 +92,9 @@ public sealed record AchievementDefinition(string Id, string Icon, string Stat, 
     public bool IsUnique => Tier == AchievementTiers.Unique;
 }
 
+/// <summary>An achievement of the game as it <paramref name="Was"/> and as it <paramref name="Is"/> now, under the same id.</summary>
+public sealed record AchievementRework(AchievementDefinition Was, AchievementDefinition Is);
+
 public static class Achievements
 {
     public static IReadOnlyList<AchievementDefinition> Defaults { get; } =
@@ -179,15 +182,33 @@ public static class Achievements
         new("meat-grinder", "game-icons:meat-cleaver", StatKeys.BestSegmentsBrokenInLife, 50, AchievementTiers.Epic),
         new("gunslinger", "game-icons:crossed-pistols", StatKeys.BestShotsHitInLife, 200, AchievementTiers.Epic),
         new("deathless", "game-icons:crenulated-shield", StatKeys.LongestLife, 3600, AchievementTiers.Legendary),
-        // The unique ones: a single holder each. First ever to get there, kept for good.
-        new("pioneer", "mdi-flag-checkered", StatKeys.BestScore, 10000, AchievementTiers.Unique),
-        new("first-reaper", "mdi-skull-outline", StatKeys.Kills, 1000, AchievementTiers.Unique),
-        new("first-siege", "mdi-castle", StatKeys.BossKills, 100, AchievementTiers.Unique),
-        // Titles: held by whoever has the record, and lost to whoever beats it.
+        // The unique ones: a single holder each. All of them are titles, held by whoever has the record and lost to whoever beats it,
+        // so none is out of reach once somebody has it. The first three were "first ever to get there" and kept their ids (Reworks).
+        new("pioneer", "mdi-flag-checkered", StatKeys.BestFoodsInLife, 300, AchievementTiers.Unique, Title: true),
+        new("first-reaper", "mdi-skull-outline", StatKeys.BestKillsIn30s, 4, AchievementTiers.Unique, Title: true),
+        new("first-siege", "mdi-castle", StatKeys.BestBossKillsInLife, 3, AchievementTiers.Unique, Title: true),
         new("score-king", "mdi-chess-king", StatKeys.BestScore, 2000, AchievementTiers.Unique, Title: true),
         new("apex-killer", "mdi-sword-cross", StatKeys.BestKillsInLife, 10, AchievementTiers.Unique, Title: true),
         new("eternal", "mdi-infinity", StatKeys.LongestLife, 900, AchievementTiers.Unique, Title: true),
     ];
+
+    /// <summary>
+    /// Achievements of the game that the game changed after they were out: what each was and what it is now, under the same id. A
+    /// catalog that still has one as it was is brought to what it is now, and whoever held it for what it used to be loses it.
+    /// </summary>
+    public static IReadOnlyList<AchievementRework> Reworks { get; } =
+    [
+        FirstEver("pioneer", StatKeys.BestScore, 10000),
+        FirstEver("first-reaper", StatKeys.Kills, 1000),
+        FirstEver("first-siege", StatKeys.BossKills, 100),
+    ];
+
+    /// <summary>The rework of a unique achievement that was "first ever to reach the threshold" into what the game has under its id now.</summary>
+    private static AchievementRework FirstEver(string id, string stat, long threshold)
+    {
+        var now = Defaults.Single(definition => definition.Id == id);
+        return new AchievementRework(now with { Stat = stat, Threshold = threshold, Title = false }, now);
+    }
 
     /// <summary>The tier the game gives an achievement of its own; null for one it does not have.</summary>
     public static string? TierOf(string id) => Defaults.FirstOrDefault(definition => definition.Id == id)?.Tier;

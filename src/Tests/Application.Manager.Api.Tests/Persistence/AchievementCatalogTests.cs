@@ -39,6 +39,86 @@ public sealed class AchievementCatalogTests : IDisposable
         Assert.Equal(Achievements.Defaults.Select(definition => definition.Id), Rows().Select(row => row.Id));
     }
 
+    private static readonly AchievementRework Rework = new(
+        new("pioneer", "mdi-flag-checkered", "bestScore", 10000, AchievementTiers.Unique),
+        new("pioneer", "mdi-flag-checkered", "bestFoodsInLife", 300, AchievementTiers.Unique, Title: true));
+
+    private void Unlock(Guid account, string achievement)
+    {
+        using var context = _host.Factory.CreateDbContext();
+        context.UnlockedAchievements.Add(new UnlockedAchievementRow { AccountId = account, AchievementId = achievement, UnlockedAt = DateTimeOffset.UnixEpoch });
+        context.SaveChanges();
+    }
+
+    private List<string> Unlocked()
+    {
+        using var context = _host.Factory.CreateDbContext();
+        return context.UnlockedAchievements.AsNoTracking().Select(row => row.AchievementId).OrderBy(id => id).ToList();
+    }
+
+    [Fact]
+    public void Sync_AnAchievementTheGameReworked_IsChangedInTheCatalog_WhenItIsStillAsTheGameMadeIt()
+    {
+        AchievementCatalog.Sync(_host.Factory, [Rework.Was, Definitions[1]]);
+
+        AchievementCatalog.Sync(_host.Factory, [Rework.Is, Definitions[1]], [Rework]);
+
+        var row = Rows().Single(row => row.Id == "pioneer");
+        Assert.Equal(("bestFoodsInLife", 300L, true), (row.Stat, row.Threshold, row.Title));
+        Assert.Equal(0, row.SortOrder);
+    }
+
+    [Fact]
+    public void Sync_AReworkedAchievement_IsTakenFromWhoeverHeldItForWhatItUsedToBe()
+    {
+        AchievementCatalog.Sync(_host.Factory, [Rework.Was, Definitions[1]]);
+        Unlock(Guid.NewGuid(), "pioneer");
+        Unlock(Guid.NewGuid(), "hunter");
+
+        AchievementCatalog.Sync(_host.Factory, [Rework.Is, Definitions[1]], [Rework]);
+
+        Assert.Equal(new[] { "hunter" }, Unlocked());
+    }
+
+    [Fact]
+    public void Sync_AReworkedAchievementAnAdminChanged_IsLeftAsTheAdminMadeIt()
+    {
+        AchievementCatalog.Sync(_host.Factory, [Rework.Was with { Threshold = 7777 }]);
+        Unlock(Guid.NewGuid(), "pioneer");
+
+        AchievementCatalog.Sync(_host.Factory, [Rework.Is], [Rework]);
+
+        Assert.Equal(("bestScore", 7777L, false), (Rows().Single().Stat, Rows().Single().Threshold, Rows().Single().Title));
+        Assert.Equal(new[] { "pioneer" }, Unlocked());
+    }
+
+    [Fact]
+    public void Sync_AReworkAlreadyDone_IsNotDoneAgain_SoWhoHoldsItNowKeepsIt()
+    {
+        AchievementCatalog.Sync(_host.Factory, [Rework.Was]);
+        AchievementCatalog.Sync(_host.Factory, [Rework.Is], [Rework]);
+        Unlock(Guid.NewGuid(), "pioneer");
+
+        AchievementCatalog.Sync(_host.Factory, [Rework.Is], [Rework]);
+
+        Assert.Equal(new[] { "pioneer" }, Unlocked());
+    }
+
+    [Fact]
+    public void TheReworksOfTheGame_EachChangeAnAchievementOfTheGame_IntoWhatItIsNow()
+    {
+        Assert.All(Achievements.Reworks, rework =>
+        {
+            Assert.Equal(rework.Was.Id, rework.Is.Id);
+            Assert.Equal(rework.Is, Achievements.Defaults.Single(definition => definition.Id == rework.Is.Id));
+            Assert.NotEqual((rework.Was.Stat, rework.Was.Threshold, rework.Was.Title), (rework.Is.Stat, rework.Is.Threshold, rework.Is.Title));
+        });
+    }
+
+    [Fact]
+    public void TheUniqueAchievementsOfTheGame_AreAllTitles_SoNoneIsOutOfReachOnceSomebodyHasIt()
+        => Assert.All(Achievements.Defaults.Where(definition => definition.IsUnique), definition => Assert.True(definition.Title));
+
     [Fact]
     public void Sync_RunTwice_ChangesNothing()
     {

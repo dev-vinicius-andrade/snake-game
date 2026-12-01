@@ -63,7 +63,8 @@ public sealed class AchievementTiersTests
         Assert.Equal(AchievementTiers.All.ToHashSet(), Achievements.Defaults.Select(definition => definition.Tier).ToHashSet());
         Assert.All(Achievements.Defaults.Where(definition => definition.Title),
             definition => Assert.True(definition.IsUnique && StatKeys.IsMaximum(definition.Stat), definition.Id));
-        Assert.Contains(Achievements.Defaults, definition => definition.IsUnique && !definition.Title);
+        // None of the game's own is "first ever, kept for good": that would put it out of everybody else's reach.
+        Assert.DoesNotContain(Achievements.Defaults, definition => definition.IsUnique && !definition.Title);
         Assert.Equal(Achievements.Defaults.Count, Achievements.Defaults.Select(definition => definition.Id).Distinct().Count());
     }
 
