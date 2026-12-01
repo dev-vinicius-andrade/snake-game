@@ -67,7 +67,9 @@ public sealed class CosmeticGeneratorTests
     {
         var made = AYear().ToList();
 
-        Assert.All(CosmeticKinds.All, kind => Assert.Contains(made, item => item.Kind == kind));
+        // Colours make the kinds that are drawn: a sound is made of notes, never made by the generator.
+        Assert.All(CosmeticKinds.All.Where(kind => !CosmeticKinds.IsSound(kind)), kind => Assert.Contains(made, item => item.Kind == kind));
+        Assert.DoesNotContain(made, item => CosmeticKinds.IsSound(item.Kind));
         Assert.All(CosmeticGenerator.Themes, theme => Assert.Contains(made, item => item.Names!["en"].StartsWith(theme.En + " ", StringComparison.Ordinal)));
     }
 

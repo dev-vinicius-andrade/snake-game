@@ -10,12 +10,12 @@ namespace Application.Manager.Api.Tests.Mcp;
 /// <summary>The MCP server of the manager end to end (docs/MCP.md): switched on by a key, behind the key check, read and admin levels, the two-call writes.</summary>
 public sealed class McpServerTests
 {
-    private static readonly string[] ReadTools = ["achievements", "control_preferences_summary", "custom_event", "custom_event_options", "custom_events", "gameplay_config", "icons", "mcp_changes", "perf_reports", "player_profile", "rankings", "rooms", "server_health", "skill_tree", "survival_settings"];
+    private static readonly string[] ReadTools = ["achievements", "control_preferences_summary", "cosmetics", "custom_event", "custom_event_options", "custom_events", "gameplay_config", "icons", "mcp_changes", "perf_reports", "player_profile", "rankings", "rooms", "server_health", "skill_tree", "survival_settings"];
 
     private static readonly string[] WriteTools =
     [
         "change_bounty", "change_perk", "change_perk_options", "change_prize", "change_turret", "change_vault", "change_world_event", "change_zone",
-        "check_custom_event", "delete_custom_event", "remove_reward", "save_achievement", "save_custom_event", "save_reward", "set_custom_event_status", "start_custom_event",
+        "check_custom_event", "delete_custom_event", "remove_reward", "save_achievement", "save_cosmetic", "save_custom_event", "save_reward", "set_custom_event_status", "start_custom_event",
         "switch_world_event",
     ];
 

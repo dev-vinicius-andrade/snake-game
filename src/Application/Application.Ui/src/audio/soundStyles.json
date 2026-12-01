@@ -1,0 +1,5 @@
+{
+  "music": ["calm", "playful", "drive", "tense", "dark"],
+  "eat": ["crunch", "bubble", "coin", "chirp", "gulp", "bell"],
+  "kill": ["fanfare", "zap", "chord", "drums", "rise", "boom"]
+}

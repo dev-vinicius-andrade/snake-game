@@ -6,12 +6,12 @@ namespace Application.Manager.Api.Controllers;
 
 public sealed class CosmeticRequest
 {
-    /// <summary><c>skin</c>, <c>glow</c> or <c>background</c>. Of a cosmetic that exists it cannot change.</summary>
+    /// <summary>One of <see cref="CosmeticKinds.All"/>. Of a cosmetic that exists it cannot change.</summary>
     public string? Kind { get; set; }
 
     public int Price { get; set; }
 
-    /// <summary><c>#rrggbb</c> colours, 1 to 8; a background has two, the floor and its dots.</summary>
+    /// <summary><c>#rrggbb</c> colours, 1 to 8; a background has two, the floor and its dots; a sound has none.</summary>
     public List<string>? Colors { get; set; }
 
     /// <summary>Segments of the body each colour of a skin covers.</summary>
@@ -90,17 +90,9 @@ public sealed class AdminCosmeticsController(ICosmeticCatalog catalog, CosmeticD
     [HttpPut("{id}")]
     public IActionResult Put(string id, [FromBody] CosmeticRequest request)
     {
-        var known = catalog.All().FirstOrDefault(existing => existing.Id == id);
-        var item = new CosmeticItem(id, request.Kind ?? known?.Kind ?? "", request.Price, request.Colors ?? [], request.Step, request.Enabled,
-            request.Names?.Where(name => !string.IsNullOrWhiteSpace(name.Value)).ToDictionary(name => name.Key, name => name.Value.Trim()),
-            string.IsNullOrWhiteSpace(request.Style) ? null : request.Style.Trim(),
-            string.IsNullOrWhiteSpace(request.UnlockedBy) ? null : request.UnlockedBy.Trim(),
-            // When it leaves the shop and whether there is one copy are how it was made: a change from here keeps them.
-            known?.AvailableUntil, known?.Unique ?? false);
-        if (CosmeticRules.Validate(item) is { } invalid)
+        var item = CosmeticAdmin.ToItem(catalog, id, request.Kind, request.Price, request.Colors, request.Step, request.Enabled, request.Names, request.Style, request.UnlockedBy);
+        if (CosmeticAdmin.Check(catalog, item) is { } invalid)
             return StatusCode(StatusCodes.Status400BadRequest, new { error = invalid });
-        if (known is not null && known.Kind != item.Kind)
-            return StatusCode(StatusCodes.Status400BadRequest, new { error = CosmeticErrors.InvalidKind });
         return catalog.Save(item) switch
         {
             CosmeticChange.ReadOnly => StatusCode(StatusCodes.Status409Conflict, new { error = CosmeticErrors.ReadOnly }),

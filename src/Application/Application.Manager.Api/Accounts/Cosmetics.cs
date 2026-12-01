@@ -25,7 +25,27 @@ public static class CosmeticKinds
     /// <summary>The sparks a snake leaves where it dies.</summary>
     public const string Burst = "burst";
 
-    public static IReadOnlyList<string> All { get; } = [Skin, Glow, Background, Eyes, Trail, Burst];
+    /// <summary>Background music while playing, heard by the player who wears it alone: a track the client plays from a recipe of notes.</summary>
+    public const string Music = "music";
+
+    /// <summary>The sound of eating, heard by the player who wears it alone.</summary>
+    public const string Eat = "eat";
+
+    /// <summary>The sound of a kill, heard by the player who wears it alone.</summary>
+    public const string Kill = "kill";
+
+    public static IReadOnlyList<string> All { get; } = [Skin, Glow, Background, Eyes, Trail, Burst, Music, Eat, Kill];
+
+    /// <summary>
+    /// The kinds that are sound: made of notes by the browser of the player who wears them, so they have no colours and a style that names the recipe. Nothing
+    /// about them is ever sent to a room or to another player.
+    /// </summary>
+    public static IReadOnlyList<string> Sound { get; } = [Music, Eat, Kill];
+
+    /// <summary>The kinds only their owner sees or hears: they are never part of what a game server is told (<see cref="Worn"/>), and a bot has no use for them.</summary>
+    public static IReadOnlyList<string> OwnerOnly { get; } = [Background, Music, Eat, Kill];
+
+    public static bool IsSound(string? kind) => kind is not null && Sound.Contains(kind);
 
     /// <summary>
     /// The kinds other players see that are not the skin or the glow: a game server is told them as one list of ids
@@ -60,11 +80,23 @@ public static class CosmeticStyles
     /// <summary>A bar across the front of the head.</summary>
     public const string Visor = "visor";
 
+    /// <summary>The eat sounds the client has a recipe for, besides the game's own (which is no cosmetic and has no style).</summary>
+    public static IReadOnlyList<string> EatSounds { get; } = ["crunch", "bubble", "coin", "chirp", "gulp", "bell"];
+
+    /// <summary>The kill sounds the client has a recipe for, besides the game's own.</summary>
+    public static IReadOnlyList<string> KillSounds { get; } = ["fanfare", "zap", "chord", "drums", "rise", "boom"];
+
+    /// <summary>The music tracks the client has a recipe for. There is no default track: the game is quiet until one is worn.</summary>
+    public static IReadOnlyList<string> MusicTracks { get; } = ["calm", "playful", "drive", "tense", "dark"];
+
     private static readonly Dictionary<string, string[]> ByKind = new(StringComparer.Ordinal)
     {
         [CosmeticKinds.Skin] = [Flow, Gradient],
         [CosmeticKinds.Background] = [Lines, Cross, None],
         [CosmeticKinds.Eyes] = [Cyclops, Visor],
+        [CosmeticKinds.Music] = [.. MusicTracks],
+        [CosmeticKinds.Eat] = [.. EatSounds],
+        [CosmeticKinds.Kill] = [.. KillSounds],
     };
 
     /// <summary>The styles a kind has besides its plain one.</summary>
@@ -125,6 +157,24 @@ public static class Cosmetics
         new("glow-champion", CosmeticKinds.Glow, 0, ["#ffd700", "#ffffff"], UnlockedBy: "champion"),
         new("trail-afterburner", CosmeticKinds.Trail, 0, ["#7fe9ff", "#3a86ff"], UnlockedBy: "speed-demon"),
         new("eyes-dead-eye", CosmeticKinds.Eyes, 0, ["#ff2d55"], Style: CosmeticStyles.Cyclops, UnlockedBy: "sharpshooter"),
+        // Sound (docs/SOUND.md): no colours, the style names the recipe of notes the client plays. Heard by the player who wears it alone.
+        new("eat-bubble", CosmeticKinds.Eat, 50, [], Style: "bubble"),
+        new("eat-crunch", CosmeticKinds.Eat, 120, [], Style: "crunch"),
+        new("eat-coin", CosmeticKinds.Eat, 150, [], Style: "coin"),
+        new("eat-chirp", CosmeticKinds.Eat, 150, [], Style: "chirp"),
+        new("eat-gulp", CosmeticKinds.Eat, 200, [], Style: "gulp"),
+        new("eat-bell", CosmeticKinds.Eat, 250, [], Style: "bell"),
+        new("kill-zap", CosmeticKinds.Kill, 80, [], Style: "zap"),
+        new("kill-rise", CosmeticKinds.Kill, 200, [], Style: "rise"),
+        new("kill-drums", CosmeticKinds.Kill, 250, [], Style: "drums"),
+        new("kill-fanfare", CosmeticKinds.Kill, 300, [], Style: "fanfare"),
+        new("kill-chord", CosmeticKinds.Kill, 350, [], Style: "chord"),
+        new("kill-boom", CosmeticKinds.Kill, 400, [], Style: "boom"),
+        new("music-calm", CosmeticKinds.Music, 500, [], Style: "calm"),
+        new("music-playful", CosmeticKinds.Music, 600, [], Style: "playful"),
+        new("music-drive", CosmeticKinds.Music, 700, [], Style: "drive"),
+        new("music-tense", CosmeticKinds.Music, 700, [], Style: "tense"),
+        new("music-dark", CosmeticKinds.Music, 800, [], Style: "dark"),
     ];
 }
 
@@ -182,12 +232,16 @@ public static partial class CosmeticRules
         if (!ColorsAreValid(item)) return CosmeticErrors.InvalidColors;
         if (item.Step is < 1 or > MaxStep) return CosmeticErrors.InvalidStep;
         if (item.Style is not null && !CosmeticStyles.Of(item.Kind).Contains(item.Style)) return CosmeticErrors.InvalidStyle;
+        // A sound has no look: its style is the recipe of notes, and without one it would be a cosmetic that does nothing.
+        if (CosmeticKinds.IsSound(item.Kind) && item.Style is null) return CosmeticErrors.InvalidStyle;
         if (item.UnlockedBy is not null && (item.UnlockedBy.Length > MaxUnlock || !Slug().IsMatch(item.UnlockedBy))) return CosmeticErrors.InvalidUnlock;
         return item.Names is null || item.Names.All(name => NameIsValid(name.Key, name.Value)) ? null : CosmeticErrors.InvalidText;
     }
 
     private static bool ColorsAreValid(CosmeticItem item)
     {
+        // A sound has no colours at all.
+        if (CosmeticKinds.IsSound(item.Kind)) return item.Colors is { Count: 0 };
         if (item.Colors is not { Count: >= 1 and <= MaxColors } colors || colors.Any(color => color is null || !Hex().IsMatch(color))) return false;
         return item.Kind == CosmeticKinds.Background
             ? colors.Count == 2 && colors.All(color => Luminance(color) <= SeenFrom)
@@ -533,12 +587,12 @@ public sealed class CosmeticsService
         return new CoinsEarned(earned, wallet.Coins, life, achievements, daily);
     }
 
-    /// <summary>A bot wears what it buys: anything others see. It has no use for a background.</summary>
+    /// <summary>A bot wears what it buys: anything others see. It has no use for what only its owner sees or hears (a background, music, sounds).</summary>
     private Wallet SpendAsABot(Guid accountId, Wallet wallet)
     {
         if (_random() >= BotBuysChance) return wallet;
         // Never the only copy of something: that is for a person to have.
-        var wanted = Shop().Where(item => item.Kind != CosmeticKinds.Background && !item.IsLocked && !item.Unique && item.Price <= wallet.Coins && !wallet.Owned.Contains(item.Id)).ToList();
+        var wanted = Shop().Where(item => !CosmeticKinds.OwnerOnly.Contains(item.Kind) && !item.IsLocked && !item.Unique && item.Price <= wallet.Coins && !wallet.Owned.Contains(item.Id)).ToList();
         if (wanted.Count == 0) return wallet;
         var pick = wanted[Math.Min(wanted.Count - 1, (int)(_random() * wanted.Count))];
         return Buy(accountId, pick.Id).Succeeded ? Equip(accountId, pick.Kind, pick.Id).Value ?? wallet : wallet;

@@ -61,7 +61,7 @@ internal sealed class McpTestHost : IAsyncDisposable
     };
 
     public static async Task<McpTestHost> StartAsync(Dictionary<string, string?>? settings = null, IDbContextFactory<SnakeDbContext>? database = null,
-        IAchievementCatalog? achievements = null)
+        IAchievementCatalog? achievements = null, ICosmeticCatalog? cosmetics = null)
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
         var logs = new LogCapture();
@@ -86,6 +86,7 @@ internal sealed class McpTestHost : IAsyncDisposable
         services.AddAccounts(builder.Configuration);
         // The catalog the achievements are written to: the accounts have the code's own list (read only) unless a test gives a database one.
         if (achievements is not null) services.AddSingleton(achievements);
+        if (cosmetics is not null) services.AddSingleton(cosmetics);
         services.AddControllers().AddApplicationPart(typeof(AdminMcpController).Assembly);
         services.AddSnakeMcp(builder.Configuration);
         var app = builder.Build();
