@@ -94,6 +94,15 @@ export function buildBadgeViews(catalog: BadgeCatalog): BadgeView[] {
   });
 }
 
+/**
+ * The badges from the easiest tier to the unique ones (`BADGE_RARITIES`), each tier in the order of the game: so a new badge sits
+ * with the others as hard as it, wherever the game's list has it.
+ */
+export function byTier(views: readonly BadgeView[]): BadgeView[] {
+  const rank = (view: BadgeView) => BADGE_RARITIES.indexOf(view.rarity);
+  return views.map((view, index) => ({ view, index })).sort((a, b) => rank(a.view) - rank(b.view) || a.index - b.index).map((entry) => entry.view);
+}
+
 export function heldCount(views: readonly BadgeView[]): number {
   return views.filter((view) => view.held).length;
 }

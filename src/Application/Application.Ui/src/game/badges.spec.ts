@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BADGE_RARITIES, BADGE_RARITY_COLORS, badgeRarities, badgeRarity, badgeShare, buildBadgeViews, heldCount, type BadgeEntry } from "./badges";
+import { BADGE_RARITIES, BADGE_RARITY_COLORS, badgeRarities, badgeRarity, badgeShare, buildBadgeViews, byTier, heldCount, type BadgeEntry } from "./badges";
 
 function badge(id: string, holders: number, unlockedAt: string | null = null): BadgeEntry {
   return { id, icon: `game-icons:${id}`, stat: "games", threshold: 1, holders, unlockedAt };
@@ -53,6 +53,26 @@ describe("buildBadgeViews", () => {
 
   it("counts the held ones", () => {
     expect(heldCount(buildBadgeViews(catalog))).toBe(2);
+  });
+});
+
+describe("byTier", () => {
+  const tiered = (id: string, tier: BadgeEntry["tier"]): BadgeEntry => ({ ...badge(id, 0), tier });
+  const catalog = {
+    players: 10,
+    signedIn: false,
+    worn: null,
+    badges: [tiered("a", "rare"), tiered("b", "common"), tiered("c", "unique"), tiered("d", "legendary"), tiered("e", "common"), tiered("f", "epic"), tiered("g", "uncommon"), tiered("h", "epic")],
+  };
+
+  it("goes from the easiest tier to the unique ones, keeping the order of the game inside a tier", () => {
+    expect(byTier(buildBadgeViews(catalog)).map((view) => view.id)).toEqual(["b", "e", "g", "a", "f", "h", "d", "c"]);
+  });
+
+  it("leaves the list it was given as it was", () => {
+    const views = buildBadgeViews(catalog);
+    byTier(views);
+    expect(views.map((view) => view.id)).toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
   });
 });
 

@@ -6,7 +6,7 @@ import { useLocale } from "@/composables/useLocale";
 import { useProfile } from "@/composables/useProfile";
 import { achievementText, conditionProgress, mergeAchievementTexts } from "@/game/achievements";
 import { ACHIEVEMENT_TEXTS } from "@/game/achievementTexts";
-import { buildBadgeViews, heldCount } from "@/game/badges";
+import { buildBadgeViews, byTier, heldCount } from "@/game/badges";
 import { getText } from "@/helpers";
 
 /** Every badge of the game: held ones look held, the rest locked. A guest sees them all locked, with a way to sign in. */
@@ -27,7 +27,7 @@ function day(iso: string | null): string | null {
 }
 
 const cards = computed(() =>
-  (catalog.value ? buildBadgeViews(catalog.value) : []).map((badge) => ({
+  (catalog.value ? byTier(buildBadgeViews(catalog.value)) : []).map((badge) => ({
     badge,
     ...achievementText(texts.value, locale.value, badge.id),
     since: badge.held ? day(badge.unlockedAt) : null,
