@@ -87,7 +87,7 @@ workflow can be merged first.
 | Kind | Name | Value |
 | --- | --- | --- |
 | Secret | `BUTLER_API_KEY` | An API key from itch.io: Settings > API keys > Generate new API key (or `butler login` locally and use the key it saves). |
-| Variable | `ITCH_TARGET` | `<itch user>/<project slug>`, for example `andradev/vue-jsnake`. |
+| Variable (a secret of the same name is taken too) | `ITCH_TARGET` | `<itch user>/<project slug>`, for example `andradev-io/vue-jsnake`. |
 | Variable | `ITCH_MANAGER_URL` | Optional. Default `https://snake.web.games.andradev.io/api`. Must be absolute https. |
 | Variable | `ITCH_PUBLIC_SITE_URL` | Optional. Default `https://snake.web.games.andradev.io`. Where invite links point. |
 | Variable | `CORS_ORIGIN_PATTERNS` | Optional, for the deploy (see above). Unset keeps `AllowAll`. |

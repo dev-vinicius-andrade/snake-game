@@ -26,11 +26,12 @@ jobs:
         id: configured
         env:
           HAS_KEY: ${{ secrets.BUTLER_API_KEY != '' }}
-          HAS_TARGET: ${{ vars.ITCH_TARGET != '' }}
+          # The target is no secret (user/game), but one kept as a secret is taken too, so either tab of the settings works.
+          HAS_TARGET: ${{ vars.ITCH_TARGET != '' || secrets.ITCH_TARGET != '' }}
         run: |
           missing=()
           [ "$HAS_KEY" = "true" ] || missing+=("the repository secret BUTLER_API_KEY")
-          [ "$HAS_TARGET" = "true" ] || missing+=("the repository variable ITCH_TARGET (user/game)")
+          [ "$HAS_TARGET" = "true" ] || missing+=("the repository variable (or secret) ITCH_TARGET (user/game)")
           if [ ${#missing[@]} -gt 0 ]; then
             list=$(printf '%s and ' "${missing[@]}"); list=${list% and }
             echo "::notice title=itch.io::itch.io is not configured: set $list (docs/ITCH.md). Nothing was uploaded."
@@ -96,6 +97,6 @@ jobs:
         if: steps.configured.outputs.ok == 'true'
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
-          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+          ITCH_TARGET: ${{ vars.ITCH_TARGET || secrets.ITCH_TARGET }}
           VERSION: ${{ steps.version.outputs.version }}
         run: butler push src/Application/Application.Ui/dist "$ITCH_TARGET:html5" --userversion "$VERSION"
