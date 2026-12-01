@@ -32,7 +32,8 @@ namespace Application.Game.Server
             builder.Host.ConfigureLogger(builder.Logging);
             builder.Configuration.InitializeAppConfiguration(builder.Configuration.GetCurrentDirectoryBasePath("Configurations"));
             var appSettings = builder.Services.AddAppSettings<AppSettings>(builder.Configuration);
-            var corsPolicyName = builder.Services.AddAllowAllCorsPolicy();
+            // AllowAll (the default) lets any origin in, as before; off, only AllowedOrigins and AllowedOriginPatterns (docs/ITCH.md).
+            var corsPolicyName = builder.Services.AddCorsPolicy(appSettings.CorsConfiguration);
             builder.ConfigureDepencyInjection(appSettings, ConfigureServices);
             var app = builder.Build();
             app.Configure(appSettings, corsPolicyName, Configure);
@@ -75,7 +76,6 @@ namespace Application.Game.Server
                 .AddJsonProtocol(c => c.PayloadSerializerOptions = jsonSerializerOptions ?? BuilderJsonSerializerOptions());
             services.AddHealthChecks();
             services.AddRequestExceptionHandler<IRequestExceptionHandler, Handlers.ExceptionHandler>();
-            services.AddCorsPolicy(appSettings.CorsConfiguration);
         }
 
         private static void AddGameServices(IServiceCollection services, IConfiguration configuration)

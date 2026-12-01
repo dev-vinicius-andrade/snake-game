@@ -1,4 +1,5 @@
 ﻿using Library.Commons.Api.Contants;
+using Library.Commons.Api.Cors;
 using Library.Commons.Api.Entities;
 using Library.Commons.Api.Entities.Configurations;
 using Library.Commons.Api.Handlers;
@@ -14,13 +15,7 @@ public static class DependencyInjection
     public static CorsPolicyName AddAllowAllCorsPolicy(this IServiceCollection services)
     {
         const string corsPolicyName = CorsPolicyNames.AllowAllCorsPolicy;
-        var corsPolicyBuilder = new CorsPolicyBuilder();
-        var corsPolicy = corsPolicyBuilder.AllowAnyMethod()
-            .AllowAnyHeader()
-            .SetIsOriginAllowed((host) => true)
-            .AllowCredentials()
-            .Build();
-        services.AddCorsPolicy(corsPolicy, corsPolicyName);
+        services.AddCorsPolicy(CorsPolicies.AllowAll(), corsPolicyName);
         return corsPolicyName;
     }
     public static CorsPolicyName AddCorsPolicy(this IServiceCollection service, CorsPolicy corsPolicy = null, string corsPolicyName = CorsPolicyNames.DenyAllCorsPolicy)
@@ -33,12 +28,7 @@ public static class DependencyInjection
     {
         if (corsConfiguration == null) throw new ArgumentNullException(nameof(corsConfiguration));
         if (corsConfiguration.AllowAll) return AddAllowAllCorsPolicy(service);
-        var corsPolicyBuilder = new CorsPolicyBuilder();
-        corsPolicyBuilder
-            .WithOrigins(corsConfiguration.AllowedOrigins.ToArray())
-            .WithHeaders(corsConfiguration.AllowedHeaders.ToArray())
-            .WithMethods(corsConfiguration.AllowedMethods.ToArray());
-        return corsConfiguration.PolicyName;
+        return service.AddCorsPolicy(CorsPolicies.FromConfiguration(corsConfiguration), corsConfiguration.PolicyName);
     }
     public static void AddRequestExceptionHandler<TIExceptionHandlerService, TExceptionHandlerService>(this IServiceCollection services,
         ServiceLifetime serviceLifetime = ServiceLifetime.Scoped)

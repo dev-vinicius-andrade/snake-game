@@ -62,6 +62,7 @@ The Cors Configurations are used to configure the cross origin resource sharing 
     public string PolicyName { get; set; } = CorsPolicyNames.DefaultCorsPolicy;
     public List<string> AllowedMethods { get; set; } = new();
     public List<string> AllowedOrigins { get; set; } = new();
+    public List<string> AllowedOriginPatterns { get; set; } = new();
     public List<string> AllowedCredentials { get; set; } = new();
     public List<string> AllowedHeaders { get; set; } = new();
 ```
@@ -69,13 +70,19 @@ The Cors Configurations are used to configure the cross origin resource sharing 
 | Property | Description | Default Value | Required |
 | --- | --- | --- | --- |
 | AllowAll | Allow all origins, headers, methods, and credentials | true | false |
-| PolicyName | The name of the policy | DefaultCorsPolicy | false |
-| AllowedMethods | The allowed methods that other cross origin resources can access | Empty List | false (true if **AllowAll** is set to false) |
-| AllowedOrigins | The allowed origins that other cross origin resources can access | Empty List | false (true if **AllowAll** is set to false) |
-| AllowedCredentials | The allowed credentials that other cross origin resources can access | Empty List | false (true if **AllowAll** is set to false) |
-| AllowedHeaders | The allowed headers that other cross origin resources can access | Empty List | false (true if **AllowAll** is set to false) |
+| PolicyName | The name of the policy when **AllowAll** is false | DefaultCorsPolicy | false |
+| AllowedMethods | The allowed methods; empty means any | Empty List | false |
+| AllowedOrigins | Exact origins let in when **AllowAll** is false, such as `https://snake.web.games.andradev.io` | Empty List | false |
+| AllowedOriginPatterns | Origins let in when **AllowAll** is false, where the host may start with `*.` for any sub-domain: `https://*.itch.zone`. A pattern without a scheme is https. `*` alone or `*.zone` lets in nothing | Empty List | false |
+| AllowedCredentials | Not used | Empty List | false |
+| AllowedHeaders | The allowed headers; empty means any | Empty List | false |
 
-If the AllowAll is set to true, the AllowedMethods, AllowedOrigins, AllowedCredentials, and AllowedHeaders will be ignored.
+If the AllowAll is set to true, the other lists are ignored: any origin is let in, with credentials (what the services have always done).
+With AllowAll false, only the origins in AllowedOrigins and AllowedOriginPatterns get in, with credentials (SignalR and the account calls
+send them), and nothing else. A site on the same host as the service (the home lab, where nginx serves `/api` and `/game`) needs no entry.
+
+Environment override, as for any list: `AppSettings__CorsConfiguration__AllowAll=false`,
+`AppSettings__CorsConfiguration__AllowedOriginPatterns__0=https://*.itch.zone`, `..._1=https://*.hwcdn.net`. See `docs/ITCH.md`.
 
 ## Redis Configuration
 
