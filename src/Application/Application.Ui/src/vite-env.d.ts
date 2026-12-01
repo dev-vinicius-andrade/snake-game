@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly VITE_FACE_LANDMARKER_MODEL_URL?: string
   /** MediaPipe wasm folder for camera gaze. Defaults to jsDelivr, same version as the npm package. */
   readonly VITE_MEDIAPIPE_WASM_URL?: string
+  /** Itch build only: the public site, where invite links point (docs/ITCH.md). */
+  readonly VITE_PUBLIC_SITE_URL?: string
 }
 
 interface ImportMeta {

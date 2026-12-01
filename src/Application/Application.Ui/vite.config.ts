@@ -9,9 +9,12 @@ import Components from "unplugin-vue-components/vite";
 import DefineOptions from "unplugin-vue-define-options/vite";
 import { defineConfig } from "vite";
 import { fileURLToPath, URL } from "node:url";
+import { viteBase } from "./src/config/buildTarget";
 
 // https://vitejs.dev/config/
-export default defineConfig({
+// `--mode itch` builds the folder uploaded to itch.io: relative file paths, since itch serves it from a sub-folder (docs/ITCH.md).
+export default defineConfig(({ mode }) => ({
+  base: viteBase(mode),
   server: {
     port: 5143,
   },
@@ -101,4 +104,4 @@ export default defineConfig({
     },
     extensions: [".js", ".json", ".jsx", ".mjs", ".ts", ".tsx", ".vue"],
   },
-});
+}));

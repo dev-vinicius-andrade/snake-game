@@ -1,6 +1,7 @@
 import axios from "axios";
 import { shallowRef } from "vue";
 import { resolveManagerUrl } from "@/config/env";
+import { resolveBuildTarget } from "@/config/buildTarget";
 
 export const ACCOUNT_TOKEN_STORAGE_KEY = "snake.accountToken";
 
@@ -87,6 +88,8 @@ export interface UseAccountOptions {
   managerUrl?: string;
   http?: AccountHttp;
   storage?: AccountStorage;
+  /** Whether sign in with a social account is offered. Off in the itch build (docs/ITCH.md); the phrase sign in always works. */
+  socialSignIn?: boolean;
 }
 
 export interface RegisterInput {
@@ -194,6 +197,7 @@ export function useAccount(options: UseAccountOptions = {}) {
   const http = options.http ?? axiosHttp;
   const storage = options.storage ?? defaultStorage();
   const base = (options.managerUrl ?? resolveManagerUrl()).replace(/\/+$/, "");
+  const socialSignIn = options.socialSignIn ?? resolveBuildTarget().socialSignIn;
 
   const status = shallowRef<AccountStatus>("guest");
   const account = shallowRef<AccountInfo | null>(null);
@@ -364,6 +368,10 @@ export function useAccount(options: UseAccountOptions = {}) {
 
   /** The social accounts the game is set up for. Empty (and no button shown) when the manager does not say. */
   async function loadProviders(): Promise<SocialProvider[]> {
+    if (!socialSignIn) {
+      providers.value = [];
+      return providers.value;
+    }
     try {
       const reply = await send({ method: "GET", url: `${base}/accounts/oauth/providers` });
       const list = reply.status === 200 && Array.isArray(reply.data) ? reply.data : [];

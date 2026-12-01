@@ -2,15 +2,16 @@
 import { ref } from "vue";
 import { getText } from "@/helpers";
 import { inviteLink } from "@/game/invite";
+import { inviteOrigin, resolveBuildTarget } from "@/config/buildTarget";
 
-/** Shows the room code of a private room and copies the invite link. */
+/** Shows the room code of a private room and copies the invite link (to the public site, also from the itch build). */
 const props = defineProps<{ code: string }>();
 
 const copied = ref(false);
 
 async function copy() {
   try {
-    await navigator.clipboard.writeText(inviteLink(window.location.origin, props.code));
+    await navigator.clipboard.writeText(inviteLink(inviteOrigin(resolveBuildTarget(), window.location.origin), props.code));
     copied.value = true;
     setTimeout(() => (copied.value = false), 2000);
   } catch {

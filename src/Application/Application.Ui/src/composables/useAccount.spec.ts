@@ -167,6 +167,15 @@ describe("useAccount social login", () => {
     expect(await account.loadProviders()).toEqual([]);
   });
 
+  it("offers no provider and asks nothing when social sign in is off (the itch build, inside a frame it could not come back to)", async () => {
+    const request = vi.fn(async () => ({ status: 200, data: [{ id: "github", title: "GitHub" }] }));
+    const account = useAccount({ managerUrl: "http://manager.test", http: { request }, storage: memoryStorage({}), socialSignIn: false });
+
+    expect(await account.loadProviders()).toEqual([]);
+    expect(account.providers.value).toEqual([]);
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it("builds the address the browser is sent to, by following it and not from the page's code", () => {
     const { account } = setup(() => ({ status: 200 }));
 

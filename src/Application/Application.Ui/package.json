@@ -4,6 +4,7 @@
   "scripts": {
     "serve": "vite --host --port 5143",
     "build": "vite build && vue-tsc --noEmit",
+    "build:itch": "vite build --mode itch && vue-tsc --noEmit",
     "preview": "vite preview",
     "lint": "eslint . --fix --ignore-path .gitignore",
     "icons": "node scripts/build-game-icons.mjs",
