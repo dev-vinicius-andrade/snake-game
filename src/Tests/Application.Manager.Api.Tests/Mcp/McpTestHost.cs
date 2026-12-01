@@ -5,6 +5,7 @@ using Application.Manager.Api.Mcp;
 using Application.Manager.Api.Rooms;
 using Application.Manager.Api.Telemetry;
 using Microsoft.AspNetCore.Builder;
+using NSubstitute;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -30,13 +31,17 @@ internal sealed class McpTestHost : IAsyncDisposable
 
     private readonly WebApplication _app;
 
-    private McpTestHost(WebApplication app, FakeTimeProvider time, LogCapture logs)
+    private McpTestHost(WebApplication app, FakeTimeProvider time, LogCapture logs, IGameServerClient servers)
     {
+        Servers = servers;
         _app = app;
         Time = time;
         Logs = logs;
         Http = app.GetTestClient();
     }
+
+    /// <summary>The game servers as the manager calls them: nothing answers unless a test says so.</summary>
+    public IGameServerClient Servers { get; }
 
     public FakeTimeProvider Time { get; }
     public LogCapture Logs { get; }
@@ -55,6 +60,7 @@ internal sealed class McpTestHost : IAsyncDisposable
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
         var logs = new LogCapture();
+        var servers = Substitute.For<IGameServerClient>();
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
         builder.WebHost.UseTestServer();
         builder.Configuration.Sources.Clear();
@@ -65,6 +71,9 @@ internal sealed class McpTestHost : IAsyncDisposable
         services.AddSingleton<TimeProvider>(time);
         services.AddSingleton<IGameplayConfigStore>(new GameplayConfigStore());
         services.AddSingleton<RoomRegistry>();
+        services.AddSingleton(servers);
+        services.AddSingleton<RoomAdminService>();
+        services.AddSingleton<CustomEventsAdmin>(provider => new CustomEventsAdmin(provider.GetRequiredService<IGameplayConfigStore>(), provider.GetRequiredService<RoomAdminService>()));
         services.AddSingleton<PerfReportStore>();
         services.AddSingleton(new SimulatedRooms(new SimulatedRoomsOptions()));
         services.AddAccounts(builder.Configuration);
@@ -74,7 +83,7 @@ internal sealed class McpTestHost : IAsyncDisposable
         app.UseSnakeMcp();
         app.UseEndpoints(endpoints => endpoints.MapSnakeMcp());
         await app.StartAsync();
-        return new McpTestHost(app, time, logs);
+        return new McpTestHost(app, time, logs, servers);
     }
 
     public Task<McpClient> ClientAsync(string key)

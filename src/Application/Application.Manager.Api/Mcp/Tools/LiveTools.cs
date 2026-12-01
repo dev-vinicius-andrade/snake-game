@@ -46,7 +46,8 @@ public sealed class LiveTools(IGameplayConfigStore gameplay, RoomRegistry regist
     [McpServerTool(Name = "rooms", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description("The rooms open now as the lobby shows them: how many rooms and players in all, the public rooms (fullest first) with their players and what they do "
                  + "differently from the default gameplay, and the private rooms (no name or code) with the same. skillsCount says how much the skills of accounts count "
-                 + "in the room: 1 in full (the default, every open room), 0.5 half, 0 not at all. " + McpDescriptions.Data)]
+                 + "in the room: 1 in full (the default, every open room), 0.5 half, 0 not at all. mode says whether it is a survival room (waves of enemies, docs/SURVIVAL_MODE.md) or the normal game. "
+                 + "id is what start_custom_event takes to name a room (a private room has an id but no name or code). " + McpDescriptions.Data)]
     public CallToolResult Rooms()
     {
         var rooms = registry.List();
@@ -54,8 +55,8 @@ public sealed class LiveTools(IGameplayConfigStore gameplay, RoomRegistry regist
         var summary = OpenRoomsSummary.From(rooms, madeUp);
         var publicRooms = rooms.Select(room => room.Summary).Where(room => !room.IsPrivate)
             .OrderBy(room => room.CreatedAt)
-            .Select(room => new ListedRoom(room.Name, Playing(room), Math.Max(0, room.Capacity ?? room.MaxPlayers), room.Gameplay))
-            .Concat(madeUp.Select(room => new ListedRoom(room.Name, room.Players, room.MaxPlayers, null)))
+            .Select(room => new ListedRoom(room.Id, room.Name, Playing(room), Math.Max(0, room.Capacity ?? room.MaxPlayers), room.Gameplay))
+            .Concat(madeUp.Select(room => new ListedRoom(null, room.Name, room.Players, room.MaxPlayers, null)))
             .OrderByDescending(room => room.Players)
             .Take(OpenRoomsSummary.MaxListed)
             .Select(Show)
@@ -63,7 +64,7 @@ public sealed class LiveTools(IGameplayConfigStore gameplay, RoomRegistry regist
         var privateRooms = rooms.Select(room => room.Summary).Where(room => room.IsPrivate)
             .OrderByDescending(Playing)
             .Take(OpenRoomsSummary.MaxListed)
-            .Select(room => Show(new ListedRoom(null, Playing(room), Math.Max(0, room.Capacity ?? room.MaxPlayers), room.Gameplay)))
+            .Select(room => Show(new ListedRoom(room.Id, null, Playing(room), Math.Max(0, room.Capacity ?? room.MaxPlayers), room.Gameplay)))
             .ToList();
         return McpResults.Ok(new
         {
@@ -85,11 +86,13 @@ public sealed class LiveTools(IGameplayConfigStore gameplay, RoomRegistry regist
         return McpResults.Ok(new { count = reports.Count, reports = reports.Select(report => new { session = report.Session, receivedAt = report.ReceivedAt, data = Plain(report.Data) }) });
     }
 
-    private sealed record ListedRoom(string? Name, int Players, int MaxPlayers, Dictionary<string, string>? Gameplay);
+    private sealed record ListedRoom(Guid? Id, string? Name, int Players, int MaxPlayers, Dictionary<string, string>? Gameplay);
 
     private static object Show(ListedRoom room) => new
     {
+        id = room.Id,
         name = room.Name,
+        mode = RoomGameplay.FromMap(room.Gameplay).IsSurvival ? "survival" : "normal",
         players = room.Players,
         maxPlayers = room.MaxPlayers,
         gameplay = room.Gameplay is { Count: > 0 } ? room.Gameplay : null,
