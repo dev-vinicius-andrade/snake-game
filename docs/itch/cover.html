@@ -6,6 +6,8 @@
     <title>Vue.JSnake cover</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
+    <!-- The icons of the site's logo, from the UI's own packages (run npm install there first). -->
+    <link rel="stylesheet" href="../../src/Application/Application.Ui/node_modules/@mdi/font/css/materialdesignicons.min.css" />
     <style>
       :root {
         --bg: #0b0d17;
@@ -21,7 +23,21 @@
         --muted: #8b93b8;
       }
       * { box-sizing: border-box; }
-      html, body { margin: 0; background: var(--bg); }
+      /* The site's own look: styles.scss (colours, the faint grid of 24) and SnakeLogo.vue (the title). */
+      html, body { margin: 0; background: #0b0d17; }
+      .grid {
+        background-color: #0b0d17;
+        background-image: linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        background-size: 24px 24px;
+      }
+      .logo-icons { position: absolute; left: 0; right: 0; display: flex; justify-content: center; gap: 12px; line-height: 1; }
+      .logo-word { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; letter-spacing: 0.02em;
+        font-family: "Press Start 2P", ui-monospace, Consolas, monospace; }
+      .vue { color: #42d392; }
+      .js { color: #f7df1e; }
+      .cs { color: #b573e0; }
+      .dot { color: #8b93b8; }
       .cover {
         position: relative;
         width: 630px;
@@ -29,15 +45,10 @@
         overflow: hidden;
         font-family: "Press Start 2P", ui-monospace, Consolas, monospace;
         color: var(--text);
-        background:
-          radial-gradient(circle, #2c3558 1.5px, transparent 2px) 0 0 / 30px 30px,
-          var(--bg);
       }
-      .title { position: absolute; top: 46px; left: 0; right: 0; text-align: center; font-size: 46px; letter-spacing: 2px; text-shadow: 4px 4px 0 #000; }
-      .title .a { color: var(--green); }
-      .title .b { color: var(--amber); }
-      .title .c { color: var(--purple); }
-      .tag { position: absolute; top: 122px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--muted); letter-spacing: 1px; }
+      .logo-icons { top: 22px; font-size: 44px; }
+      .logo-word { top: 78px; font-size: 46px; text-shadow: 4px 4px 0 rgba(0, 0, 0, 0.7); }
+      .tag { position: absolute; top: 140px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--muted); letter-spacing: 1px; }
       .words { position: absolute; bottom: 44px; left: 0; right: 0; text-align: center; font-size: 20px; text-shadow: 3px 3px 0 #000; }
       .words span { margin: 0 8px; }
       .foot { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; font-size: 9px; color: var(--muted); }
@@ -47,41 +58,15 @@
     </style>
   </head>
   <body>
-    <div class="cover" id="cover">
-      <div class="title"><span class="a">Vue.</span><span class="b">JS</span><span class="c">nake</span></div>
+    <div class="cover grid" id="art">
+      <div class="logo-icons"><i class="mdi mdi-vuejs vue"></i><i class="mdi mdi-language-javascript js"></i><i class="mdi mdi-language-csharp cs"></i></div>
+      <div class="logo-word"><span class="vue">Vue</span><span class="dot">.</span><span class="js">JS</span><span class="cs">nake</span></div>
       <div class="tag">MULTIPLAYER PIXEL SNAKE</div>
       <div class="words"><span style="color: var(--green)">EAT.</span><span style="color: var(--amber)">GROW.</span><span style="color: var(--purple)">SHOOT.</span></div>
       <div class="foot">PLAY WITH KEYS, MOUSE, TOUCH OR JUST YOUR FACE</div>
     </div>
+    <script src="art.js"></script>
     <script>
-      // Snakes are drawn the way the game draws them: blocks along a path, the head a lighter one with eyes.
-      const cover = document.getElementById("cover");
-      function block(x, y, color, cls = "px", size) {
-        const el = document.createElement("div");
-        el.className = cls === "px" ? "px" : `px ${cls}`;
-        el.style.left = `${x}px`;
-        el.style.top = `${y}px`;
-        el.style.background = color;
-        if (size) { el.style.width = `${size}px`; el.style.height = `${size}px`; }
-        cover.appendChild(el);
-        return el;
-      }
-      function snake(points, colors, headColor, size = 15) {
-        points.forEach(([x, y], index) => {
-          const head = index === points.length - 1;
-          const el = block(x, y, head ? headColor : colors[index % colors.length], "px", size);
-          if (head) {
-            for (const dx of [3, size - 6]) {
-              const eye = document.createElement("div");
-              eye.style.cssText = `position:absolute;top:3px;left:${dx}px;width:3px;height:3px;background:#0b0d17`;
-              el.appendChild(eye);
-            }
-          }
-        });
-      }
-      const wave = (x0, y0, n, step, amp, period, phase = 0) =>
-        Array.from({ length: n }, (_, i) => [x0 + i * step, Math.round((y0 + Math.sin((i + phase) / period) * amp) / 5) * 5]);
-
       // The big green one, coming in from the left.
       snake(wave(-20, 250, 26, 15, 34, 3.2), ["#4ade80", "#22a45a"], "#bbf7d0", 22);
       // An amber one above, going the other way.

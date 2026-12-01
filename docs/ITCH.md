@@ -181,3 +181,19 @@ Open source, in English and Portuguese.
 - **Screenshots**, 3 to 5, 1280 x 720 or larger: a crowded fight with shots in the air; a world event (lightning or the shrinking zone);
   the face control with its camera preview; the shop with skins; the private room dialog with its rules.
 - Optional: a short GIF or a video link for the page, and a background image for the page theme.
+
+## Pictures of the page
+
+All in `docs/itch/`, in the site's own look (colours and the faint grid of `styles.scss`, the title of `SnakeLogo.vue`):
+
+- `cover.png` (630 x 500, saved at twice that) from `cover.html`: goes in "Cover image".
+- `banner.png` (960 x 260, saved at twice that) from `banner.html`: goes in "Edit theme", "Banner", and takes the place of the title in plain text.
+- `background-tile.png` (24 x 24): one square of the site's grid, for "Edit theme", "Background", repeated.
+- `shot-*.png`: screenshots.
+
+The two HTML pages share `art.js` (the pixel snakes) and take the logo's icons from the UI's packages, so run `npm install` in
+`src/Application/Application.Ui` first. To make a picture again, with Chrome:
+
+```
+chrome --headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=630,500 --virtual-time-budget=10000 --screenshot=cover.png file:///<repo>/docs/itch/cover.html
+```

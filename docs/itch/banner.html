@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- The banner of the game's page on itch.io (Edit theme, Banner), 960 x 260: the site's logo on the site's grid, with the snakes of the cover. See docs/ITCH.md. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Vue.JSnake banner</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" />
+    <!-- The icons of the site's logo, from the UI's own packages (run npm install there first). -->
+    <link rel="stylesheet" href="../../src/Application/Application.Ui/node_modules/@mdi/font/css/materialdesignicons.min.css" />
+    <style>
+      /* The site's own look: styles.scss (colours, the faint grid of 24) and SnakeLogo.vue (the title). */
+      html, body { margin: 0; background: #0b0d17; }
+      .grid {
+        background-color: #0b0d17;
+        background-image: linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        background-size: 24px 24px;
+      }
+      .logo-icons { position: absolute; left: 0; right: 0; display: flex; justify-content: center; gap: 12px; line-height: 1; }
+      .logo-word { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; letter-spacing: 0.02em;
+        font-family: "Press Start 2P", ui-monospace, Consolas, monospace; }
+      .vue { color: #42d392; }
+      .js { color: #f7df1e; }
+      .cs { color: #b573e0; }
+      .dot { color: #8b93b8; }
+      .banner { position: relative; width: 960px; height: 260px; overflow: hidden; }
+      .px { position: absolute; width: 15px; height: 15px; }
+      .food { width: 9px; height: 9px; }
+      .shot { width: 9px; height: 9px; background: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25); }
+      .logo-icons, .logo-word, .tag { z-index: 1; }
+      .logo-icons { top: 34px; font-size: 64px; }
+      .logo-word { top: 122px; font-size: 68px; text-shadow: 5px 5px 0 rgba(0, 0, 0, 0.7); }
+      .tag { position: absolute; bottom: 26px; left: 0; right: 0; text-align: center; font-size: 13px; letter-spacing: 1px; color: #8b93b8;
+        font-family: "Press Start 2P", ui-monospace, Consolas, monospace; }
+    </style>
+  </head>
+  <body>
+    <div class="banner grid" id="art">
+      <div class="logo-icons"><i class="mdi mdi-vuejs vue"></i><i class="mdi mdi-language-javascript js"></i><i class="mdi mdi-language-csharp cs"></i></div>
+      <div class="logo-word"><span class="vue">Vue</span><span class="dot">.</span><span class="js">JS</span><span class="cs">nake</span></div>
+      <div class="tag">MULTIPLAYER PIXEL SNAKE</div>
+    </div>
+    <script src="art.js"></script>
+    <script>
+      // Snakes on both sides, clear of the title in the middle.
+      snake(wave(-20, 70, 13, 15, 22, 2.6), ["#4ade80", "#22a45a"], "#bbf7d0", 22);
+      snake(wave(975, 60, 12, -15, 14, 2.4, 2), ["#fbbf24", "#d97706"], "#fde68a");
+      snake(wave(700, 222, 15, 15, 12, 2.8, 1), ["#a78bfa", "#7c3aed"], "#ddd6fe");
+      snake(wave(40, 215, 8, 15, 8, 2, 0), ["#f87171", "#dc2626"], "#fecaca");
+      [[190, 62], [226, 58], [262, 56]].forEach(([x, y]) => block(x, y, "#fff", "shot"));
+      [[60, 150, "#60a5fa"], [250, 190, "#fbbf24"], [300, 110, "#f87171"], [660, 40, "#4ade80"], [110, 185, "#a78bfa"], [900, 150, "#60a5fa"],
+       [600, 28, "#fbbf24"], [330, 40, "#4ade80"], [860, 110, "#f87171"]].forEach(([x, y, c]) => block(x, y, c, "food"));
+    </script>
+  </body>
+</html>
