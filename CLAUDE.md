@@ -25,6 +25,7 @@ Rules:
 - Always respond in caveman style (`/caveman:caveman`).
 - .NET work: follow `/develop:dotnet8`. Site/frontend work: follow `/vue-skills-bundle:vue-best-practices`.
 - Frontend target is the Vue app `src/Application/Application.Ui`. `Application.Ui.Angular` is a throwaway starter: ignore it, do not build on it (it holds uncommitted webgazer experiments; leave alone).
+- Every new functionality gets its MCP tools in the manager's MCP server (`docs/MCP.md`) in the same change: read tools for what it shows, two-call write tools for what an admin can change. A feature without them is not done.
 - Bootstrap subagents via `/savvy-flow:savvy-flow`. Model choice: cheap model (haiku / savvy-light) for simple tasks, sonnet for general coding, opus for heavy thinking or orchestration.
 
 ## Commands
