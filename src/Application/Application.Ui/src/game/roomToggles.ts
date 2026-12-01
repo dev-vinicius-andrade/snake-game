@@ -1,6 +1,7 @@
 import type { GameplayConfig, HasRoomLists } from "@/composables/useAdminGameplay";
 import { listsAllow, perkWorksInRoom, type RoomRef } from "./perkRooms";
 import { botOfferOf, type BotOffer } from "./roomBots";
+import { skillOfferOf, type SkillOffer } from "./roomSkills";
 
 /** One thing the administrator made that a room can switch: a perk, a prize, a reward or a world event. */
 export interface ToggleItem {
@@ -28,6 +29,8 @@ export interface RoomToggleCatalog {
   events: EventToggleItem[];
   /** Whether the host of a private room may ask for bots, and of which difficulties (docs/BOTS.md). Left out: it may not. */
   bots?: BotOffer;
+  /** How much the host of a private room may let skills count (docs/PROGRESSION.md). Left out: it may not choose, and they do not count. */
+  skills?: SkillOffer;
 }
 
 /**
@@ -120,6 +123,7 @@ export function catalogFromReply(raw: unknown): RoomToggleCatalog {
     rewards: itemsOf(raw.rewards),
     events,
     bots: botOfferOf(raw.bots),
+    skills: skillOfferOf(raw.skills),
   };
 }
 

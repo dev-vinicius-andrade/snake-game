@@ -6,6 +6,7 @@ import { useRoomCreation } from "@/composables/useRoomCreation";
 import { useRoomToggleCatalog } from "@/composables/useRoomToggleCatalog";
 import { choicesBody, defaultChoices } from "@/game/roomGameplay";
 import { botCountChoices, clampBotChoice, defaultBotChoice, withBots } from "@/game/roomBots";
+import { skillCapKey, withSkills } from "@/game/roomSkills";
 import { getText } from "@/helpers";
 import { isValidInviteCode, normalizeInviteCode } from "@/game/invite";
 
@@ -45,6 +46,19 @@ watch(botOffer, (offer) => {
   if (offer && !offer.difficulties.includes(bots.value.difficulty)) bots.value = { ...bots.value, difficulty: offer.defaultDifficulty };
 });
 
+/** How much the skills of accounts count in the room (docs/PROGRESSION.md). Offered only when the manager says a host may choose. */
+const skillOffer = computed(() => toggles.catalog.value.skills);
+const skillCap = ref(0);
+const skillCapItems = computed(() =>
+  (skillOffer.value?.caps ?? []).map((value) => {
+    const { key, percent } = skillCapKey(value);
+    return { value, title: getText({ key, params: { percent } }) };
+  })
+);
+watch(skillOffer, (offer) => {
+  if (offer && !offer.caps.includes(skillCap.value)) skillCap.value = offer.defaultCap;
+});
+
 const code = computed(() => normalizeInviteCode(codeInput.value));
 const codeError = computed(() => (code.value && !isValidInviteCode(code.value) ? getText({ key: "rooms.invalidCode" }) : ""));
 const canJoinWithCode = computed(() => !props.disabled && isValidInviteCode(code.value));
@@ -52,7 +66,7 @@ const creating = computed(() => creation.status.value === "connecting" || creati
 
 async function createRoom() {
   try {
-    const choices = withBots(choicesBody(gameplay.value), bots.value, maxPlayers.value, botOffer.value);
+    const choices = withSkills(withBots(choicesBody(gameplay.value), bots.value, maxPlayers.value, botOffer.value), skillCap.value, skillOffer.value);
     const created = await creation.create({ name: roomName.value, maxPlayers: maxPlayers.value, gameplay: choices });
     dialog.value = false;
     await router.push({ name: "/game/snake/2d", query: { room: created.roomId, code: created.code } });
@@ -128,6 +142,17 @@ function close() {
             />
           </div>
         </section>
+        <VSelect
+          v-if="skillOffer"
+          v-model="skillCap"
+          :items="skillCapItems"
+          item-title="title"
+          item-value="value"
+          :label="getText({ key: 'rooms.skills.label' })"
+          :hint="getText({ key: 'rooms.skills.hint' })"
+          persistent-hint
+          data-test="room-skills"
+        />
         <VExpansionPanels variant="accordion">
           <VExpansionPanel>
             <VExpansionPanelTitle>{{ getText({ key: "gameplayPicker.title" }) }}</VExpansionPanelTitle>

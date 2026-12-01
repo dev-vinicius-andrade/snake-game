@@ -25,6 +25,7 @@ describe("the routes of the site", () => {
     ["/players", "players"],
     ["/shop", "shop"],
     ["/badges", "badges"],
+    ["/skills", "skills"],
     ["/players/0123456789abcdef", "player"],
   ])("opens %s as %s", (path, name) => {
     expect(nameOf(path)).toBe(name);

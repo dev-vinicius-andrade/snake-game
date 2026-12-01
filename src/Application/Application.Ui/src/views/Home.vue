@@ -82,7 +82,7 @@ function playNow() {
       <RoomActions :disabled="!isPlayerNameValid" />
     </section>
 
-    <!-- What there is besides playing, as buttons one cannot miss: the account, the shop, the badges, the players. -->
+    <!-- What there is besides playing, as buttons one cannot miss: the account, the shop, the skills, the badges, the players. -->
     <nav class="home-nav" :aria-label="getText({ key: 'home.nav.label' })" data-test="home-nav">
       <button v-if="signedIn" type="button" class="home-tile pixel-card" data-test="home-profile" @click="openProfile()">
         <VIcon size="28" aria-hidden="true">mdi-account-circle</VIcon>
@@ -100,6 +100,12 @@ function playNow() {
         <span class="home-tile-title">{{ getText({ key: "shop.link" }) }}</span>
         <span v-if="coins !== null" class="home-tile-hint"><CoinBalance :coins="coins" /></span>
         <span v-else class="home-tile-hint">{{ getText({ key: "home.nav.shopHint" }) }}</span>
+      </RouterLink>
+
+      <RouterLink class="home-tile pixel-card" :to="{ name: 'skills' }" data-test="skills-link">
+        <VIcon size="28" aria-hidden="true">mdi-file-tree</VIcon>
+        <span class="home-tile-title">{{ getText({ key: "skills.link" }) }}</span>
+        <span class="home-tile-hint">{{ getText({ key: "home.nav.skillsHint" }) }}</span>
       </RouterLink>
 
       <RouterLink class="home-tile pixel-card" :to="{ name: 'badges' }" data-test="badges-link">
@@ -137,7 +143,7 @@ function playNow() {
 }
 .home-nav {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   width: 100%;
   max-width: 440px;

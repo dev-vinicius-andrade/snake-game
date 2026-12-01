@@ -124,6 +124,11 @@ describe("catalogFromReply", () => {
     expect(catalogFromReply(null).bots).toBeUndefined();
   });
 
+  it("reads how much a host may let skills count, and offers no choice when the manager says nothing of it", () => {
+    expect(catalogFromReply({ skills: { caps: [0, 0.5, 1], defaultCap: 0 } }).skills).toEqual({ caps: [0, 0.5, 1], defaultCap: 0 });
+    expect(catalogFromReply({ perks: [] }).skills).toBeUndefined();
+  });
+
   it("is an empty catalog for something that is not a list, and skips entries it cannot use", () => {
     expect(catalogFromReply(null).perks).toEqual([]);
     expect(catalogFromReply("nope").events).toEqual([]);

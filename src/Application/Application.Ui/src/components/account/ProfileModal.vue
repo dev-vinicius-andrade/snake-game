@@ -19,6 +19,11 @@ async function toSignIn() {
   await router.push({ name: "account" });
 }
 
+async function toSkills() {
+  closeProfile();
+  await router.push({ name: "skills" });
+}
+
 async function signOut() {
   await accounts.logout();
   closeProfile();
@@ -44,6 +49,7 @@ async function signOut() {
       </VCardText>
       <VCardActions>
         <VBtn data-test="modal-sign-out" @click="signOut">{{ getText({ key: "account.signOut" }) }}</VBtn>
+        <VBtn data-test="modal-skills" @click="toSkills">{{ getText({ key: "skills.link" }) }}</VBtn>
         <VSpacer />
         <VBtn color="primary" data-test="modal-close" @click="closeProfile">{{ getText({ key: "profile.close" }) }}</VBtn>
       </VCardActions>
