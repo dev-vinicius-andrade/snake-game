@@ -3,6 +3,7 @@ using Application.Manager.Api.Accounts;
 using Application.Manager.Api.Entities.Configurations;
 using Application.Manager.Api.Hubs;
 using Application.Manager.Api.Gameplay;
+using Application.Manager.Api.Mcp;
 using Application.Manager.Api.Rooms;
 using Docker.DotNet;
 using Library.Commons.Api.Contants;
@@ -63,6 +64,7 @@ namespace Application.Manager.Api
             services.AddAccounts(configuration);
             services.AddCosmeticDrops(configuration);
             services.AddHostedService<RoomRegistryPruneService>();
+            services.AddSnakeMcp(configuration);
             
 
             services.AddJsonSerializeOptions(() => new JsonSerializerOptions()
@@ -173,10 +175,12 @@ namespace Application.Manager.Api
             app.UseHealthChecks(HealthCheckDefaultValues.HealthCheckPath);
             app.UseAuthentication();
             app.UseAuthorization();
+            app.UseSnakeMcp();
             app.UseEndpoints(endpoints =>
             {
                 endpoints.MapControllers();
                 endpoints.MapHub<ManagerHub>(endpoints.CreateHubEndPoint(HubEndpoints.Manager));
+                endpoints.MapSnakeMcp();
             });
         }
 
