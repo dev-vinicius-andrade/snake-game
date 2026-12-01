@@ -44,7 +44,7 @@ An achievement is `{ id, icon, stat, threshold }`: unlocked when the stat is at 
 (en and pt). The list is in `Library.Commons.Game.Domain/Entities/Achievements.cs`. The last ones of the list are the hard ones, about what one
 life did and how fast: for example `one-snake-army` (10 kills within 30 seconds) and `turret-crusher` (10 turrets in one life). A new
 default needs its id in `src/game/achievementIds.json`, its texts in `src/game/achievementTexts.ts` (en and pt), and its icon in
-`src/game/gameIconNames.json` followed by `npm run icons`; a new stat also needs its key in `STAT_KEYS` (`src/game/achievements.ts`) and
+`src/game/gameIconNames.json` (or `src/game/extraIconNames.json` for a Pixelarticons or Phosphor icon) followed by `npm run icons` ([PERKS.md](PERKS.md#icons)); a new stat also needs its key in `STAT_KEYS` (`src/game/achievements.ts`) and
 its label in both languages (`profile.stats`).
 
 ## HTTP
@@ -360,7 +360,7 @@ With a database (docs/DATABASE.md) the achievements are **rows**, not only code,
 | What | Meaning |
 |---|---|
 | id | lower case letters, digits and dashes, 2 to 40 (`big-eater`). Fixed once made |
-| icon | a game icon of the list (`game-icons:trophy`) or a Material Design icon (`mdi-trophy`) |
+| icon | an icon of one of the three sets the client ships (`game-icons:trophy`, `pixelarticons:trophy`, `ph:trophy-fill`) or a Material Design icon (`mdi-trophy`); the admin picks it with the icon picker, and an assistant reads the names with the `icons` MCP tool. The server accepts the shape of the name (`IconNames`), not only the ones that ship; one that does not ship is drawn as a star ([PERKS.md](PERKS.md#icons)) |
 | stat + threshold | unlocked when the stat is at least the number. The stats are the ones the game keeps (`games`, `kills`, `foods`, `bestScore`...), 1 to 1,000,000,000 |
 | on | off: nobody can unlock it and it is not listed. What was unlocked stays |
 | name, description | by language (`en`, `pt`). Left empty, the site's own words are shown, if it has any |

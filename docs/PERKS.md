@@ -210,12 +210,33 @@ where the tier the foods give is the highest **eatable** tier whose foods the sn
 
 ## Icons
 
-Perk icons are from [game-icons.net](https://game-icons.net) (by Lorc, Delapouite and contributors, CC BY 3.0, credited in the footer of the
-site), written `game-icons:name`, for example `game-icons:magnet`. Each built-in effect has its own. The pack is not shipped: only the
-few icons the game uses are, in `src/game/gameIcons.json`, written from `src/game/gameIconNames.json` by `npm run icons` (which reads
-the `@iconify-json/game-icons` dev dependency). To offer another icon in the admin picker, add its name to the list, run `npm run icons`
-and commit both files. A perk may also be given any Material Design Icons name (`mdi-skull`), typed; a name that is neither, or a game icon
-that does not ship, is shown as a star. The server checks the shape of the name only.
+Icons for perks, achievements (badges) and custom events come from three sets, written with their Iconify prefix:
+
+| Set | Name | Licence | Drawn |
+|---|---|---|---|
+| [game-icons.net](https://game-icons.net) (Lorc, Delapouite and contributors) | `game-icons:magnet` | CC BY 3.0, credited on the credits page | on 512, from `src/game/gameIcons.json` |
+| [Pixelarticons](https://github.com/halfmage/pixelarticons) (Gerrit Halfmann) | `pixelarticons:trophy` | MIT | on 24, with `shape-rendering="crispEdges"` so the pixel art is never smoothed |
+| [Phosphor](https://github.com/phosphor-icons/core) | `ph:crown-fill` | MIT | on 256 (the `-fill` and `-bold` variants read best small) |
+
+Each built-in effect has its own game icon. None of the packs is shipped: only the icons the game uses are. The names live in
+`src/game/gameIconNames.json` (game-icons) and `src/game/extraIconNames.json` (`{ "pixelarticons": [...], "ph": [...] }`), and
+**`npm run icons`** writes from them, reading the dev dependencies `@iconify-json/game-icons`, `@iconify-json/pixelarticons` and `@iconify-json/ph`
+(pinned; the old all-in-one `@iconify/json` is not used for this):
+
+- `src/game/gameIcons.json` and `src/game/extraIcons.json` (each set with its own `width`/`height`): the bodies, which every icon takes the text colour from (`currentColor`);
+- `src/Application/Application.Manager.Api/Mcp/ShippedIcons.json`: the names of all three sets, which the manager embeds for its `icons` MCP tool ([MCP.md](MCP.md)).
+
+The script stops with a message on a name that is not in its pack, is listed twice, or is one the server could not store (see below). Commit the
+lists and the three generated files. A test of the client (`extraIcons.spec.ts`) and one of the manager (`McpIconTests`) fail when the manager's list and the
+client's lists differ, so run `npm run icons` after changing either list.
+
+A name is a set prefix (`game-icons:`, `pixelarticons:`, `ph:`) or `mdi-`, then small letters and digits joined by single dashes (at most 40 characters for a
+perk, 128 for an achievement, `CustomEventLimits.MaxIconLength` for an event). The server checks that shape only, in one place (`IconNames`, used by the
+achievement catalog, `PerkRules` and `CustomEventRules`); it does not know which names ship. Any Material Design Icons name (`mdi-skull`) can be typed; a name in a
+known set that does not ship, or in no known set, is shown as a star.
+
+On the admin page an icon is chosen with **`IconPicker.vue`** (achievements, perks and custom events): a text field with a preview, where a name can be typed, and a
+button that opens a searchable grid of every shipped icon grouped by set, each with its name. Its logic (the groups and the search) is `src/game/iconPicker.ts`.
 
 ## Perks, prizes, rewards and events per room
 
