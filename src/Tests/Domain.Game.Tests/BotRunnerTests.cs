@@ -225,6 +225,34 @@ public sealed class BotRunnerTests
     }
 
     [Fact]
+    public async Task Update_ABotWithSkills_HasThem_AsAPersonOfItsLevelWould_AndOneWithoutHasNone()
+    {
+        _accounts.Set(new Dictionary<string, Guid> { ["fang"] = Guid.NewGuid() }, skills: new Dictionary<string, string> { ["FANG"] = "aim:2,range:1" });
+        AddPerson();
+        var runner = Runner(Options(options => options with { Names = ["Fang", "Pixel"], TargetSnakes = 3 }));
+
+        await PlayAsync(runner, 12);
+
+        var bots = Bots().ToDictionary(bot => bot.Name);
+        Assert.Equal(new Dictionary<string, int> { ["aim"] = 2, ["range"] = 1 }, bots["Fang"].Skills);
+        Assert.Empty(bots["Pixel"].Skills);
+    }
+
+    [Fact]
+    public async Task Update_OpenBots_HaveNoSkills()
+    {
+        HostAskedFor(2);
+        _accounts.Set(new Dictionary<string, Guid> { ["Fang"] = Guid.NewGuid() }, ["Fang"], skills: new Dictionary<string, string> { ["Fang"] = "aim:2" });
+        AddPerson();
+        var runner = Runner(Options(options => options with { FillAtOnce = true, Names = ["Fang"] }));
+
+        await runner.UpdateAsync(_state);
+
+        Assert.NotEmpty(Bots());
+        Assert.All(Bots(), bot => Assert.Empty(bot.Skills));
+    }
+
+    [Fact]
     public async Task Update_WhenTheManagerToldTheNamesToPlayUnder_BotsUseThose()
     {
         _accounts.Set(new Dictionary<string, Guid>(), ["dani_42"]);

@@ -52,6 +52,15 @@ public sealed record RoomGameplay
     /// <summary>How good those bots are. Means nothing without <see cref="Bots"/>.</summary>
     public BotDifficulty BotDifficulty { get; init; }
 
+    /// <summary>The wire name of <see cref="Skills"/>: the cap, as text (<c>0.5</c>).</summary>
+    public const string SkillsKey = "skills";
+
+    /// <summary>
+    /// How much the skills of the accounts count in the room (docs/PROGRESSION.md): 0, the default, not at all, so everyone plays the game
+    /// as a guest does; up to 1, in full. Everything a skill gives is scaled by it.
+    /// </summary>
+    public double Skills { get; init; }
+
     /// <summary>The kinds of thing a room can switch, as the first part of a toggle key (<c>perk:magnet</c>).</summary>
     public static IReadOnlyList<string> ToggleKinds { get; } = ["perk", "prize", "reward", "event"];
 
@@ -76,19 +85,24 @@ public sealed record RoomGameplay
     }
 
     /// <summary>True when the room changes nothing: it is just the default.</summary>
-    public bool IsDefault => Toggles.Count == 0 && Bots <= 0 && Features.All(feature => PresetOf(feature) == FeaturePreset.Inherit);
+    public bool IsDefault => Toggles.Count == 0 && Bots <= 0 && SkillCap <= 0 && Features.All(feature => PresetOf(feature) == FeaturePreset.Inherit);
 
     /// <summary>The difficulty that counts: none without bots.</summary>
     private BotDifficulty DifficultyInForce => Bots > 0 ? BotDifficulty : BotDifficulty.Normal;
 
+    /// <summary>The cap that counts: 0 to 1, in hundredths.</summary>
+    private double SkillCap => CapOf(Skills);
+
+    private static double CapOf(double value) => double.IsNaN(value) ? 0 : Math.Round(Math.Clamp(value, 0, 1), 2);
+
     public bool Equals(RoomGameplay? other)
         => other is not null && Perks == other.Perks && Prizes == other.Prizes && Lightning == other.Lightning && Meteors == other.Meteors
            && Turret == other.Turret && Zone == other.Zone && Vault == other.Vault && Math.Max(0, Bots) == Math.Max(0, other.Bots)
-           && DifficultyInForce == other.DifficultyInForce && Toggles.Count == other.Toggles.Count
+           && DifficultyInForce == other.DifficultyInForce && SkillCap == other.SkillCap && Toggles.Count == other.Toggles.Count
            && Toggles.All(pair => other.Toggles.TryGetValue(pair.Key, out var on) && on == pair.Value);
 
     public override int GetHashCode()
-        => HashCode.Combine(HashCode.Combine(Perks, Prizes, Lightning, Meteors, Turret, Zone, Vault, Toggles.Count), Math.Max(0, Bots), DifficultyInForce);
+        => HashCode.Combine(HashCode.Combine(Perks, Prizes, Lightning, Meteors, Turret, Zone, Vault, Toggles.Count), Math.Max(0, Bots), DifficultyInForce, SkillCap);
 
     public bool PerksOff => Perks == FeaturePreset.Off;
 
@@ -108,12 +122,13 @@ public sealed record RoomGameplay
 
     /// <summary>
     /// The wire form: every feature, with its preset in lower case, then each toggle as <c>kind:id</c> to <c>on</c> or <c>off</c>, and the
-    /// bots (<see cref="BotsKey"/>, <see cref="BotDifficultyKey"/>) when there are any.
+    /// bots (<see cref="BotsKey"/>, <see cref="BotDifficultyKey"/>) when there are any, and how much skills count (<see cref="SkillsKey"/>) when they do.
     /// </summary>
     public IReadOnlyDictionary<string, string> ToMap()
     {
         var map = Features.ToDictionary(feature => feature, feature => PresetOf(feature).ToString().ToLowerInvariant());
         foreach (var (key, on) in Toggles) map[key] = on ? "on" : "off";
+        if (SkillCap > 0) map[SkillsKey] = SkillCap.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (Bots <= 0) return map;
         map[BotsKey] = Bots.ToString(System.Globalization.CultureInfo.InvariantCulture);
         map[BotDifficultyKey] = BotDifficulty.ToString().ToLowerInvariant();
@@ -138,6 +153,7 @@ public sealed record RoomGameplay
             Meteors = Read("meteors"), Turret = Read("turret"), Zone = Read("zone"), Vault = Read("vault"),
             Toggles = ReadToggles(map),
             Bots = bots,
+            Skills = ReadSkills(map),
             BotDifficulty = bots > 0 ? ReadDifficulty(map) : BotDifficulty.Normal
         };
     }
@@ -149,6 +165,12 @@ public sealed record RoomGameplay
     private static int ReadBots(IReadOnlyDictionary<string, string> map)
         => int.TryParse(ValueOf(map, BotsKey)?.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var bots)
             ? Math.Clamp(bots, 0, MaxBots)
+            : 0;
+
+    /// <summary>A number from 0 to 1, in hundredths; anything else is 0.</summary>
+    private static double ReadSkills(IReadOnlyDictionary<string, string> map)
+        => double.TryParse(ValueOf(map, SkillsKey)?.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cap)
+            ? CapOf(cap)
             : 0;
 
     /// <summary>The difficulty by its name, any case; anything else is <see cref="BotDifficulty.Normal"/>.</summary>

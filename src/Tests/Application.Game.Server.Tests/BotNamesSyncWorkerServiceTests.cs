@@ -61,6 +61,20 @@ public sealed class BotNamesSyncWorkerServiceTests
     }
 
     [Fact]
+    public async Task Sync_KeepsTheSkillsOfEachBot_ByName()
+    {
+        var accounts = new BotAccounts();
+        _management.GetNamesInUseAsync(default!).ReturnsForAnyArgs(Task.FromResult<IReadOnlyCollection<string>?>([]));
+        _management.EnsureBotAccountsAsync(default!).ReturnsForAnyArgs(Task.FromResult<BotRoster?>(new BotRoster(
+            new Dictionary<string, Guid> { ["Pixel"] = Guid.NewGuid() }, [], Skills: new Dictionary<string, string> { ["Pixel"] = "magnet:3" })));
+
+        await new BotNamesSyncWorkerService(_management, _options, _reserved, Substitute.For<Serilog.ILogger>(), accounts).SyncAsync();
+
+        Assert.Equal(new Dictionary<string, int> { ["magnet"] = 3 }, accounts.SkillsOf("pixel"));
+        Assert.Null(accounts.SkillsOf("Fang"));
+    }
+
+    [Fact]
     public async Task Sync_WithTheBuiltInNames_AsksForOneNameMoreForEachOneUsedUp()
     {
         var accounts = new BotAccounts();

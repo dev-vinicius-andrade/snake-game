@@ -223,14 +223,21 @@ public sealed class BotAccounts
     private volatile Dictionary<string, Guid> _accounts = new(StringComparer.OrdinalIgnoreCase);
     private volatile IReadOnlyList<string> _names = [];
     private volatile Dictionary<string, PlayerLook> _looks = new(StringComparer.OrdinalIgnoreCase);
+    private volatile Dictionary<string, IReadOnlyDictionary<string, int>> _skills = new(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="names">The names bots play under now; left out, the ones of the settings stay.</param>
     /// <param name="looks">What the bots that wear something wear, by name; left out, none wears anything.</param>
-    public void Set(IReadOnlyDictionary<string, Guid> accounts, IReadOnlyList<string>? names = null, IReadOnlyDictionary<string, PlayerLook>? looks = null)
+    /// <param name="skills">The ranks of the skills of the bots that have any, by name, as they travel (<see cref="SkillRanks"/>); left out, none has any.</param>
+    public void Set(IReadOnlyDictionary<string, Guid> accounts, IReadOnlyList<string>? names = null, IReadOnlyDictionary<string, PlayerLook>? looks = null,
+        IReadOnlyDictionary<string, string>? skills = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         _accounts = new Dictionary<string, Guid>(accounts, StringComparer.OrdinalIgnoreCase);
         _looks = new Dictionary<string, PlayerLook>(looks ?? new Dictionary<string, PlayerLook>(), StringComparer.OrdinalIgnoreCase);
+        _skills = (skills ?? new Dictionary<string, string>())
+            .Select(pair => (pair.Key, Ranks: SkillRanks.Parse(pair.Value)))
+            .Where(pair => pair.Ranks.Count > 0)
+            .ToDictionary(pair => pair.Key, pair => pair.Ranks, StringComparer.OrdinalIgnoreCase);
         if (names is not null) _names = names.ToArray();
     }
 
@@ -242,6 +249,12 @@ public sealed class BotAccounts
 
     /// <summary>What the bot of the name bought with its coins and wears (docs/COSMETICS.md); null when it wears nothing.</summary>
     public PlayerLook? LookOf(string name) => _looks.GetValueOrDefault(name);
+
+    /// <summary>
+    /// The ranks of the skills of the bot of the name (docs/PROGRESSION.md): the manager spends the points of its level for it, as a person
+    /// would. Null when it has none.
+    /// </summary>
+    public IReadOnlyDictionary<string, int>? SkillsOf(string name) => _skills.GetValueOrDefault(name);
 }
 
 /// <summary>

@@ -19,6 +19,9 @@ internal record Player(Guid Guid, string Name) : IPlayer
     public string? Glow { get; set; }
 
     public string? Wears { get; set; }
+
+    [JsonIgnore]
+    public IReadOnlyDictionary<string, int> Skills { get; set; } = new Dictionary<string, int>();
     public IPointAxis CurrentPosition { get; set; } = null!;
     public Direction CurrentDirection { get; set; } 
     public bool IsConnected { get; set; }

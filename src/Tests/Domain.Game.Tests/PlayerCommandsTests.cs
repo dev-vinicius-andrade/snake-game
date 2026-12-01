@@ -155,6 +155,30 @@ public sealed class PlayerCommandsTests
         _service.Received(1).AttachAccount(created, accountId);
     }
 
+    [Fact]
+    public async Task JoinNewPlayer_WithAnAccount_HasTheSkillsOfIt()
+    {
+        var created = Substitute.For<IPlayer>();
+        _service.CreatePlayerInRoom(default!, default!, default, default).ReturnsForAnyArgs(created);
+        var command = new JoinNewPlayerCommand(ConnectionId, "Vini", Guid.NewGuid(), Guid.NewGuid(), skills: new Dictionary<string, int> { ["aim"] = 2 });
+
+        await command.ExecuteAsync(_context, CancellationToken.None);
+
+        Assert.Equal(new Dictionary<string, int> { ["aim"] = 2 }, created.Skills);
+    }
+
+    [Fact]
+    public async Task JoinNewPlayer_AGuest_HasNoSkills_WhateverItWasGiven()
+    {
+        var created = Substitute.For<IPlayer>();
+        _service.CreatePlayerInRoom(default!, default!, default, default).ReturnsForAnyArgs(created);
+        var command = new JoinNewPlayerCommand(ConnectionId, "ana", Guid.NewGuid(), skills: new Dictionary<string, int> { ["aim"] = 2 });
+
+        await command.ExecuteAsync(_context, CancellationToken.None);
+
+        created.DidNotReceive().Skills = Arg.Any<IReadOnlyDictionary<string, int>>();
+    }
+
     [Theory]
     [InlineData("BOT_ana", "ana")]
     [InlineData("bot_Luca", "Luca")]

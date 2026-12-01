@@ -25,6 +25,13 @@ public interface IPlayer : IId, ITrackableId
 
     /// <summary>The ids of what else the snake wears (eyes, a trail, a burst), separated by commas; null for none. Only drawn: no rule reads it.</summary>
     string? Wears { get; set; }
+
+    /// <summary>
+    /// The ranks of the skills of its account (docs/PROGRESSION.md), by skill id; empty for a guest. What they give is scaled by how much the
+    /// room counts skills, which is nothing in a room that does not. Never sent to clients.
+    /// </summary>
+    [JsonIgnore]
+    IReadOnlyDictionary<string, int> Skills { get; set; }
     IPointAxis CurrentPosition { get; set; }
     Direction CurrentDirection { get; set; }
     IMovementDirection Direction { get; set; }

@@ -12,4 +12,9 @@ public class PlayerJoinPayload
     public string? Glow { get; set; }
     /// <summary>The ids of what else the account wears that others see (eyes, a trail, a burst), separated by commas; null for none.</summary>
     public string? Wears { get; set; }
+    /// <summary>
+    /// The ranks of the skills of the account (docs/PROGRESSION.md), as <c>aim:2,range:1</c>; null for none, and for a guest. A game server
+    /// that does not know it ignores it.
+    /// </summary>
+    public string? Skills { get; set; }
 }

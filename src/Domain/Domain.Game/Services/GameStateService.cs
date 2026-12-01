@@ -1240,9 +1240,10 @@ public class GameStateService : IGameStateService
 
     /// <summary>
     /// What the perks of a snake do, kept with what it was worked out from: the rules ask several times a tick, and the answer only
-    /// changes when the snake eats, is given a perk or a tier, or the room or the perks themselves are changed.
+    /// changes when the snake eats, is given a perk or a tier, or the room or the perks themselves are changed. The skills of its account are
+    /// in it, as much as the room counts them (docs/PROGRESSION.md).
     /// </summary>
-    private sealed record KeptEffects(int FoodsEaten, int Granted, int Surges, object? Gameplay, object Settings, bool HasScripts, PerkEffects Effects);
+    private sealed record KeptEffects(int FoodsEaten, int Granted, int Surges, object? Gameplay, object Settings, object Skills, bool HasScripts, PerkEffects Effects);
 
     private readonly ConcurrentDictionary<Guid, KeptEffects> _keptEffects = new();
 
@@ -1253,12 +1254,13 @@ public class GameStateService : IGameStateService
         var gameplay = gameState.Room.Gameplay;
         var settings = _perkRules.SettingsToken;
         if (_keptEffects.TryGetValue(player.Guid, out var kept) && kept.FoodsEaten == player.FoodsEaten && kept.Granted == player.GrantedPerks.Count
-            && kept.Surges == surges && ReferenceEquals(kept.Gameplay, gameplay) && ReferenceEquals(kept.Settings, settings))
+            && kept.Surges == surges && ReferenceEquals(kept.Gameplay, gameplay) && ReferenceEquals(kept.Settings, settings)
+            && ReferenceEquals(kept.Skills, player.Skills))
             return kept;
         var hasScripts = _perkRules.HasScripts(player.FoodsEaten, gameState.Room, GrantedOf(player));
         // With scripts the effects depend on the moment, so only the fact is kept here.
-        var effects = hasScripts ? PerkEffects.None : _perkRules.EffectsFor(player.FoodsEaten, gameState.Room, GrantedOf(player), SurgesOf(player));
-        kept = new KeptEffects(player.FoodsEaten, player.GrantedPerks.Count, surges, gameplay, settings, hasScripts, effects);
+        var effects = hasScripts ? PerkEffects.None : WithSkills(gameState, player, _perkRules.EffectsFor(player.FoodsEaten, gameState.Room, GrantedOf(player), SurgesOf(player)));
+        kept = new KeptEffects(player.FoodsEaten, player.GrantedPerks.Count, surges, gameplay, settings, player.Skills, hasScripts, effects);
         _keptEffects[player.Guid] = kept;
         return kept;
     }
@@ -1269,10 +1271,17 @@ public class GameStateService : IGameStateService
         if (!plain.HasScripts) return plain.Effects;
         var now = _clock.GetUtcNow();
         if (_scriptedEffects.TryGetValue(player.Guid, out var kept) && now - kept.At < ScriptedEffectsLifetime) return kept.Effects;
-        var effects = _perkRules.EffectsFor(player.FoodsEaten, gameState.Room, ContextOf(gameState, player), GrantedOf(player), SurgesOf(player));
+        var effects = WithSkills(gameState, player, _perkRules.EffectsFor(player.FoodsEaten, gameState.Room, ContextOf(gameState, player), GrantedOf(player), SurgesOf(player)));
         _scriptedEffects[player.Guid] = (now, effects);
         return effects;
     }
+
+    /// <summary>
+    /// The effects with what the skills of the snake's account add, scaled by how much the room counts them (<see cref="SkillTree.CapOf"/>):
+    /// nothing in a room that does not, which is every room unless its host chose otherwise (docs/PROGRESSION.md).
+    /// </summary>
+    private static PerkEffects WithSkills(IGameState gameState, IPlayer player, PerkEffects effects)
+        => player.Skills.Count == 0 ? effects : SkillTree.Default.Apply(effects, player.Skills, SkillTree.CapOf(gameState.Room));
 
     /// <summary>What lasts for a moment on top of the perks: the protection after an extra life, the power-ups, and the cooldown abilities that are on.</summary>
     private PerkEffects WithTemporaryEffects(IGameState gameState, IPlayer player, PerkEffects effects)

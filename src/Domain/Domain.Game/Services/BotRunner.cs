@@ -275,6 +275,8 @@ public sealed class BotRunner
         if (open) return bot;
         if (_accounts.IdOf(bot.Name) is Guid account) _gameStates.AttachAccount(bot, account);
         if (_accounts.LookOf(bot.Name) is { } look) (bot.Skin, bot.Glow, bot.Wears) = (look.Skin, look.Glow, look.Wears);
+        // The skills of its account, as a person's: they count where a person's would, as much as the room lets them.
+        if (_accounts.IdOf(bot.Name) is not null && _accounts.SkillsOf(bot.Name) is { } skills) bot.Skills = skills;
         return bot;
     }
 

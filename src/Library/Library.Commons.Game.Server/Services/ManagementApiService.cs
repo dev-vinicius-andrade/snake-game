@@ -129,7 +129,7 @@ internal class ManagementApiService: IManagementApiService
         }
     }
 
-    private sealed record BotAccountResponse(string? Name, Guid AccountId, string? Skin = null, string? Glow = null, string? Wears = null);
+    private sealed record BotAccountResponse(string? Name, Guid AccountId, string? Skin = null, string? Glow = null, string? Wears = null, string? Skills = null);
 
     private sealed record BotAccountsResponse(List<BotAccountResponse>? Bots, List<string>? Retired);
 
@@ -142,13 +142,15 @@ internal class ManagementApiService: IManagementApiService
             var accounts = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
             var answer = await response.Content.ReadFromJsonAsync<BotAccountsResponse>();
             var looks = new Dictionary<string, PlayerLook>(StringComparer.OrdinalIgnoreCase);
+            var skills = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var bot in answer?.Bots ?? [])
             {
                 if (string.IsNullOrWhiteSpace(bot.Name)) continue;
                 accounts[bot.Name] = bot.AccountId;
                 if (PlayerLook.Of(bot.Skin, bot.Glow, bot.Wears) is { } look) looks[bot.Name] = look;
+                if (!string.IsNullOrWhiteSpace(bot.Skills)) skills[bot.Name] = bot.Skills;
             }
-            return new BotRoster(accounts, (answer?.Retired ?? []).Where(name => !string.IsNullOrWhiteSpace(name)).ToList(), looks);
+            return new BotRoster(accounts, (answer?.Retired ?? []).Where(name => !string.IsNullOrWhiteSpace(name)).ToList(), looks, skills);
         }
         catch (Exception ex)
         {

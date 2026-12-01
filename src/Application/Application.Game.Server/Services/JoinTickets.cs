@@ -6,7 +6,8 @@ namespace Application.Game.Server.Services;
 
 /// <summary>A signed-in player this server accepted into a room, that has not connected to the game hub yet.</summary>
 /// <param name="Look">What the account wears (docs/COSMETICS.md); null when it wears nothing.</param>
-public sealed record PendingAccount(Guid AccountId, string DisplayName, Guid RoomId, PlayerLook? Look = null);
+/// <param name="Skills">The ranks of the skills of the account (docs/PROGRESSION.md); null when it has none.</param>
+public sealed record PendingAccount(Guid AccountId, string DisplayName, Guid RoomId, PlayerLook? Look = null, IReadOnlyDictionary<string, int>? Skills = null);
 
 /// <summary>
 /// One-time tickets that carry a signed-in player from the join (the manager checked its token, see JoinRequestHandler) to its
@@ -24,12 +25,12 @@ public sealed class JoinTickets(TimeProvider time)
 
     private readonly ConcurrentDictionary<string, Ticket> _pending = new();
 
-    public string Issue(Guid accountId, string displayName, Guid roomId, PlayerLook? look = null)
+    public string Issue(Guid accountId, string displayName, Guid roomId, PlayerLook? look = null, IReadOnlyDictionary<string, int>? skills = null)
     {
         ArgumentNullException.ThrowIfNull(displayName);
         MakeRoom();
         var ticket = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
-        _pending[ticket] = new Ticket(new PendingAccount(accountId, displayName, roomId, look), time.GetUtcNow() + Lifetime);
+        _pending[ticket] = new Ticket(new PendingAccount(accountId, displayName, roomId, look, skills is { Count: > 0 } ? skills : null), time.GetUtcNow() + Lifetime);
         return ticket;
     }
 

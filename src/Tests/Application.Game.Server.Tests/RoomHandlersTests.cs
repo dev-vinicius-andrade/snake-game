@@ -52,6 +52,35 @@ public sealed class JoinRequestHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_ASignedInPlayer_TakesTheSkillsOfItsAccountToTheHub()
+    {
+        var roomId = Guid.NewGuid();
+        _room.Guid.Returns(roomId);
+        var payload = new PlayerJoinPayload { Id = "c1", Nickname = "Vini", AccountId = Guid.NewGuid(), Skills = "aim:2,range:1" };
+        _router.Resolve(null).Returns(new JoinRoute(JoinRouteOutcome.Joined, _room));
+
+        await _handler.HandleAsync(payload);
+
+        var call = Assert.Single(_management.ReceivedCalls(), received => received.GetMethodInfo().Name == nameof(IManagementApiService.PlayerJoinRoomAsync));
+        var account = _tickets.Redeem(Assert.IsType<string>(call.GetArguments()[3]), roomId);
+        Assert.Equal(new Dictionary<string, int> { ["aim"] = 2, ["range"] = 1 }, account!.Skills);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ASignedInPlayerWithoutSkills_TakesNone()
+    {
+        var roomId = Guid.NewGuid();
+        _room.Guid.Returns(roomId);
+        var payload = new PlayerJoinPayload { Id = "c1", Nickname = "Vini", AccountId = Guid.NewGuid() };
+        _router.Resolve(null).Returns(new JoinRoute(JoinRouteOutcome.Joined, _room));
+
+        await _handler.HandleAsync(payload);
+
+        var call = Assert.Single(_management.ReceivedCalls(), received => received.GetMethodInfo().Name == nameof(IManagementApiService.PlayerJoinRoomAsync));
+        Assert.Null(_tickets.Redeem(Assert.IsType<string>(call.GetArguments()[3]), roomId)!.Skills);
+    }
+
+    [Fact]
     public async Task HandleAsync_AsksForTheRoomTheClientWants()
     {
         var roomId = Guid.NewGuid();

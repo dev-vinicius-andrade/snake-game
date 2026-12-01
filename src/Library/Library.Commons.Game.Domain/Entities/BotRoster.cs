@@ -4,8 +4,9 @@ namespace Library.Commons.Game.Domain.Entities;
 /// <param name="Accounts">The account each name plays on, for the bots still playing. Case of the names does not matter.</param>
 /// <param name="Retired">The names of bots whose career is over: no bot plays under one again.</param>
 /// <param name="Looks">What the bots that wear something wear, by name (docs/COSMETICS.md).</param>
+/// <param name="Skills">The ranks of the skills of the bots that have any, by name, as they travel (<c>aim:2,range:1</c>, docs/PROGRESSION.md).</param>
 public sealed record BotRoster(IReadOnlyDictionary<string, Guid> Accounts, IReadOnlyCollection<string> Retired,
-    IReadOnlyDictionary<string, PlayerLook>? Looks = null);
+    IReadOnlyDictionary<string, PlayerLook>? Looks = null, IReadOnlyDictionary<string, string>? Skills = null);
 
 /// <summary>
 /// The cosmetics other players see on a snake: the ids of its skin and its glow, and in <see cref="Wears"/> the ids of what else it wears
