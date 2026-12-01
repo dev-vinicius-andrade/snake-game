@@ -250,13 +250,13 @@ public sealed record ZoneOptions
     public int MaxIntervalSeconds { get; init; } = 600;
 
     /// <summary>Seconds the safe spot is shown before the zone begins to close, with nobody harmed.</summary>
-    public int WarningSeconds { get; init; } = 15;
+    public int WarningSeconds { get; init; } = 8;
 
     /// <summary>Seconds it takes to close from covering the whole room to its smallest.</summary>
-    public int ShrinkSeconds { get; init; } = 60;
+    public int ShrinkSeconds { get; init; } = 25;
 
     /// <summary>Seconds it stays at its smallest before it goes.</summary>
-    public int HoldSeconds { get; init; } = 30;
+    public int HoldSeconds { get; init; } = 10;
 
     /// <summary>World units around the safe spot that stay safe at the end.</summary>
     public int FinalRadius { get; init; } = 160;

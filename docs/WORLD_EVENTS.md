@@ -76,12 +76,15 @@ amber to red, and a banner with an arrow to it, its hit points and the distance.
 Every 5 to 10 minutes (`minIntervalSeconds` to `maxIntervalSeconds`) a room with at least `minPlayers` players gets a safe zone, in
 three phases:
 
-1. **Warning** (`warningSeconds`, 15). The safe spot is marked on the map with a dashed circle of the final radius, a banner counts
+1. **Warning** (`warningSeconds`, 8). The safe spot is marked on the map with a dashed circle of the final radius, a banner counts
    down, and nobody is harmed. The zone itself covers the whole room.
-2. **Closing** (`shrinkSeconds`, 60). The edge of the zone closes in evenly on the safe spot, from covering the whole room to
+2. **Closing** (`shrinkSeconds`, 25). The edge of the zone closes in evenly on the safe spot, from covering the whole room to
    `finalRadius` (160). The ground just outside the edge is tinted red in dots, the edge is a bright ring, and the spot where it will
    end up stays marked.
-3. **Holding** (`holdSeconds`, 30). It stays at its smallest. Then it goes, and the next is scheduled from that moment.
+3. **Holding** (`holdSeconds`, 10). It stays at its smallest. Then it goes, and the next is scheduled from that moment.
+
+All of it takes 43 seconds with these numbers. It was 105 (15, 60 and 30), which players found too long: most of it was spent
+waiting on the spot. The numbers of a game that is running are the ones of its database, set on the admin page.
 
 While it closes and holds, every `damageIntervalMilliseconds` (1000) **each snake whose head is outside it pays**: it loses
 `damageMass` (4) mass, which falls as food right where the snake is, so snakes inside can grab it. **A snake with no mass left that is
@@ -361,9 +364,9 @@ The safe zone has its own section too:
   "enabled": true,
   "minIntervalSeconds": 300,         // wait between zones
   "maxIntervalSeconds": 600,
-  "warningSeconds": 15,              // safe spot shown, nobody harmed, 1 to 600
-  "shrinkSeconds": 60,               // time to close, 5 to 3600
-  "holdSeconds": 30,                 // time it holds when closed, 0 to 3600
+  "warningSeconds": 8,               // safe spot shown, nobody harmed, 1 to 600
+  "shrinkSeconds": 25,               // time to close, 5 to 3600
+  "holdSeconds": 10,                 // time it holds when closed, 0 to 3600
   "finalRadius": 160,                // world units that stay safe, 30 to 2000
   "damageIntervalMilliseconds": 1000, // how often a snake outside pays, 200 to 10000
   "damageMass": 4,                   // mass lost each time, 1 to 1000
