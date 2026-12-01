@@ -21,7 +21,7 @@ const lookup = cosmeticLookup([cosmetic(), stripes, fire, midnight]);
 function snake(overrides: Partial<SnakeSnapshot> = {}): SnakeSnapshot {
   const path = [0, 15, 30, 45, 60].map((x) => ({ x: x + 30, y: 30 }));
   return {
-    guid: "s1", connectionId: "c1", name: "ana", head: path[path.length - 1], path, segmentHealth: path.map(() => 1), isAlive: true, isBoosting: false,
+    guid: "s1", connectionId: "c1", name: "ana", head: path[path.length - 1], path, isAlive: true, isBoosting: false,
     perks: [], perkTiers: [], autoFire: false, foodsEaten: 0, score: 0, color: { fillColor: "#00ff00", border: "#00ff00" }, direction: "right", ...overrides,
   };
 }
@@ -109,14 +109,6 @@ describe("drawFrame with cosmetics", () => {
     expect(unknown.map((call) => call.style)).toContain("#00ff00");
     expect(without.calls.map((call) => call.style)).toContain("#00ff00");
     expect(without.calls.some((call) => call.w === 5)).toBe(false);
-  });
-
-  it("still fades a hurt segment of a skin to red", () => {
-    const hurt = snake({ skin: "skin-red", segmentHealth: [1, 1, 0, 1, 1] });
-
-    const styles = draw(snapshotOf(hurt), { damageColor: "#0000ff" }).map((call) => call.style);
-
-    expect(styles).toContain("#0000ff");
   });
 
   it("draws a glow one pixel around every segment, before the snake and before the food", () => {

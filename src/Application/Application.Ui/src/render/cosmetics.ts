@@ -1,5 +1,5 @@
 import type { GamePoint, GameSnapshot, RoomDimensions, SnakeSnapshot } from "@/types/game";
-import { segmentColor, shadeColor } from "./segmentColor";
+import { mixColor, shadeColor } from "./segmentColor";
 
 /** The kinds of cosmetic (docs/COSMETICS.md). A player wears one of each at most. */
 export const COSMETIC_KINDS = ["skin", "glow", "background", "eyes", "trail", "burst"] as const;
@@ -108,7 +108,7 @@ export const FLOW_MS = 150;
 const GRADIENT_SHADES = 8;
 
 /** The colour `share` (0..1) of the way from one colour to another. */
-const mix = (from: string, to: string, share: number) => segmentColor(from, 1 - share, to);
+const mix = (from: string, to: string, share: number) => mixColor(from, to, share);
 
 /**
  * The colour of the segment `fromHead` segments behind the head (0 is the head) of a snake that wears the skin. A plain skin repeats
@@ -198,7 +198,6 @@ export function previewSnapshot(worn: { skin?: string; glow?: string; wears?: st
     name: "",
     head: path[path.length - 1],
     path,
-    segmentHealth: path.map(() => 1),
     isAlive: true,
     isBoosting: worn.boosting === true,
     perks: [],

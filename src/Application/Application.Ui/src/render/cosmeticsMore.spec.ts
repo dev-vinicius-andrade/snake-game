@@ -44,7 +44,7 @@ const ROOM = { width: 1920, height: 1080 };
 function snake(overrides: Partial<SnakeSnapshot> = {}): SnakeSnapshot {
   const path = [0, 15, 30, 45, 60].map((x) => ({ x: x + 300, y: 300 }));
   return {
-    guid: "s1", connectionId: "c1", name: "ana", head: path[path.length - 1], path, segmentHealth: path.map(() => 1), isAlive: true, isBoosting: false,
+    guid: "s1", connectionId: "c1", name: "ana", head: path[path.length - 1], path, isAlive: true, isBoosting: false,
     perks: [], perkTiers: [], autoFire: false, foodsEaten: 0, score: 0, color: { fillColor: "#00ff00", border: "#00ff00" }, direction: "right", ...overrides,
   };
 }

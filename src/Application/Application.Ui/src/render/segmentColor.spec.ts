@@ -1,48 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { DAMAGE_COLOR, contrastColor, headColor, lightenColor, segmentColor, shadeColor } from "./segmentColor";
+import { contrastColor, headColor, lightenColor, mixColor, shadeColor } from "./segmentColor";
 
-describe("segmentColor", () => {
-  it("returns the base colour at full health", () => {
-    expect(segmentColor("#00ff00", 1)).toBe("#00ff00");
+describe("mixColor", () => {
+  it("is the first colour at nothing of the way", () => {
+    expect(mixColor("#00ff00", "#ff0000", 0)).toBe("#00ff00");
   });
 
-  it("returns the damage colour at zero health", () => {
-    expect(segmentColor("#00ff00", 0)).toBe(DAMAGE_COLOR);
+  it("is the second colour at all of the way", () => {
+    expect(mixColor("#00ff00", "#ff0000", 1)).toBe("#ff0000");
   });
 
-  it("blends halfway at half health", () => {
-    expect(segmentColor("#000000", 0.5, "#ff0000")).toBe("#800000");
+  it("blends halfway at half the way", () => {
+    expect(mixColor("#000000", "#ff0000", 0.5)).toBe("#800000");
   });
 
-  it("moves monotonically toward the damage colour", () => {
-    const greens = [1, 0.75, 0.5, 0.25, 0].map((ratio) => parseInt(segmentColor("#00ff00", ratio, "#ff0000").slice(3, 5), 16));
+  it("moves steadily toward the second colour", () => {
+    const greens = [0, 0.25, 0.5, 0.75, 1].map((share) => parseInt(mixColor("#00ff00", "#ff0000", share).slice(3, 5), 16));
 
     expect(greens).toEqual([...greens].sort((a, b) => b - a));
   });
 
-  it("accepts shorthand hex", () => {
-    expect(segmentColor("#0f0", 1)).toBe("#00ff00");
+  it("accepts shorthand and upper case hex", () => {
+    expect(mixColor("#0f0", "#f00", 0)).toBe("#00ff00");
+    expect(mixColor("#00FF00", "#FF0000", 0)).toBe("#00ff00");
   });
 
-  it("accepts upper case hex", () => {
-    expect(segmentColor("#00FF00", 1)).toBe("#00ff00");
+  it("clamps the share, and takes NaN as none of the way", () => {
+    expect(mixColor("#00ff00", "#ff0000", 3)).toBe("#ff0000");
+    expect(mixColor("#00ff00", "#ff0000", -2)).toBe("#00ff00");
+    expect(mixColor("#00ff00", "#ff0000", Number.NaN)).toBe("#00ff00");
   });
 
-  it("clamps the ratio", () => {
-    expect(segmentColor("#00ff00", 3)).toBe("#00ff00");
-    expect(segmentColor("#00ff00", -2)).toBe(DAMAGE_COLOR);
+  it.each(["red", "rgb(1,2,3)", "", "#12", "#gggggg"])("returns an unparsable colour %j unchanged", (base) => {
+    expect(mixColor(base, "#ff0000", 0.2)).toBe(base);
   });
 
-  it("treats NaN as full health", () => {
-    expect(segmentColor("#00ff00", Number.NaN)).toBe("#00ff00");
-  });
-
-  it.each(["red", "rgb(1,2,3)", "", "#12", "#gggggg"])("returns an unparsable base %j unchanged", (base) => {
-    expect(segmentColor(base, 0.2)).toBe(base);
-  });
-
-  it("falls back to the damage colour when the damage colour is unparsable", () => {
-    expect(segmentColor("#00ff00", 0.5, "nope")).toBe("#00ff00");
+  it("returns the first colour unchanged when the second cannot be read", () => {
+    expect(mixColor("#00ff00", "nope", 0.5)).toBe("#00ff00");
   });
 });
 

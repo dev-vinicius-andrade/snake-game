@@ -13,7 +13,6 @@ const own = (foodsEaten: number): SnakeSnapshot => ({
   name: "me",
   head: { x: 10, y: 10 },
   path: [{ x: 10, y: 10 }],
-  segmentHealth: [1],
   isAlive: true,
   isBoosting: false,
   perks: [],

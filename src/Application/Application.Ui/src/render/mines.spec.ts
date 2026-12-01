@@ -14,7 +14,6 @@ function snake(headX: number, headY: number, overrides: Partial<SnakeSnapshot> =
     name: "ana",
     head,
     path: [head],
-    segmentHealth: [1],
     isAlive: true,
     isBoosting: false,
     perks: [],

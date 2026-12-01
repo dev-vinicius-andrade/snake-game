@@ -43,7 +43,7 @@ import {
 } from "./pixelRenderer";
 import type { MineBlast, MineMark, MineView } from "./mines";
 import type { StrikeView } from "./strikes";
-import { contrastColor, headColor, segmentColor, shadeColor } from "./segmentColor";
+import { contrastColor, headColor, shadeColor } from "./segmentColor";
 
 class RecordingContext implements PixelContext {
   fillStyle = "";
@@ -67,7 +67,6 @@ function snake(overrides: Partial<SnakeSnapshot> = {}): SnakeSnapshot {
     name: "ana",
     head: path[path.length - 1],
     path,
-    segmentHealth: path.map(() => 1),
     isAlive: true,
     isBoosting: false,
     perks: [],
@@ -140,29 +139,19 @@ describe("drawFrame", () => {
     expect(ctx.calls[1]).toMatchObject({ x: 100, y: 19 });
   });
 
-  it("colours body segments by their health and the head in its own colour", () => {
-    drawFrame(ctx, snapshot({ snakes: [snake({ segmentHealth: [0.2, 1, 1] })] }));
+  it("colours body segments in the colour of the snake, every other one darker, and the head in its own colour", () => {
+    drawFrame(ctx, snapshot({ snakes: [snake()] }));
 
     const styles = ctx.calls.slice(1).filter((call) => call.w === 3).map((call) => call.style);
     // Every other segment, counting from the head, is a little darker so the body shows its segments.
-    expect(styles).toEqual([segmentColor("#00ff00", 0.2), shadeColor("#00ff00", 0.82), headColor("#00ff00")]);
+    expect(styles).toEqual(["#00ff00", shadeColor("#00ff00", 0.82), headColor("#00ff00")]);
   });
 
-  it("shows a hurt head: it fades to the damage colour and has a crack down its middle", () => {
-    drawFrame(ctx, snapshot({ snakes: [snake({ segmentHealth: [1, 1, 0.4] })] }));
+  it("draws a snake that was hit like any other: its mass is its life, and nothing on it turns red or cracks", () => {
+    drawFrame(ctx, snapshot({ snakes: [snake()] }));
 
-    const hurt = segmentColor(headColor("#00ff00"), 0.4);
-    const head = ctx.calls.findIndex((call) => call.w === 3 && call.style === hurt);
-    expect(head).toBeGreaterThan(0);
-    const crack = ctx.calls.slice(head + 1).filter((call) => call.w === 1 && call.style === shadeColor(hurt, 0.4));
-    expect(crack.map((call) => call.x - ctx.calls[head].x)).toEqual([1, 0, 1]);
-    expect(crack.map((call) => call.y - ctx.calls[head].y)).toEqual([0, 1, 2]);
-  });
-
-  it("draws no crack on a head in full health", () => {
-    drawFrame(ctx, snapshot({ snakes: [snake({ segmentHealth: [0.2, 1, 1] })] }));
-
-    expect(ctx.calls.filter((call) => call.style === shadeColor(headColor("#00ff00"), 0.4))).toEqual([]);
+    expect(ctx.calls.filter((call) => call.w === 1 && call.style === shadeColor(headColor("#00ff00"), 0.4))).toEqual([]);
+    expect(ctx.calls.some((call) => call.style === "#ff2a2a")).toBe(false);
   });
 
   it("makes the head differ from the body even when the server sends the same fill and border", () => {
@@ -294,7 +283,7 @@ describe("drawFrame", () => {
     const styles = ctx.calls.slice(1).map((call) => call.style);
     expect(styles[0]).toBe("#ffaa00");
     expect(styles[1]).toBe("#ffffff");
-    expect(styles[2]).toBe(segmentColor("#00ff00", 1));
+    expect(styles[2]).toBe("#00ff00");
   });
 
   it("draws the own snake after the others", () => {
@@ -993,7 +982,7 @@ describe("how a snake looks", () => {
     snake({ path: [{ x: head.x - 2 * step.x, y: head.y - 2 * step.y }, { x: head.x - step.x, y: head.y - step.y }, head] });
 
   it("alternates the shade of the body segments, counting from the head, so a straight snake does not look like a bar", () => {
-    drawFrame(ctx, snapshot({ snakes: [snake({ path: [0, 15, 30, 45, 60].map((x) => ({ x, y: 0 })), segmentHealth: [1, 1, 1, 1, 1] })] }));
+    drawFrame(ctx, snapshot({ snakes: [snake({ path: [0, 15, 30, 45, 60].map((x) => ({ x, y: 0 })) })] }));
 
     const styles = ctx.calls.slice(1).filter((call) => call.w === 3).map((call) => call.style);
     expect(styles[3]).toBe(shadeColor("#00ff00", 0.82));

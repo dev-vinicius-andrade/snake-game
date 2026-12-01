@@ -26,7 +26,6 @@ describe("parseSnapshot", () => {
         { x: 485, y: 500 },
         { x: 500, y: 500 },
       ],
-      segmentHealth: [0.5, 1],
       isAlive: true,
       isBoosting: true,
       perks: [],
@@ -434,7 +433,6 @@ describe("parseSnapshot", () => {
   it("reads the path as the tail in tenths then a step to each next segment, ignoring a stray last number", () => {
     const raw = clone(fixture) as any;
     raw.snakes[0].pd = [10, 20, 20, 20, 5];
-    raw.snakes[0].health = undefined;
 
     expect(parseSnapshot(raw)!.snakes[0].path).toEqual([
       { x: 1, y: 2 },
@@ -445,7 +443,6 @@ describe("parseSnapshot", () => {
   it("drops path steps that are not finite numbers and goes on from the segment before", () => {
     const raw = clone(fixture) as any;
     raw.snakes[0].pd = [10, 20, "a", 2, 20, 20];
-    raw.snakes[0].health = undefined;
 
     expect(parseSnapshot(raw)!.snakes[0].path).toEqual([
       { x: 1, y: 2 },
@@ -453,35 +450,16 @@ describe("parseSnapshot", () => {
     ]);
   });
 
-  it("takes a snake without health as unhurt", () => {
+  it("ignores the health of segments a server from before a snake's mass was its life still sends, whatever it holds", () => {
     const raw = clone(fixture) as any;
-    delete raw.snakes[0].health;
+    const without = clone(fixture) as any;
+    delete without.snakes[0].health;
 
-    expect(parseSnapshot(raw)!.snakes[0].segmentHealth).toEqual([1, 1]);
-  });
-
-  it("pads short health at the tail side so it stays aligned with the head", () => {
-    const raw = clone(fixture) as any;
-    raw.snakes[0].health = [25];
-
-    expect(parseSnapshot(raw)!.snakes[0].segmentHealth).toEqual([1, 0.25]);
-  });
-
-  it("trims long health from the tail side", () => {
-    const raw = clone(fixture) as any;
-    raw.snakes[0].health = [10, 50, 75];
-
-    expect(parseSnapshot(raw)!.snakes[0].segmentHealth).toEqual([0.5, 0.75]);
-  });
-
-  it("clamps health to 0..100 percent and treats junk as full", () => {
-    const raw = clone(fixture) as any;
-    raw.snakes[0].health = [-30, "x"];
-
-    expect(parseSnapshot(raw)!.snakes[0].segmentHealth).toEqual([0, 1]);
-
-    raw.snakes[0].health = [250, 100];
-    expect(parseSnapshot(raw)!.snakes[0].segmentHealth).toEqual([1, 1]);
+    for (const health of [[50, 100], [25], [-30, "x"], "junk", null]) {
+      raw.snakes[0].health = health;
+      expect(parseSnapshot(raw)).toEqual(parseSnapshot(without));
+    }
+    expect(parseSnapshot(raw)!.snakes[0]).not.toHaveProperty("segmentHealth");
   });
 
   it("takes what is left out as plain: alive, not boosting, no perks", () => {

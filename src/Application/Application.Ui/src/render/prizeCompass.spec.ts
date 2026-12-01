@@ -11,7 +11,6 @@ const snake = (x: number, y: number, overrides: Partial<SnakeSnapshot> = {}): Sn
   name: "ana",
   head: { x, y },
   path: [{ x, y }],
-  segmentHealth: [1],
   isAlive: true,
   isBoosting: false,
   perks: [],

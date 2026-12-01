@@ -22,8 +22,8 @@ export const SCRIPT_MEMBERS: Readonly<Record<string, ScriptCompletion[]>> = {
     prop("length", "segments"),
     prop("mass", "points"),
     prop("foodsEaten", "foods eaten in this life"),
-    prop("health", "0..1, average of the body"),
-    prop("lowestHealth", "0..1, the worst segment"),
+    prop("health", "0..1, its mass against the most it had in this life"),
+    prop("lowestHealth", "0..1, the same as health"),
     prop("boosting", "true while boosting"),
     prop("perks", "ids of its perks"),
     prop("now", "ms, the server clock"),
@@ -51,8 +51,8 @@ const MODIFY_KEYS = [
   prop("boostLengthFactor", "1..4, longer boost"),
   prop("reloadFactor", "0.2..1, lower is faster"),
   prop("shotSpeedFactor", "1..4"),
-  prop("damageFactor", "0.2..1, share of damage taken"),
-  prop("regenPerSecond", "0..50 HP"),
+  prop("damageFactor", "0.2..1, share of the mass a shot takes"),
+  prop("regenPerSecond", "0..50 points, 0.05 mass a second each"),
   prop("magnetRadius", "0..300"),
   prop("autoFire", "true or false"),
   prop("piercing", "true or false"),
@@ -60,7 +60,7 @@ const MODIFY_KEYS = [
   prop("freeShots", "true or false"),
 ];
 
-const REWARD_KEYS = [prop("mass", "0..50 extra mass"), prop("heal", "0..500 HP")];
+const REWARD_KEYS = [prop("mass", "0..50 extra mass"), prop("heal", "0..500 points, 40 give back a shot on the body")];
 
 /** The keys a function may return, by the function. */
 export const SCRIPT_RETURNS: Readonly<Record<string, ScriptCompletion[]>> = {

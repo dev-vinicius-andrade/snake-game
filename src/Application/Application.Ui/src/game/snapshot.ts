@@ -37,13 +37,6 @@ function parseDirection(raw: unknown): SnakeDirection {
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 const asList = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-/** Health arrives in whole percents, aligned with the head: a short list is padded at the tail side, a long one trimmed there. */
-function alignHealth(raw: unknown, length: number): number[] {
-  const values = asList(raw).map((value) => (isFinite(value) ? clamp01(value / 100) : 1));
-  const padded = [...Array(Math.max(0, length - values.length)).fill(1), ...values];
-  return padded.slice(padded.length - length);
-}
-
 /**
  * The path comes in tenths of a unit as one flat list: x0, y0 of the tail, then the step (dx, dy) from each segment to the next.
  * A pair with something that is not a number is dropped, and the next step goes on from the segment before it.
@@ -143,7 +136,6 @@ function parseSnake(player: unknown, heard?: SnakesHeard, seen?: Set<string>): S
     name: asString(about.name) ?? "",
     head: path[path.length - 1],
     path,
-    segmentHealth: alignHealth(player.health, path.length),
     isAlive: player.dead !== true,
     isBoosting: player.boost === true,
     perks,

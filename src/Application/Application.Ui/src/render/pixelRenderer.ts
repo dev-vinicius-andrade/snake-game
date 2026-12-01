@@ -6,7 +6,7 @@ import { wantedSnake } from "./bounty";
 import { mazeLayoutOf, mazePrizeCenter, visibleBlocks, wallBlocks } from "./maze";
 import { isMineNear, type MineBlast, type MineMark, type MineView } from "./mines";
 import { discPoints, discRows, ringPoints, splashParticles, type StrikeRing, type StrikeFlash, type StrikeSplash, type StrikeView } from "./strikes";
-import { DAMAGE_COLOR, contrastColor, headColor, lightenColor, segmentColor, shadeColor } from "./segmentColor";
+import { contrastColor, headColor, lightenColor, shadeColor } from "./segmentColor";
 import { widenedCorner, widthPixels, widthScaleOf } from "./snakeWidth";
 import {
   TRAIL_BOOST_LENGTH,
@@ -50,7 +50,6 @@ export interface RenderOptions {
   cosmetics?: CosmeticLookup;
   /** The bursts of snakes that just died. Drawn under the food, the shots and the snakes. */
   bursts?: Burst[];
-  damageColor?: string;
   /** The player's own snake is drawn last so it is never hidden. */
   selfGuid?: string | null;
   /**
@@ -586,24 +585,11 @@ function drawGlow(painter: Painter, snake: SnakeSnapshot, glow: Cosmetic, basePi
   });
 }
 
-/** How dark the crack on a hurt head is, against the colour of the head. */
-const HEAD_CRACK_SHADE = 0.4;
-
-/**
- * The mark of a head that was hit and has not healed: a crack down its middle, one pixel wide, a step to the side on every other
- * row. Together with the head fading to the damage colour it tells every player the snake was hit on the head.
- */
-function drawHeadCrack(painter: Painter, color: string, head: GamePoint, segmentPixels: number) {
-  const middle = Math.floor(segmentPixels / 2);
-  for (let row = 0; row < segmentPixels; row++) painter.pixel(color, head, segmentPixels, row % 2 === 0 ? middle : Math.max(0, middle - 1), row);
-}
-
 function drawSnake(
   painter: Painter,
   snake: SnakeSnapshot,
   basePixels: number,
   pixelSize: number,
-  damageColor: string,
   dimensions: RoomDimensions,
   look: { skin?: Cosmetic; eyes?: Cosmetic } = {},
   timeMs = 0
@@ -615,21 +601,18 @@ function drawSnake(
   const length = snake.path.length;
   snake.path.forEach((point, index) => {
     if (index === headIndex) return;
-    // A skin only replaces the colour: a hurt segment still fades to red, and every other segment is still a little darker.
-    const health = segmentColor(skin ? skinColorAt(skin, headIndex - index, timeMs, length) : plain, snake.segmentHealth[index] ?? 1, damageColor);
-    painter.block((headIndex - index) % 2 === 1 ? shadeColor(health, ALTERNATE_SHADE) : health, at(point), segmentPixels);
+    // A skin only replaces the colour: every other segment is still a little darker.
+    const color = skin ? skinColorAt(skin, headIndex - index, timeMs, length) : plain;
+    painter.block((headIndex - index) % 2 === 1 ? shadeColor(color, ALTERNATE_SHADE) : color, at(point), segmentPixels);
   });
   if (headIndex < 0) return;
 
   const head = at(snake.path[headIndex]);
-  // The head has a health of its own: a hit that did not kill lowers it, and food heals it before the body.
-  const headHealth = snake.segmentHealth[headIndex] ?? 1;
-  const headColorValue = segmentColor(headColor(skin ? skinColorAt(skin, 0, timeMs, length) : plain), headHealth, damageColor);
+  const headColorValue = headColor(skin ? skinColorAt(skin, 0, timeMs, length) : plain);
   painter.block(headColorValue, head, segmentPixels);
-  if (headHealth < 1) drawHeadCrack(painter, shadeColor(headColorValue, HEAD_CRACK_SHADE), head, segmentPixels);
   const facing = facingOf(snake.path, dimensions);
   if (!facing) return;
-  // Eyes a snake wears are drawn over the crack, inside the head; ones that would not show on it give way to the eyes of the game.
+  // Eyes a snake wears are drawn inside the head; ones that would not show on it give way to the eyes of the game.
   const eye = (eyes && eyeColorOn(eyes, headColorValue, timeMs)) ?? contrastColor(headColorValue);
   eyeOffsets(facing, segmentPixels, eyes?.style).forEach(([dx, dy]) => painter.pixel(eye, head, segmentPixels, dx, dy));
 }
@@ -648,7 +631,6 @@ function drawTrail(painter: Painter, snake: SnakeSnapshot, trail: Cosmetic, base
 export function drawFrame(ctx: PixelContext, snapshot: GameSnapshot, options: RenderOptions = {}) {
   const pixelSize = options.pixelSize ?? DEFAULT_PIXEL_SIZE;
   const segmentPixels = Math.max(1, Math.round((options.headSize ?? DEFAULT_HEAD_SIZE) / pixelSize));
-  const damageTint = options.damageColor ?? DAMAGE_COLOR;
   const origin = options.origin ?? { x: 0, y: 0 };
   const background = options.backgroundColor ?? BACKGROUND;
   const room = logicalSize(snapshot.room, pixelSize);
@@ -692,7 +674,6 @@ export function drawFrame(ctx: PixelContext, snapshot: GameSnapshot, options: Re
       snake,
       segmentPixels,
       pixelSize,
-      damageTint,
       snapshot.room,
       worn ? { skin: worn(snake.skin, "skin"), eyes: wornOf(worn, snake, "eyes") } : undefined,
       options.timeMs ?? 0

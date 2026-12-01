@@ -62,6 +62,13 @@ describe("perkInfo", () => {
     expect(perkParams({ effect: "ExtraShots", amount: 1, foodsRequired: 15 }).count).toBe(2);
   });
 
+  it("says what regeneration gives a minute, and how many hits on the body a heal pulse gives back, a snake's mass being its life", () => {
+    expect(perkParams({ effect: "Regeneration", amount: 3, foodsRequired: 40 }).perMinute).toBe(9);
+    expect(perkParams({ effect: "Regeneration", amount: 3, foodsRequired: 40 }, 2).perMinute).toBe(18);
+    expect(perkParams({ effect: "HealPulse", amount: 60, foodsRequired: 38, cooldownSeconds: 25 }).hits).toBe(1.5);
+    expect(perkParams({ effect: "HealPulse", amount: 60, foodsRequired: 38, cooldownSeconds: 25 }, 2).hits).toBe(3);
+  });
+
   it("rounds odd amounts so a tooltip stays readable", () => {
     expect(perkParams({ effect: "Armor", amount: 0.3333333, foodsRequired: 20 }).percent).toBe(33);
     expect(perkParams({ effect: "BoostSpeed", amount: 0.25000001, foodsRequired: 8 }).amount).toBe(0.25);

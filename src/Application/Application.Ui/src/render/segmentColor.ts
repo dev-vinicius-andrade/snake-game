@@ -1,5 +1,3 @@
-export const DAMAGE_COLOR = "#ff2a2a";
-
 type Rgb = readonly [number, number, number];
 
 function parseHex(color: string): Rgb | null {
@@ -11,7 +9,7 @@ function parseHex(color: string): Rgb | null {
 
 const toHex = (channel: number) => channel.toString(16).padStart(2, "0");
 
-/** The most colours kept by one function before it starts over. Health comes in whole percents, so a game stays far under it. */
+/** The most colours kept by one function before it starts over. A game uses few, so it stays far under it. */
 const MAX_KEPT = 4000;
 
 /**
@@ -43,30 +41,26 @@ function kept(work: (base: string, amount: number) => string): (base: string, am
   };
 }
 
-/**
- * Colour of a body segment: the snake colour at full health, fading to the damage colour as health drops.
- * Colours that are not `#rgb` / `#rrggbb` are returned unchanged.
- */
-export function segmentColor(base: string, healthRatio: number, damageColor: string = DAMAGE_COLOR): string {
-  let mix = mixesByDamageColor.get(damageColor);
+/** The colour `share` (0..1) of the way from one colour to another. Colours that are not `#rgb` / `#rrggbb` are returned unchanged. */
+export function mixColor(from: string, to: string, share: number): string {
+  let mix = mixesByTarget.get(to);
   if (!mix) {
-    mix = kept((color, health) => mixWithDamage(color, health, damageColor));
-    mixesByDamageColor.set(damageColor, mix);
+    mix = kept((color, amount) => mixToward(color, amount, to));
+    mixesByTarget.set(to, mix);
   }
-  return mix(base, healthRatio);
+  return mix(from, share);
 }
 
-/** One kept mix per damage colour: there is one in a game. */
-const mixesByDamageColor = new Map<string, (base: string, healthRatio: number) => string>();
+/** One kept mix per colour mixed toward: a skin has few colours. */
+const mixesByTarget = new Map<string, (base: string, share: number) => string>();
 
-function mixWithDamage(base: string, healthRatio: number, damageColor: string): string {
+function mixToward(base: string, share: number, target: string): string {
   const from = parseHex(base);
-  const to = parseHex(damageColor);
+  const to = parseHex(target);
   if (!from || !to) return base;
 
-  const health = Number.isNaN(healthRatio) ? 1 : Math.min(1, Math.max(0, healthRatio));
-  const damage = 1 - health;
-  const mixed = from.map((channel, index) => Math.round(channel + (to[index] - channel) * damage));
+  const amount = Number.isNaN(share) ? 0 : Math.min(1, Math.max(0, share));
+  const mixed = from.map((channel, index) => Math.round(channel + (to[index] - channel) * amount));
   return `#${mixed.map(toHex).join("")}`;
 }
 

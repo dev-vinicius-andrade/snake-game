@@ -88,12 +88,20 @@ interface PerkLike {
 
 const rounded = (value: number, decimals = 2) => Math.round(value * 10 ** decimals) / 10 ** decimals;
 
+/** Mass a second each point of regeneration gives (the game server's MassDamageOptions.RegenerationMassPerPoint). */
+const REGENERATION_MASS_PER_POINT = 0.05;
+/** Points of a heal that give back what one hit on the body by a snake of the same size takes (MassDamageOptions.HealPointsPerBodyHit). */
+const HEAL_POINTS_PER_BODY_HIT = 40;
+
 /** The effects whose amount is a share, which the game never lets a tier push past this. */
 const RATIO_EFFECTS = ["FasterReload", "EfficientBoost", "Armor", "Precision", "EventResistance", "Plunder"];
 const MAX_EXTRA_LIVES = 5;
 const MAX_SCALED_RATIO = 0.95;
 
-/** The numbers a tooltip talks about: the amount, the same as a percent, the shots in a volley or burst, the foods needed. A tier scales the amount. */
+/**
+ * The numbers a tooltip talks about: the amount, the same as a percent, the shots in a volley or burst, the foods needed, the mass
+ * regeneration gives a minute and the hits on the body a heal gives back. A tier scales the amount.
+ */
 export function perkParams(perk: PerkLike, multiplier = 1) {
   const scaled = RATIO_EFFECTS.includes(perk.effect) ? Math.min(MAX_SCALED_RATIO, perk.amount * multiplier) : perk.amount * multiplier;
   return {
@@ -104,6 +112,8 @@ export function perkParams(perk: PerkLike, multiplier = 1) {
     lives: Math.min(MAX_EXTRA_LIVES, Math.round(scaled)),
     cooldown: perk.cooldownSeconds ?? 0,
     duration: perk.durationSeconds ?? 0,
+    perMinute: rounded(scaled * REGENERATION_MASS_PER_POINT * 60, 1),
+    hits: rounded(scaled / HEAL_POINTS_PER_BODY_HIT, 1),
   };
 }
 

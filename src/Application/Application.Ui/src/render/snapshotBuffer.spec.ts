@@ -12,7 +12,6 @@ function snake(path: Array<[number, number]>, overrides: Partial<SnakeSnapshot> 
     name: "ana",
     head: points[points.length - 1],
     path: points,
-    segmentHealth: points.map(() => 1),
     isAlive: true,
     isBoosting: false,
     perks: [],
@@ -95,12 +94,12 @@ describe("blendSnapshots", () => {
   });
 
   it("takes everything else from the newer snapshot", () => {
-    const from = frame({ snakes: [snake([[0, 0]], { score: 1, segmentHealth: [1], isBoosting: false })] });
-    const to = frame({ snakes: [snake([[10, 0]], { score: 5, segmentHealth: [0.4], isBoosting: true })] });
+    const from = frame({ snakes: [snake([[0, 0]], { score: 1, foodsEaten: 1, isBoosting: false })] });
+    const to = frame({ snakes: [snake([[10, 0]], { score: 5, foodsEaten: 4, isBoosting: true })] });
 
     const middle = blendSnapshots(from, to, 0.5).snakes[0];
 
-    expect(middle).toMatchObject({ score: 5, segmentHealth: [0.4], isBoosting: true });
+    expect(middle).toMatchObject({ score: 5, foodsEaten: 4, isBoosting: true });
   });
 
   it("shows a snake that only the newer snapshot has, as it is", () => {

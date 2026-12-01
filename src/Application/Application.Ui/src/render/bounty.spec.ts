@@ -12,7 +12,6 @@ function snake(guid: string, name: string, overrides: Partial<SnakeSnapshot> = {
     name,
     head,
     path: [head],
-    segmentHealth: [1],
     isAlive: true,
     isBoosting: false,
     perks: [],

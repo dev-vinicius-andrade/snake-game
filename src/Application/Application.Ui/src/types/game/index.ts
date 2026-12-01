@@ -24,8 +24,6 @@ export interface SnakeSnapshot {
   head: GamePoint;
   /** One point per body segment, ordered tail to head. */
   path: GamePoint[];
-  /** HP ratio 0..1 per segment, aligned with `path`. */
-  segmentHealth: number[];
   isAlive: boolean;
   isBoosting: boolean;
   /** Ids of the perks the snake has earned, in the order it earned them. */
@@ -186,16 +184,17 @@ export interface MazeSnapshot {
 }
 
 /** `lost` is not a shot: the own snake lost mass to lightning, a meteor or the zone, at its head. `saved`: an extra life saved the snake; `damage` is the lives it has left. */
+/** `broke` is only sent by a server from before a snake's mass was its life, when a segment broke off. */
 export type DamageKind = "hit" | "broke" | "kill" | "lost" | "saved";
 
 /** A shot did damage: sent to the shooter and to the snake that was hit. */
 export interface DamageEvent {
   shooterGuid: string;
   targetGuid: string;
-  /** World position of the segment that was hit. */
+  /** World position of the part that was hit, body or head. */
   x: number;
   y: number;
-  /** HP taken from the segment; 0 for a kill. */
+  /** The mass the hit took, a snake's mass being its life; for a kill, all it had (a server from before sent 0). */
   damage: number;
   kind: DamageKind;
 }
