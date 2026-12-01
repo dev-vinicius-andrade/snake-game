@@ -60,7 +60,8 @@ internal sealed class McpTestHost : IAsyncDisposable
         ["AuthConfiguration:AdminApiKeys:0"] = SiteAdminKey,
     };
 
-    public static async Task<McpTestHost> StartAsync(Dictionary<string, string?>? settings = null, IDbContextFactory<SnakeDbContext>? database = null)
+    public static async Task<McpTestHost> StartAsync(Dictionary<string, string?>? settings = null, IDbContextFactory<SnakeDbContext>? database = null,
+        IAchievementCatalog? achievements = null)
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
         var logs = new LogCapture();
@@ -83,6 +84,8 @@ internal sealed class McpTestHost : IAsyncDisposable
         if (database is not null) services.AddSingleton(database);
         services.AddApiKeyAuth(builder.Configuration);
         services.AddAccounts(builder.Configuration);
+        // The catalog the achievements are written to: the accounts have the code's own list (read only) unless a test gives a database one.
+        if (achievements is not null) services.AddSingleton(achievements);
         services.AddControllers().AddApplicationPart(typeof(AdminMcpController).Assembly);
         services.AddSnakeMcp(builder.Configuration);
         var app = builder.Build();

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Application.Manager.Api.Accounts;
 using Application.Manager.Api.Controllers;
+using Library.Commons.Game.Domain.Entities;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -60,7 +61,7 @@ public sealed class PlayerTools(LeaderboardService leaderboard, PlayerDirectory 
     }
 
     [McpServerTool(Name = "achievements", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("The achievement catalog as the site shows it: each achievement with its stat and threshold, its tier (common, uncommon, rare, epic, legendary, or unique "
+    [Description("The achievement catalog as the site shows it: each achievement with what it asks for (conditions: every one must hold, each a stat at a threshold; scope: lifetime over the totals of the account, or oneLife, all in the same single life; stat and threshold are the first condition), its tier (common, uncommon, rare, epic, legendary, or unique "
                  + "for one holder), whether a unique one is a title that passes on, and how many players hold it, out of how many players there are. Paged. "
                  + McpDescriptions.Data)]
     public CallToolResult Achievements(
@@ -80,7 +81,7 @@ public sealed class PlayerTools(LeaderboardService leaderboard, PlayerDirectory 
             achievements = list.Badges.Skip((number - 1) * size).Take(size).Select(badge =>
             {
                 BadgeResponse shown = badge;
-                return new { shown.Id, shown.Icon, shown.Stat, shown.Threshold, shown.Tier, shown.Title, shown.Holders, shown.Texts };
+                return new { shown.Id, shown.Icon, Scope = shown.Scope ?? AchievementScopes.Lifetime, Conditions = shown.Conditions ?? [new AchievementConditionResponse { Stat = shown.Stat, Threshold = shown.Threshold }], shown.Stat, shown.Threshold, shown.Tier, shown.Title, shown.Holders, shown.Texts };
             }).ToList(),
         });
     }

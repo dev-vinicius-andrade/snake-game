@@ -149,6 +149,9 @@ public sealed class McpNeverExposeTests
         {
             ("check_custom_event", new() { ["recipe"] = recipe }),
             ("save_custom_event", new() { ["recipe"] = recipe }),
+            ("save_achievement", new() { ["id"] = "double-up", ["icon"] = "game-icons:trophy", ["scope"] = "oneLife", ["nameEn"] = "Double up",
+                ["conditions"] = new[] { new Dictionary<string, object?> { ["stat"] = "foods", ["threshold"] = 100 }, new Dictionary<string, object?> { ["stat"] = "kills", ["threshold"] = 4 } } }),
+            ("save_achievement", new() { ["id"] = "first-blood", ["scope"] = "oneLife", ["tier"] = "unique" }),
             ("set_custom_event_status", new() { ["id"] = "gold-rush", ["status"] = "off" }),
             ("set_custom_event_status", new() { ["id"] = "gold-rush", ["status"] = "live" }),
             ("delete_custom_event", new() { ["id"] = "gold-rush" }),

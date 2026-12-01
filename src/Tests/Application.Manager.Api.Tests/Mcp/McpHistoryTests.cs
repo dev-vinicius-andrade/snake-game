@@ -162,7 +162,7 @@ public sealed class McpHistoryTests
     public async Task EveryWriteTool_IsRecorded_AndNoRowHoldsAKeyATokenAHashOrAPrivateRoom()
     {
         using var database = new PersistenceTestHost();
-        await using var host = await McpTestHost.StartAsync(database: database.Factory);
+        await using var host = await McpTestHost.StartAsync(database: database.Factory, achievements: new Application.Manager.Api.Persistence.EfAchievementCatalog(database.Factory, TimeProvider.System));
         var privateRoom = SeedPrivateRoom(host);
         host.Services.GetRequiredService<CustomEventsAdmin>().Save(Rush(), Owner);
         var prize = host.Store.Current.Config.Prize.Definitions().First().Id;
@@ -184,6 +184,8 @@ public sealed class McpHistoryTests
             ("save_reward", Args(("rewardId", "my-reward"), ("name", "My reward"), ("settings", new Dictionary<string, object> { ["extraLives"] = 1 }))),
             ("remove_reward", Args(("rewardId", "my-reward"))),
             ("save_custom_event", Args(("recipe", recipe))),
+            ("save_achievement", Args(("id", "double-up"), ("icon", "game-icons:trophy"), ("scope", "oneLife"), ("nameEn", "Double up"), ("descriptionEn", "Eat 100 fruits and kill 4 snakes in one life."),
+                ("conditions", new[] { new Dictionary<string, object?> { ["stat"] = "foods", ["threshold"] = 100 }, new Dictionary<string, object?> { ["stat"] = "kills", ["threshold"] = 4 } }))),
             ("start_custom_event", Args(("id", "gold-rush"), ("room", privateRoom.ToString()))),
             ("set_custom_event_status", Args(("id", "gold-rush"), ("status", "off"))),
             ("delete_custom_event", Args(("id", "gold-rush"))),

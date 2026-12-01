@@ -15,7 +15,7 @@ public sealed class McpServerTests
     private static readonly string[] WriteTools =
     [
         "change_bounty", "change_perk", "change_perk_options", "change_prize", "change_turret", "change_vault", "change_world_event", "change_zone",
-        "check_custom_event", "delete_custom_event", "remove_reward", "save_custom_event", "save_reward", "set_custom_event_status", "start_custom_event",
+        "check_custom_event", "delete_custom_event", "remove_reward", "save_achievement", "save_custom_event", "save_reward", "set_custom_event_status", "start_custom_event",
         "switch_world_event",
     ];
 

@@ -25,6 +25,7 @@ public static class McpToolGate
         typeof(PerkWriteTools),
         typeof(RewardWriteTools),
         typeof(CustomEventWriteTools),
+        typeof(AchievementWriteTools),
     ];
 
     public static IReadOnlySet<string> WriteToolNames { get; } = NamesOf(ToolTypes.Where(type => type.GetCustomAttribute<McpWriteToolsAttribute>() is not null));
