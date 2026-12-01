@@ -97,7 +97,7 @@ public sealed class CustomEventReadTools(CustomEventsAdmin events)
                 rule = $"{CustomEventLimits.MinIdLength} to {CustomEventLimits.MaxIdLength} small letters, digits or dashes; never the name of a built-in event; unique.",
                 notAllowed = CustomEventRules.BuiltInIds.Order(StringComparer.Ordinal),
             },
-            icon = "game-icons:name or mdi-name (small letters, digits and dashes), an icon the game's client ships; default mdi-star-four-points.",
+            icon = $"{IconNames.Rule}: an icon the game's client draws. The names that ship are in the icons tool (game-icons: Game Icons, pixelarticons: Pixelarticons pixel art, ph: Phosphor); any mdi- name is drawn from the client's font; a name in a known set that does not ship is drawn as a star. Default mdi-star-four-points.",
             colour = "#rrggbb",
             limits = Limits(),
             exampleRecipe = Example,
