@@ -10,14 +10,38 @@ options class each and tuned by playtest.
 | mass `m` | Float. Fruits eaten and not yet spent. Source of truth for size, boost and shoot. |
 | length `L` | Body segment count = `S0 + floor(m / F)`. `S0` = initial size (5), `F` = mass per segment (1). |
 | segment | One body part. The head is the last of the path (tail first). A segment has no hit points of its own: the snake's mass is its life (section 3). |
-| shot | Projectile fired by a snake. Costs `c` mass. |
+| shot | Projectile fired by a snake. Costs `c` mass: 1, or 0.5% of the shooter's mass if that is more (section 2). |
 
 ## 2. Economy (fruits)
 
 - Eat fruit of value `v`: `m += v`. Mass is life, so eating is also how a snake heals (section 3).
 - Boost: while held and `L > S0`, spend `b` mass per second (start 2.0). Speed multiplier `x1.8`. Stops when `L == S0`.
-- Shoot: spend `c` mass per shot (start 1.0), cooldown 250 ms. Not allowed when `L == S0`.
-- Spent mass is not dropped (it is consumed). Boost may leave a small trail pellet worth 50% of spend (optional, tune later).
+- Shoot: cooldown 250 ms. Not allowed with no mass. **Each shot of a volley costs 1 mass, or 0.5% of the shooter's mass rounded down, whichever is
+  more** (`ShotCostRules`; `SnakeRulesOptions.ShotCostMass = 1`, `ShotCostShare = 0.005`). The price is worked out once per volley, from the
+  mass before it fires; a volley of `n` shots costs `n` times that, and every volley of a burst pays the same way (none is free). A snake fires
+  **only the shots it can pay for**: with mass for 2 of its 3 shots it fires 2, laid out as a volley of two; with mass for none it does not
+  fire, and the pull of the trigger costs nothing and starts no cooldown. A burst ends when the snake cannot pay for one shot. Mass never
+  goes below 0. Free shots (`FreeShots`: a power-up, or a perk's script) stay free and fire the whole volley. Shooting still ends the
+  protection a snake is born with (section 5a). The more a snake has, the more each shot costs it, so a big snake with a triple shot does not
+  shoot for next to nothing.
+- Shooting spends mass, which is consumed. **Boosting leaves half of what it spends behind the tail, as food** in the snake's own colour
+  (`SnakeRulesOptions.BoostTrailShare = 0.5`, 0 to 1; 0 leaves no trail). What is owed is kept as a fraction per snake
+  (`IPlayer.BoostTrailOwed`, never sent to clients) and a pellet of whole mass drops, at the tail, whenever at least 1 is owed; it starts
+  again when the snake dies or is born. A free boost (a sugar rush) spends nothing and leaves nothing. The pellet is dropped whatever the
+  room's food limit, like the mass a hit takes (the limit only slows the food the room makes). Half, not all, so that a snake cannot boost
+  in circles for ever eating its own trail: a round trip always loses mass.
+
+Worked examples (a shot costs `max(1, floor(mass x 0.005))` at the mass before the volley):
+
+| Mass | One shot | Double (2) | Triple (3) | Burst of 3 volleys, one shot each |
+|------|----------|------------|------------|-----------------------------------|
+| 50 | 1 | 2 | 3 | 3 (1 + 1 + 1) |
+| 400 | 2 | 4 | 6 | 4 (2 at 400, 1 at 398, 1 at 397) |
+| 2000 | 10 | 20 | 30 | 28 (10 at 2000, 9 at 1990, 9 at 1981) |
+
+A snake with mass 2 and a triple shot fires 2 shots and ends with 0. A snake of 50 that boosts for 10 seconds spends 20 mass (2 a second,
+`BoostTicksPerMass = 30`) and leaves 10 pellets of 1 behind its tail: at most half comes back, however it runs. With the efficient-boost
+perk (`BoostLengthFactor` 1.5) one mass lasts 45 ticks, so the same 10 seconds spend 13 and leave 6 pellets (with half a mass still owed).
 - Death (a hit that takes the last of `m`, or finds none, or the head running into a body): all of `m` drops as pellets around the body, spread along its segments. Pellet count capped (for example 40): pellet value = `m / count`, so food entities stay bounded. Killer gets nothing automatically; they must collect.
 
 ## 2a. Length, width and size

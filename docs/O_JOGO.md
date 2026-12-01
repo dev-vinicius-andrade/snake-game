@@ -7,7 +7,7 @@ Diferencial: dá para jogar com os olhos e o rosto, pela câmera.
 
 - **Comer faz crescer.** A cobra cresce até 192 segmentos (metade da largura do mapa). Depois disso, mais massa a deixa mais larga
   (até 6 vezes) e mais resistente.
-- **A massa é o recurso.** Acelerar e atirar gastam o que você comeu, então a cobra encolhe ao usar.
+- **A massa é o recurso.** Acelerar e atirar gastam o que você comeu, então a cobra encolhe ao usar. Cada tiro custa 1 de massa, ou meio por cento da massa da cobra quando ela é grande (um tiro duplo ou triplo paga cada tiro, e a cobra só dispara os tiros que consegue pagar). Metade da massa que a aceleração gasta fica no chão, atrás da cauda, como comida na cor da cobra.
 - **Bater a cabeça no corpo de outra cobra mata.** Quem morre deixa sua massa no chão para os outros.
 - **Tiros têm alcance** (cerca de uma tela) e param na primeira parte da cobra que tocam: o corpo protege a cabeça.
 - **Sua massa é a sua vida.** Um tiro leva uma parte dela, e o que ele leva cai como comida onde acertou. Um tiro na cabeça leva cerca

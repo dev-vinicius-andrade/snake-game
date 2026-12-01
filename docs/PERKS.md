@@ -17,11 +17,11 @@ Each perk has `Id`, `Name`, `FoodsRequired` (at least 1), `Effect` and `Amount` 
 
 | Effect | What `Amount` does |
 | --- | --- |
-| `ExtraShots` | Shots added to every volley. A volley costs 1 mass however many shots it has. |
+| `ExtraShots` | Shots added to every volley. Each shot of the volley costs mass: 1, or 0.5% of the snake's mass if that is more ([GAME_DESIGN.md](GAME_DESIGN.md), section 2); a snake fires only the shots it can pay for. |
 | `BoostSpeed` | Added to the boost speed factor (default 1.8). |
 | `FasterReload` | Share (0..1) taken off the shot cooldown. The cooldown never drops below a fifth. |
-| `EfficientBoost` | Share (0..1) more time boosting for each mass spent. |
-| `BurstShot` | Shots fired one after the other each time you shoot, `BurstIntervalMilliseconds` apart. The whole burst costs 1 mass. |
+| `EfficientBoost` | Share (0..1) more time boosting for each mass spent. A mass lasting longer, the food a boost leaves behind the tail ([GAME_DESIGN.md](GAME_DESIGN.md), section 2) is sparser too. |
+| `BurstShot` | Shots fired one after the other each time you shoot, `BurstIntervalMilliseconds` apart. Each volley of the burst costs what a volley costs, at the mass the snake has when it fires; the burst ends when the snake cannot pay for one shot. |
 | `ShotSpeed` | Added to the shot speed factor (0.5 makes shots half as fast again). |
 | `AutoFire` | Holding the shoot control keeps shooting. |
 | `PiercingShot` | Shots pass through snakes and hit each body once. |
@@ -183,7 +183,7 @@ A game does not start empty: the built-in config (`GameplayConfig.Defaults`, `De
 | Bounty sprint (`bounty-sprint`) | `BoostSpeed`, 0.4, 12 s | The bounty: the killer of the wanted snake |
 | Prize magnet (`prize-magnet`) | `Magnet`, 90, 10 s | The default prize, to the snake that eats it |
 
-Why these: the turret is the hardest feat, so it gets the strongest and shortest (a breath of safety after the volleys); the vault is a contest, so a quick reload to use the pot with; the bounty hunter gets a sprint to get away or press on; the prize comes every minute, so it gets the mildest, a magnet. None makes a shot take more mass (no extra shots, no piercing; an amount of 0.4 on the reload only fires more often, and each shot still costs the shooter mass), so [GAME_DESIGN.md](GAME_DESIGN.md) sections 3 and 4 hold: nobody dies of one shot while it has more than the minimum.
+Why these: the turret is the hardest feat, so it gets the strongest and shortest (a breath of safety after the volleys); the vault is a contest, so a quick reload to use the pot with; the bounty hunter gets a sprint to get away or press on; the prize comes every minute, so it gets the mildest, a magnet. None makes a shot take more mass (no extra shots, no piercing; an amount of 0.4 on the reload only fires more often, and each shot still costs the shooter mass, more the bigger it is), so [GAME_DESIGN.md](GAME_DESIGN.md) sections 3 and 4 hold: nobody dies of one shot while it has more than the minimum.
 
 - **A database that already exists** gets them too, once: when the manager starts, a config whose catalog is **empty** and where **no** prize, turret, bounty, vault or maze picks or carries a reward is saved again with these four (`DefaultRewardsSeed`, an ordinary save: no schema change). With any reward in the catalog, or any event or prize that already gives one, nothing is touched. The check is the state of the config, not a flag: an administrator who deletes every reward and every pick will see the defaults come back at the next manager start; to have none, keep one reward that nothing picks, or switch the prizes and events off.
 - **The administrator can still change all of it**: they are ordinary rewards in the **Rewards** tab; edit, delete, or change what the turret, the vault, the bounty and the prize pick. **Load defaults** on the Gameplay tab puts them back in the form (nothing is saved until **Save**).

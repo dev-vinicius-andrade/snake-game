@@ -181,7 +181,15 @@ there is dropped.
    three times as readily (`HeadShotEagerness`, never past certain) when what its shot would reach first is a head: a snake's mass is its
    life, and a hit on the head takes three times what one on the body does ([GAME_DESIGN.md](GAME_DESIGN.md), section 4). Where a head is
    going is not a body, so it does not cover it. A small snake (under twice `MinScoreToShoot`) spends a shot only on a head. At the vault
-   or the turret it is set on, see the goals above.
+   or the turret it is set on, see the goals above. **What a pull costs it.** A shot costs mass, more the more it has, and a volley and a
+   burst cost a shot for each of their shots ([GAME_DESIGN.md](GAME_DESIGN.md), section 2). A bot works out what one pull of its trigger
+   costs from its own mass and the perks it has (`BotView.ShotCost`, by `ShotCostRules`, the rule the game uses; the perks are worked
+   out again when it eats or every 5 seconds), and every threshold above that is about shooting (`MinScoreToShoot`, twice it, and
+   `MinScoreForObjectives` for the goals) is weighed against its mass less the cost beyond the one mass they were set for
+   (`BotView.MassToSpend`). With a shot of 1 mass nothing changes; a bot of 10 mass with a triple shot and a burst of three (9 mass a pull)
+   holds fire, and a big bot, whose mass dwarfs its pull, shoots as before. It knows only the perks of its foods, not a power-up or a script.
+   A boost trail lying behind another snake's tail is no bait: the body in front of it is in the way, and the way a bot goes round a
+   body is the same whatever lies behind it (a test in `BotBrainShotCostTests`).
 7. It boosts only when it pays, never all the time, and only with the mass to spare (`MinScoreToBoost`) and a way clear as far as it would
    look boosting: away from the snake it flees once it is within 300; to close in on a snake it hunts that is in range and at most 0.6 of
    its mass, when it likes a chase; to a prize within 500 that another snake is about as near to; into a zone it pays outside of, or whose
@@ -207,7 +215,7 @@ the vault and the turret (their banners), the zone (its circles, its phase and t
 or cooldowns.
 
 **Trials.** `BotRunner.AddAsync` brings one bot of a given difficulty into a room, for duels: in `BotPlayTests` two bots alone in a room,
-each from 20 mass, play until one dies or for a minute (then the bigger wins); over 144 duels a hard bot wins most of them (about two in three) against an easy
+each from 20 mass, play until one dies or for a minute (then the bigger wins); over 144 duels a hard bot wins most of them (a little over half of the duels since shots cost more and a boost leaves food behind: it was about two in three, and the test only asks for more than half, 73 of 144, so it can fail now and then) against an easy
 one. Against a normal bot it wins about three in five, which is not asserted: a normal bot is drawn anywhere in the
 bands, so it is often as good as a hard one, and a test would need far more duels to tell that from an even draw.
 

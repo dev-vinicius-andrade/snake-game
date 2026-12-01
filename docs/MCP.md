@@ -209,6 +209,14 @@ and `survival_settings` gives the numbers of the mode. `SurvivalOptions` is not 
 binds it to configuration), so the manager knows no live value: the tool says plainly that these are the **defaults built into the game** (as of the manager's build).
 When survival gets settings an admin can change, they get write tools in the same change.
 
+## The snake rules (shot cost, boost trail): nothing to add
+
+`SnakeRulesOptions` (`ShotCostMass`, `ShotCostShare`, `BoostTrailShare` and the rest) is not a setting anywhere: the game servers use
+`new SnakeRulesOptions()`, nothing binds it to configuration, and it is not part of the gameplay config the manager stores. So the manager
+knows no live value, no read tool reports the snake rules (`survival_settings` is the one tool that gives defaults built into the game,
+and it is the numbers of the survival mode), and there is nothing for an administrator to change, so no write tool. The numbers are in
+[GAME_DESIGN.md](GAME_DESIGN.md), section 2. When the snake rules get settings an admin can change, they get their tools in the same change.
+
 ## What it never tells
 
 - Anything that tells a bot from a person ([BOTS.md](BOTS.md)): no `is_bot`, no `bot_retired_at`, no ids starting `bot:`, no careers. Player
