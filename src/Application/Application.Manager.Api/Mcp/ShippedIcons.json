@@ -21,6 +21,7 @@
   "crossed-pistols",
   "crosshair",
   "crown",
+  "crowned-skull",
   "cycle",
   "death-skull",
   "diamond-hard",
@@ -48,6 +49,7 @@
   "meteor-impact",
   "minefield",
   "money-stack",
+  "open-treasure-chest",
   "pointy-sword",
   "power-lightning",
   "reload-gun-barrel",
@@ -69,6 +71,7 @@
   "striking-arrows",
   "sword-brandish",
   "target-arrows",
+  "thunder-blade",
   "time-trap",
   "tower-fall",
   "triple-corn",
@@ -79,7 +82,8 @@
   "wanted-reward",
   "whirlwind",
   "wind-slap",
-  "wingfoot"
+  "wingfoot",
+  "wolf-head"
  ],
  "pixelarticons": [
   "alarm-clock",
