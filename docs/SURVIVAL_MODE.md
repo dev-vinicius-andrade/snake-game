@@ -1,7 +1,6 @@
 # Survival mode: waves of enemies coming at you
 
-Status: **design, nothing built.** Written for the owner to approve or change in about ten minutes; the build plan is at the end
-(section 8). The public description already lists "survival mode: waves of enemies coming at you" as in preparation.
+Status: **design approved, nothing built.** The owner's decisions are in section 9; the build plan is at the end (section 8). The public description already lists "survival mode: waves of enemies coming at you" as in preparation.
 
 The idea taken from the genre: you survive a swarm that grows with time, and you get stronger as you go by picking upgrades. Nothing else
 is taken from any other game: the enemies, names, pictures and levels here are this game's own.
@@ -436,16 +435,16 @@ Every step ends in something that runs and can be played or measured. Sizes: S i
 A reasonable first release is steps 1 to 4 behind the dev link, then 5 and 6. If time is short, **steps 1 and 2 alone already are a mode**
 (no rewards, no board): a lobby button and a mode that does not pay.
 
-## 9. Open questions for the owner
+## 9. Decided
 
-| # | Question | Recommended answer |
-| --- | --- | --- |
-| 1 | **Party size and strangers.** Co-op up to 4 by invite, and no public queue? | Yes, up to 4, invite only. A public queue only has to be added if rooms of friends turn out to be rare; it can be made then. |
-| 2 | **Does a dead friend come back?** | No in the first release: dead means out and watching. A revive (eat a heart that a Warden drops, which brings a friend back with 30 mass) is a good second release, because it makes co-op feel like a team. |
-| 3 | **After the final Warden: end, or keep going?** | The win ends the run and pays; **keep going** is offered, for the board only (no more coins or experience). |
-| 4 | **Do a run's kills and foods count in the normal stats, titles and achievements?** | No. A separate set of stats and six survival achievements. A normal title (the most foods in one life) must not be gotten by a swarm. |
-| 5 | **Guests: may they play?** | Yes, they play and earn nothing and are on no board, exactly as in the normal mode today. |
-| 6 | **Should choosing a card ever pause the game?** | Never: it is a shared room, and the 8 seconds (12 for slow control) with big cards and gaze dwell are enough. A pause would also be a way to stall a co-op room. |
+The owner accepted every recommendation that was an open question here:
+
+1. **Party:** solo or co-op up to 4, by invite only. No public survival queue.
+2. **A dead friend does not come back** in the first release: dead means out and watching. A revive may come in a later release.
+3. **The run ends and pays at the final Warden.** **Keep going** is offered after it, for the board only (no more coins or experience).
+4. **Survival kills and foods are kept apart** from the normal stats, titles and achievements; survival has its own stats and achievements.
+5. **Guests may play**, earn nothing and are on no board, as in the normal mode.
+6. **Choosing a card never pauses the game.**
 
 ## 10. Risks
 
