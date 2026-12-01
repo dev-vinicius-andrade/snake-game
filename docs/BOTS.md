@@ -13,7 +13,9 @@ Computer players that keep a room alive, so nobody plays alone. They live in the
 - A bot is a player like any other to the rules: it eats, grows, earns perks, boosts, shoots, dies and drops its mass. It is in the ranking under its name (the built-in names are the kind of nickname people type in: `luca_07`, `Mari`, `pedro.h`), and world events (bounty, zone, mines, lightning) treat it like a person. Killing a bot counts as a kill.
 - A bot never has the name of a person in the room: it picks a name nobody there uses, and when a person comes in under the name a bot has (case does not matter), that bot leaves.
 - A bot never has the name of a real player either: the game server asks the manager every five minutes which of the bot names are the username or display name of an account (`POST accounts/names/in-use`, API key) and leaves those out. With every name out, a bot gets one with a number.
-- Bots differ: each gets a random skill (how far it sees, how fast it reacts, how aggressive it is), so some are easy to trap and some are not.
+- Bots differ: each is born with a personality of its own (how far it sees, how fast it reacts, how bold it is, how well it aims, how greedy
+  it is, how steady its hand is), drawn once from a seed of its own, so some are easy to trap and some are not, and no two play alike
+  ([How a bot decides](#how-a-bot-decides)).
 - When the last person leaves or dies, the bots play on for `LingerSeconds`, so a player who comes back finds the room as it was. After that they leave and the empty room costs nothing.
 - Private rooms (joined by invite) get no bots unless `InPrivateRooms` is on, or their host asked for some (below).
 
@@ -33,16 +35,17 @@ max players minus one, 3 to start with) and **how good**: easy, normal or hard. 
   the bots that fill rooms by themselves and do not cap these.
 - **Only in a private room.** A public room never has them, whatever its gameplay says (`OpenBots.Asked`), and its bots stay disguised. With
   `Enabled` off there are none at all.
-- **The difficulty** (`BotDifficulties`, `Domain.Game/Rules/BotDifficulties.cs`) draws each trait of `BotSkill` from a band of its own:
+- **The difficulty** (`BotDifficulties`, `Domain.Game/Rules/BotDifficulties.cs`) draws each trait of a bot's personality (`BotSkill`)
+  from a band of its own:
 
-  | Difficulty | Sees ahead | Senses food | Aggression | Reacts in |
-  | --- | --- | --- | --- | --- |
-  | Easy | 140 to 196 | 350 to 508 | 0 to 0.3 | 266 to 350 ms |
-  | Normal | 140 to 300 | 350 to 800 | 0 to 1 | 110 to 350 ms (as the bots of a public room) |
-  | Hard | 244 to 300 | 642 to 800 | 0.6 to 1 | 110 to 194 ms |
+  | Difficulty | Sees ahead | Senses food and heads | Aggression | Reacts in | Aim | Composure |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Easy | 140 to 196 | 350 to 508 | 0 to 0.3 | 266 to 350 ms | 0 to 0.35 | 0 to 0.35 |
+  | Normal (as the bots of a public room) | 140 to 300 | 350 to 800 | 0 to 1 | 110 to 350 ms | 0 to 1 | 0 to 1 |
+  | Hard | 244 to 300 | 642 to 800 | 0.6 to 1 | 110 to 194 ms | 0.65 to 1 | 0.65 to 1 |
 
   The bands do not overlap, so the best easy bot is worse than the worst hard one. Aggression also scales how often a bot shoots
-  (`ShotChance`) and whether it chases rich food.
+  (`ShotChance`) and whether it chases rich food. Greed is a taste, not a skill: it is drawn from 0 to 1 at every difficulty.
 - **Nobody else is named `BOT_`.** Account names and display names may not start with it (`UsernameRules`), nor guest nicknames (the manager's
   `GuestNicknames` and the client's `isGuestNicknameAllowed`), and a game server takes it off the name of any person who joins it some other
   way (`OpenBots.PersonName`, in `JoinNewPlayerCommand`). The bots that pass for people never take such a name either. Any case counts.
@@ -100,35 +103,86 @@ have no account.
 
 ## How a bot decides
 
-`BotBrain` (pure, no state, no randomness) is asked a few times a second, per bot:
+A bot plays like a person, faults included. `BotRunner` keeps a mind for each bot (`BotMind`: its personality, its own random numbers,
+what it keeps from one thought to the next, the decisions it made and has not acted on yet) and feeds `BotBrain`, which is pure: the random
+numbers are passed in (`BotDice`, seeded once per bot), so the same view, mind and seed give the same thought, and a test does not depend on
+luck.
 
-1. Where it wants to go: the middle of the safe zone when it is near its edge or outside; else, for a bot that likes a fight and has the mass to shoot, the nearest head of another snake in range and within 30 degrees of its way that no body covers (a shot would reach it first); else the food worth most for the way (value over distance, so a prize or what a dead snake left wins over a crumb); else it wanders.
-2. It looks at eleven ways around its heading and drops the ones with something in them as far as it sees: bodies of other snakes and where their heads are going, shots and their line, mines, pending strikes, the boss. A blocked way is taken only when every way is blocked.
-3. It boosts to a rich food when it has mass to spare and likes a chase.
-4. It shoots, sometimes, when another snake is straight ahead in range and it has mass to spend (`ShotChance`, scaled by its aggression),
-   and three times as readily (`HeadShotEagerness`, never past certain) when what its shot would reach first is a head: a snake's mass is
-   its life, and a hit on the head takes three times what one on the body does ([GAME_DESIGN.md](GAME_DESIGN.md), section 4). Where a head
-   is going is not a body, so it does not cover it. Nothing a bot does reasons about the health of segments: they have none.
+**Its personality** (`BotSkill`), drawn once at birth from its seed (`BotDifficulties.Draw`): the bots of a public room are normal, the open
+bots of a private room of the difficulty its host picked (above).
+
+| Trait | From, to | What it does |
+| --- | --- | --- |
+| Sight | sees ahead 140 to 300, senses food and heads 350 to 800 | how early it notices what is in its way, and how far it sees what there is to eat or to shoot |
+| Aggression | 0 to 1 | how bold it is: how readily it shoots, chases, turns to a head |
+| Reaction | 110 to 350 ms | how long it takes to act on what it sees, and the time between two thoughts, on average |
+| Aim | 0 to 1 | how close to right it leads a moving target, and how small the error of its hand when it shoots |
+| Greed | 0 to 1 | how much it cares for food and prizes (a taste: the same at every difficulty) |
+| Composure | 0 to 1 | how little its hand shakes when it steers, and how seldom it slips |
+
+**When it acts.** A bot thinks about once per reaction time, never on a clock: each gap varies by `ReactionSpread` (30%) either way. What it
+decides is acted on a reaction time later (varied the same way): it acts on what it saw, not on what is. So it dodges late, shoots where a
+snake was, and a slow bot is easier to trap. Measured from the moment something appears, a bot reacts in one and a half reaction times on
+average: about 0.2 s for the quickest hard bot, half a second for the slowest easy one. While something is in the way it goes it is
+startled, as a person is: it acts, and looks again, in 0.6 of the time.
+
+**Each thought:**
+
+1. Where it wants to go: the middle of the safe zone when it is near its edge or outside; else, for a bot that likes a fight (aggression 0.5
+   or more) and has the mass to shoot, the nearest head of another snake in range and within 30 degrees of its way that no body covers
+   (a shot would reach it first) and that no protection rings; else the food worth most for the way (value over distance, so a prize or what
+   a dead snake left wins over a crumb); else it wanders, along a way that drifts a little at each thought.
+2. It steers straight that way when nothing is in it, at any angle. Else it looks at eleven ways around its heading and takes the clear one
+   nearest to the one it wants; a blocked way is taken only when every way is blocked. In the way are the bodies of other snakes and where
+   their heads are going, shots and their line, mines, pending strikes, the boss. It looks as far ahead as it sees, and as far again as it
+   goes before it can react (1.8 times that while it boosts): a person who knows it is slow keeps its distance.
+3. Its hand: the heading shakes by up to `SteeringNoiseDegrees` (4) either way for the least composed bot, not at all for the steadiest.
+   Now and then it slips (`SlipChance`, 6% of the thoughts of the least composed bot, 0.15 of that for the most composed): it overshoots a
+   turn by 15 to 40 degrees, never into more danger than the turn it meant, or it acts a beat late (half a reaction time to more than a
+   whole one), and shoots late with it.
+4. Its aim (`BotAim`): at a moving head it aims where the head will be when the shot gets there, as well as it judges it. The sharpest aim
+   leads by the right amount; the clumsiest by 0.4 of it, give or take 0.2. And its hand is off by an error, about two shots in three within
+   it: `MaxAimErrorDegrees` (8) at half the range of a shot for the clumsiest, 0.15 of that for the sharpest, more the farther the target
+   (half as much again at the full range) and the faster it turns (twice as much for a snake that turns half a turn a second, as the bot saw
+   it between two thoughts). It fires when its heading is as near to where it aims as the width of that head allows.
+5. A shot straight ahead: it judges whether what is ahead is in line with the error of its aim (at a quarter of the range: a line straight
+   ahead is easier to judge than a lead), so a clumsy bot now and then fires at what is not quite in line and holds fire at what is. It
+   never fires at what is farther than its shots fly in that room ([GAME_DESIGN.md](GAME_DESIGN.md), Range: 40% of the smaller side of the
+   room) nor farther than 420.
+6. It fires, when a shot is lined up and it has mass to spend (`MinScoreToShoot`), with a chance of `ShotChance` times its aggression, and
+   three times as readily (`HeadShotEagerness`, never past certain) when what its shot would reach first is a head: a snake's mass is its
+   life, and a hit on the head takes three times what one on the body does ([GAME_DESIGN.md](GAME_DESIGN.md), section 4). Where a head is
+   going is not a body, so it does not cover it.
+7. It boosts to a rich food when it has mass to spare and likes a chase.
 
 Distances are the short way round the world, which wraps. Maze walls are not avoided: they cost mass, they do not kill. The vault is
 neither a target nor a hazard: a bot shoots only at snakes, as it never shoots at the turret, and the vault does no harm. A stray shot of a
 bot can still hit it and earn a share of its pot, like anyone's ([WORLD_EVENTS.md](WORLD_EVENTS.md#vault)).
+
+**What it may know.** Only what a person in its place sees: the bodies, shots and hazards near it (460 units), the heads of the snakes
+within what it senses with how big each is, where it goes, whether it boosts and whether a protection rings it (all on everyone's screen),
+and its own mass. Never another snake's perks or cooldowns, and nothing beyond its sight.
+
+**Trials.** `BotRunner.AddAsync` brings one bot of a given difficulty into a room, for duels: in `BotPlayTests` two bots alone in a room,
+each from 20 mass, play until one dies or for a while; a hard bot wins most of them against an easy one.
 
 ## Code
 
 | What | Where |
 | --- | --- |
 | Settings, names, telling a bot from a person (`BotIdentity`) | `src/Domain/Domain.Game/Rules/BotOptions.cs` |
+| The random numbers of a bot | `src/Domain/Domain.Game/Rules/BotDice.cs` |
+| How a bot aims | `src/Domain/Domain.Game/Rules/BotAim.cs` |
 | The bots a host asks for: their names, how many, who may not be named so | `src/Domain/Domain.Game/Rules/OpenBots.cs` |
 | What easy, normal and hard make of a bot | `src/Domain/Domain.Game/Rules/BotDifficulties.cs` |
-| The decision | `src/Domain/Domain.Game/Rules/BotBrain.cs` |
-| Bringing bots in and out, acting on decisions | `src/Domain/Domain.Game/Services/BotRunner.cs` |
+| The decision, the personality (`BotSkill`), what a bot sees and keeps in mind | `src/Domain/Domain.Game/Rules/BotBrain.cs` |
+| Bringing bots in and out, their minds, what each sees, acting on decisions a reaction time later | `src/Domain/Domain.Game/Services/BotRunner.cs` |
 | Called every frame, per room | `GameWorkerService.ProcessRoomAsync` |
 | People-only counting | `PlayerRoomService.CountPlayers`, `IsRoomFull`, `ConnectPlayer` |
 
 A bot is a player whose id (the connection id of a person) starts with `bot:`. `BotRunner` runs in the loop of the room, like the world event runners, because it reads and changes the room: a separate worker would race the simulation.
 
-Tests: `BotBrainTests`, `BotRunnerTests`, `OpenBotsTests`, `BotDifficultiesTests` (Domain.Game.Tests), and `BotPlayTests` (Application.Game.Server.Tests), which steps a real room with one person for two minutes and checks that the bots come, eat and mostly stay alive, and a private room for four whose host asked for three hard bots.
+Tests: `BotBrainTests`, `BotAimTests`, `BotDiceTests`, `BotRunnerTests`, `OpenBotsTests`, `BotDifficultiesTests` (Domain.Game.Tests), and `BotPlayTests` (Application.Game.Server.Tests), which steps a real room with one person for two minutes and checks that the bots come, eat and mostly stay alive, a private room for four whose host asked for three hard bots, and duels of a hard bot against an easy one.
 
 ## Settings
 
@@ -148,6 +202,13 @@ Section `BotConfiguration` of the game server's `appsettings.json` (env vars: `B
   "ShotChance": 0.1,           // 0 to 1: how eager bots are to shoot; 0 = never
   "HeadShotEagerness": 3,      // how many times as eager when a head is lined up, not a body (the chance never passes 1)
   "MinScoreToBoost": 15,       // mass a bot keeps before it spends any on boosting
+  "ReactionSpread": 0.3,       // 0 to 0.9: how much its reactions and the gaps between its thoughts vary, either way; 0 = clockwork
+  "MaxAimErrorDegrees": 8,     // 0 to 45: how far off the clumsiest aim is at half the range of a shot (the sharpest: 0.15 of it)
+  "SteeringNoiseDegrees": 4,   // 0 to 30: how much the least composed hand shakes when it steers (the steadiest: none)
+  "SlipChance": 0.06,          // 0 to 1: how often the least composed bot slips (the most composed: 0.15 of it)
   "Names": []                  // names bots play under; empty = the built-in list
 }
 ```
+
+The numbers added since the first bots have defaults, so settings written before them keep working; a number out of its range stops the
+game server at startup with the reason (`BotOptions.EnsureValid`).

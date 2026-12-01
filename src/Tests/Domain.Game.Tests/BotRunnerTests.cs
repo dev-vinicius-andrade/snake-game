@@ -525,10 +525,11 @@ public sealed class BotRunnerTests
         Assert.Equal(["Byte", "Noodle"], Bots().Select(bot => bot.Name).Order());
     }
 
+    /// <summary>In ten seconds, about as many thoughts as its reaction time allows, at the slowest and the quickest of its difficulty, give or take 15%.</summary>
     [Theory]
-    [InlineData(BotDifficulty.Easy, 8, 12)]
-    [InlineData(BotDifficulty.Normal, 11, 15)]
-    [InlineData(BotDifficulty.Hard, 18, 22)]
+    [InlineData(BotDifficulty.Easy, 24, 43)]
+    [InlineData(BotDifficulty.Normal, 24, 105)]
+    [InlineData(BotDifficulty.Hard, 44, 105)]
     public async Task Update_AnOpenBot_ThinksAsOftenAsItsDifficultyLetsIt(BotDifficulty difficulty, int least, int most)
     {
         HostAskedFor(1, difficulty);
@@ -537,7 +538,7 @@ public sealed class BotRunnerTests
         await runner.UpdateAsync(_state);
         _gameStates.ClearReceivedCalls();
 
-        foreach (var _ in Enumerable.Range(0, 300)) await PassAsync(runner, 0.01);
+        foreach (var _ in Enumerable.Range(0, 1000)) await PassAsync(runner, 0.01);
 
         var thoughts = _gameStates.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IGameStateService.SteerByPlayerId));
         Assert.InRange(thoughts, least, most);
@@ -639,23 +640,44 @@ public sealed class BotRunnerTests
         AddPerson();
         var runner = Runner();
 
-        await PlayAsync(runner, 6);
+        await PlayAsync(runner, 7);
 
         var bot = Assert.Single(Bots());
         _gameStates.Received().SteerByPlayerId(bot.Id, Arg.Any<double>());
     }
 
     [Fact]
-    public async Task Update_ABotDecidesNoFasterThanItReacts()
+    public async Task Update_ABotActsOnWhatItSees_OnlyAReactionTimeLater()
     {
         AddPerson();
         var runner = Runner();
         await PlayAsync(runner, 5);
         _gameStates.ClearReceivedCalls();
 
-        foreach (var _ in Enumerable.Range(0, 10)) await PassAsync(runner, 0.01);
+        // It looks at once, and no bot reacts in less than 77 ms (110 ms, and 30% less at its quickest).
+        foreach (var _ in Enumerable.Range(0, 7)) await PassAsync(runner, 0.01);
+        _gameStates.DidNotReceiveWithAnyArgs().SteerByPlayerId(default!, default);
 
-        _gameStates.ReceivedWithAnyArgs(1).SteerByPlayerId(default!, default);
+        foreach (var _ in Enumerable.Range(0, 100)) await PassAsync(runner, 0.01);
+        _gameStates.ReceivedWithAnyArgs().SteerByPlayerId(default!, default);
+    }
+
+    [Fact]
+    public async Task Update_ABotThinksNoFasterThanItReacts_AndNotLikeClockwork()
+    {
+        AddPerson();
+        var runner = Runner();
+        await PlayAsync(runner, 5);
+        var bot = Assert.Single(Bots());
+        var steeredAt = new List<double>();
+        var seconds = 0.0;
+        _gameStates.When(states => states.SteerByPlayerId(bot.Id, Arg.Any<double>())).Do(_ => steeredAt.Add(seconds));
+
+        for (; seconds < 10; seconds += 0.01) await PassAsync(runner, 0.01);
+
+        var gaps = steeredAt.Zip(steeredAt.Skip(1), (before, after) => Math.Round(after - before, 2)).ToArray();
+        Assert.InRange(steeredAt.Count, 10000 / 455, 10000 / 77);
+        Assert.True(gaps.Distinct().Count() > 3, $"The gaps between its actions were {string.Join(", ", gaps)}");
     }
 
     [Fact]
@@ -672,17 +694,21 @@ public sealed class BotRunnerTests
         _gameStates.DidNotReceiveWithAnyArgs().SteerByPlayerId(default!, default);
     }
 
+    /// <summary>Settings under which a bot with a head straight ahead always fires, and judges its line exactly: what is left to see is whether the runner acts.</summary>
+    private static BotOptions TriggerHappy(BotOptions options)
+        => options with { TargetSnakes = 2, ShotChance = 1, HeadShotEagerness = 1000, MaxAimErrorDegrees = 0, SlipChance = 0 };
+
     [Fact]
-    public async Task Update_ABotWithAnotherSnakeAhead_AndMassToSpend_Shoots()
+    public async Task Update_ABotWithAnotherSnakeAhead_AndMassToSpend_Shoots_AReactionTimeAfterItSawIt()
     {
         var person = AddPerson(x: 700, y: 500);
-        var runner = Runner(Options(options => options with { TargetSnakes = 2 }));
-        _roll = 0.9;
+        var runner = Runner(Options(TriggerHappy));
         await PlayAsync(runner, 5);
         var bot = Assert.Single(Bots());
         bot.Score = 10;
-        _roll = 0.1;
 
+        await PassAsync(runner, 1);
+        await _gameStates.DidNotReceiveWithAnyArgs().Shoot(default!, default!, default!);
         await PassAsync(runner, 1);
 
         await _gameStates.Received(1).Shoot(_state, _room, bot);
@@ -690,49 +716,14 @@ public sealed class BotRunnerTests
     }
 
     [Fact]
-    public async Task Update_AHeadLinedUp_ABotIsThreeTimesAsKeenToShoot()
-    {
-        // Aggression 0.9 and a shot chance of 0.6: 0.54 for a body, all of it for a head.
-        AddPerson(x: 700, y: 500);
-        var runner = Runner(Options(options => options with { TargetSnakes = 2 }));
-        _roll = 0.9;
-        await PlayAsync(runner, 5);
-        var bot = Assert.Single(Bots());
-        bot.Score = 10;
-        _roll = 0.7;
-
-        await PassAsync(runner, 1);
-
-        await _gameStates.Received(1).Shoot(_state, _room, bot);
-    }
-
-    [Fact]
-    public async Task Update_ABodyLinedUp_ABotShootsOnlyAsKeenlyAsUsual()
-    {
-        var person = AddPerson(x: 700, y: 900);
-        person.Path = [new PointAxis { X = 700, Y = 500 }, new PointAxis { X = 700, Y = 900 }];
-        var runner = Runner(Options(options => options with { TargetSnakes = 2 }));
-        _roll = 0.9;
-        await PlayAsync(runner, 5);
-        Bots()[0].Score = 10;
-        _roll = 0.7;
-
-        await PassAsync(runner, 1);
-
-        await _gameStates.DidNotReceiveWithAnyArgs().Shoot(default!, default!, default!);
-    }
-
-    [Fact]
     public async Task Update_WithTheShotChanceAtZero_BotsNeverShoot()
     {
         AddPerson(x: 700, y: 500);
-        var runner = Runner(Options(options => options with { TargetSnakes = 2, ShotChance = 0 }));
-        _roll = 0.9;
+        var runner = Runner(Options(options => TriggerHappy(options) with { ShotChance = 0 }));
         await PlayAsync(runner, 5);
         Bots()[0].Score = 10;
-        _roll = 0;
 
-        await PassAsync(runner, 1);
+        await PlayAsync(runner, 3);
 
         await _gameStates.DidNotReceiveWithAnyArgs().Shoot(default!, default!, default!);
     }
@@ -754,7 +745,7 @@ public sealed class BotRunnerTests
         _state.Obstacles.Add(shot.Guid, shot);
         _gameStates.ClearReceivedCalls();
 
-        await PassAsync(runner, 1);
+        await PlayAsync(runner, 2);
 
         _gameStates.Received(1).SteerByPlayerId(bot.Id, Arg.Is<double>(angle => Math.Abs(angle) > 0.3));
     }
@@ -763,15 +754,13 @@ public sealed class BotRunnerTests
     public async Task Update_ABotThatIsStillReloading_DoesNotShoot()
     {
         AddPerson(x: 700, y: 500);
-        var runner = Runner(Options(options => options with { TargetSnakes = 2 }));
-        _roll = 0.9;
+        var runner = Runner(Options(TriggerHappy));
         await PlayAsync(runner, 5);
         var bot = Assert.Single(Bots());
         bot.Score = 10;
         bot.ShotCooldownTicks = 3;
-        _roll = 0.1;
 
-        await PassAsync(runner, 1);
+        await PlayAsync(runner, 3);
 
         await _gameStates.DidNotReceiveWithAnyArgs().Shoot(default!, default!, default!);
     }
@@ -780,15 +769,43 @@ public sealed class BotRunnerTests
     public async Task Update_ABotWithNothingAhead_DoesNotShoot()
     {
         AddPerson();
-        var runner = Runner(Options(options => options with { TargetSnakes = 2 }));
-        _roll = 0.9;
+        var runner = Runner(Options(TriggerHappy));
         await PlayAsync(runner, 5);
         Bots()[0].Score = 10;
-        _roll = 0.1;
 
-        await PassAsync(runner, 1);
+        await PlayAsync(runner, 3);
 
         await _gameStates.DidNotReceiveWithAnyArgs().Shoot(default!, default!, default!);
+    }
+
+    [Theory]
+    [InlineData(BotDifficulty.Easy)]
+    [InlineData(BotDifficulty.Hard)]
+    public async Task AddAsync_BringsInABotOfTheDifficultyAsked_ThatPassesForAPerson_AndPlays(BotDifficulty difficulty)
+    {
+        var runner = Runner(Options(options => options with { Names = ["Fang"] }));
+
+        var bot = await runner.AddAsync(_state, difficulty);
+        foreach (var _ in Enumerable.Range(0, 100)) await PassAsync(runner, 0.01);
+
+        Assert.NotNull(bot);
+        Assert.Equal("Fang", bot.Name);
+        Assert.True(BotIdentity.IsBot(bot.Id));
+        _gameStates.Received().SteerByPlayerId(bot.Id, Arg.Any<double>());
+    }
+
+    [Fact]
+    public async Task AddAsync_ABotOfAHardDifficulty_ThinksFasterThanAnEasyOne()
+    {
+        var runner = Runner(Options(options => options with { Names = ["Fang", "Pixel"] }));
+        var easy = (await runner.AddAsync(_state, BotDifficulty.Easy))!;
+        var hard = (await runner.AddAsync(_state, BotDifficulty.Hard))!;
+
+        foreach (var _ in Enumerable.Range(0, 500)) await PassAsync(runner, 0.01);
+
+        int Steers(IPlayer bot) => _gameStates.ReceivedCalls().Count(call =>
+            call.GetMethodInfo().Name == nameof(IGameStateService.SteerByPlayerId) && (string)call.GetArguments()[0]! == bot.Id);
+        Assert.True(Steers(hard) > Steers(easy) * 1.3, $"hard {Steers(hard)}, easy {Steers(easy)}");
     }
 
     [Fact]

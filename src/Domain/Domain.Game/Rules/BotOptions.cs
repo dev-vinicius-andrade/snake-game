@@ -55,8 +55,43 @@ public sealed record BotOptions
     /// <summary>Mass a bot keeps before it spends any on boosting.</summary>
     public long MinScoreToBoost { get; init; } = 15;
 
+    /// <summary>
+    /// How much the time a bot takes to react varies, and the time between two of its thoughts, as a share of its reaction time either way,
+    /// 0 to 0.9. People are not clockwork: 0 makes a bot one.
+    /// </summary>
+    public double ReactionSpread { get; init; } = 0.3;
+
+    /// <summary>
+    /// How far off, in degrees, the aim of the clumsiest bot is at half the range of a shot: about two shots in three land within it. The
+    /// sharpest bot errs 0.15 of it; every bot errs more the farther its target and the more its target turns. 0 to 45.
+    /// </summary>
+    public double MaxAimErrorDegrees { get; init; } = 8;
+
+    /// <summary>How unsteady the hand of the least composed bot is when it steers, in degrees either way; the steadiest has none. 0 to 30.</summary>
+    public double SteeringNoiseDegrees { get; init; } = 4;
+
+    /// <summary>
+    /// How often the least composed bot slips when it decides, 0 to 1: it overshoots a turn, or acts a beat late (and shoots late). The most
+    /// composed slips 0.15 as often.
+    /// </summary>
+    public double SlipChance { get; init; } = 0.06;
+
     /// <summary>The names bots play under. Left empty, the built-in ones are used.</summary>
     public List<string> Names { get; init; } = [];
+
+    /// <summary>Refuses numbers a bot could not play with. The settings of before these numbers get their defaults, which are valid.</summary>
+    public void EnsureValid()
+    {
+        EnsureWithin(ReactionSpread, 0, 0.9, nameof(ReactionSpread));
+        EnsureWithin(MaxAimErrorDegrees, 0, 45, nameof(MaxAimErrorDegrees));
+        EnsureWithin(SteeringNoiseDegrees, 0, 30, nameof(SteeringNoiseDegrees));
+        EnsureWithin(SlipChance, 0, 1, nameof(SlipChance));
+    }
+
+    private static void EnsureWithin(double value, double least, double most, string name)
+    {
+        if (!(value >= least && value <= most)) throw new ArgumentOutOfRangeException(name, value, $"Must be {least} to {most}.");
+    }
 
     /// <summary>The names in force.</summary>
     public IReadOnlyList<string> NamesInForce() => Names.Count > 0 ? Names : BotNames.Default;
