@@ -83,6 +83,9 @@ Dá para jogar como convidado. Com conta, tudo abaixo passa a contar.
 | Rastros | blocos que se apagam atrás da cauda, mais longos no impulso | todos |
 | Explosões | faíscas no ponto em que a cobra morre | todos |
 | Fundos | o chão da sala | só você |
+| Músicas | a trilha que toca enquanto você joga, feita de notas (calma, divertida, acelerada, tensa, sombria) | só você |
+| Sons de comer | o som de cada fruta que você come | só você |
+| Sons de abate | o som de quando você derrota outra cobra | só você |
 
 - **Oferta do dia** com desconto.
 - **Itens de conquista:** alguns cosméticos não se compram, vêm com uma conquista.

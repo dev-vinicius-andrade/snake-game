@@ -172,6 +172,8 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `set_custom_event_status` | write | `off` or `trial`, or take one off Live; `live` is refused (the owner's) |
 | `delete_custom_event` | write | delete an event for good |
 | `save_achievement` | write | makes or changes an achievement: 1 to 4 conditions (all must hold), `lifetime` or `oneLife` scope, icon, tier, on or off, names and descriptions; goes through the same service and validation as the admin page, and the summary says each changed field from old to new. Without the `AchievementConditions` migration a combined or one-life entry is refused (`needsMigration`) |
+| `cosmetics` | read | the shop catalogue: id, kind, style, price, colours, names, and for a sound cosmetic (`music`, `eat`, `kill`) who hears it (`heardBy`, only the wearer) and how it is unlocked (`unlock`); filters by `kind`, pages with `skip` and `take` (up to 100) |
+| `save_cosmetic` | write | makes or changes a cosmetic by id, through the same checks as the admin page (colour brightness, style of its kind; a sound has no colours and needs a style). The summary says what it is, or each changed field from old to new; recorded in the history |
 | `start_custom_event` | write | start an event now in one room, to try it; the room is the `id` the `rooms` tool gives (or a public room's name) |
 
 The change tools take `changes`: setting name to new value, by the names `gameplay_config` shows (camel case, as the gameplay config is
@@ -322,7 +324,7 @@ change any of it: there is nothing to read that the other tools do not tell, and
 
 - Survival mode has read tools only (step 1 has nothing to administer); its write tools come with its settings.
 - Putting a custom event Live: the owner's, on the admin page.
-- Rooms (close one, change a room's gameplay), roles, accounts and cosmetics editing: not offered. Achievements: `save_achievement` makes or changes one (no delete: an unlocked one cannot go anyway).
+- Rooms (close one, change a room's gameplay), roles and accounts editing: not offered. Cosmetics: `cosmetics` reads the catalogue and `save_cosmetic` makes or changes one (no delete). Achievements: `save_achievement` makes or changes one (no delete: an unlocked one cannot go anyway).
 - Cluster operations (pods, deploys) and playing the game: not wanted.
 - Perk scripts are edited on the admin page only.
 

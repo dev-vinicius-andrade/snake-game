@@ -39,6 +39,38 @@ A cosmetic is `{ id, kind, price, colors, step, enabled, style, unlockedBy }` an
 | `eyes` | the eyes on the head: their colour (more than one: they change in time) and shape | 1 to 8 | `cyclops` (one in the middle), `visor` (a bar across) in place of two | everyone |
 | `trail` | blocks that go dark behind the tail, 3 of them, 6 while the snake boosts | 1 to 8 | | everyone |
 | `burst` | 12 sparks that fly from where the snake died, for half a second | 1 to 8 | | everyone |
+| `music` | the track played while the player is in a life (`calm`, `playful`, `drive`, `tense`, `dark`) | none | required | the player alone |
+| `eat` | the sound of eating (`crunch`, `bubble`, `coin`, `chirp`, `gulp`, `bell`) | none | required | the player alone |
+| `kill` | the sound of a kill (`fanfare`, `zap`, `chord`, `drums`, `rise`, `boom`) | none | required | the player alone |
+
+The three sound kinds are made of notes by the browser ([SOUND.md](SOUND.md)): no colours (the list must be empty), a style that names the recipe, and no schema
+change (`kind` and `style` are text, `colors` may be empty). Like the background they are `OwnerOnly`: never in `CosmeticKinds.Worn`, so they never reach a game server,
+the join payload or a snapshot. A bot never buys one, and no public profile or player page shows what anyone wears, so a bot and a person look the same. Drops and
+uniques never make a sound. The shop has a play button on each, for a guest too. The admin form hides the colours for a sound and offers only its recipes. The built-ins
+are added to an existing database by the seed at manager start (`CosmeticCatalogSeed.Sync`):
+
+| Id | Kind | Style | Price |
+|---|---|---|---|
+| `eat-bubble` | eat | bubble | 50 |
+| `eat-crunch` | eat | crunch | 120 |
+| `eat-coin` | eat | coin | 150 |
+| `eat-chirp` | eat | chirp | 150 |
+| `eat-gulp` | eat | gulp | 200 |
+| `eat-bell` | eat | bell | 250 |
+| `kill-zap` | kill | zap | 80 |
+| `kill-rise` | kill | rise | 200 |
+| `kill-drums` | kill | drums | 250 |
+| `kill-fanfare` | kill | fanfare | 300 |
+| `kill-chord` | kill | chord | 350 |
+| `kill-boom` | kill | boom | 400 |
+| `music-calm` | music | calm | 500 |
+| `music-playful` | music | playful | 600 |
+| `music-drive` | music | drive | 700 |
+| `music-tense` | music | tense | 700 |
+| `music-dark` | music | dark | 800 |
+
+An administrator can change a price, or make one an achievement's reward, with the usual `unlockedBy`. The MCP tools `cosmetics` and `save_cosmetic` ([MCP.md](MCP.md))
+read and change the catalogue.
 
 Nothing gives an advantage, and nothing costs the game anything:
 
