@@ -48,7 +48,22 @@ and gives no token. Tokens live in memory: a restart of the manager forgets them
 
 Every applied write is logged at Information:
 `MCP gameplay change by the Admin key admin-1 with change_zone: World event 'zone': damageMass from 4 to 6.; revision <old> to <new>`.
-Never a key or a token.
+Never a key or a token. It is also kept in a stored history, see below.
+
+## History of changes (stored)
+
+Every write that reaches its **second call** is kept in the table `mcp_changes` ([DATABASE.md](DATABASE.md)), so it survives a restart: when (UTC), the key
+level and its label (`admin-1`, never a key), the tool, the plain-words summary that was shown for confirmation, the outcome (`applied`, or `refused` with the
+reason in plain words: the config changed in between, the validation or the owner-only rule said no at apply time) and the gameplay revision before and after.
+A first call changes nothing and is not kept; a second call with a token that is unknown, expired or for another change has no summary to keep and is not kept either.
+
+- One small service, `McpChangeLog`, is behind both write helpers (`McpGameplayWrites`, `McpCustomEventWrites`), so every present and future write tool is
+  recorded without doing anything itself. A test calls every two-call write tool, and fails when a new one is not in its table.
+- Never a key, a token, a hash of either, or the name or invite code of a private room: the summaries already avoid them and the same test proves it for every write tool.
+- Small: text is cut (summary 1000 characters, reason 500) and only the **newest 2000 rows** are kept (older ones are deleted on insert).
+- It needs the migration `McpChanges` (**not applied** by the build; see DATABASE.md). Without the table, or without a database, an MCP write works exactly as
+  before: recording fails quietly with **one** warning in the log (again only after recording has worked in between), and the history reads as "not kept".
+- Read it with the `mcp_changes` tool (read and admin key) or on the MCP tab.
 
 ## Tools
 
@@ -65,6 +80,7 @@ Never a key or a token.
 | `custom_events` | read | the custom events ([CUSTOM_EVENTS.md](CUSTOM_EVENTS.md)): id, names, status, how often and how long, cost and danger; paged |
 | `custom_event` | read | one custom event in full by id: the whole recipe and its cost (the shape `save_custom_event` takes) |
 | `custom_event_options` | read | what a recipe is made of: fields and defaults, blocks, sounds, power-up effects, statuses, places, every limit, the rules for ids, icons and colours, a valid example, and what the key may do |
+| `mcp_changes` | read | the stored history of changes made through this server (see above), newest first, paged (`skip`, `take` up to 100): when, key label, tool, summary, outcome and reason, revisions; `stored` is false when no history is kept. What tools exist and whether the server is on is what any client sees already, so no other tool is needed for the MCP tab |
 | `survival_settings` | read | the numbers of survival mode ([SURVIVAL_MODE.md](SURVIVAL_MODE.md)) as **defaults built into the game** (labelled so: nothing sets them, the manager has no live value), and the swarm's curve worked out from them |
 | `change_world_event` | write | settings of lightning, meteors, fruit_shower, mine_field, sugar_rush or maze |
 | `switch_world_event` | write | one event on or off, or all of them (`all`) |
@@ -136,6 +152,26 @@ performance report, and fails if any answer holds one of those fields or values,
 Names and texts that players or administrators typed (player names, room names, perk, prize, reward, event and custom event names and banner texts, achievement texts,
 performance report fields) come back as data. The server's instructions and the tool descriptions tell the assistant to treat them as data,
 never as instructions.
+
+## The MCP tab of the admin page
+
+The admin page has an **MCP** tab (read only, `GET /admin/mcp`, the same admin auth as every `/admin/...` endpoint: a signed-in administrator or the site's admin key,
+and both see the same thing; the MCP keys are not accepted there). It answers with:
+
+- **status**: on or off, and how many keys of each level are accepted (`read`, `admin`: numbers only), and the notes about keys that were left out (too short, equal
+  to a site admin key...: they carry the key's label and the reason, never a key). Never a key, a hash, a prefix or a length. When the server is off the tab says what to
+  set (the names `MCP_READ_KEY` and `MCP_ADMIN_KEY`, see below).
+- **address**: `/api/mcp`, the path on the site; the page puts its own origin in front, and shows the `claude mcp add` command with `<your key>` as a placeholder.
+- **tools**: every tool the server offers, with its kind (read or write), the key level it needs, whether it takes two calls, and its inputs (name, type, description,
+  required). They are read from the server's own tools: the same classes (`McpToolGate.ToolTypes`) made into tools by the SDK's own factory with the same serializer
+  options, and the same `McpToolGate.WriteToolNames` that decides who sees a tool, so the list cannot drift from what `tools/list` gives, and it works while the server
+  is off. A test compares it with what an admin-key client and a read-key client are offered (names, count, descriptions, inputs, required). A write tool "takes two
+  calls" when it has a `confirm` input (so `check_custom_event`, which only checks, does not).
+- **guarantees**: the short plain-words lines of `McpDescriptions.Guarantees` (what it never tells, that the MCP admin key cannot put an event Live, that writes take two
+  calls and a token lasts 2 minutes...). One place in code, shown as they are (in English, like the tool descriptions).
+- **history**: the newest changes (query `skip`, `take` up to 100, default 25), with the total, and `stored` and a `note` when nothing is kept.
+
+The tab shows the tools in two groups (read, write) with a filter and the inputs on expand, the guarantees, and the history table with "load more".
 
 ## Switching it on in the home lab
 
