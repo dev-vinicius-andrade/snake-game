@@ -89,7 +89,7 @@ const config = (overrides: Partial<PrizeDefinition> = {}): GameplayConfig => ({
       maxIntervalSeconds: 600,
       warningSeconds: 8,
       shrinkSeconds: 25,
-      holdSeconds: 10,
+      holdSeconds: 0,
       finalRadius: 160,
       damageIntervalMilliseconds: 1000,
       damageMass: 4,
