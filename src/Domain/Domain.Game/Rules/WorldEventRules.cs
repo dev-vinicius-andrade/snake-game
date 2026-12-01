@@ -43,6 +43,25 @@ public enum TurretAction
 /// <param name="Angles">For Fire: the direction of each shot, in radians, 0 to the right and turning clockwise on screen.</param>
 public sealed record TurretStep(TurretState State, TurretAction Action, IReadOnlyList<double> Angles);
 
+/// <summary>Where the vault of a room is in its life: when the next is due (while there is none), or when this one runs out and where it stands.</summary>
+public sealed record VaultState(DateTimeOffset? NextSpawnAt, DateTimeOffset? ExpiresAt, double X, double Y)
+{
+    public static VaultState None { get; } = new(null, null, 0, 0);
+
+    public bool IsActive => ExpiresAt is not null;
+}
+
+public enum VaultAction
+{
+    None,
+    /// <summary>Put the vault on the map at the position of the state.</summary>
+    Spawn,
+    /// <summary>Its time is up and nobody opened it: take it off the map, with nothing given.</summary>
+    Expire
+}
+
+public sealed record VaultStep(VaultState State, VaultAction Action);
+
 /// <summary>
 /// Where the safe zone of a room is in its life: when the next is due (while there is none), or the moments the one that is going
 /// closes, stops closing and goes, and when it next makes a snake outside pay.
@@ -148,7 +167,22 @@ public sealed class WorldEventRules
         ValidateMines(options.Mines ?? throw new ArgumentException("World event options are missing.", nameof(options)));
         ValidateSugarRush(options.SugarRush ?? throw new ArgumentException("World event options are missing.", nameof(options)));
         ValidateMaze(options.Maze ?? throw new ArgumentException("World event options are missing.", nameof(options)));
+        ValidateVault(options.Vault ?? throw new ArgumentException("World event options are missing.", nameof(options)));
         return options;
+    }
+
+    private static void ValidateVault(VaultOptions vault)
+    {
+        if (vault.MinIntervalSeconds < 1) throw OutOfRange("Vault", vault.MinIntervalSeconds, "the shortest interval must be at least 1 second");
+        if (vault.MaxIntervalSeconds < vault.MinIntervalSeconds)
+            throw OutOfRange("Vault", vault.MaxIntervalSeconds, "the longest interval must not be shorter than the shortest");
+        if (vault.LifetimeSeconds is < 10 or > 3600) throw OutOfRange("Vault", vault.LifetimeSeconds, "it must stay 10 to 3600 seconds");
+        if (vault.HitPoints is < 1 or > 10000) throw OutOfRange("Vault", vault.HitPoints, "it must take 1 to 10000 hits");
+        if (vault.Size is < 20 or > 300) throw OutOfRange("Vault", vault.Size, "its size must be 20 to 300");
+        if (vault.MinPlayers < 1) throw OutOfRange("Vault", vault.MinPlayers, "at least 1 player is needed");
+        if (vault.PotMass is < 0 or > 10000) throw OutOfRange("Vault", vault.PotMass, "the pot must be 0 to 10000 mass");
+        if (vault.FoodsCredit is < 0 or > 1000) throw OutOfRange("Vault", vault.FoodsCredit, "the foods credit must be 0 to 1000");
+        if (vault.Rooms.Concat(vault.ExcludedRooms).Any(string.IsNullOrWhiteSpace)) throw new ArgumentException("Vault has a blank room.", nameof(vault));
     }
 
     private static void ValidateSchedule(string name, IScheduledEvent settings, IEnumerable<string> rooms)
@@ -365,6 +399,38 @@ public sealed class WorldEventRules
     /// <summary>Whether a shot (its middle at <paramref name="shot"/>, <paramref name="shotSize"/> across) touches the square of the turret. Touching counts.</summary>
     public static bool TurretIsHit(double x, double y, double size, Point shot, double shotSize)
         => Math.Abs(shot.X - x) <= (size + shotSize) / 2 && Math.Abs(shot.Y - y) <= (size + shotSize) / 2;
+
+    /// <summary>
+    /// Moves the vault of a room on: schedules it, puts it on the map when it is due and the room has its players, and takes it away when
+    /// its time is up. Whether anyone is in the room is for the caller to say through <paramref name="players"/>; whether it was opened,
+    /// through <see cref="VaultOpened"/>.
+    /// </summary>
+    public VaultStep VaultStep(VaultState state, DateTimeOffset now, double roomWidth, double roomHeight, int players, WorldEventOptions? forRoom = null)
+    {
+        var options = forRoom ?? _options;
+        var vault = options.Vault;
+        if (!options.Enabled || !vault.Enabled) return new VaultStep(VaultState.None, VaultAction.None);
+        if (state.IsActive)
+            return now >= state.ExpiresAt ? new VaultStep(VaultScheduled(vault, now), VaultAction.Expire) : new VaultStep(state, VaultAction.None);
+        if (state.NextSpawnAt is not { } due) return new VaultStep(VaultScheduled(vault, now), VaultAction.None);
+        if (now < due || players < vault.MinPlayers) return new VaultStep(state, VaultAction.None);
+
+        // Its middle a whole size from every edge: the square stays whole (the world wraps) with half its size of floor round it.
+        var margin = (double)vault.Size;
+        var spawned = new VaultState(
+            null, now.AddSeconds(vault.LifetimeSeconds),
+            margin + _random() * Math.Max(0, roomWidth - 2 * margin), margin + _random() * Math.Max(0, roomHeight - 2 * margin));
+        return new VaultStep(spawned, VaultAction.Spawn);
+    }
+
+    /// <summary>What the room is left with when its vault was opened: the next one scheduled.</summary>
+    public VaultState VaultOpened(DateTimeOffset now, WorldEventOptions? forRoom = null) => VaultScheduled((forRoom ?? _options).Vault, now);
+
+    private VaultState VaultScheduled(VaultOptions vault, DateTimeOffset now)
+        => VaultState.None with { NextSpawnAt = now.AddSeconds(vault.MinIntervalSeconds + (vault.MaxIntervalSeconds - vault.MinIntervalSeconds) * _random()) };
+
+    /// <summary>Whether a shot touches the square of the vault: the same test as for the turret. Touching counts.</summary>
+    public static bool VaultIsHit(double x, double y, double size, Point shot, double shotSize) => TurretIsHit(x, y, size, shot, shotSize);
 
     /// <summary>
     /// Moves the safe zone of a room on. Call as often as the damage needs to be timed (every frame is fine). Whether anyone is in

@@ -38,5 +38,7 @@ internal record GameState:IGameState
     [JsonIgnore]
     public WorldBoss? Boss { get; set; }
     [JsonIgnore]
+    public WorldVault? Vault { get; set; }
+    [JsonIgnore]
     public WorldZone? Zone { get; set; }
 }

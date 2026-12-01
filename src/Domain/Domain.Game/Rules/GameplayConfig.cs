@@ -16,7 +16,7 @@ public sealed record GameplayConfig
     public WorldEventOptions WorldEvents { get; init; } = new();
 
     /// <summary>
-    /// The rewards, each with a name. A prize, the turret, the bounty and the maze pick from here by id (<c>RewardIds</c>) and give every one
+    /// The rewards, each with a name. A prize, the turret, the bounty, the maze and the vault pick from here by id (<c>RewardIds</c>) and give every one
     /// they picked. A config written before the catalog carried its rewards inside each of them; <see cref="Normalized"/> moves those here.
     /// </summary>
     public List<RewardDefinition> Rewards { get; init; } = [];
@@ -72,6 +72,7 @@ public sealed record GameplayConfig
         var turret = Settle("turret", "Turret", events.Turret.RewardIds, events.Turret.Reward);
         var bounty = Settle("bounty", "Bounty", events.Bounty.RewardIds, events.Bounty.Reward);
         var maze = Settle("maze", "Maze prize", events.Maze.RewardIds, events.Maze.PrizeReward);
+        var vault = Settle("vault", "Vault", events.Vault.RewardIds, events.Vault.Reward);
         return this with
         {
             Rewards = catalog,
@@ -81,6 +82,7 @@ public sealed record GameplayConfig
                 Turret = events.Turret with { RewardIds = turret.Ids, PickedRewards = turret.Picked, Reward = turret.Reward },
                 Bounty = events.Bounty with { RewardIds = bounty.Ids, PickedRewards = bounty.Picked, Reward = bounty.Reward },
                 Maze = events.Maze with { RewardIds = maze.Ids, PickedRewards = maze.Picked, PrizeReward = maze.Reward },
+                Vault = events.Vault with { RewardIds = vault.Ids, PickedRewards = vault.Picked, Reward = vault.Reward },
             }
         };
     }
@@ -119,6 +121,7 @@ public sealed record GameplayConfig
         EnsureRewardValid("The turret", WorldEvents.Turret.Reward, known);
         EnsureRewardValid("The bounty", WorldEvents.Bounty.Reward, known);
         EnsureRewardValid("The maze prize", WorldEvents.Maze.PrizeReward, known);
+        EnsureRewardValid("The vault", WorldEvents.Vault.Reward, known);
         foreach (var prize in Prize.Definitions().Where(prize => !string.IsNullOrWhiteSpace(prize.GrantsPerk) && !known.Contains(prize.GrantsPerk!)))
             throw new ArgumentException($"Prize '{prize.Id}' gives the perk '{prize.GrantsPerk}', which does not exist.");
         var turretPerk = WorldEvents.Turret.GrantsPerk;
@@ -127,6 +130,9 @@ public sealed record GameplayConfig
         var mazePerk = WorldEvents.Maze.PrizeGrantsPerk;
         if (!string.IsNullOrWhiteSpace(mazePerk) && !known.Contains(mazePerk))
             throw new ArgumentException($"The maze prize gives the perk '{mazePerk}', which does not exist.");
+        var vaultPerk = WorldEvents.Vault.GrantsPerk;
+        if (!string.IsNullOrWhiteSpace(vaultPerk) && !known.Contains(vaultPerk))
+            throw new ArgumentException($"The vault gives the perk '{vaultPerk}', which does not exist.");
     }
 
     /// <summary>The catalog holds sane rewards under unique ids, and everything that picks a reward picks one that is in it.</summary>
@@ -143,7 +149,8 @@ public sealed record GameplayConfig
         var repeated = Rewards.GroupBy(reward => reward.Id, StringComparer.OrdinalIgnoreCase).FirstOrDefault(group => group.Count() > 1);
         if (repeated is not null) throw new ArgumentException($"Two rewards share the id '{repeated.Key}'.");
         var picks = Prize.Definitions().Select(prize => ($"Prize '{prize.Id}'", prize.RewardIds))
-            .Append(("The turret", WorldEvents.Turret.RewardIds)).Append(("The bounty", WorldEvents.Bounty.RewardIds)).Append(("The maze prize", WorldEvents.Maze.RewardIds));
+            .Append(("The turret", WorldEvents.Turret.RewardIds)).Append(("The bounty", WorldEvents.Bounty.RewardIds)).Append(("The maze prize", WorldEvents.Maze.RewardIds))
+            .Append(("The vault", WorldEvents.Vault.RewardIds));
         foreach (var (owner, ids) in picks)
             foreach (var id in ids.Where(id => !Rewards.Any(reward => SameId(reward.Id, id))))
                 throw new ArgumentException($"{owner} gives the reward '{id}', which does not exist.");

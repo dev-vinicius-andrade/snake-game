@@ -76,6 +76,65 @@ public sealed class GameplayConfigTests
     }
 
     [Fact]
+    public void Defaults_HaveTheVaultOn_AndTheMazeOff()
+    {
+        var events = GameplayConfig.Defaults.WorldEvents;
+
+        Assert.True(events.Vault.Enabled);
+        Assert.False(events.Maze.Enabled);
+    }
+
+    [Fact]
+    public void Json_VaultSettingsAreWrittenAndReadBack()
+    {
+        var config = GameplayConfig.Defaults with
+        {
+            WorldEvents = new WorldEventOptions
+            {
+                Vault = new VaultOptions
+                {
+                    Enabled = false, MinIntervalSeconds = 11, MaxIntervalSeconds = 22, LifetimeSeconds = 33, HitPoints = 44, Size = 55, MinPlayers = 3,
+                    PotMass = 666, FoodsCredit = 7, GrantsPerk = "magnet", RewardIds = [], Rooms = ["arena"], ExcludedRooms = ["quiet"]
+                }
+            }
+        };
+
+        var json = System.Text.Json.JsonSerializer.Serialize(config, GameplayConfig.Json);
+        var back = System.Text.Json.JsonSerializer.Deserialize<GameplayConfig>(json, GameplayConfig.Json)!.WorldEvents.Vault;
+
+        Assert.Contains("\"vault\"", json);
+        Assert.Equal((false, 11, 22, 33, 44, 55, 3), (back.Enabled, back.MinIntervalSeconds, back.MaxIntervalSeconds, back.LifetimeSeconds, back.HitPoints, back.Size, back.MinPlayers));
+        Assert.Equal((666L, 7, "magnet"), (back.PotMass, back.FoodsCredit, back.GrantsPerk));
+        Assert.Equal(["arena"], back.Rooms);
+        Assert.Equal(["quiet"], back.ExcludedRooms);
+    }
+
+    [Fact]
+    public void Json_AConfigWithoutAVaultStillLoadsAndGetsTheDefaultOne()
+    {
+        var config = System.Text.Json.JsonSerializer.Deserialize<GameplayConfig>("{\"worldEvents\":{\"enabled\":true}}", GameplayConfig.Json)!;
+
+        config.EnsureValid();
+        Assert.True(config.WorldEvents.Vault.Enabled);
+        Assert.Equal(new VaultOptions().PotMass, config.WorldEvents.Vault.PotMass);
+    }
+
+    [Fact]
+    public void EnsureValid_AVaultCanOnlyGiveAPerkThatExists()
+    {
+        Assert.Throws<ArgumentException>((GameplayConfig.Defaults with { WorldEvents = new WorldEventOptions { Vault = new VaultOptions { GrantsPerk = "nope" } } }).EnsureValid);
+        (GameplayConfig.Defaults with { WorldEvents = new WorldEventOptions { Vault = new VaultOptions { GrantsPerk = "magnet" } } }).EnsureValid();
+    }
+
+    [Fact]
+    public void EnsureValid_RefusesAVaultThatCannotWork()
+    {
+        var config = new GameplayConfig { WorldEvents = new WorldEventOptions { Vault = new VaultOptions { HitPoints = 0 } } };
+
+        Assert.Throws<ArgumentOutOfRangeException>(config.EnsureValid);
+    }
+
+    [Fact]
     public void Json_TurretSettingsAreWrittenAndReadBack()
     {
         var config = GameplayConfig.Defaults with
@@ -414,6 +473,7 @@ public sealed class GameplayConfigTests
         Assert.Throws<ArgumentException>((base_ with { WorldEvents = base_.WorldEvents with { Turret = new TurretOptions { Reward = reward } } }).EnsureValid);
         Assert.Throws<ArgumentException>((base_ with { WorldEvents = base_.WorldEvents with { Bounty = new BountyOptions { Reward = reward } } }).EnsureValid);
         Assert.Throws<ArgumentException>((base_ with { WorldEvents = base_.WorldEvents with { Maze = new MazeOptions { PrizeReward = reward } } }).EnsureValid);
+        Assert.Throws<ArgumentException>((base_ with { WorldEvents = base_.WorldEvents with { Vault = new VaultOptions { Reward = reward } } }).EnsureValid);
     }
 
     [Fact]

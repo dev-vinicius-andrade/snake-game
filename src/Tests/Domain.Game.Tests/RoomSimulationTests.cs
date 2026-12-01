@@ -42,17 +42,18 @@ public sealed class RoomSimulationTests
     }
 
     [Fact]
-    public async Task StepAsync_Always_LetsShotsHurtTheBossAfterTheShotsHaveMoved()
+    public async Task StepAsync_Always_LetsShotsHurtTheBossAndTheVaultAfterTheShotsHaveMoved()
     {
         var calls = new List<string>();
         var state = StateWith(Player());
         _gameStateService.When(service => service.MoveObstacles(state)).Do(_ => calls.Add("obstacles"));
         _gameStateService.When(service => service.ResolveBossHits(state)).Do(_ => calls.Add("boss"));
+        _gameStateService.When(service => service.ResolveVaultHits(state)).Do(_ => calls.Add("vault"));
         _gameStateService.When(service => service.ResolveSnakeCollisions(state)).Do(_ => calls.Add("snakes"));
 
         await _simulation.StepAsync(state);
 
-        Assert.Equal(new[] { "obstacles", "boss", "snakes" }, calls.Where(call => call != "move"));
+        Assert.Equal(new[] { "obstacles", "boss", "vault", "snakes" }, calls.Where(call => call != "move"));
     }
 
     private static IPlayer Player(bool isAlive = true)

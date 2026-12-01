@@ -37,6 +37,8 @@ public sealed record WorldEventOptions
 
     public MazeOptions Maze { get; init; } = new();
 
+    public VaultOptions Vault { get; init; } = new();
+
     /// <summary>The settings of one kind of event.</summary>
     public IStormSettings Of(WorldEventKind kind) => kind == WorldEventKind.Lightning ? Lightning : Meteors;
 
@@ -223,6 +225,64 @@ public sealed record TurretOptions
     public List<string> ExcludedRooms { get; init; } = [];
 
     public bool AppliesTo(IRoom? room) => Enabled && RoomNames.Allows("event", "turret", Rooms, ExcludedRooms, room, offUntilNamed: false);
+
+    /// <summary>The ids of the catalog rewards it gives, all of them. See <see cref="GameplayConfig.Rewards"/>.</summary>
+    public List<string> RewardIds { get; init; } = [];
+
+    /// <summary>The catalog rewards <see cref="RewardIds"/> name, filled in when the config is normalized. Never written.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<RewardDefinition> PickedRewards { get; init; } = [];
+
+    /// <summary>What it gives in <paramref name="room"/>: the rewards it picked, but those the room switched off.</summary>
+    public PerkReward RewardFor(IRoom? room) => RewardPicks.For(Reward, PickedRewards, room);
+}
+
+/// <summary>
+/// The vault: now and then a vault appears in the open, sits still and does not fire, until snakes shoot it open or its time is up. The
+/// snake that lands the last shot gets the prize, and every snake that damaged it gets a share of the pot of mass in proportion to the
+/// damage it did (<see cref="VaultPot"/>). A vault nobody opens goes with nothing given.
+/// </summary>
+public sealed record VaultOptions
+{
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>The shortest wait, in seconds, from one vault going (or the room waking up) to the next appearing.</summary>
+    public int MinIntervalSeconds { get; init; } = 180;
+
+    /// <summary>The longest wait, in seconds, to the next vault.</summary>
+    public int MaxIntervalSeconds { get; init; } = 420;
+
+    /// <summary>Seconds it stays when nobody opens it.</summary>
+    public int LifetimeSeconds { get; init; } = 90;
+
+    /// <summary>Shots it takes to open it.</summary>
+    public int HitPoints { get; init; } = 40;
+
+    /// <summary>Side of its square, in world units. A snake segment is 15.</summary>
+    public int Size { get; init; } = 60;
+
+    /// <summary>Players needed in the room before one appears.</summary>
+    public int MinPlayers { get; init; } = 2;
+
+    /// <summary>Mass shared, when it opens, among the snakes that damaged it, in proportion to the damage each did.</summary>
+    public long PotMass { get; init; } = 160;
+
+    /// <summary>How many foods opening it counts for toward the perks (and their tiers) of the snake that lands the last shot.</summary>
+    public int FoodsCredit { get; init; } = 15;
+
+    /// <summary>The id of a perk the snake that opens it gets, whatever the foods it has eaten. Empty: none.</summary>
+    public string? GrantsPerk { get; init; }
+
+    /// <summary>What else the snake that opens it gets, worked out from <see cref="RewardIds"/>. Off by default.</summary>
+    public PerkReward Reward { get; init; } = new();
+
+    /// <summary>The rooms it appears in. Empty: every room.</summary>
+    public List<string> Rooms { get; init; } = [];
+
+    /// <summary>Rooms it does not appear in. Wins over <see cref="Rooms"/>.</summary>
+    public List<string> ExcludedRooms { get; init; } = [];
+
+    public bool AppliesTo(IRoom? room) => Enabled && RoomNames.Allows("event", "vault", Rooms, ExcludedRooms, room, offUntilNamed: false);
 
     /// <summary>The ids of the catalog rewards it gives, all of them. See <see cref="GameplayConfig.Rewards"/>.</summary>
     public List<string> RewardIds { get; init; } = [];

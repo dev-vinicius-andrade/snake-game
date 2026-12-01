@@ -9,10 +9,12 @@ public sealed class MazeOptionsTests
     private static WorldEventOptions With(Func<MazeOptions, MazeOptions> change) => new() { Maze = change(new MazeOptions()) };
 
     [Fact]
-    public void Defaults_AreOnAndValid()
+    public void Defaults_AreOff_TheVaultTookItsPlace_AndValid()
     {
-        Assert.True(GameplayConfig.Defaults.WorldEvents.Maze.Enabled);
+        Assert.False(new MazeOptions().Enabled);
+        Assert.False(GameplayConfig.Defaults.WorldEvents.Maze.Enabled);
         GameplayConfig.Defaults.EnsureValid();
+        _ = new WorldEventRules(With(maze => maze with { Enabled = true }));
     }
 
     [Fact]
@@ -27,7 +29,7 @@ public sealed class MazeOptionsTests
         var config = JsonSerializer.Deserialize<GameplayConfig>(old, GameplayConfig.Json)!;
 
         Assert.Equal(new MazeOptions().Columns, config.WorldEvents.Maze.Columns);
-        Assert.True(config.WorldEvents.Maze.Enabled);
+        Assert.False(config.WorldEvents.Maze.Enabled);
         config.EnsureValid();
     }
 
@@ -115,9 +117,9 @@ public sealed class MazeOptionsTests
         room.Guid.Returns(Guid.NewGuid());
         room.Name = "arena";
 
-        Assert.True(new MazeOptions().AppliesTo(room));
-        Assert.False(new MazeOptions { Enabled = false }.AppliesTo(room));
-        Assert.False(new MazeOptions { Rooms = ["other"] }.AppliesTo(room));
-        Assert.False(new MazeOptions { Rooms = ["arena"], ExcludedRooms = ["arena"] }.AppliesTo(room));
+        Assert.True(new MazeOptions { Enabled = true }.AppliesTo(room));
+        Assert.False(new MazeOptions().AppliesTo(room));
+        Assert.False(new MazeOptions { Enabled = true, Rooms = ["other"] }.AppliesTo(room));
+        Assert.False(new MazeOptions { Enabled = true, Rooms = ["arena"], ExcludedRooms = ["arena"] }.AppliesTo(room));
     }
 }

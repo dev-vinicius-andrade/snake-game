@@ -32,6 +32,9 @@ public interface IGameState
     /// <summary>The boss that stands in the room, or null.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     Library.Commons.Game.Domain.Entities.WorldBoss? Boss { get; set; }
+    /// <summary>The vault that stands in the room, or null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    Library.Commons.Game.Domain.Entities.WorldVault? Vault { get; set; }
     /// <summary>Damage dealt since the last time it was read; the game loop drains it and tells the players.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     System.Collections.Concurrent.ConcurrentQueue<Library.Commons.Game.Domain.Entities.DamageDealt> Hits { get; }

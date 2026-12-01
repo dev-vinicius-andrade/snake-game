@@ -12,7 +12,8 @@ public sealed class WorldEventPresetsTests
         Lightning = new LightningOptions { MinIntervalSeconds = 40, MaxIntervalSeconds = 100, Radius = 100, TelegraphMilliseconds = 1500, MinStrikes = 6, MaxStrikes = 12, StormSeconds = 6, AimedShare = 0.4 },
         Meteors = new MeteorOptions { MinIntervalSeconds = 100, MaxIntervalSeconds = 200, Radius = 130, TelegraphMilliseconds = 2000, MinMeteors = 6, MaxMeteors = 12, RainSeconds = 8 },
         Turret = new TurretOptions { MinIntervalSeconds = 100, MaxIntervalSeconds = 200, HitPoints = 40, FireIntervalMilliseconds = 1000, Arms = 6, ShotSpeed = 0.5 },
-        Zone = new ZoneOptions { MinIntervalSeconds = 100, MaxIntervalSeconds = 200, ShrinkSeconds = 60, FinalRadius = 160, DamageMass = 4 }
+        Zone = new ZoneOptions { MinIntervalSeconds = 100, MaxIntervalSeconds = 200, ShrinkSeconds = 60, FinalRadius = 160, DamageMass = 4 },
+        Vault = new VaultOptions { MinIntervalSeconds = 100, MaxIntervalSeconds = 200, HitPoints = 40, PotMass = 160 }
     };
 
     private static WorldEventOptions With(Func<RoomGameplay, RoomGameplay> change) => WorldEventPresets.Apply(Admin, change(new RoomGameplay()));
@@ -126,6 +127,39 @@ public sealed class WorldEventPresetsTests
         Assert.True(calm.Zone.FinalRadius > Admin.Zone.FinalRadius);
     }
 
+    [Fact]
+    public void Apply_AWildVault_ComesTwiceAsOften_TakesMoreShots_AndHoldsABiggerPot()
+    {
+        var wild = With(gameplay => gameplay with { Vault = FeaturePreset.Wild }).Vault;
+
+        Assert.True(wild.Enabled);
+        Assert.Equal((50, 100), (wild.MinIntervalSeconds, wild.MaxIntervalSeconds));
+        Assert.Equal((60, 240L), (wild.HitPoints, wild.PotMass));
+    }
+
+    [Fact]
+    public void Apply_ACalmVault_ComesHalfAsOften_AndOpensSooner_ForTheSamePot()
+    {
+        var calm = With(gameplay => gameplay with { Vault = FeaturePreset.Calm }).Vault;
+
+        Assert.Equal((200, 400), (calm.MinIntervalSeconds, calm.MaxIntervalSeconds));
+        Assert.Equal((24, 160L), (calm.HitPoints, calm.PotMass));
+    }
+
+    [Fact]
+    public void Apply_TheVaultOffOrOn_OnlySwitchesIt()
+    {
+        var admin = Admin with { Enabled = false, Vault = Admin.Vault with { Enabled = false } };
+
+        var on = WorldEventPresets.Apply(admin, new RoomGameplay { Vault = FeaturePreset.Normal });
+        var off = With(gameplay => gameplay with { Vault = FeaturePreset.Off });
+
+        Assert.True(on.Enabled);
+        Assert.Equal(admin.Vault with { Enabled = true }, on.Vault);
+        Assert.Equal(Admin.Vault with { Enabled = false }, off.Vault);
+        Assert.Equal(Admin.Turret, off.Turret);
+    }
+
     [Theory]
     [InlineData(FeaturePreset.Off)]
     [InlineData(FeaturePreset.Calm)]
@@ -133,7 +167,7 @@ public sealed class WorldEventPresetsTests
     [InlineData(FeaturePreset.Wild)]
     public void Apply_WhateverThePreset_TheResultCanRun(FeaturePreset preset)
     {
-        var gameplay = new RoomGameplay { Lightning = preset, Meteors = preset, Turret = preset, Zone = preset };
+        var gameplay = new RoomGameplay { Lightning = preset, Meteors = preset, Turret = preset, Zone = preset, Vault = preset };
 
         _ = new WorldEventRules(WorldEventPresets.Apply(Admin, gameplay));
     }
@@ -148,9 +182,10 @@ public sealed class WorldEventPresetsTests
             Lightning = new LightningOptions { MinIntervalSeconds = 1, MaxIntervalSeconds = 1, Radius = 1000, TelegraphMilliseconds = 100, MinStrikes = 40, MaxStrikes = 40, StormSeconds = 120, AimedShare = 1 },
             Meteors = new MeteorOptions { MinIntervalSeconds = 1, MaxIntervalSeconds = 1, Radius = 1, TelegraphMilliseconds = 10000, MinMeteors = 1, MaxMeteors = 1, RainSeconds = 1, AimedShare = 0 },
             Turret = new TurretOptions { MinIntervalSeconds = 1, MaxIntervalSeconds = 1, HitPoints = 1, FireIntervalMilliseconds = 100, Arms = 16, ShotSpeed = 3, Size = 20 },
-            Zone = new ZoneOptions { MinIntervalSeconds = 1, MaxIntervalSeconds = 1, ShrinkSeconds = 5, FinalRadius = 30, DamageMass = 1, WarningSeconds = 1, HoldSeconds = 0 }
+            Zone = new ZoneOptions { MinIntervalSeconds = 1, MaxIntervalSeconds = 1, ShrinkSeconds = 5, FinalRadius = 30, DamageMass = 1, WarningSeconds = 1, HoldSeconds = 0 },
+            Vault = new VaultOptions { MinIntervalSeconds = 1, MaxIntervalSeconds = 1, HitPoints = preset == FeaturePreset.Calm ? 1 : 10000, PotMass = 10000 }
         };
-        var gameplay = new RoomGameplay { Lightning = preset, Meteors = preset, Turret = preset, Zone = preset };
+        var gameplay = new RoomGameplay { Lightning = preset, Meteors = preset, Turret = preset, Zone = preset, Vault = preset };
 
         _ = new WorldEventRules(WorldEventPresets.Apply(edge, gameplay));
     }

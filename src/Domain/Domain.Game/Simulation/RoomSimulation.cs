@@ -33,6 +33,7 @@ public sealed class RoomSimulation
         await MovePlayersAsync(gameState, livingPlayers, cancellationToken);
         await ResolvePickupsAndShotsAsync(gameState, livingPlayers, cancellationToken);
         await _gameStateService.ResolveBossHits(gameState);
+        await _gameStateService.ResolveVaultHits(gameState);
         await _gameStateService.ResolveSnakeCollisions(gameState);
         return new SimulationStepResult(SelectDied(livingPlayers));
     }

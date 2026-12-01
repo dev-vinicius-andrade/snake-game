@@ -61,6 +61,12 @@ public interface IGameStateService
     Task ResolveBossHits(IGameState gameState);
 
     /// <summary>
+    /// Lets the shots of snakes hurt the vault, like the boss: each takes one hit point and is spent (a piercing one hits once and goes on).
+    /// The shot that takes the last one opens it: the snake that fired it gets the prize, and every snake that damaged it its share of the pot.
+    /// </summary>
+    Task ResolveVaultHits(IGameState gameState);
+
+    /// <summary>
     /// Makes every snake whose head is outside a circle (the short way round the world) pay: it loses up to <paramref name="mass"/> mass,
     /// which falls as food where it is, and a snake with none left dies. The invulnerable are skipped. Returns the snakes that died.
     /// </summary>

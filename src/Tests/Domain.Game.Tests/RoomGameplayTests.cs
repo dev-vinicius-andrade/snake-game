@@ -31,9 +31,23 @@ public sealed class RoomGameplayTests
         Assert.Equal(
             new Dictionary<string, string>
             {
-                ["perks"] = "off", ["prizes"] = "inherit", ["lightning"] = "wild", ["meteors"] = "inherit", ["turret"] = "inherit", ["zone"] = "calm"
+                ["perks"] = "off", ["prizes"] = "inherit", ["lightning"] = "wild", ["meteors"] = "inherit", ["turret"] = "inherit", ["zone"] = "calm",
+                ["vault"] = "inherit"
             },
             map);
+    }
+
+    [Fact]
+    public void TheVault_IsAFeatureWithItsOwnPreset_ReadAndWrittenLikeTheTurret()
+    {
+        var gameplay = new RoomGameplay { Vault = FeaturePreset.Wild };
+
+        Assert.Contains("vault", RoomGameplay.Features);
+        Assert.False(gameplay.IsDefault);
+        Assert.Equal(FeaturePreset.Wild, gameplay.PresetOf("vault"));
+        Assert.Equal("wild", gameplay.ToMap()["vault"]);
+        Assert.Equal(gameplay, RoomGameplay.FromMap(new Dictionary<string, string> { ["Vault"] = "WILD" }));
+        Assert.NotEqual(gameplay, new RoomGameplay { Vault = FeaturePreset.Calm });
     }
 
     [Fact]

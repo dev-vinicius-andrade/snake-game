@@ -999,6 +999,75 @@ public class GameStateService : IGameStateService
         UpdatePlayer(killer);
     }
 
+    public Task ResolveVaultHits(IGameState gameState)
+    {
+        ArgumentNullException.ThrowIfNull(gameState);
+        if (gameState.Vault is not { } vault) return Task.CompletedTask;
+        var headSize = _snakeConfiguration.Value.HeadSize;
+        foreach (var shot in gameState.Obstacles.Values.ToArray())
+        {
+            // Only the shots of snakes: the turret's pass it by, as they never hurt the turret either.
+            if (shot.HitPlayers.Contains(vault.Id) || !gameState.Players.ContainsKey(shot.CreatedyBy.Guid)) continue;
+            var middle = new Point(shot.CurrentPosition.X + headSize / 2.0, shot.CurrentPosition.Y + headSize / 2.0);
+            if (!WorldEventRules.VaultIsHit(vault.X, vault.Y, vault.Size, middle, headSize)) continue;
+            if (shot.Piercing) shot.HitPlayers.Add(vault.Id);
+            else gameState.Obstacles.Remove(shot.Guid);
+            if (HitVault(gameState, vault, shot.CreatedyBy.Guid)) break;
+        }
+        return Task.CompletedTask;
+    }
+
+    /// <summary>One hit on the vault, counted for its snake. True when it was the last: the vault is open and gone.</summary>
+    private bool HitVault(IGameState gameState, WorldVault vault, Guid shooterId)
+    {
+        vault.Hp -= 1;
+        vault.Damage[shooterId] = vault.Damage.GetValueOrDefault(shooterId) + 1;
+        var open = vault.Hp <= 0;
+        gameState.Hits.Enqueue(new DamageDealt(shooterId, vault.Id, vault.X, vault.Y, 1, open ? DamageKind.Kill : DamageKind.Hit));
+        if (!open) return false;
+        gameState.Vault = null;
+        ShareVaultPot(gameState, vault);
+        GiveVaultPrize(gameState, vault, shooterId);
+        return true;
+    }
+
+    /// <summary>
+    /// Every snake that damaged the vault gets its share of the pot (<see cref="VaultPot"/>) at once. The share of a snake that is no longer in
+    /// the room, or dead, falls as food round where the vault stood, so the pot is never lost.
+    /// </summary>
+    private void ShareVaultPot(IGameState gameState, WorldVault vault)
+    {
+        var left = 0L;
+        foreach (var share in VaultPot.Split(vault.PotMass, vault.Damage.Select(entry => new VaultDamage(entry.Key, entry.Value)).ToArray()))
+        {
+            if (share.Mass <= 0) continue;
+            if (gameState.Players.TryGetValue(share.Snake, out var snake) && snake.IsAlive)
+            {
+                snake.Score += share.Mass;
+                UpdatePlayer(snake);
+            }
+            else left += share.Mass;
+        }
+        if (left <= 0) return;
+        var ring = Enumerable.Range(0, 16)
+            .Select(index => new Point(vault.X + Math.Cos(index * Math.PI / 8) * vault.Size, vault.Y + Math.Sin(index * Math.PI / 8) * vault.Size))
+            .ToArray();
+        foreach (var drop in _deathDropRules.Plan(left, ring)) AddPellet(gameState, drop, new Color(BossRewardColor, BossRewardColor));
+    }
+
+    /// <summary>The snake that landed the last shot opened it: it counts the feat, and if it is alive it gets the perk, the credit and the rewards.</summary>
+    private void GiveVaultPrize(IGameState gameState, WorldVault vault, Guid openerId)
+    {
+        if (!gameState.Players.TryGetValue(openerId, out var opener)) return;
+        StatsOf(opener)?.OpenedVault();
+        if (!opener.IsAlive) return;
+        if (!string.IsNullOrWhiteSpace(vault.GrantsPerk) && !opener.GrantedPerks.Contains(vault.GrantsPerk)) opener.GrantedPerks.Add(vault.GrantsPerk);
+        opener.FoodsEaten += Math.Max(0, vault.FoodsCredit);
+        ApplyReward(gameState, opener, vault.Reward);
+        RefreshPerks(gameState, opener);
+        UpdatePlayer(opener);
+    }
+
     public IReadOnlyList<IPlayer> ApplyZoneDamage(IGameState gameState, double x, double y, double radius, long mass)
     {
         ArgumentNullException.ThrowIfNull(gameState);

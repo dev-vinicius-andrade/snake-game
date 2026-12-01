@@ -164,7 +164,11 @@ public sealed record MazeOptions : IScheduledEvent
     /// <summary>The prize it puts at the end: its id, which no kind of prize in the prize list may use.</summary>
     public const string PrizeId = "maze";
 
-    public bool Enabled { get; init; } = true;
+    /// <summary>
+    /// Off unless an administrator or a room switches it on: in a competitive room nobody follows a snake into a maze it has just entered,
+    /// so the vault took its place (docs/WORLD_EVENTS.md).
+    /// </summary>
+    public bool Enabled { get; init; }
 
     /// <summary>The shortest wait, in seconds, from one maze (or the room waking up) to the next.</summary>
     public int MinIntervalSeconds { get; init; } = 420;

@@ -15,13 +15,13 @@ public enum FeaturePreset
 
 /// <summary>
 /// The gameplay choices of one room, over the default every room inherits. Perks and prizes only know off and on (anything but
-/// off); the world events (lightning, meteors, turret, zone) also have calm and wild. On top of the presets, a room can switch single
+/// off); the world events (lightning, meteors, turret, zone, vault) also have calm and wild. On top of the presets, a room can switch single
 /// things the administrator made (<see cref="Toggles"/>): a perk, a prize, a reward or a world event, by kind and id.
 /// </summary>
 public sealed record RoomGameplay
 {
     /// <summary>The names of the features, as they are written in the wire form (<see cref="ToMap"/>).</summary>
-    public static IReadOnlyList<string> Features { get; } = ["perks", "prizes", "lightning", "meteors", "turret", "zone"];
+    public static IReadOnlyList<string> Features { get; } = ["perks", "prizes", "lightning", "meteors", "turret", "zone", "vault"];
 
     /// <summary>The room that changes nothing.</summary>
     public static RoomGameplay Default { get; } = new();
@@ -32,6 +32,7 @@ public sealed record RoomGameplay
     public FeaturePreset Meteors { get; init; }
     public FeaturePreset Turret { get; init; }
     public FeaturePreset Zone { get; init; }
+    public FeaturePreset Vault { get; init; }
 
     /// <summary>The wire name of <see cref="Bots"/>: the number, as text.</summary>
     public const string BotsKey = "bots";
@@ -82,12 +83,12 @@ public sealed record RoomGameplay
 
     public bool Equals(RoomGameplay? other)
         => other is not null && Perks == other.Perks && Prizes == other.Prizes && Lightning == other.Lightning && Meteors == other.Meteors
-           && Turret == other.Turret && Zone == other.Zone && Math.Max(0, Bots) == Math.Max(0, other.Bots)
+           && Turret == other.Turret && Zone == other.Zone && Vault == other.Vault && Math.Max(0, Bots) == Math.Max(0, other.Bots)
            && DifficultyInForce == other.DifficultyInForce && Toggles.Count == other.Toggles.Count
            && Toggles.All(pair => other.Toggles.TryGetValue(pair.Key, out var on) && on == pair.Value);
 
     public override int GetHashCode()
-        => HashCode.Combine(HashCode.Combine(Perks, Prizes, Lightning, Meteors, Turret, Zone, Toggles.Count), Math.Max(0, Bots), DifficultyInForce);
+        => HashCode.Combine(HashCode.Combine(Perks, Prizes, Lightning, Meteors, Turret, Zone, Vault, Toggles.Count), Math.Max(0, Bots), DifficultyInForce);
 
     public bool PerksOff => Perks == FeaturePreset.Off;
 
@@ -101,6 +102,7 @@ public sealed record RoomGameplay
         "meteors" => Meteors,
         "turret" => Turret,
         "zone" => Zone,
+        "vault" => Vault,
         _ => FeaturePreset.Inherit
     };
 
@@ -133,7 +135,7 @@ public sealed record RoomGameplay
         return new RoomGameplay
         {
             Perks = Read("perks"), Prizes = Read("prizes"), Lightning = Read("lightning"),
-            Meteors = Read("meteors"), Turret = Read("turret"), Zone = Read("zone"),
+            Meteors = Read("meteors"), Turret = Read("turret"), Zone = Read("zone"), Vault = Read("vault"),
             Toggles = ReadToggles(map),
             Bots = bots,
             BotDifficulty = bots > 0 ? ReadDifficulty(map) : BotDifficulty.Normal

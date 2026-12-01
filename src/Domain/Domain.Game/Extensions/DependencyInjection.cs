@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddSingleton<PerkWorld>();
         services.AddSingleton<WorldEventRunner>();
         services.AddSingleton<TurretRunner>();
+        services.AddSingleton<VaultRunner>();
         services.AddSingleton<ZoneRunner>();
         services.AddSingleton(new EventSchedule());
         services.AddSingleton<FruitShowerRunner>();

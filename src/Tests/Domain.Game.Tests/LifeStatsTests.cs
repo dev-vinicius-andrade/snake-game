@@ -42,6 +42,17 @@ public sealed class LifeStatsTests
     }
 
     [Fact]
+    public void Finish_AVaultOpened_CountsUnderTheStatOfTheMazePrize_SoItsAchievementsStayReachable()
+    {
+        var stats = LifeStats.Begin(Start, 0, 6);
+        stats.OpenedVault();
+        stats.TookMazePrize();
+        stats.OpenedVault();
+
+        Assert.Equal(3L, Finish(stats).Counters[StatKeys.MazePrizes]);
+    }
+
+    [Fact]
     public void Finish_ALifeWithNoFeat_ReportsThemAsZero()
     {
         var counters = Finish(LifeStats.Begin(Start, 0, 6)).Counters;

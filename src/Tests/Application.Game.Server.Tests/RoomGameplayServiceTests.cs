@@ -130,7 +130,8 @@ public sealed class EventTriggersTests
     public void Trigger_StartsTheNewEventsInARoomWithPlayers()
     {
         var gameStates = Substitute.For<IGameStateService>();
-        var rules = new WorldEventRules(new WorldEventOptions());
+        // The maze is off unless switched on (the vault took its place); switched on, it still starts on request.
+        var rules = new WorldEventRules(new WorldEventOptions { Maze = new MazeOptions { Enabled = true } });
         var schedule = new EventSchedule();
         var triggers = new EventTriggers(
             new WorldEventRunner(rules, gameStates, TimeProvider.System), new TurretRunner(rules, gameStates, TimeProvider.System), new ZoneRunner(rules, gameStates, TimeProvider.System),

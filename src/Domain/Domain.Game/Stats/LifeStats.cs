@@ -70,6 +70,12 @@ public sealed class LifeStats
     /// <summary>The snake took the prize of the maze.</summary>
     public void TookMazePrize() => _mazePrizes++;
 
+    /// <summary>
+    /// The snake opened a vault with the last shot. It counts as the feat the maze prize counted for (<see cref="StatKeys.MazePrizes"/>), so
+    /// what reads that stat, the achievements of vaults opened among them, reads this too.
+    /// </summary>
+    public void OpenedVault() => _mazePrizes++;
+
     /// <summary>The snake was alive when a shrinking zone ended.</summary>
     public void SurvivedZone() => _zonesSurvived++;
 

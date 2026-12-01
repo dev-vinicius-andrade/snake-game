@@ -80,7 +80,35 @@ public sealed class RewardCatalogTests
         Assert.Throws<ArgumentException>((baseConfig with { WorldEvents = events with { Turret = events.Turret with { RewardIds = ["ghost"] } } }).EnsureValid);
         Assert.Throws<ArgumentException>((baseConfig with { WorldEvents = events with { Bounty = events.Bounty with { RewardIds = ["ghost"] } } }).EnsureValid);
         Assert.Throws<ArgumentException>((baseConfig with { WorldEvents = events with { Maze = events.Maze with { RewardIds = ["ghost"] } } }).EnsureValid);
+        Assert.Throws<ArgumentException>((baseConfig with { WorldEvents = events with { Vault = events.Vault with { RewardIds = ["ghost"] } } }).EnsureValid);
         (baseConfig with { WorldEvents = events with { Maze = events.Maze with { RewardIds = ["ok"] } } }).EnsureValid();
+        (baseConfig with { WorldEvents = events with { Vault = events.Vault with { RewardIds = ["ok"] } } }).EnsureValid();
+    }
+
+    [Fact]
+    public void Normalized_TheVaultGivesEveryRewardItPicked_ButTheOnesARoomSwitchedOff()
+    {
+        var config = Config(Reward("life", new PerkReward { ExtraLives = 1 }), Reward("speed", new PerkReward { PowerUpEffect = "ShotSpeed", PowerUpAmount = 0.5, PowerUpSeconds = 20 }));
+        config = (config with { WorldEvents = config.WorldEvents with { Vault = new VaultOptions { RewardIds = ["life", "speed"] } } }).Normalized();
+        config.EnsureValid();
+        var vault = config.WorldEvents.Vault;
+
+        Assert.Equal(2, vault.PickedRewards.Count);
+        Assert.Equal((1, "ShotSpeed"), (vault.RewardFor(null).ExtraLives, vault.RewardFor(null).PowerUpEffect));
+        var room = RoomWith(new RoomGameplay().WithToggle("reward", "speed", false));
+        Assert.Equal((1, (string?)null), (vault.RewardFor(room).ExtraLives, vault.RewardFor(room).PowerUpEffect));
+    }
+
+    [Fact]
+    public void Normalized_AVaultRewardWrittenInsideIt_MovesIntoTheCatalog()
+    {
+        var config = (GameplayConfig.Defaults with
+        {
+            WorldEvents = GameplayConfig.Defaults.WorldEvents with { Vault = new VaultOptions { Reward = new PerkReward { Mend = true } } }
+        }).Normalized();
+
+        Assert.Equal("vault-reward", Assert.Single(config.WorldEvents.Vault.RewardIds));
+        Assert.True(config.Rewards.Single(reward => reward.Id == "vault-reward").Reward.Mend);
     }
 
     [Theory]
@@ -193,7 +221,7 @@ public sealed class RewardCatalogTests
         (IScheduledEvent Event, string Name)[] scheduled =
         [
             (new FruitShowerOptions(), "fruit_shower"), (new BountyOptions(), "bounty"), (new MineFieldOptions(), "mine_field"),
-            (new SugarRushOptions(), "sugar_rush"), (new MazeOptions(), "maze")
+            (new SugarRushOptions(), "sugar_rush"), (new MazeOptions { Enabled = true }, "maze")
         ];
         foreach (var (options, name) in scheduled)
         {
@@ -206,5 +234,7 @@ public sealed class RewardCatalogTests
         Assert.False(new ZoneOptions().AppliesTo(Off("zone")));
         Assert.False(new TurretOptions().AppliesTo(Off("turret")));
         Assert.True(new TurretOptions().AppliesTo(Off("zone")));
+        Assert.False(new VaultOptions().AppliesTo(Off("vault")));
+        Assert.True(new VaultOptions().AppliesTo(Off("turret")));
     }
 }

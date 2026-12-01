@@ -15,7 +15,7 @@ public static class WorldEventPresets
     {
         ArgumentNullException.ThrowIfNull(admin);
         ArgumentNullException.ThrowIfNull(gameplay);
-        var events = new[] { gameplay.Lightning, gameplay.Meteors, gameplay.Turret, gameplay.Zone };
+        var events = new[] { gameplay.Lightning, gameplay.Meteors, gameplay.Turret, gameplay.Zone, gameplay.Vault };
         if (events.All(preset => preset == FeaturePreset.Inherit)) return admin;
 
         return admin with
@@ -24,7 +24,8 @@ public static class WorldEventPresets
             Lightning = Choose(gameplay.Lightning, admin.Lightning, Lightning),
             Meteors = Choose(gameplay.Meteors, admin.Meteors, Meteors),
             Turret = Choose(gameplay.Turret, admin.Turret, Turret),
-            Zone = Choose(gameplay.Zone, admin.Zone, Zone)
+            Zone = Choose(gameplay.Zone, admin.Zone, Zone),
+            Vault = Choose(gameplay.Vault, admin.Vault, Vault)
         };
     }
 
@@ -46,6 +47,7 @@ public static class WorldEventPresets
         MeteorOptions meteors => (meteors with { Enabled = enabled } as T)!,
         TurretOptions turret => (turret with { Enabled = enabled } as T)!,
         ZoneOptions zone => (zone with { Enabled = enabled } as T)!,
+        VaultOptions vault => (vault with { Enabled = enabled } as T)!,
         _ => options
     };
 
@@ -95,6 +97,15 @@ public static class WorldEventPresets
         FireIntervalMilliseconds = Scaled(admin.FireIntervalMilliseconds, factor < 1 ? 1.5 : 0.7, 100, 10000),
         Arms = Scaled(admin.Arms, factor < 1 ? 0.7 : 1.5, 1, 16),
         ShotSpeed = Math.Clamp(admin.ShotSpeed * (factor < 1 ? 0.8 : 1.3), 0.1, 3)
+    };
+
+    /// <summary>A calm vault comes half as often and opens sooner for the same pot; a wild one comes twice as often, takes more shots and holds more.</summary>
+    private static VaultOptions Vault(VaultOptions admin, double factor) => admin with
+    {
+        MinIntervalSeconds = Scaled(admin.MinIntervalSeconds, Wait(factor), 1, 100000),
+        MaxIntervalSeconds = Scaled(admin.MaxIntervalSeconds, Wait(factor), 1, 100000),
+        HitPoints = Scaled(admin.HitPoints, factor < 1 ? 0.6 : 1.5, 1, 10000),
+        PotMass = factor < 1 ? admin.PotMass : Math.Clamp((long)Math.Round(admin.PotMass * 1.5), 0, 10000)
     };
 
     private static ZoneOptions Zone(ZoneOptions admin, double factor) => admin with

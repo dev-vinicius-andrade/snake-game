@@ -38,7 +38,7 @@ public sealed class MazeRunnerTests
     {
         var options = new MazeOptions
         {
-            MinIntervalSeconds = 30, MaxIntervalSeconds = 30, DurationSeconds = 100, Columns = 6, Rows = 4, CorridorHeads = 3,
+            Enabled = true, MinIntervalSeconds = 30, MaxIntervalSeconds = 30, DurationSeconds = 100, Columns = 6, Rows = 4, CorridorHeads = 3,
             Twistiness = 40, WallMassLoss = 5, FoodPercent = 0, MinPlayers = 2, PrizeMass = 300, PrizeFoodsCredit = 25,
         };
         return change?.Invoke(options) ?? options;
