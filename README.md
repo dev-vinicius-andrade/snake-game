@@ -9,7 +9,9 @@ This project gathers some of the technologies that I've worked in the past, to c
 
 
 
-Play it at [snake.web.games.andradev.io](https://snake.web.games.andradev.io/). If you like it, you can [buy me a coffee](https://buymeacoffee.com/andradev.io).
+Play it at [snake.web.games.andradev.io](https://snake.web.games.andradev.io/).
+
+<a href="https://www.buymeacoffee.com/andradev.io"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" width="217" height="60"></a>
 
 # Controls 
 
