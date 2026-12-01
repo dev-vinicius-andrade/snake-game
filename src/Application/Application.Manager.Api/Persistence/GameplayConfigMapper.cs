@@ -15,6 +15,7 @@ internal static class GameplayConfigMapper
     private const string MineField = "mine_field";
     private const string SugarRush = "sugar_rush";
     private const string Maze = "maze";
+    private const string Vault = "vault";
     private const string Turret = BossRow.Turret;
 
     /// <summary>Empties every gameplay table, children before parents, so what is added next can reuse the same keys.</summary>
@@ -32,6 +33,7 @@ internal static class GameplayConfigMapper
         context.Bosses.ExecuteDelete();
         // The maze prize may point at a perk, so the maze goes before the perks, like the bosses.
         context.MazeEvents.ExecuteDelete();
+        context.VaultEvents.ExecuteDelete();
         context.Perks.ExecuteDelete();
         context.LightningEvents.ExecuteDelete();
         context.MeteorEvents.ExecuteDelete();
@@ -186,6 +188,19 @@ internal static class GameplayConfigMapper
         context.WorldEventRooms.AddRange(EventRooms(MineField, mines.Rooms, mines.ExcludedRooms));
         context.WorldEventRooms.AddRange(EventRooms(SugarRush, rush.Rooms, rush.ExcludedRooms));
         AddMaze(context, events.Maze);
+        AddVault(context, events.Vault);
+    }
+
+    private static void AddVault(SnakeDbContext context, VaultOptions vault)
+    {
+        context.VaultEvents.Add(new VaultEventRow
+        {
+            Enabled = vault.Enabled, MinIntervalSeconds = vault.MinIntervalSeconds, MaxIntervalSeconds = vault.MaxIntervalSeconds,
+            LifetimeSeconds = vault.LifetimeSeconds, HitPoints = vault.HitPoints, Size = vault.Size, MinPlayers = vault.MinPlayers,
+            PotMass = vault.PotMass, FoodsCredit = vault.FoodsCredit, GrantsPerk = NullIfBlank(vault.GrantsPerk),
+        });
+        context.WorldEventRewards.AddRange(EventRewards(Vault, vault.RewardIds));
+        context.WorldEventRooms.AddRange(EventRooms(Vault, vault.Rooms, vault.ExcludedRooms));
     }
 
     private static void AddMaze(SnakeDbContext context, MazeOptions maze)
@@ -321,6 +336,22 @@ internal static class GameplayConfigMapper
             Mines = ReadMineField(context, rooms),
             SugarRush = ReadSugarRush(context, rooms),
             Maze = ReadMaze(context, rooms, rewardIds[Maze].ToList()),
+            Vault = ReadVault(context, rooms, rewardIds[Vault].ToList()),
+        };
+    }
+
+    /// <summary>A config saved before the vault has no row for it: it gets the defaults until the next save writes the row.</summary>
+    private static VaultOptions ReadVault(SnakeDbContext context, List<WorldEventRoomRow> rooms, List<string> rewardIds)
+    {
+        var row = context.VaultEvents.AsNoTracking().SingleOrDefault();
+        if (row is null)
+            return new VaultOptions();
+        return new VaultOptions
+        {
+            Enabled = row.Enabled, MinIntervalSeconds = row.MinIntervalSeconds, MaxIntervalSeconds = row.MaxIntervalSeconds, LifetimeSeconds = row.LifetimeSeconds,
+            HitPoints = row.HitPoints, Size = row.Size, MinPlayers = row.MinPlayers, PotMass = row.PotMass, FoodsCredit = row.FoodsCredit,
+            GrantsPerk = row.GrantsPerk, RewardIds = rewardIds,
+            Rooms = RoomsOf(rooms, Vault, excluded: false), ExcludedRooms = RoomsOf(rooms, Vault, excluded: true),
         };
     }
 

@@ -64,6 +64,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
 
     public DbSet<MazeEventRow> MazeEvents => Set<MazeEventRow>();
 
+    public DbSet<VaultEventRow> VaultEvents => Set<VaultEventRow>();
+
     public DbSet<BossRow> Bosses => Set<BossRow>();
 
     public DbSet<WorldEventRoomRow> WorldEventRooms => Set<WorldEventRoomRow>();

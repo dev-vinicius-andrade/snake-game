@@ -120,6 +120,8 @@ internal static class GameplayModel
             maze.Property(row => row.PrizeColor).HasMaxLength(7).IsRequired();
             maze.HasOne<PerkRow>().WithMany().HasForeignKey(row => row.PrizeGrantsPerk).OnDelete(DeleteBehavior.Restrict);
         });
+        SingleRow<VaultEventRow>(model, "world_event_vault");
+        model.Entity<VaultEventRow>(vault => vault.Property(row => row.GrantsPerk).HasMaxLength(SnakeDbContext.MaxName));
         model.Entity<BossRow>(boss =>
         {
             boss.ToTable("bosses");

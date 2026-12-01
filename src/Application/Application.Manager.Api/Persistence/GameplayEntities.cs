@@ -139,7 +139,7 @@ public sealed class PrizeRewardRow
     public string RewardId { get; set; } = "";
 }
 
-/// <summary>A reward the boss (<c>turret</c>), the <c>bounty</c> or the <c>maze</c> prize gives, in order.</summary>
+/// <summary>A reward the boss (<c>turret</c>), the <c>bounty</c>, the <c>maze</c> prize or the <c>vault</c> gives, in order.</summary>
 public sealed class WorldEventRewardRow
 {
     public string Event { get; set; } = "";
@@ -390,6 +390,37 @@ public sealed class MazeEventRow
 
 }
 
+/// <summary>
+/// The vault. One row (<see cref="Id"/> is 1). Its perk is checked when the config is saved, not by a foreign key: a manager that does not know
+/// the vault empties the perks when it saves, and must not be stopped by this row.
+/// </summary>
+public sealed class VaultEventRow
+{
+    public int Id { get; set; } = 1;
+
+    public bool Enabled { get; set; }
+
+    public int MinIntervalSeconds { get; set; }
+
+    public int MaxIntervalSeconds { get; set; }
+
+    public int LifetimeSeconds { get; set; }
+
+    public int HitPoints { get; set; }
+
+    public int Size { get; set; }
+
+    public int MinPlayers { get; set; }
+
+    /// <summary>Mass shared among the snakes that damaged it, in proportion to the damage each did.</summary>
+    public long PotMass { get; set; }
+
+    public int FoodsCredit { get; set; }
+
+    /// <summary>The perk the snake that opens it gets.</summary>
+    public string? GrantsPerk { get; set; }
+}
+
 /// <summary>A boss. Today the game has one, the turret (<see cref="Id"/> <c>turret</c>); more kinds are more rows.</summary>
 public sealed class BossRow
 {
@@ -428,7 +459,7 @@ public sealed class BossRow
 
 }
 
-/// <summary>A room a world event (<c>lightning</c>, <c>meteors</c>, <c>zone</c>, <c>fruit_shower</c>, <c>bounty</c>, <c>mine_field</c>, <c>sugar_rush</c>, <c>maze</c>) or a boss (<c>turret</c>) is for, or with <see cref="IsExcluded"/> not for.</summary>
+/// <summary>A room a world event (<c>lightning</c>, <c>meteors</c>, <c>zone</c>, <c>fruit_shower</c>, <c>bounty</c>, <c>mine_field</c>, <c>sugar_rush</c>, <c>maze</c>, <c>vault</c>) or a boss (<c>turret</c>) is for, or with <see cref="IsExcluded"/> not for.</summary>
 public sealed class WorldEventRoomRow
 {
     public string Event { get; set; } = "";

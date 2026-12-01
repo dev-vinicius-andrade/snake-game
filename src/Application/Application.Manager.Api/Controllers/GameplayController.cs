@@ -51,7 +51,7 @@ public class GameplayController(IGameplayConfigStore store) : Controller
         {
             ("lightning", events.Lightning.Enabled, true), ("meteors", events.Meteors.Enabled, true), ("turret", events.Turret.Enabled, true), ("zone", events.Zone.Enabled, true),
             ("fruit_shower", events.FruitShower.Enabled, false), ("bounty", events.Bounty.Enabled, false), ("mine_field", events.Mines.Enabled, false),
-            ("sugar_rush", events.SugarRush.Enabled, false), ("maze", events.Maze.Enabled, false),
+            ("sugar_rush", events.SugarRush.Enabled, false), ("maze", events.Maze.Enabled, false), ("vault", events.Vault.Enabled, true),
         };
         return Json(new
         {

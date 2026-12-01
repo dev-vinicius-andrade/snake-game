@@ -41,6 +41,20 @@ public sealed class GameplayControllerTests
     }
 
     [Fact]
+    public void Toggles_OfferTheVaultWithAStrength_OnByDefault_AndTheMazeOffByDefault()
+    {
+        var result = Assert.IsType<JsonResult>(new GameplayController(new GameplayConfigStore()).Toggles());
+        var events = JsonDocument.Parse(JsonSerializer.Serialize(result.Value, GameplayConfig.Json)).RootElement.GetProperty("events").EnumerateArray().ToList();
+
+        var vault = events.Single(entry => entry.GetProperty("id").GetString() == "vault");
+        var maze = events.Single(entry => entry.GetProperty("id").GetString() == "maze");
+        Assert.True(vault.GetProperty("onByDefault").GetBoolean());
+        Assert.True(vault.GetProperty("intensity").GetBoolean());
+        Assert.False(maze.GetProperty("onByDefault").GetBoolean());
+        Assert.Equal("vault", events[^1].GetProperty("id").GetString());
+    }
+
+    [Fact]
     public void Toggles_TellsTheHostThatItMayAskForBots_AndTheDifficultiesToPickFrom()
     {
         var result = Assert.IsType<JsonResult>(new GameplayController(new GameplayConfigStore()).Toggles());

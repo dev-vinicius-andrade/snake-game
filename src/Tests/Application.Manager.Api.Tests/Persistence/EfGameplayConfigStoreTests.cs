@@ -97,6 +97,12 @@ public sealed class EfGameplayConfigStoreTests : IDisposable
                 PrizeColor = "#abcdef", Rooms = ["maze-room", "AB12"], ExcludedRooms = ["lobby"],
                 PrizeReward = new PerkReward { ExtraLives = 3, TierSurgeMin = 1, TierSurgeMax = 1 },
             },
+            Vault = new VaultOptions
+            {
+                Enabled = false, MinIntervalSeconds = 16, MaxIntervalSeconds = 32, LifetimeSeconds = 48, HitPoints = 64, Size = 80, MinPlayers = 4,
+                PotMass = 2222, FoodsCredit = 19, GrantsPerk = "scripted", Rooms = ["vault-room"], ExcludedRooms = ["lobby", "AB12"],
+                Reward = new PerkReward { PowerUpEffect = "Invulnerable", PowerUpSeconds = 12 },
+            },
         },
     };
 
@@ -134,7 +140,7 @@ public sealed class EfGameplayConfigStoreTests : IDisposable
         Assert.Equal(1, context.Rewards.Single(row => row.Id == "turret-reward").ExtraLives);
         Assert.Equal(12L, context.Rewards.Single(row => row.Id == "bounty-reward").BonusMass);
         Assert.Equal(3, context.Rewards.Single(row => row.Id == "maze-reward").ExtraLives);
-        Assert.Equal(["bounty", "maze", "turret"], context.WorldEventRewards.Select(row => row.Event).OrderBy(name => name).ToArray());
+        Assert.Equal(["bounty", "maze", "turret", "vault"], context.WorldEventRewards.Select(row => row.Event).OrderBy(name => name).ToArray());
     }
 
     [Fact]
@@ -291,6 +297,7 @@ public sealed class EfGameplayConfigStoreTests : IDisposable
         Store().Update(Custom());
 
         using var after = _host.Factory.CreateDbContext();
+        Assert.Single(after.VaultEvents);
         Assert.Single(after.FruitShowerEvents);
         Assert.Single(after.BountyEvents);
         Assert.Single(after.MineFieldEvents);
@@ -319,6 +326,77 @@ public sealed class EfGameplayConfigStoreTests : IDisposable
         using var after = _host.Factory.CreateDbContext();
         Assert.Single(after.MazeEvents);
         Assert.Equal(Written(Custom().Normalized()), Written(Store().Current.Config));
+    }
+
+    [Fact]
+    public void Current_AConfigSavedBeforeTheVault_LoadsWithTheVaultDefaults_AndTheNextSaveWritesItsRow()
+    {
+        var saved = Store().Update(Custom());
+        using (var context = _host.Factory.CreateDbContext())
+        {
+            context.VaultEvents.ExecuteDelete();
+            context.WorldEventRooms.Where(row => row.Event == "vault").ExecuteDelete();
+            context.WorldEventRewards.Where(row => row.Event == "vault").ExecuteDelete();
+        }
+
+        var loaded = Store().Current;
+
+        Assert.Equal(saved.Revision, loaded.Revision);
+        Assert.Equal(JsonSerializer.Serialize(new VaultOptions(), GameplayConfig.Json), JsonSerializer.Serialize(loaded.Config.WorldEvents.Vault, GameplayConfig.Json));
+        Assert.Equal(111, loaded.Config.WorldEvents.Zone.FinalRadius);
+
+        Store().Update(Custom());
+
+        using var after = _host.Factory.CreateDbContext();
+        Assert.Single(after.VaultEvents);
+        Assert.Equal(Written(Custom().Normalized()), Written(Store().Current.Config));
+    }
+
+    [Fact]
+    public void Update_TheVaultComesBackWithEveryFieldItsRoomsAndItsRewards()
+    {
+        Store().Update(Custom());
+
+        var vault = Store().Current.Config.WorldEvents.Vault;
+
+        Assert.Equal((false, 16, 32, 48), (vault.Enabled, vault.MinIntervalSeconds, vault.MaxIntervalSeconds, vault.LifetimeSeconds));
+        Assert.Equal((64, 80, 4), (vault.HitPoints, vault.Size, vault.MinPlayers));
+        Assert.Equal((2222L, 19, "scripted"), (vault.PotMass, vault.FoodsCredit, vault.GrantsPerk));
+        Assert.Equal(["vault-room"], vault.Rooms);
+        Assert.Equal(["lobby", "AB12"], vault.ExcludedRooms);
+        Assert.Equal(["vault-reward"], vault.RewardIds);
+        Assert.Equal(("Invulnerable", 12), (vault.Reward.PowerUpEffect, vault.Reward.PowerUpSeconds));
+    }
+
+    [Fact]
+    public void Update_AVaultThatGivesAPerkThatDoesNotExist_IsRefusedAndNothingChanges()
+    {
+        var store = Store();
+        var before = store.Current;
+        var config = Custom() with { WorldEvents = Custom().WorldEvents with { Vault = new VaultOptions { GrantsPerk = "missing" } } };
+
+        Assert.ThrowsAny<ArgumentException>(() => store.Update(config));
+
+        Assert.Equal(before.Revision, Store().Current.Revision);
+    }
+
+    [Fact]
+    public void TheVaultsPerk_IsNoForeignKey_SoAManagerThatDoesNotKnowTheVaultCanStillEmptyThePerks()
+    {
+        Store().Update(Custom());
+        using var context = _host.Factory.CreateDbContext();
+
+        // What an older manager's save does: it empties every table it knows, the perks among them, and leaves the vault's row as it is.
+        context.WorldEventRewards.ExecuteDelete();
+        context.PrizeRewards.ExecuteDelete();
+        context.Rewards.ExecuteDelete();
+        context.Prizes.ExecuteDelete();
+        context.Bosses.ExecuteDelete();
+        context.MazeEvents.ExecuteDelete();
+        var emptied = Record.Exception(() => context.Perks.ExecuteDelete());
+
+        Assert.Null(emptied);
+        Assert.Equal("scripted", context.VaultEvents.Single().GrantsPerk);
     }
 
     [Fact]

@@ -1344,6 +1344,59 @@ namespace Application.Manager.Api.Persistence.Migrations
                     b.ToTable("unlocked_achievements", (string)null);
                 });
 
+            modelBuilder.Entity("Application.Manager.Api.Persistence.VaultEventRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<int>("FoodsCredit")
+                        .HasColumnType("integer")
+                        .HasColumnName("foods_credit");
+
+                    b.Property<string>("GrantsPerk")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("grants_perk");
+
+                    b.Property<int>("HitPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("hit_points");
+
+                    b.Property<int>("LifetimeSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("lifetime_seconds");
+
+                    b.Property<int>("MaxIntervalSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_interval_seconds");
+
+                    b.Property<int>("MinIntervalSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_interval_seconds");
+
+                    b.Property<int>("MinPlayers")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_players");
+
+                    b.Property<long>("PotMass")
+                        .HasColumnType("bigint")
+                        .HasColumnName("pot_mass");
+
+                    b.Property<int>("Size")
+                        .HasColumnType("integer")
+                        .HasColumnName("size");
+
+                    b.HasKey("Id")
+                        .HasName("pk_world_event_vault");
+
+                    b.ToTable("world_event_vault", (string)null);
+                });
+
             modelBuilder.Entity("Application.Manager.Api.Persistence.WalletRow", b =>
                 {
                     b.Property<Guid>("AccountId")
