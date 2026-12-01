@@ -26,4 +26,15 @@ public sealed class ShippedConfigurationTests
         Assert.NotNull(options);
         Assert.Null(Record.Exception(() => new WorldEventRules(options)));
     }
+
+    [Fact]
+    public void TheVaultIsOn_AndTheMazeOff()
+    {
+        var options = Shipped().GetSection(WorldEventOptions.SectionName).Get<WorldEventOptions>()!;
+
+        Assert.True(options.Vault.Enabled);
+        Assert.False(options.Maze.Enabled);
+        Assert.Equal((180, 420, 90, 40, 60), (options.Vault.MinIntervalSeconds, options.Vault.MaxIntervalSeconds, options.Vault.LifetimeSeconds, options.Vault.HitPoints, options.Vault.Size));
+        Assert.Equal((160L, 15, 2), (options.Vault.PotMass, options.Vault.FoodsCredit, options.Vault.MinPlayers));
+    }
 }

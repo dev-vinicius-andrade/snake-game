@@ -27,6 +27,7 @@ public static class SnapshotBuilder
             Shots = gameState.Obstacles.Values.Select(ToShot).ToList(),
             Strikes = ToStrikes(gameState, now ?? DateTimeOffset.UtcNow),
             Boss = ToBoss(gameState.Boss),
+            Vault = ToVault(gameState.Vault, at),
             Zone = ToZone(gameState.Zone, now ?? DateTimeOffset.UtcNow),
             Mines = ToMines(gameState, at),
             Bounty = ToBounty(gameState.Bounty, at),
@@ -241,6 +242,19 @@ public static class SnapshotBuilder
             N = boss.Arms,
         };
     }
+
+    private static SnapshotVault? ToVault(WorldVault? vault, DateTimeOffset now)
+        => vault is null
+            ? null
+            : new SnapshotVault
+            {
+                Guid = vault.Id,
+                X = (int)Math.Round(vault.X),
+                Y = (int)Math.Round(vault.Y),
+                S = (int)Math.Round(vault.Size),
+                Hp = (int)Math.Clamp(Math.Round(vault.Hp * 100.0 / Math.Max(vault.MaxHp, 1)), 1, 100),
+                T = MillisecondsUntil(vault.EndsAt, now),
+            };
 
     private static List<SnapshotStrike>? ToStrikes(IGameState gameState, DateTimeOffset now)
     {

@@ -40,6 +40,7 @@ public class GameWorkerService : BackgroundService
     private readonly MineFieldRunner _mines;
     private readonly SugarRushRunner _sugarRushes;
     private readonly MazeRunner _mazes;
+    private readonly VaultRunner _vaults;
     private readonly BotRunner _bots;
     private readonly TimeProvider _time;
     private readonly PlayerViews _views;
@@ -76,6 +77,7 @@ public class GameWorkerService : BackgroundService
         MineFieldRunner mines,
         SugarRushRunner sugarRushes,
         MazeRunner mazes,
+        VaultRunner vaults,
         BotRunner bots,
         TimeProvider time,
         PlayerViews views,
@@ -109,6 +111,7 @@ public class GameWorkerService : BackgroundService
         _mines = mines;
         _sugarRushes = sugarRushes;
         _mazes = mazes;
+        _vaults = vaults;
         _worldEvents = worldEvents;
         _turrets = turrets;
         _zones = zones;
@@ -163,6 +166,7 @@ public class GameWorkerService : BackgroundService
             _mines.Update(gameState);
             _sugarRushes.Update(gameState);
             _mazes.Update(gameState);
+            _vaults.Update(gameState);
             await _bots.UpdateAsync(gameState, cancellationToken);
             var diedPlayers = (await StepAsync(gameState, ticks, cancellationToken)).Concat(struck).ToList();
             NotifyDamage(gameState);

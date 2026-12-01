@@ -555,6 +555,50 @@ public sealed class SnapshotBuilderTests
     }
 
     [Fact]
+    public void Build_NoVault_LeavesItOut() => Assert.False(Json().TryGetProperty("vault", out _));
+
+    [Fact]
+    public void Build_AVault_IsWhereItIsHowBigHowHurtAndHowLongItStays()
+    {
+        var now = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        var vault = new WorldVault { Id = Guid.NewGuid(), X = 800.4, Y = 400.6, Size = 60, Hp = 15, MaxHp = 40, EndsAt = now.AddMilliseconds(42500), PotMass = 160 };
+        vault.Damage[Guid.NewGuid()] = 25;
+        _state.Vault.Returns(vault);
+
+        var sent = JsonAt(now).GetProperty("vault");
+
+        Assert.Equal(vault.Id.ToString(), sent.GetProperty("guid").GetString());
+        Assert.Equal((800, 401, 60), (sent.GetProperty("x").GetInt32(), sent.GetProperty("y").GetInt32(), sent.GetProperty("s").GetInt32()));
+        Assert.Equal(38, sent.GetProperty("hp").GetInt32());
+        Assert.Equal(42500, sent.GetProperty("t").GetInt32());
+        // Who damaged it and what is in the pot stay on the server.
+        Assert.Equal(6, sent.EnumerateObject().Count());
+    }
+
+    [Fact]
+    public void Build_AVaultAlmostOpen_StillSaysItIsThere_AndPastItsTimeNeverSaysNegativeTime()
+    {
+        var now = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        _state.Vault.Returns(new WorldVault { Id = Guid.NewGuid(), X = 1, Y = 1, Size = 60, Hp = 1, MaxHp = 400, EndsAt = now.AddMilliseconds(-9) });
+
+        var sent = JsonAt(now).GetProperty("vault");
+
+        Assert.Equal((1, 0), (sent.GetProperty("hp").GetInt32(), sent.GetProperty("t").GetInt32()));
+    }
+
+    [Fact]
+    public void ForViewer_KeepsTheVault_ItIsForTheWholeRoom()
+    {
+        var viewer = AddPlayer("me", (0, 0));
+        _state.Vault.Returns(new WorldVault { Id = Guid.NewGuid(), X = 3000, Y = 3000, Size = 60, Hp = 4, MaxHp = 4 });
+        var whole = SnapshotBuilder.Build(_state);
+
+        var seen = SnapshotBuilder.ForViewer(whole, _state, viewer, ViewOf(viewer));
+
+        Assert.NotNull(seen.Vault);
+    }
+
+    [Fact]
     public void Build_NoMaze_LeavesItOut() => Assert.False(Json().TryGetProperty("maze", out _));
 
     [Fact]

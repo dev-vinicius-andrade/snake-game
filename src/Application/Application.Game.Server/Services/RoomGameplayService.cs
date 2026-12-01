@@ -20,12 +20,13 @@ public interface IEventTriggers
     TriggerResult Trigger(IGameState gameState, string kind);
 }
 
-/// <summary>The events an administrator can start by name: lightning, meteors, turret, zone, fruitshower, bounty, mines, sugarrush, maze.</summary>
+/// <summary>The events an administrator can start by name: lightning, meteors, turret, zone, fruitshower, bounty, mines, sugarrush, maze, vault.</summary>
 public sealed class EventTriggers(
     WorldEventRunner events, TurretRunner turrets, ZoneRunner zones,
-    FruitShowerRunner fruitShowers, BountyRunner bounties, MineFieldRunner mines, SugarRushRunner sugarRushes, MazeRunner mazes) : IEventTriggers
+    FruitShowerRunner fruitShowers, BountyRunner bounties, MineFieldRunner mines, SugarRushRunner sugarRushes, MazeRunner mazes,
+    VaultRunner vaults) : IEventTriggers
 {
-    public static IReadOnlyList<string> Names { get; } = ["lightning", "meteors", "turret", "zone", "fruitshower", "bounty", "mines", "sugarrush", "maze"];
+    public static IReadOnlyList<string> Names { get; } = ["lightning", "meteors", "turret", "zone", "fruitshower", "bounty", "mines", "sugarrush", "maze", "vault"];
 
     public TriggerResult Trigger(IGameState gameState, string kind)
     {
@@ -40,6 +41,7 @@ public sealed class EventTriggers(
             "mines" => mines.Trigger(gameState),
             "sugarrush" => sugarRushes.Trigger(gameState),
             "maze" => mazes.Trigger(gameState),
+            "vault" => vaults.Trigger(gameState),
             _ => (bool?)null
         };
         return started is null ? TriggerResult.UnknownEvent : started.Value ? TriggerResult.Started : TriggerResult.NotNow;

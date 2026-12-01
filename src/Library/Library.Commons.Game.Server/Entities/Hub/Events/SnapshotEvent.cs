@@ -31,6 +31,10 @@ public record SnapshotEvent
     [JsonPropertyName("boss")]
     public SnapshotBoss? Boss { get; set; }
 
+    /// <summary>The vault standing in the room. Left out while there is none.</summary>
+    [JsonPropertyName("vault")]
+    public SnapshotVault? Vault { get; set; }
+
     /// <summary>The safe zone of the room. Left out while there is none.</summary>
     [JsonPropertyName("zone")]
     public SnapshotZone? Zone { get; set; }
@@ -206,6 +210,32 @@ public record SnapshotBoss
     /// <summary>Number of arms, evenly spread.</summary>
     [JsonPropertyName("n")]
     public int N { get; set; }
+}
+
+/// <summary>A vault: where it stands, how big it is, how much of it is left and how long it stays. Who damaged it and its pot stay on the server.</summary>
+public record SnapshotVault
+{
+    /// <summary>The damage notices of shots on it have this as their target.</summary>
+    [JsonPropertyName("guid")]
+    public Guid Guid { get; set; }
+
+    [JsonPropertyName("x")]
+    public int X { get; set; }
+
+    [JsonPropertyName("y")]
+    public int Y { get; set; }
+
+    /// <summary>Side of its square, in world units.</summary>
+    [JsonPropertyName("s")]
+    public int S { get; set; }
+
+    /// <summary>Hit points left, in whole percents; at least 1 while it stands.</summary>
+    [JsonPropertyName("hp")]
+    public int Hp { get; set; }
+
+    /// <summary>Milliseconds until it goes if nobody opens it.</summary>
+    [JsonPropertyName("t")]
+    public int T { get; set; }
 }
 
 /// <summary>A warning of a strike (lightning, a meteor): the spot, how far it reaches, the milliseconds left, and what it is.</summary>
