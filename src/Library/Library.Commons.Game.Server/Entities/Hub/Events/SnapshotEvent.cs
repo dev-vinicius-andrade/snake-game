@@ -76,6 +76,10 @@ public record SnapshotEvent
     /// </summary>
     [JsonPropertyName("t"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? T { get; set; }
+
+    /// <summary>The custom events going on (docs/CUSTOM_EVENTS.md). Left out while there are none, so a snapshot without them is as it always was.</summary>
+    [JsonPropertyName("ev"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<SnapshotCustomEvent>? Ev { get; set; }
 }
 
 /// <summary>
@@ -267,6 +271,10 @@ public record SnapshotStrike
     /// <summary>What is coming: 0 lightning, 1 a meteor.</summary>
     [JsonPropertyName("k")]
     public int K { get; set; }
+
+    /// <summary>The custom event that marked it (its <c>i</c>), for its colour; left out for a built-in storm.</summary>
+    [JsonPropertyName("e"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? E { get; set; }
 }
 
 public record SnapshotRoom

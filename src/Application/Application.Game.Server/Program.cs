@@ -53,6 +53,13 @@ namespace Application.Game.Server
             services.AddSingleton<PlayerViews>();
             services.AddSingleton<FoodsTold>();
             services.AddSingleton<SnakesTold>();
+            services.AddSingleton<CustomEventsTold>();
+            services.AddSingleton<Action<Domain.Game.Services.CustomEventFailure>>(provider =>
+            {
+                var logger = provider.GetRequiredService<Serilog.ILogger>();
+                return failure => logger.Warning(failure.Exception, "Custom event {EventId} in room {RoomId} was ended: {Reason}{SwitchedOff}", failure.EventId,
+                    failure.Room, failure.Reason, failure.SwitchedOff ? " (switched off on this server until the config changes)" : "");
+            });
             services.AddAccountStats(appSettings.ManagementApiConfiguration);
 
             return services;
@@ -94,7 +101,8 @@ namespace Application.Game.Server
             services.AddSnakeConfiguration(configuration,$"{ServerConfiguration.SectionName}:{SnakeConfiguration.SectionName}");
             services.AddSingleton<GameplayApplier>(provider => new GameplayApplier(
                 provider.GetRequiredService<PerkRules>(), provider.GetRequiredService<PrizeRules>(), provider.GetRequiredService<RoomLifetimeSettings>(),
-                provider.GetRequiredService<WorldEventRules>(), provider.GetRequiredService<Serilog.ILogger>()));
+                provider.GetRequiredService<WorldEventRules>(), provider.GetRequiredService<Serilog.ILogger>(),
+                provider.GetRequiredService<Domain.Game.Services.CustomEventCatalog>()));
             services.AddSingleton<IEventTriggers, EventTriggers>();
             services.AddSingleton<RoomGameplayService>();
             services.AddHostedService<GameplaySyncWorkerService>();

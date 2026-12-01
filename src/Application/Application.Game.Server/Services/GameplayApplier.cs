@@ -7,7 +7,8 @@ namespace Application.Game.Server.Services;
 /// Puts the gameplay config the manager serves onto the running rules. A revision is applied once; a config that does not
 /// hold up is refused whole, so the rules never end up half changed.
 /// </summary>
-public sealed class GameplayApplier(PerkRules perks, PrizeRules prize, RoomLifetimeSettings roomLifetime, WorldEventRules worldEvents, Serilog.ILogger? logger = null)
+public sealed class GameplayApplier(PerkRules perks, PrizeRules prize, RoomLifetimeSettings roomLifetime, WorldEventRules worldEvents, Serilog.ILogger? logger = null,
+    Domain.Game.Services.CustomEventCatalog? customEvents = null)
 {
     /// <summary>The revision now in force, or null while the server runs on its own settings.</summary>
     public string? Revision { get; private set; }
@@ -26,6 +27,7 @@ public sealed class GameplayApplier(PerkRules perks, PrizeRules prize, RoomLifet
             prize.Reconfigure(config.Prize);
             roomLifetime.Reconfigure(config.Rooms);
             worldEvents.Reconfigure(config.WorldEvents);
+            customEvents?.Reconfigure(config.CustomEvents ?? []);
         }
         catch (ArgumentException exception)
         {

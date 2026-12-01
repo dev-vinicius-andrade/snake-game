@@ -25,4 +25,8 @@ public interface IGameHubSendEvents
     Task XpEarned(XpEarnedEvent eventArgs);
     Task ScoreUpdated(IList<IScore> score);
     Task PlayerScoreUpdated(long score=0);
+    /// <summary>How a custom event looks, once per player: when it begins or when the player comes in while it runs (docs/CUSTOM_EVENTS.md).</summary>
+    Task EventBegin(EventBeginEvent eventArgs);
+    /// <summary>A custom event the player was told of is over.</summary>
+    Task EventEnd(EventEndEvent eventArgs);
 }

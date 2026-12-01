@@ -36,6 +36,7 @@ public static class SnapshotBuilder
             Maze = ToMaze(gameState.Maze, at),
             En = gameState.Swarm is { } swarm ? ToEnemies(swarm, null) : null,
             T = gameMs,
+            Ev = ToCustomEvents(gameState, at),
         };
     }
 
@@ -302,6 +303,22 @@ public static class SnapshotBuilder
             R = (int)Math.Round(strike.Radius),
             T = (int)Math.Max(0, Math.Round((strike.StrikesAt - now).TotalMilliseconds)),
             K = (int)strike.Kind,
+            E = strike.Event,
+        }).ToList();
+    }
+
+    /// <summary>The custom events of the room: the phase and the time left in it, and the circle. Null while none runs.</summary>
+    private static List<SnapshotCustomEvent>? ToCustomEvents(IGameState gameState, DateTimeOffset now)
+    {
+        if (gameState.CustomEvents is not { IsEmpty: false } events) return null;
+        return events.Values.OrderBy(running => running.Id).Select(running => new SnapshotCustomEvent
+        {
+            I = running.Id,
+            P = now < running.OnAt ? 0 : 1,
+            T = MillisecondsUntil(now < running.OnAt ? running.OnAt : running.EndsAt, now),
+            A = running.HasArea
+                ? new SnapshotEventArea { X = (int)Math.Round(running.X), Y = (int)Math.Round(running.Y), R = (int)Math.Round(running.Radius) }
+                : null,
         }).ToList();
     }
 

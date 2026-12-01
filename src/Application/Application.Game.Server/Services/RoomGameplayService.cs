@@ -24,7 +24,7 @@ public interface IEventTriggers
 public sealed class EventTriggers(
     WorldEventRunner events, TurretRunner turrets, ZoneRunner zones,
     FruitShowerRunner fruitShowers, BountyRunner bounties, MineFieldRunner mines, SugarRushRunner sugarRushes, MazeRunner mazes,
-    VaultRunner vaults) : IEventTriggers
+    VaultRunner vaults, CustomEventRunner? customEvents = null) : IEventTriggers
 {
     public static IReadOnlyList<string> Names { get; } = ["lightning", "meteors", "turret", "zone", "fruitshower", "bounty", "mines", "sugarrush", "maze", "vault"];
 
@@ -44,8 +44,17 @@ public sealed class EventTriggers(
             "vault" => vaults.Trigger(gameState),
             _ => (bool?)null
         };
+        if (started is null && Domain.Game.Rules.CustomEventRules.IsTrigger(kind, out var id)) return TriggerCustom(gameState, id);
         return started is null ? TriggerResult.UnknownEvent : started.Value ? TriggerResult.Started : TriggerResult.NotNow;
     }
+
+    /// <summary>A custom event, by <c>custom:&lt;id&gt;</c>: the admin's "Start now" (docs/CUSTOM_EVENTS.md).</summary>
+    private TriggerResult TriggerCustom(IGameState gameState, string id) => customEvents?.Trigger(gameState, id) switch
+    {
+        CustomEventStart.Started => TriggerResult.Started,
+        CustomEventStart.NotNow => TriggerResult.NotNow,
+        _ => TriggerResult.UnknownEvent
+    };
 }
 
 /// <summary>What the manager can ask of a room of this server: change its gameplay, start an event in it.</summary>
@@ -66,7 +75,7 @@ public sealed class RoomGameplayService(IRoomsService rooms, IGameStateService g
     public TriggerResult Trigger(Guid roomId, string kind)
     {
         if (rooms.TryGetRoom(roomId) is null) return TriggerResult.RoomNotFound;
-        if (!EventTriggers.Names.Contains(kind.ToLowerInvariant())) return TriggerResult.UnknownEvent;
+        if (!EventTriggers.Names.Contains(kind.ToLowerInvariant()) && !Domain.Game.Rules.CustomEventRules.IsTrigger(kind, out _)) return TriggerResult.UnknownEvent;
         var state = gameStates.GetGameState(ids.Generate(roomId));
         return state is null ? TriggerResult.RoomNotFound : triggers.Trigger(state, kind);
     }

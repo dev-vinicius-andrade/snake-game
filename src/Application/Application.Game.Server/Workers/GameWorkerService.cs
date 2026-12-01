@@ -59,6 +59,9 @@ public class GameWorkerService : BackgroundService
     /// <summary>What seldom changes of a snake is not in every snapshot either: a player that keeps it is sent it when it is new or changed.</summary>
     private readonly SnakesTold _snakesTold;
     private readonly LatestOnlySender<IList<IScore>> _rankings;
+    /// <summary>The custom events of the rooms (docs/CUSTOM_EVENTS.md), and which of them each player was told the look of.</summary>
+    private readonly CustomEventRunner? _customEvents;
+    private readonly CustomEventsTold? _customEventsTold;
 
     public GameWorkerService(
         Serilog.ILogger logger,
@@ -82,8 +85,12 @@ public class GameWorkerService : BackgroundService
         TimeProvider time,
         PlayerViews views,
         FoodsTold foodsTold,
-        SnakesTold snakesTold)
+        SnakesTold snakesTold,
+        CustomEventRunner? customEvents = null,
+        CustomEventsTold? customEventsTold = null)
     {
+        _customEvents = customEvents;
+        _customEventsTold = customEventsTold;
         ArgumentNullException.ThrowIfNull(snakesTold);
         _snakesTold = snakesTold;
         ArgumentNullException.ThrowIfNull(views);
@@ -167,6 +174,7 @@ public class GameWorkerService : BackgroundService
             _sugarRushes.Update(gameState);
             _mazes.Update(gameState);
             _vaults.Update(gameState);
+            if (_customEvents is not null) struck.AddRange(_customEvents.Update(gameState));
             await _bots.UpdateAsync(gameState, cancellationToken);
             var diedPlayers = (await StepAsync(gameState, ticks, cancellationToken)).Concat(struck).ToList();
             NotifyDamage(gameState);
@@ -227,6 +235,7 @@ public class GameWorkerService : BackgroundService
             var view = _views.Of(player.Id);
             var area = ViewArea.Of(player, view, gameState.Room);
             SendFoodsThatChanged(gameState, player, area?.SnappedTo(FoodCell), view?.FoodChanges == true);
+            TellCustomEvents(gameState, player.Id);
             var mine = area is { } seen ? SnapshotBuilder.ForViewer(snapshot, gameState, player, seen) : snapshot;
             if (view?.SnakeChanges == true) mine = WithoutWhatItHeard(player.Id, mine, lean, shared: ReferenceEquals(mine, snapshot));
             _snapshots.Send(player.Id, mine);
@@ -238,6 +247,15 @@ public class GameWorkerService : BackgroundService
     {
         var snakes = _snakesTold.For(connectionId, mine.Snakes, lean, owned: !shared);
         return shared ? mine with { Snakes = snakes } : mine;
+    }
+
+    /// <summary>The look of each custom event once, before the snapshot that first has it, and its end once it is gone.</summary>
+    private void TellCustomEvents(IGameState gameState, string connectionId)
+    {
+        if (_customEventsTold is null) return;
+        var (begun, ended) = _customEventsTold.NewsOf(connectionId, gameState);
+        foreach (var end in ended) Detached.Run(() => _gameHub.Clients.Client(connectionId).EventEnd(end), FailedToTell(connectionId));
+        foreach (var begin in begun) Detached.Run(() => _gameHub.Clients.Client(connectionId).EventBegin(begin), FailedToTell(connectionId));
     }
 
     private void SendFoodsThatChanged(IGameState gameState, IPlayer player, ViewArea? area, bool asChanges)
@@ -287,6 +305,7 @@ public class GameWorkerService : BackgroundService
             _lastRanking.TryRemove(player.Id, out _);
             _foodsTold.Forget(player.Id);
             _snakesTold.Forget(player.Id);
+            _customEventsTold?.Forget(player.Id);
             await _gameStateService.DisconnectPlayer(gameState.Room, player);
         }
     }
