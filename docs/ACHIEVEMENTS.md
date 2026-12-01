@@ -144,6 +144,132 @@ badge that read as epic.
   reads as a player; nothing a browser can read says why an account lacks a hard one. Bots that unlocked an epic or legendary one
   before this rule keep it.
 
+### How a tier is chosen (rubric)
+
+The tier is about the work of a typical person, not about who holds it today. The yardstick: a life lasts about 3 minutes for a new player,
+a good one 10 minutes or more; a room has an event every few minutes ([WORLD_EVENTS.md](WORLD_EVENTS.md)), and the one who lands the last
+shot of a turret or a vault shares it with the rest of the room. A snake never has more than 192 segments (`SnakeRulesOptions.MaxLength`), and
+its mass is about its length until then.
+
+| Tier | Meaning | Typical |
+|---|---|---|
+| common | most players get it in their first hour | 1 to 25 lives, a first kill, a first prize, a score of 60 segments, 5 minutes alive |
+| uncommon | a few hours of play, or one event that needs a bit of luck | 1 hour played, 25 kills, a first turret or vault, 150 segments, 100 foods... 400 foods |
+| rare | many hours, or one good life | 10 hours played, 100 kills, 5 kills in a life, 15 minutes alive, a score of 1000 |
+| epic | an exceptional life, or dozens of hours | 10 kills in a life, 30 minutes alive, 500 lives, 3 turrets in one life, 25000 foods |
+| legendary | something almost nobody does | 1 hour alive, 10 kills in 30 seconds, 3 bounties in one life, 100 hours played, a score of 10000 |
+| unique | a record: one holder at a time | the six titles |
+
+How the numbers were weighed:
+
+- **One life weighs far more than a total.** The same number in one life is a different thing from the same number over all lives:
+  `unstoppable` (20 kills in one life) is legendary where `slayer` (100 kills over all) is rare. A feat that needs several rare events in
+  *one* life is the hardest: a bounty is on one snake of the room, once every 4 to 10 minutes, and lasts 90 seconds, so `manhunt` (3
+  bounties in one life) needs a life of a quarter of an hour at least and luck three times: legendary.
+- **Events count by how often they come.** A turret every 2 to 5 minutes, a vault every 7 to 15, a bounty every 4 to 10, a zone every 5 to
+  10 (per room), and only one player lands the last shot: the first one is a few hours (uncommon), ten turrets are many hours, fifty or
+  twenty vaults dozens (epic), two hundred turrets are beyond that (legendary).
+- **Damage and segments are almost the same number.** Since mass is life, `segmentsBroken` is about `damageDealt`, so equal numbers weigh
+  alike; a total of 50 segments in one life is therefore a few good hits (`meat-grinder`: rare).
+- **Length and score are about the same until 192 segments.** `giant` (150 segments) and `high-score` (200) are both uncommon. Nothing
+  asks for a length above 192: `world-eater` and `titan` used to (300 and 500 segments, which no snake has) and now ask for a score of
+  7500 (epic) and 15000 (legendary), the rungs above `legend` (5000, epic) and `myth` (10000, legendary).
+- Lives needed: `hooked` (100 lives) is rare, `centurion` (500 lives) and `die-hard` (500 deaths) are epic.
+
+The tier of every achievement of the game (pinned by `AchievementDifficultyTests`):
+
+| Id | Stat | At least | Tier | Why |
+|---|---|---|---|---|
+| first-steps | games | 1 | common | the first life |
+| regular | games | 25 | common | lives are short for a new player: within the first hour |
+| marathon | playSeconds | 3600 | uncommon | an hour played in all |
+| first-blood | kills | 1 | common | |
+| hunter | kills | 25 | uncommon | a few hours |
+| slayer | kills | 100 | rare | many hours |
+| rampage | bestKillsInLife | 5 | rare | a good life; was uncommon |
+| glutton | foods | 500 | common | |
+| big-snake | longestSnake | 60 | common | |
+| giant | longestSnake | 150 | uncommon | most of the full length |
+| high-score | bestScore | 200 | uncommon | as much as `giant`; was common |
+| champion | bestScore | 1000 | rare | |
+| treasure-hunter | prizes | 10 | common | |
+| boss-slayer | bossKills | 1 | uncommon | needs the last shot of a turret; was common |
+| boss-hunter | bossKills | 10 | rare | about 10 hours of hunting; was uncommon |
+| lightning-rod | lightningHits | 10 | uncommon | |
+| meteor-magnet | meteorHits | 10 | uncommon | |
+| veteran | playSeconds | 36000 | rare | 10 hours |
+| hooked | games | 100 | rare | many hours of lives; was uncommon |
+| apex | kills | 500 | epic | |
+| fruit-fanatic | foods | 5000 | uncommon | |
+| never-give-up | deaths | 50 | uncommon | |
+| legend | bestScore | 5000 | epic | |
+| world-eater | bestScore | 7500 | epic | was 300 segments, out of reach |
+| prize-hoarder | prizes | 50 | uncommon | |
+| turret-terror | bossKills | 50 | epic | about 15 hours of every turret, many more in practice; was rare |
+| trigger-happy | shotsFired | 100 | common | |
+| bullet-storm | shotsFired | 2000 | uncommon | |
+| sharpshooter | shotsHit | 25 | common | |
+| dead-eye | shotsHit | 300 | uncommon | |
+| wrecking-ball | damageDealt | 500 | uncommon | about 100 hits, since damage is mass; was common |
+| demolition | damageDealt | 5000 | rare | about a thousand hits; was uncommon |
+| chop-chop | segmentsBroken | 10 | common | |
+| butcher | segmentsBroken | 100 | common | about 30 hits; was uncommon |
+| speed-demon | boostSeconds | 300 | common | |
+| afterburner | boostSeconds | 3600 | rare | an hour of boosting is many hours of play; was uncommon |
+| survivor | longestLife | 300 | common | 5 minutes alive |
+| ghost-snake | longestLife | 900 | rare | 15 minutes alive; was uncommon |
+| all-you-can-eat | bestFoodsInLife | 100 | common | |
+| bottomless | bestFoodsInLife | 400 | rare | a very big life; was uncommon |
+| first-prize | prizes | 1 | common | |
+| centurion | games | 500 | epic | dozens of hours; was rare |
+| die-hard | deaths | 500 | epic | dozens of hours; was rare |
+| high-roller | bestScore | 2500 | epic | |
+| massacre | bestKillsInLife | 10 | epic | an exceptional life; was rare |
+| harvest | foods | 25000 | epic | |
+| jackpot | prizes | 200 | rare | |
+| storm-chaser | lightningHits | 100 | rare | |
+| crater | meteorHits | 100 | rare | |
+| arsenal | shotsFired | 20000 | epic | |
+| sniper | shotsHit | 2000 | rare | |
+| shredder | segmentsBroken | 1000 | uncommon | about 200 hits; was rare |
+| annihilator | damageDealt | 50000 | epic | |
+| lightspeed | boostSeconds | 36000 | epic | |
+| turret-nemesis | bossKills | 200 | legendary | 60 hours of every turret at least; was epic |
+| black-hole | bestFoodsInLife | 1000 | epic | a huge life; was rare |
+| immortal | longestLife | 1800 | epic | 30 minutes alive; was rare |
+| warlord | kills | 2000 | legendary | |
+| no-lifer | playSeconds | 360000 | legendary | 100 hours |
+| unstoppable | bestKillsInLife | 20 | legendary | |
+| titan | bestScore | 15000 | legendary | was 500 segments, out of reach |
+| myth | bestScore | 10000 | legendary | |
+| bounty-hunter | bounties | 1 | uncommon | a bounty is one snake of the room, a few an hour; was common |
+| maze-runner | mazePrizes | 1 | uncommon | the last shot on a vault; was common |
+| eye-of-the-storm | zonesSurvived | 1 | common | |
+| cannibal | snakesEaten | 1 | uncommon | every pellet of a dead snake, alone; was common |
+| headhunter | bounties | 25 | epic | well over 50 hours of events; was rare |
+| labyrinth-lord | mazePrizes | 20 | epic | dozens of hours of vaults; was rare |
+| last-one-standing | zonesSurvived | 25 | rare | |
+| devourer | snakesEaten | 25 | epic | was rare |
+| blitz | bestKillsIn30s | 3 | rare | was uncommon |
+| killing-spree | bestKillsIn30s | 5 | epic | was rare |
+| one-snake-army | bestKillsIn30s | 10 | legendary | |
+| exterminator | bestKillsInLife | 50 | legendary | |
+| siege-breaker | bestBossKillsInLife | 3 | epic | a life of 10 minutes and the last shot three times; was rare |
+| turret-crusher | bestBossKillsInLife | 10 | legendary | about 35 minutes alive and every turret; was epic |
+| lucky-streak | bestPrizesInLife | 5 | uncommon | |
+| manhunt | bestBountiesInLife | 3 | legendary | three rare events in one life; was rare |
+| feast | bestSnakesEatenInLife | 5 | epic | was rare |
+| meat-grinder | bestSegmentsBrokenInLife | 50 | rare | a few good hits in one life; was epic |
+| gunslinger | bestShotsHitInLife | 200 | epic | |
+| deathless | longestLife | 3600 | legendary | an hour alive |
+| pioneer, first-reaper, first-siege, score-king, apex-killer, eternal | | | unique | the titles |
+
+A tier changed in the code reaches the database with no migration and no `Sync`: the rows of the game's own achievements hold no tier
+(`achievements.tier` is empty, so `EffectiveTier` is the code's). Only a row an administrator saved with a tier on the admin page keeps it
+(the page sends the tier it shows, so saving an achievement there pins its tier at that moment: clear it in the database to follow the code again). A row
+whose stat or threshold the game changed (`world-eater`, `titan`) is brought to the new one by `Achievements.Reworks` while it is still as the
+game made it.
+
 ### Unique
 
 A unique achievement has **one holder at a time, always a person** (`AchievementService.ClaimUniques`, after each report of a life):
