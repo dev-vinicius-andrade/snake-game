@@ -127,6 +127,9 @@ How it is used (`UseAbility` on the game hub):
 - **keyboard** `E` or `Q`, **controller** `X` or `Y`, **touch** the `POWER` button (shown only while the snake has an ability). One press uses every ability that is ready; holding does not repeat.
 - **eyes and face**: the eye and face controls have no spare gesture (blink or far gaze is shoot and boost, mouth and eyebrows the same). While eye control is on the client tells the server (`SetAutoAbilities`) to use the abilities **by itself when they would help**: a shield burst when an enemy shot is within 120 units, a dash while boosting, a heal pulse as soon as it is ready (it always gives mass, more the more the snake has, so waiting would only put the next one off), a vacuum burst when three or more foods are in its reach. Nothing else changes for them.
 
+- **bots** press the same key, when one of their own ready abilities would help ([BOTS.md](BOTS.md#how-a-bot-decides), item 8): they know
+  their own cooldowns, as a player's HUD shows them, never another snake's.
+
 Cues: the HUD shows each ability as a perk icon. **Ready** has a white border, **on** is cyan, **recharging** is grey with the seconds left; the tooltip says it in words. The server sends `ab` for each snake (`id`, `r` ms to ready, `a` ms to the end of the effect). A snake under a shield burst or a saved life is drawn with a blinking cyan ring (`prot` in the snapshot, milliseconds left), so everyone sees it. A shield burst is the same protection as a life saved: shots and other snakes pass it by, it still hits them.
 
 ## Rewards

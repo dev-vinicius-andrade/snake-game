@@ -159,14 +159,195 @@ public sealed class BotBrainTests
         Assert.Equal(-0.9 * Math.PI, decision.Angle, 6);
     }
 
-    [Fact]
-    public void Decide_SetOnTheVault_ItGoesToIt_ThenCirclesItWithinTheReachOfItsShots()
-    {
-        var vault = new BotGoal(BotGoalKind.Vault, new Point(1200, 500), Now.AddHours(1), Bias: 1);
-        var near = vault with { Target = new Point(750, 500) };
+    /// <summary>A bot set on the vault at a point, for long.</summary>
+    private static BotGoal VaultAt(double x, double y) => new(BotGoalKind.Vault, new Point(x, y), Now.AddHours(1), Bias: 1);
 
-        Assert.Equal(0, Decide(View() with { Vault = new BotTarget(vault.Target, 60) }, Sharp, goal: vault).Angle, 6);
-        Assert.Equal(Math.PI / 2, Decide(View() with { Vault = new BotTarget(near.Target, 60) }, Sharp, goal: near).Angle, 6);
+    private static BotView WithVault(BotView view, BotGoal goal) => view with { Vault = new BotTarget(goal.Target, 60) };
+
+    [Theory]
+    [InlineData(1200, 500, 0)]
+    [InlineData(500, 1200, 90)]
+    [InlineData(500 + 250 * 0.8, 500 + 250 * 0.6, 36.87)]
+    [InlineData(650, 500, 126)]
+    public void Decide_SetOnTheVault_ItGoesToIt_PointsAtItWithinTheReachOfItsShots_AndTurnsOffRoundItWhenTooClose(double x, double y, double degrees)
+    {
+        var vault = VaultAt(x, y);
+
+        var decision = Decide(WithVault(View(score: 40), vault), Sharp, goal: vault);
+
+        Assert.Equal(degrees, Degrees(decision.Angle), 1);
+    }
+
+    [Theory]
+    [InlineData(750, 40, true)]
+    [InlineData(750, 11, false)]
+    [InlineData(1000, 40, false)]
+    public void Think_SetOnTheVault_ItShootsItWhenItsAimIsOnIt_InRange_AndWhileItHasTheMassToSpare(double x, long score, bool shoots)
+    {
+        var brain = new BotBrain(new BotOptions { ObjectiveShotChance = 1, SlipChance = 0, MaxAimErrorDegrees = 0, MinScoreForObjectives = 25 });
+        var vault = VaultAt(x, 500);
+
+        var decision = Think(WithVault(View(score: score), vault), Sharp, brain: brain, goal: vault).Decision;
+
+        Assert.Equal(shoots, decision.Shoot);
+    }
+
+    [Fact]
+    public void Think_SetOnTheTurret_ItShootsItToo()
+    {
+        var brain = new BotBrain(new BotOptions { ObjectiveShotChance = 1, SlipChance = 0, MaxAimErrorDegrees = 0 });
+        var turret = new BotGoal(BotGoalKind.Turret, new Point(750, 500), Now.AddHours(1), Bias: 1);
+
+        var decision = Think(View(score: 40) with { Turret = new BotTarget(turret.Target, 60) }, Sharp, brain: brain, goal: turret).Decision;
+
+        Assert.True(decision.Shoot);
+    }
+
+    [Fact]
+    public void Think_ASmallSnake_SpendsAShotOnlyOnAHead_ItsMassIsItsLife()
+    {
+        var brain = new BotBrain(new BotOptions { ShotChance = 1, HeadShotEagerness = 1, MinScoreToShoot = 6, SlipChance = 0, MaxAimErrorDegrees = 0 });
+        var wandering = new BotGoal(BotGoalKind.Wander, new Point(500, 500), Now.AddHours(1));
+
+        Assert.False(Think(View(score: 10, snakes: [(850, 500)]), Sharp, brain: brain, goal: wandering).Decision.Shoot);
+        Assert.True(Think(View(score: 10, heads: [(850, 500)]), Sharp, brain: brain, goal: wandering).Decision.Shoot);
+        Assert.True(Think(View(score: 12, snakes: [(850, 500)]), Sharp, brain: brain, goal: wandering).Decision.Shoot);
+    }
+
+    private static readonly Guid Chaser = new(1, 0, 0, new byte[8]);
+
+    private static BotGoal FleeFrom(double x, double y) => new(BotGoalKind.Flee, new Point(x, y), Now.AddHours(1), Chaser);
+
+    [Theory]
+    [InlineData(700, 40, true)]
+    [InlineData(900, 40, false)]
+    [InlineData(700, 10, false)]
+    public void Decide_FleeingASnakeThatIsClose_ItBoostsAway_WhenItHasTheMass(double x, long score, bool boosts)
+    {
+        var decision = Decide(View(score: score, heads: [(x, 500)], rivalHeading: Math.PI), Sharp, goal: FleeFrom(x, 500));
+
+        Assert.Equal(boosts, decision.Boost);
+    }
+
+    [Fact]
+    public void Decide_DuringASugarRush_BoostingIsFree_SoItBoostsToWhereItGoes_EvenWithoutMassToSpare()
+    {
+        var view = View(score: 2, foods: [Food(800, 500)]);
+
+        Assert.False(Decide(view, Sharp, goal: Feed(800, 500)).Boost);
+        Assert.True(Decide(view with { SugarRush = true }, Sharp, goal: Feed(800, 500)).Boost);
+    }
+
+    [Theory]
+    [InlineData(20, true)]
+    [InlineData(35, false)]
+    public void Decide_HuntingAMuchSmallerSnake_ItBoostsToFinishIt_NotOneItsSize(long preyScore, bool boosts)
+    {
+        var hunt = new BotGoal(BotGoalKind.Hunt, new Point(850, 500), Now.AddHours(1), Chaser);
+        var plain = View(score: 40, heads: [(850, 500)]);
+        var view = plain with { Rivals = [plain.Rivals[0] with { Score = preyScore }] };
+
+        Assert.Equal(boosts, Decide(view, Sharp, goal: hunt).Boost);
+    }
+
+    [Fact]
+    public void Decide_RacingToAPrize_ItBoostsOnlyWhenAnotherSnakeIsAsNearToIt()
+    {
+        var prize = new BotGoal(BotGoalKind.Prize, new Point(800, 500), Now.AddHours(1));
+        var view = View(score: 40) with { Prize = new Point(800, 500) };
+        var contested = View(score: 40, heads: [(800, 700)], rivalHeading: Math.PI / 2) with { Prize = new Point(800, 500) };
+
+        Assert.False(Decide(view, Sharp, goal: prize).Boost);
+        Assert.True(Decide(contested, Sharp, goal: prize).Boost);
+    }
+
+    [Fact]
+    public void Decide_ItBoostsOnlyWhenTheWayIsClearAsFarAsItWouldLookWhenBoosting()
+    {
+        // It looks 310 ahead at its speed, 346 at its boost: the snake 320 ahead is in the way of a boost only.
+        var clear = View(foods: [Food(1000, 500, value: 10)]);
+        var blocked = View(foods: [Food(1000, 500, value: 10)], snakes: [(820, 500)]);
+
+        Assert.True(Decide(clear, Sharp, goal: Feed(1000, 500)).Boost);
+        var decision = Decide(blocked, Sharp, goal: Feed(1000, 500));
+        Assert.Equal(0, decision.Angle, 9);
+        Assert.False(decision.Boost);
+    }
+
+    [Fact]
+    public void Decide_ADashOfItsOwnThatIsOn_MakesItLookFarther_AsBoostingDoes()
+    {
+        var view = View(foods: [Food(1000, 500)], snakes: [(820, 500)]);
+
+        Assert.Equal(0, Decide(view, Sharp, goal: Feed(1000, 500)).Angle, 9);
+        Assert.NotEqual(0, Decide(view with { DashFactor = 1.8 }, Sharp, goal: Feed(1000, 500)).Angle, 3);
+    }
+
+    [Fact]
+    public void Decide_ARichFoodWithAnotherHeadNear_IsNoPlaceToRaceFor()
+    {
+        var crowded = View(foods: [Food(800, 500, value: 10)], heads: [(500, 700)], rivalHeading: Math.PI / 2);
+
+        Assert.False(Decide(crowded, Sharp, goal: Feed(800, 500)).Boost);
+    }
+
+    [Fact]
+    public void Decide_FeedingOrWandering_ItDoesNotBoostAllTheTime_HoweverMuchMassItHas()
+    {
+        Assert.False(Decide(View(score: 400, foods: [Food(800, 500)]), Sharp, goal: Feed(800, 500)).Boost);
+        Assert.False(Decide(View(score: 400), Sharp).Boost);
+    }
+
+    [Fact]
+    public void Think_AShotFlyingAtItsHead_ItRaisesAShieldBurst_IfOneIsReady()
+    {
+        var coming = View() with { Shots = [new BotShot(new Point(650, 500), -1, 0)] };
+        var passing = View() with { Shots = [new BotShot(new Point(650, 600), -1, 0)] };
+        var shield = new BotKit(Shield: true);
+
+        Assert.True(Decide(coming with { Kit = shield }, Sharp).UseAbility);
+        Assert.False(Decide(passing with { Kit = shield }, Sharp).UseAbility);
+        Assert.False(Decide(coming, Sharp).UseAbility);
+    }
+
+    [Fact]
+    public void Think_FleeingASnakeThatIsClose_ItDashesAway_IfADashIsReady()
+    {
+        var view = View(foods: [Food(1000, 500)], heads: [(700, 500)], rivalHeading: Math.PI);
+
+        Assert.True(Decide(view with { Kit = new BotKit(Dash: true) }, Sharp, goal: FleeFrom(700, 500)).UseAbility);
+        Assert.False(Decide(view with { Kit = new BotKit(Dash: true) }, Sharp, goal: Feed(1000, 500)).UseAbility);
+    }
+
+    [Fact]
+    public void Think_BeingHurt_ItUsesAHealPulse_IfOneIsReady()
+    {
+        var hurt = BotMemory.Fresh(0) with { LastScore = 30, Goal = Feed(800, 500) };
+        var dice = new BotDice(1);
+
+        var thought = _brain.Think(View(score: 25, foods: [Food(800, 500)]) with { Kit = new BotKit(Heal: true) }, Sharp, hurt, ref dice);
+
+        Assert.True(thought.Decision.UseAbility);
+    }
+
+    [Fact]
+    public void Think_NotHurt_ItUsesAReadyHealPulseOnlyNowAndThen()
+    {
+        var view = View(foods: [Food(800, 500)]) with { Kit = new BotKit(Heal: true) };
+
+        var used = Enumerable.Range(1, 1000).Count(seed => Decide(view, Sharp, seed: (ulong)seed, goal: Feed(800, 500)).UseAbility);
+
+        Assert.InRange(used, 10, 60);
+    }
+
+    [Fact]
+    public void Think_FoodThickAroundIt_ItBurstsItsVacuum_IfOneIsReady()
+    {
+        var thick = Enumerable.Range(0, 4).Select(index => Food(560 + index * 20, 540)).ToArray();
+        var vacuum = new BotKit(Vacuum: true, VacuumReach: 220);
+
+        Assert.True(Decide(View(foods: thick) with { Kit = vacuum }, Sharp, goal: Feed(600, 540)).UseAbility);
+        Assert.False(Decide(View(foods: thick[..3]) with { Kit = vacuum }, Sharp, goal: Feed(600, 540)).UseAbility);
     }
 
     [Fact]

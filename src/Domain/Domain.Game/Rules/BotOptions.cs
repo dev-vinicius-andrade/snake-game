@@ -83,8 +83,14 @@ public sealed record BotOptions
     /// </summary>
     public double GoalSeconds { get; init; } = 6;
 
-    /// <summary>Mass a bot keeps before it goes for the vault or the turret: shooting them costs mass, and a snake's mass is its life.</summary>
+    /// <summary>
+    /// Mass a bot keeps before it goes for the vault or the turret: shooting them costs mass, and a snake's mass is its life. It stops
+    /// shooting them under half of it.
+    /// </summary>
     public long MinScoreForObjectives { get; init; } = 25;
+
+    /// <summary>How likely a bot set on the vault or the turret is to fire at it each time it decides with its aim on it, 0 to 1. 0: never.</summary>
+    public double ObjectiveShotChance { get; init; } = 0.6;
 
     /// <summary>The names bots play under. Left empty, the built-in ones are used.</summary>
     public List<string> Names { get; init; } = [];
@@ -98,6 +104,7 @@ public sealed record BotOptions
         EnsureWithin(SlipChance, 0, 1, nameof(SlipChance));
         EnsureWithin(GoalSeconds, 1, 60, nameof(GoalSeconds));
         EnsureWithin(MinScoreForObjectives, 0, 100000, nameof(MinScoreForObjectives));
+        EnsureWithin(ObjectiveShotChance, 0, 1, nameof(ObjectiveShotChance));
     }
 
     private static void EnsureWithin(double value, double least, double most, string name)

@@ -57,6 +57,14 @@ public sealed class BotAim
         return Normalize(Math.Atan2(aimY, aimX) + dice.Bell() * Error(skill, distance, view.ShotRange, turnRate));
     }
 
+    /// <summary>The heading to shoot along at something that stands still (the vault, the turret), off by the bot's error.</summary>
+    public double AngleAt(BotView view, Point target, BotSkill skill, ref BotDice dice)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        ArgumentNullException.ThrowIfNull(skill);
+        return Normalize(AngleTo(view, target) + dice.Bell() * Error(skill, Distance(view, target), view.ShotRange, 0));
+    }
+
     /// <summary>
     /// The heading the bot believes it is shooting along: the one it has, off by its error at a quarter of the range (judging a line
     /// straight ahead is easier than leading a target), so it sometimes fires at what is not quite in line and holds fire at what is.

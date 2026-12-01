@@ -22,6 +22,8 @@ public sealed class BotRunner
     private const double SightRadius = 460;
     /// <summary>The most decisions a bot can have made and not acted on yet: it thinks about as often as it reacts.</summary>
     private const int MostPending = 4;
+    /// <summary>How long what a bot knows of its own cooldown perks is kept before it is worked out again.</summary>
+    private static readonly TimeSpan AbilitiesKept = TimeSpan.FromSeconds(5);
     /// <summary>Where the head of another snake will be, in head sizes ahead of it: a bot keeps out of its way, not only off its body.</summary>
     private static readonly double[] HeadsAhead = [2, 4, 6];
     private static readonly double[] ShotHeadsAhead = [0, 3, 6, 9, 12, 15];
@@ -32,6 +34,7 @@ public sealed class BotRunner
     private readonly IPlayerRoomService _playerRooms;
     private readonly IOptions<SnakeConfiguration> _snake;
     private readonly SnakeRulesOptions _rules;
+    private readonly PerkRules? _perks;
     private readonly TimeProvider _time;
     private readonly Func<double> _random;
     private readonly ReservedNames _reserved;
@@ -67,6 +70,11 @@ public sealed class BotRunner
         public BotMemory Memory { get; set; } = BotMemory.Fresh(heading);
         public DateTimeOffset NextThinkAt { get; set; } = now;
 
+        /// <summary>Its cooldown perks as last worked out, and when and for how many of them: they change seldom (a new perk, a tier).</summary>
+        public IReadOnlyList<AbilitySpec> Abilities { get; set; } = [];
+        public int AbilitiesCount { get; set; }
+        public DateTimeOffset AbilitiesAt { get; set; }
+
         /// <summary>Keeps a decision to act on at a moment; with too many waiting, the oldest is dropped.</summary>
         public void Plan(BotDecision decision, DateTimeOffset at)
         {
@@ -91,9 +99,10 @@ public sealed class BotRunner
     /// <param name="reserved">Names no bot plays under (the ones accounts have); none when left out.</param>
     /// <param name="accounts">The account each bot name plays on; none when left out, and then bots play as guests do.</param>
     /// <param name="rules">The rules of the snakes, for the range of a shot; the defaults when left out.</param>
+    /// <param name="perks">The perks, for the cooldown perks a bot has; none when left out, and then bots never use them.</param>
     public BotRunner(BotOptions options, BotBrain brain, IGameStateService gameStates, IPlayerRoomService playerRooms,
         IOptions<SnakeConfiguration> snake, TimeProvider time, Func<double>? random = null, ReservedNames? reserved = null, BotAccounts? accounts = null,
-        SnakeRulesOptions? rules = null)
+        SnakeRulesOptions? rules = null, PerkRules? perks = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(brain);
@@ -107,6 +116,7 @@ public sealed class BotRunner
         _playerRooms = playerRooms;
         _snake = snake;
         _rules = rules ?? new SnakeRulesOptions();
+        _perks = perks;
         _time = time;
         _random = random ?? Random.Shared.NextDouble;
         _reserved = reserved ?? new ReservedNames();
@@ -314,7 +324,7 @@ public sealed class BotRunner
         if (!room.Minds.TryGetValue(bot.Guid, out var mind)) room.Minds[bot.Guid] = mind = NewMind(gameState.Room, bot, now);
         while (mind.TryTakeDue(now, out var due)) await ActAsync(gameState, bot, due);
         if (now < mind.NextThinkAt) return;
-        var thought = _brain.Think(ViewOf(gameState, bot, mind.Skill, now), mind.Skill, mind.Memory, ref mind.Dice);
+        var thought = _brain.Think(ViewOf(gameState, bot, mind, now), mind.Skill, mind.Memory, ref mind.Dice);
         mind.Memory = thought.Memory;
         mind.NextThinkAt = now + thought.ThinkAgainAfter;
         mind.Plan(thought.Decision, now + thought.ReactAfter);
@@ -324,12 +334,14 @@ public sealed class BotRunner
     {
         _gameStates.SteerByPlayerId(bot.Id, decision.Angle);
         if (bot.IsBoosting != decision.Boost) _gameStates.SetBoostByPlayerId(bot.Id, decision.Boost);
+        if (decision.UseAbility) _gameStates.UseAbilityByPlayerId(bot.Id);
         if (decision.Shoot && bot.ShotCooldownTicks <= 0)
             await _gameStates.Shoot(gameState, gameState.Room, bot);
     }
 
-    private BotView ViewOf(IGameState gameState, IPlayer bot, BotSkill skill, DateTimeOffset now)
+    private BotView ViewOf(IGameState gameState, IPlayer bot, BotMind mind, DateTimeOffset now)
     {
+        var skill = mind.Skill;
         var head = ToPoint(bot.CurrentPosition);
         var room = gameState.Room;
         var speed = _snake.Value.Speed * (double)_snake.Value.HeadSize;
@@ -337,7 +349,7 @@ public sealed class BotRunner
             head, bot.Heading, bot.Score, WidthOf(bot), room.Width, room.Height,
             FoodsNear(gameState, head, skill.SenseRadius),
             SnakesNear(gameState, bot, head),
-            HazardsNear(gameState, bot, head),
+            HazardsNear(gameState, bot, head, out var shots),
             ZoneOf(gameState, now))
         {
             Now = now,
@@ -348,8 +360,45 @@ public sealed class BotRunner
             Boosting = bot.IsBoosting,
             Prize = NearestPrize(gameState, head),
             Vault = gameState.Vault is { } vault ? new BotTarget(new Point(vault.X, vault.Y), vault.Size) : null,
-            Turret = gameState.Boss is { } turret ? new BotTarget(new Point(turret.X, turret.Y), turret.Size) : null
+            Turret = gameState.Boss is { } turret ? new BotTarget(new Point(turret.X, turret.Y), turret.Size) : null,
+            Kit = KitOf(gameState, bot, mind, now, out var dash),
+            DashFactor = 1 + dash,
+            Shots = shots,
+            SugarRush = gameState.SugarRushEndsAt > now
         };
+    }
+
+    /// <summary>
+    /// Its cooldown perks that are ready now, as its own HUD shows them. Which perks it has is worked out again only when their number
+    /// changes, or every few seconds (a tier makes the vacuum reach farther); in between it reads when each is ready.
+    /// </summary>
+    /// <param name="dash">How much faster a dash of its own that is on makes it go (0.8 is 1.8 times as fast); 0 while none is.</param>
+    private BotKit KitOf(IGameState gameState, IPlayer bot, BotMind mind, DateTimeOffset now, out double dash)
+    {
+        dash = 0;
+        if (_perks is null || bot.Abilities.Count == 0) return default;
+        if (mind.AbilitiesCount != bot.Abilities.Count || now - mind.AbilitiesAt > AbilitiesKept)
+        {
+            mind.Abilities = _perks.AbilitiesFor(bot.FoodsEaten, gameState.Room, bot.GrantedPerks.ToArray(),
+                bot.TierSurges.Count == 0 ? null : new Dictionary<string, int>(bot.TierSurges));
+            (mind.AbilitiesCount, mind.AbilitiesAt) = (bot.Abilities.Count, now);
+        }
+        var (shield, dashes, heal, vacuum, reach) = (false, false, false, false, 0.0);
+        for (var index = 0; index < mind.Abilities.Count; index++)
+        {
+            var ability = mind.Abilities[index];
+            var known = bot.Abilities.TryGetValue(ability.PerkId, out var timer);
+            if (known && ability.Effect == PerkEffect.Dash && timer.ActiveUntil > now) dash = Math.Max(dash, ability.Amount);
+            if (known && timer.ReadyAt > now) continue;
+            switch (ability.Effect)
+            {
+                case PerkEffect.ShieldBurst: shield = true; break;
+                case PerkEffect.Dash: dashes = true; break;
+                case PerkEffect.HealPulse: heal = true; break;
+                case PerkEffect.VacuumBurst: (vacuum, reach) = (true, Math.Max(reach, ability.Amount)); break;
+            }
+        }
+        return new BotKit(shield, dashes, heal, vacuum, reach);
     }
 
     /// <summary>The zone as every player is shown it: where, how far it reaches now and once closed, whether it is only announced, and for how long.</summary>
@@ -389,6 +438,7 @@ public sealed class BotRunner
     [ThreadStatic] private static List<BotThreat>? _threatsNear;
     [ThreadStatic] private static List<BotThreat>? _hazardsNear;
     [ThreadStatic] private static List<BotRival>? _rivalsNear;
+    [ThreadStatic] private static List<BotShot>? _shotsNear;
 
     /// <summary>
     /// The foods a bot can sense, and some a little farther (the brain measures): read from the cells around its head, on both sides
@@ -513,13 +563,21 @@ public sealed class BotRunner
         }
     }
 
-    private List<BotThreat> HazardsNear(IGameState gameState, IPlayer bot, Point head)
+    /// <summary>What is in the way near it: the line of each shot of another, mines, strikes; and the shots themselves, with where they fly.</summary>
+    private List<BotThreat> HazardsNear(IGameState gameState, IPlayer bot, Point head, out List<BotShot> shots)
     {
         var room = gameState.Room;
         var near = _hazardsNear ??= new List<BotThreat>(32);
         near.Clear();
+        shots = _shotsNear ??= new List<BotShot>(16);
+        shots.Clear();
         foreach (var (_, shot) in gameState.Obstacles)
-            if (shot.CreatedyBy.Guid != bot.Guid) AddWayOf(room, head, shot, near);
+        {
+            if (shot.CreatedyBy.Guid == bot.Guid) continue;
+            AddWayOf(room, head, shot, near);
+            var at = ToPoint(shot.CurrentPosition);
+            if (IsNear(room, head, new BotThreat(at, 0))) shots.Add(new BotShot(at, shot.Direction.Axis.X, shot.Direction.Axis.Y));
+        }
         foreach (var (_, mine) in gameState.Mines) AddIfNear(room, head, new BotThreat(new Point(mine.X, mine.Y), mine.TriggerRadius), near);
         foreach (var (_, strike) in gameState.Strikes) AddIfNear(room, head, new BotThreat(new Point(strike.X, strike.Y), strike.Radius), near);
         return near;

@@ -64,7 +64,7 @@ public static class DependencyInjection
             provider.GetRequiredService<IPlayerRoomService>(),
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Library.Commons.Game.Domain.Entities.Configurations.SnakeConfiguration>>(),
             provider.GetService<TimeProvider>() ?? TimeProvider.System, reserved: provider.GetRequiredService<ReservedNames>(), accounts: provider.GetRequiredService<BotAccounts>(),
-            rules: provider.GetRequiredService<SnakeRulesOptions>()));
+            rules: provider.GetRequiredService<SnakeRulesOptions>(), perks: provider.GetRequiredService<PerkRules>()));
         services.AddSingleton<MassDamageRules>();
         services.AddSingleton<SnakeBodyRules>();
         services.AddSingleton<BodyShotRules>();

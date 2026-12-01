@@ -120,9 +120,10 @@ shot that lands pays back about four times what it cost, and contesting is never
 because a contest needs two. 3 to 7 minutes between vaults, between the turret (2 to 5) and the maze (7 to 15): it is a draw for the whole
 room, and too often it would become routine.
 
-**Bots** may set out for the vault or the turret ([BOTS.md](BOTS.md#how-a-bot-decides)): a bot with the mass for it goes there and circles
-it within the reach of its shots. They aim only at snakes, but a shot of a bot that hits the vault earns a share of its pot, as anyone's does.
-The turret is no hazard to them, since touching it is safe; its shots are, and they keep out of their line.
+**Bots** may set out for the vault or the turret ([BOTS.md](BOTS.md#how-a-bot-decides)): a bot with the mass for it goes there and, within
+the reach of its shots, points at it and shoots it, turning off round it when it gets too close, until it is gone or the bot's mass runs low.
+Its hits count like anyone's: a share of the pot, and the prize for the shot that opens the vault. The turret is no hazard to them, since
+touching it is safe; its shots are, and they keep out of their line.
 
 The client draws a steel safe with a gold dial, a handle and hinges, the hit point bar of the turret above it (green, amber, red), and a
 banner with an arrow to it, what is left of it, the distance and the seconds left ("Vault 75% · 120 · 42s: shoot it open"). A hit on it

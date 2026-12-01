@@ -139,7 +139,7 @@ thought, one time in about sixteen (6%), it looks again at what else it could do
 | Feed | it senses food | (0.4 + greed) times (0.3 + what the pile is worth / 6, at most 1.5) | goes for the food worth most for the way within 200 of the middle of the pile: what a dead snake left, a shower, a thick patch | the pile is eaten |
 | Hunt | it has twice the mass to shoot, and senses a snake with no ring, of 10 mass or more (a newcomer drops nothing; any mass for the wanted one), at most 1.2 to 1.8 times its own (the bolder, the bigger) | aggression times 1.5 times what it is worth: its mass over the bot's (at most 1), less the farther, twice for the wanted one | goes after it wherever it is, leading it, and fires when its aim is on the head, twice as readily as at a snake it happens on; closer than 160 to 300 (the more composed, the farther) it breaks off to one side rather than run into it | it is out of sight, ringed, grown past 1.5 + aggression times the bot's mass, or the bot has no mass to shoot |
 | Prize | there is a prize (every compass points at it) | (0.3 + greed) times 1.4, less the farther | goes to it | it is taken |
-| Vault | there is a vault and it has `MinScoreForObjectives` (25) | (0.3 + half its greed and aggression) times 1.2, less the farther | goes to it, then circles it within the reach of its shots | it is gone, or its mass falls under half of that |
+| Vault | there is a vault and it has `MinScoreForObjectives` (25) | (0.3 + half its greed and aggression) times 1.2, less the farther | goes to it; within the reach of its shots (at most 320) points at it and shoots it, `ObjectiveShotChance` (0.6) at each thought its aim is on it, and turns off round it when closer than 55% of that | it is gone, or its mass falls under half of that (it stops shooting there too) |
 | Turret | the same, and it has aggression 0.4 or more | its aggression, less the farther | the same | the same |
 | Wander | always | 0.15 | goes along a way that drifts a little at each thought, and eats what is within 120 on it | its time is up |
 
@@ -172,12 +172,22 @@ half. Nothing outside the circle of a zone is taken as a goal, and a goal there 
 6. It fires, when a shot is lined up and it has mass to spend (`MinScoreToShoot`), with a chance of `ShotChance` times its aggression, and
    three times as readily (`HeadShotEagerness`, never past certain) when what its shot would reach first is a head: a snake's mass is its
    life, and a hit on the head takes three times what one on the body does ([GAME_DESIGN.md](GAME_DESIGN.md), section 4). Where a head is
-   going is not a body, so it does not cover it.
-7. It boosts to a rich food when it has mass to spare and likes a chase.
+   going is not a body, so it does not cover it. A small snake (under twice `MinScoreToShoot`) spends a shot only on a head. At the vault
+   or the turret it is set on, see the goals above.
+7. It boosts only when it pays, never all the time, and only with the mass to spare (`MinScoreToBoost`) and a way clear as far as it would
+   look boosting: away from the snake it flees once it is within 300; to close in on a snake it hunts that is in range and at most 0.6 of
+   its mass, when it likes a chase; to a prize within 500 that another snake is about as near to; back into a zone it is outside of; to a
+   rich food when it likes a chase and no other head is within 250. While a dash of its own is on, it looks as far ahead as boosting.
+   During a sugar rush boosting is free, so it boosts, whatever its mass, whenever it goes somewhere (not when it wanders or circles an
+   objective).
+8. Its cooldown perks (shield burst, dash, heal pulse, vacuum burst): it knows which of its own are ready, as its HUD shows them, and
+   presses the key when one would help; a press uses every ready one, as a person's does. A shield burst when a shot flies at its head and
+   gets there within half a second; a dash to get away from the snake it flees within 300, to finish a snake it hunts that is in range and
+   at most 0.6 of its mass, or back into a zone it is outside of; a heal pulse within 3 s of being hurt, or now and then once ready (3% of
+   its thoughts: a person remembers it now and then); a vacuum burst when four foods or more lie within its reach.
 
-Distances are the short way round the world, which wraps. Maze walls are not avoided: they cost mass, they do not kill. A bot set on the
-vault or the turret goes to it and circles it, but aims only at snakes: a shot of it that hits the vault earns a share of its pot, like
-anyone's ([WORLD_EVENTS.md](WORLD_EVENTS.md#vault)).
+Distances are the short way round the world, which wraps. Maze walls are not avoided: they cost mass, they do not kill. A bot that shoots
+the vault earns its share of the pot, and the prize when its shot opens it, like anyone ([WORLD_EVENTS.md](WORLD_EVENTS.md#vault)).
 
 **What it may know.** Only what a person in its place sees: the bodies, shots and hazards near it (460 units), the heads of the snakes
 within what it senses with how big each is, where it goes, whether it boosts, whether a protection rings it and whether a bounty marks it
@@ -231,7 +241,8 @@ Section `BotConfiguration` of the game server's `appsettings.json` (env vars: `B
   "SteeringNoiseDegrees": 4,   // 0 to 30: how much the least composed hand shakes when it steers (the steadiest: none)
   "SlipChance": 0.06,          // 0 to 1: how often the least composed bot slips (the most composed: 0.15 of it)
   "GoalSeconds": 6,            // 1 to 60: how long a bot keeps a goal, on average (a hunt 1.5 times, a prize 4, the vault 6)
-  "MinScoreForObjectives": 25, // mass a bot keeps before it goes for the vault or the turret
+  "MinScoreForObjectives": 25, // mass a bot keeps before it goes for the vault or the turret; under half of it, it stops shooting them
+  "ObjectiveShotChance": 0.6,  // 0 to 1: how readily a bot set on the vault or the turret fires at it when its aim is on it
   "Names": []                  // names bots play under; empty = the built-in list
 }
 ```

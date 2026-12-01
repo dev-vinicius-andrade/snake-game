@@ -47,11 +47,11 @@ public sealed class BotRunnerTests
         return change?.Invoke(options) ?? options;
     }
 
-    private BotRunner Runner(BotOptions? options = null, Func<double>? random = null)
+    private BotRunner Runner(BotOptions? options = null, Func<double>? random = null, PerkRules? perks = null)
     {
         var inForce = options ?? Options();
-        return new BotRunner(inForce, new BotBrain(inForce), _gameStates, _playerRooms, Microsoft.Extensions.Options.Options.Create(new SnakeConfiguration { HeadSize = 15 }),
-            _time, random ?? (() => _roll), _reserved, _accounts);
+        return new BotRunner(inForce, new BotBrain(inForce), _gameStates, _playerRooms, Microsoft.Extensions.Options.Options.Create(new SnakeConfiguration { HeadSize = 15, Speed = 15 }),
+            _time, random ?? (() => _roll), _reserved, _accounts, perks: perks);
     }
 
     /// <summary>Numbers that go round [0, 1) in sevenths: each bot gets a seed of its own, so the bots of a room differ.</summary>
@@ -852,6 +852,67 @@ public sealed class BotRunnerTests
         var steers = LastSteers();
         var going = Bots().Count(bot => Math.Abs(steers[bot.Id] - Math.Atan2(800, -100)) < 0.3);
         Assert.True(going >= 3, $"{going} of {Bots().Length} bots went for the prize");
+    }
+
+    private IObstacle ShotAt(double x, double y, double directionX, double directionY)
+    {
+        var shot = Substitute.For<IObstacle>();
+        shot.Guid.Returns(Guid.NewGuid());
+        shot.CreatedyBy.Returns(Substitute.For<ITrackableId>());
+        shot.CurrentPosition.Returns(new PointAxis { X = x, Y = y });
+        var direction = Substitute.For<IMovementDirection>();
+        direction.Axis.Returns(new PointAxis { X = directionX, Y = directionY });
+        shot.Direction.Returns(direction);
+        _state.Obstacles.Add(shot.Guid, shot);
+        return shot;
+    }
+
+    [Fact]
+    public async Task Update_AShotComingAtABotThatHasAShieldBurstReady_ItPressesItsAbilityKey()
+    {
+        AddPerson();
+        var runner = Runner(Options(options => options with { TargetSnakes = 2 }), perks: new PerkRules(new PerkOptions()));
+        await PlayAsync(runner, 5);
+        var bot = Assert.Single(Bots());
+        bot.FoodsEaten = 33;
+        bot.Abilities["shield-burst"] = default;
+        ShotAt(680, 500, -1, 0);
+
+        await PlayAsync(runner, 2);
+
+        _gameStates.Received().UseAbilityByPlayerId(bot.Id);
+    }
+
+    [Fact]
+    public async Task Update_ABotWhoseShieldBurstIsRecharging_DoesNotPressForIt()
+    {
+        AddPerson();
+        var runner = Runner(Options(options => options with { TargetSnakes = 2 }), perks: new PerkRules(new PerkOptions()));
+        await PlayAsync(runner, 5);
+        var bot = Assert.Single(Bots());
+        bot.FoodsEaten = 33;
+        bot.Abilities["shield-burst"] = new AbilityTimer(_time.Now.AddSeconds(30), _time.Now);
+        ShotAt(680, 500, -1, 0);
+
+        await PlayAsync(runner, 2);
+
+        _gameStates.DidNotReceiveWithAnyArgs().UseAbilityByPlayerId(default!);
+    }
+
+    [Fact]
+    public async Task Update_WithoutThePerks_ABotNeverPressesItsAbilityKey()
+    {
+        AddPerson();
+        var runner = Runner(Options(options => options with { TargetSnakes = 2 }));
+        await PlayAsync(runner, 5);
+        var bot = Assert.Single(Bots());
+        bot.FoodsEaten = 33;
+        bot.Abilities["shield-burst"] = default;
+        ShotAt(680, 500, -1, 0);
+
+        await PlayAsync(runner, 2);
+
+        _gameStates.DidNotReceiveWithAnyArgs().UseAbilityByPlayerId(default!);
     }
 
     [Fact]
