@@ -27,6 +27,8 @@ const props = defineProps<{
   details: boolean;
   /** Sound is off. */
   muted: boolean;
+  /** The minimap is shown; the button next to the details button turns it on and off. Left out: shown. */
+  minimap?: boolean;
   /** Sound volume, 0 to 1. */
   volume: number;
 }>();
@@ -35,6 +37,7 @@ const emit = defineEmits<{
   (event: "toggle-mouse-aim"): void;
   (event: "toggle-details"): void;
   (event: "toggle-sound"): void;
+  (event: "toggle-minimap"): void;
   (event: "set-volume", volume: number): void;
   (event: "leave"): void;
 }>();
@@ -125,6 +128,18 @@ const controls = computed(() => [
     @click="emit('toggle-details')"
   >
     ?
+  </button>
+
+  <button
+    type="button"
+    class="hud-minimap-toggle"
+    data-test="minimap-toggle"
+    :aria-pressed="minimap !== false"
+    :aria-label="getText({ key: minimap !== false ? 'game.minimap.hide' : 'game.minimap.show' })"
+    :title="getText({ key: minimap !== false ? 'game.minimap.hide' : 'game.minimap.show' })"
+    @click="emit('toggle-minimap')"
+  >
+    &#9638;
   </button>
 
   <button
@@ -242,7 +257,7 @@ const controls = computed(() => [
   position: fixed;
   z-index: 11;
   bottom: 8px;
-  left: 48px;
+  left: 88px;
   height: 32px;
   padding: 0 12px;
   color: #ffffff;
@@ -315,6 +330,29 @@ const controls = computed(() => [
   border: 2px solid var(--snake-line);
   cursor: pointer;
   opacity: 0.7;
+}
+/* Next to the details button, before the leave button: the three of them are a row in the bottom left corner. */
+.hud-minimap-toggle {
+  position: fixed;
+  z-index: 11;
+  bottom: 8px;
+  left: 48px;
+  width: 32px;
+  height: 32px;
+  color: #ffffff;
+  font-family: monospace;
+  font-size: 16px;
+  font-weight: bold;
+  background: rgba(11, 13, 23, 0.78);
+  border: 2px solid var(--snake-line);
+  cursor: pointer;
+  opacity: 0.7;
+}
+.hud-minimap-toggle[aria-pressed="true"],
+.hud-minimap-toggle:hover,
+.hud-minimap-toggle:focus-visible {
+  opacity: 1;
+  border-color: var(--snake-green);
 }
 .hud-details-toggle[aria-pressed="true"],
 .hud-details-toggle:hover,

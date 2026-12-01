@@ -18,8 +18,10 @@ import type {
   StrikeSnapshot,
   ZoneSnapshot,
   CustomEventSnapshot,
+  MinimapGrid,
 } from "@/types/game";
 import { MAX_CELLS, MAX_CORRIDOR, MIN_CELLS, MIN_CORRIDOR } from "./maze";
+import { decodeMinimapGrid } from "./minimap";
 import { parseEnemies, type SwarmKeeper } from "./swarm";
 import { parseTally, type LifeTally } from "./lifeTally";
 
@@ -354,6 +356,7 @@ export function parseSnapshot(raw: unknown, heard?: SnakesHeard, swarm?: SwarmKe
     serverMs: isFinite(raw.t) ? raw.t : undefined,
     ...customEventsOf(raw.ev),
     ...tallyOf(raw.me),
+    ...minimapOf(raw.mm),
   };
 }
 
@@ -403,4 +406,10 @@ function customEventsOf(raw: unknown): { ev?: CustomEventSnapshot[] } {
     .filter((event): event is CustomEventSnapshot => event !== null)
     .slice(0, MAX_CUSTOM_EVENTS);
   return events.length > 0 ? { ev: events } : {};
+}
+
+/** `mm` of a snapshot, only when it has one the client can read: most snapshots do not carry it, and one without keeps no key for it. */
+function minimapOf(raw: unknown): { minimap?: MinimapGrid } {
+  const grid = decodeMinimapGrid(raw);
+  return grid ? { minimap: grid } : {};
 }

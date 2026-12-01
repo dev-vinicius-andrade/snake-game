@@ -1008,6 +1008,7 @@ export const messages = {
     powerUpGainedLine: "{name}, {seconds} s",
     details: "Controls and settings",
     sound: { mute: "Mute sound", unmute: "Turn sound on", volume: "Volume" },
+    minimap: { show: "Show the minimap (M)", hide: "Hide the minimap (M)", label: "Minimap: where you are, the safe zone, and where the other snakes are" },
     ping: "Ping",
     life: "Life",
     tally: {

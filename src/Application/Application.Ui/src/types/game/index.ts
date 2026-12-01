@@ -251,6 +251,17 @@ export interface GameSnapshot {
   ev?: CustomEventSnapshot[];
   /** What the own snake has done in its life (`me`, docs/GAME_DESIGN.md). Left out while nothing, and from a server that does not know it. */
   me?: LifeTally;
+  /** Where the heads of all the snakes of the room are (`mm`), for the minimap. Only in about every fifteenth snapshot; left out in the others. */
+  minimap?: MinimapGrid;
+}
+
+/**
+ * The heads of the snakes of a room on a grid laid over it: `columns` cells across, square, so a cell is the room's width over
+ * `columns`. `cells` is one number per head, `row * columns + column`, from the lowest up. A dot says "about there", no more.
+ */
+export interface MinimapGrid {
+  columns: number;
+  cells: number[];
 }
 
 /**

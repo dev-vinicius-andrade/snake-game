@@ -26,6 +26,9 @@ import TimedEventHint from "@/components/game/TimedEventHint.vue";
 import StrikeHint from "@/components/game/StrikeHint.vue";
 import PrizeHint from "@/components/game/PrizeHint.vue";
 import EventHint from "@/components/game/EventHint.vue";
+import MiniMap from "@/components/game/MiniMap.vue";
+import { freshGrid, type MinimapInput } from "@/game/minimap";
+import { useMinimapSwitch } from "@/composables/useMinimapSwitch";
 import { eventBanners } from "@/game/customEvents";
 import { useLocale } from "@/composables/useLocale";
 import { readStoredAccountToken, tokenRejected, useAccount } from "@/composables/useAccount";
@@ -131,6 +134,21 @@ const customEvents = computed(() =>
 const mouseAim = useStorage("snake.mouseAim", false);
 /** Controls, mouse aim and face control settings: out of the way until asked for. */
 const showDetails = useStorage("snake.hudDetails", false);
+/** The minimap: shown or not (storage key `snake.minimap`), and the M key. */
+const minimap = useMinimapSwitch();
+/** What the minimap is drawn from, read by it four times a second: nothing here follows the snapshots for it. */
+const readMinimap = (): MinimapInput | null => {
+  const snapshot = game.snapshot.value;
+  if (!snapshot) return null;
+  const camera = stage.value?.getCamera();
+  return {
+    snapshot,
+    crowd: freshGrid(game.crowd.value, performance.now()),
+    selfGuid: game.self.value?.guid,
+    screen: camera ? { origin: camera.origin, size: camera.size } : null,
+    looks: game.eventLooks.value,
+  };
+};
 
 /**
  * The camera follows the own snake, so what the aim sources see as "the room" is the part of the world on screen,
@@ -265,9 +283,11 @@ onBeforeUnmount(() => {
       :details="showDetails"
       :muted="sounds.muted.value"
       :volume="sounds.volume.value"
+      :minimap="minimap.shown.value"
       @toggle-mouse-aim="toggleMouseAim"
       @toggle-details="showDetails = !showDetails"
       @toggle-sound="sounds.toggleMute"
+      @toggle-minimap="minimap.toggle"
       @set-volume="sounds.setVolume"
       @leave="leave"
     >
@@ -276,6 +296,7 @@ onBeforeUnmount(() => {
         <div v-if="enemyCount !== null" class="swarm-count" role="status" data-test="swarm-count">
           {{ getText({ key: "survival.enemies", params: { count: enemyCount } }) }}
         </div>
+        <MiniMap v-if="minimap.shown.value && session.phase.value === 'playing'" :read="readMinimap" :label="getText({ key: 'game.minimap.label' })" />
       </template>
       <template #below-ranking>
         <AchievementToast :id="toasts.current.value" />

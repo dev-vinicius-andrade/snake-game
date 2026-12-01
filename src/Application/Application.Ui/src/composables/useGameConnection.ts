@@ -18,6 +18,7 @@ import type {
   GameSnapshot,
   JoinAssignment,
   LeaderboardEntry,
+  MinimapGrid,
   RoomSnapshot,
 } from "@/types/game";
 
@@ -80,6 +81,8 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
   const snakesHeard: SnakesHeard = new Map();
   /** The enemies of a survival room, kept between the snapshots that tell of half of them each. */
   const swarmKept = new SwarmKeeper();
+  /** The heads of the snakes of the room for the minimap, as the last snapshot that had them told, and when it arrived: about every fifteenth one has them. */
+  const crowd = shallowRef<{ grid: MinimapGrid; at: number } | null>(null);
   let pingTimer: ReturnType<typeof setInterval> | null = null;
   /** Damage numbers still on their way up the screen, oldest first. */
   const damage = shallowRef<FloatingDamage[]>([]);
@@ -135,6 +138,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
         else next.foods = foods;
         snapshot.value = next;
         room.value = next.room;
+        if (next.minimap) crowd.value = { grid: next.minimap, at: now() };
         const reacted = performance.now();
         // After the page has been updated for it: what a message costs the phone, with the components that show it.
         void nextTick().then(() => reportMessageCost(arrived, parsed, reacted));
@@ -190,6 +194,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     foods = [];
     snakesHeard.clear();
     swarmKept.clear();
+    crowd.value = null;
     room.value = null;
     leaderboard.value = [];
     score.value = 0;
@@ -423,6 +428,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     coins,
     xp,
     eventLooks,
+    crowd,
     ping,
     roomClosed,
     connectionId,
