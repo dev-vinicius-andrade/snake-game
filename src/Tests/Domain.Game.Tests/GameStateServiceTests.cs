@@ -2490,6 +2490,25 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
+    public async Task ResolveSnakeCollisions_KillingABotTheHostAskedFor_IsNotAKillOfTheAccount()
+    {
+        var (service, reports) = Reporting();
+        var wall = AddAccountPlayer(service, AccountA, "wall", 500, 500);
+        var bot = AddPlayer("BOT_luca", 900, 900, length: 8, score: 2);
+        bot.Id = BotIdentity.NewId();
+        bot.CurrentPosition = At(wall.Path[2].X, 505);
+        bot.Path[^1] = bot.CurrentPosition;
+
+        await service.ResolveSnakeCollisions(_state);
+        await service.DisconnectPlayer(_room, wall);
+
+        // Otherwise a room full of easy bots would be a way to farm kills, and the achievements, coins and experience they give.
+        Assert.False(bot.IsAlive);
+        Assert.Equal(0, ReportOf(reports, AccountA).Counters[StatKeys.Kills]);
+        Assert.Equal(0, ReportOf(reports, AccountA).Maxima[StatKeys.BestKillsInLife]);
+    }
+
+    [Fact]
     public async Task FinishedStatsOf_ADeadAccountPlayer_HoldsItsLifeUntilItIsRemoved()
     {
         var (service, reports) = Reporting();

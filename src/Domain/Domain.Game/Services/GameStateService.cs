@@ -1311,7 +1311,8 @@ public class GameStateService : IGameStateService
     {
         if (killerId == victim.Guid || !gameState.Players.TryGetValue(killerId, out var killer) || !killer.IsAlive) return;
         LifeOf(killer).Kills++;
-        StatsOf(killer)?.Killed(_clock.GetUtcNow());
+        // A bot the host asked for is there to play against, not to earn from: killing it is no kill of the account.
+        if (!OpenBots.IsOpenBot(victim)) StatsOf(killer)?.Killed(_clock.GetUtcNow());
         CreditFoods(gameState, killer, _perkRules.KillFoodsCredit);
         PayBounty(gameState, killer, victim);
         killer.Score += (long)Math.Round(victim.Score * EffectsOf(gameState, killer).PlunderShare, MidpointRounding.AwayFromZero);
