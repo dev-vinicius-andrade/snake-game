@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useScrollLock, useStorage } from "@vueuse/core";
-import { computed, onBeforeUnmount, onBeforeUpdate, onMounted, onUpdated, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onBeforeUpdate, onMounted, onUpdated, ref, shallowRef, watch } from "vue";
+import { hudPlace, mapSizeLabel, samePlace, type HudPlace } from "@/game/hudPlace";
 import { useRoute, useRouter } from "vue-router";
 import InviteBadge from "@/components/rooms/InviteBadge.vue";
 import type { JoinTarget } from "@/composables/useManagerJoin";
@@ -79,6 +80,17 @@ const ownPerks = useStableValue(() => ownSnake.value?.perks ?? [], (perks) => pe
 const ownTiers = useStableValue(() => ownSnake.value?.perkTiers, (tiers) => (tiers ?? []).join(","));
 const ownAbilities = useStableValue(() => ownSnake.value?.abilities, cooldownKey);
 const ownPowerUps = useStableValue(() => ownSnake.value?.powerUps, powerUpsKey);
+/**
+ * Where the own snake is, for the HUD. Read four times a second and told only when a number changed: the head moves with every
+ * snapshot, and the HUD has no need to be drawn again thirty times a second for it.
+ */
+const place = shallowRef<HudPlace | null>(null);
+const placeTimer = window.setInterval(() => {
+  const next = hudPlace(ownSnake.value?.head);
+  if (!samePlace(place.value, next)) place.value = next;
+}, 250);
+onBeforeUnmount(() => window.clearInterval(placeTimer));
+const mapSize = computed(() => mapSizeLabel(game.room.value));
 const compass = computed(() => (game.snapshot.value ? prizeCompass(game.snapshot.value, game.self.value?.guid) : null));
 const boss = computed(() => (game.snapshot.value ? bossCompass(game.snapshot.value, game.self.value?.guid) : null));
 const zone = computed(() => (game.snapshot.value ? zoneWarning(game.snapshot.value, game.self.value?.guid) : null));
@@ -214,6 +226,8 @@ onBeforeUnmount(() => {
       :nickname="nickname"
       :score="game.score.value"
       :ping="game.ping.value"
+      :place="place"
+      :map-size="mapSize"
       :leaderboard="game.leaderboard.value"
       :status="game.status.value"
       :mouse-aim="mouseAim"

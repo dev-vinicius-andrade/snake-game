@@ -911,6 +911,8 @@ export const messages = {
     details: "Controles e ajustes",
     sound: { mute: "Silenciar o som", unmute: "Ligar o som", volume: "Volume" },
     ping: "Ping",
+    position: "Posição",
+    mapSize: "Mapa",
     perks: "Poderes",
     prize: "Prêmio",
     perkNextTier: "Próximo nível com {foods} comidas. Abates e chefes também contam.",

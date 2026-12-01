@@ -12,6 +12,10 @@ const props = defineProps<{
   score: number;
   /** Round trip to the game server in ms, or null before it is known. */
   ping: number | null;
+  /** Where the own snake is, in whole world units; null while it has none. */
+  place?: { x: number; y: number } | null;
+  /** The size of the map, already written (5760 x 3240); null while it is not known. */
+  mapSize?: string | null;
   leaderboard: LeaderboardEntry[];
   status: GameConnectionStatus;
   mouseAim: boolean;
@@ -71,6 +75,14 @@ const controls = computed(() => [
       <div v-if="ping !== null" class="hud-ping" :class="pingClass" data-test="hud-ping">
         <span class="hud-label">{{ getText({ key: "game.ping" }) }}</span>
         <span class="hud-value">{{ ping }} ms</span>
+      </div>
+      <div v-if="place" class="hud-place-line" data-test="hud-place">
+        <span class="hud-label">{{ getText({ key: "game.position" }) }}</span>
+        <span class="hud-value">{{ place.x }}, {{ place.y }}</span>
+      </div>
+      <div v-if="mapSize" class="hud-place-line" data-test="hud-map">
+        <span class="hud-label">{{ getText({ key: "game.mapSize" }) }}</span>
+        <span class="hud-value">{{ mapSize }}</span>
       </div>
       <div v-if="connectionNotice" class="hud-notice">{{ connectionNotice }}</div>
     </section>
@@ -187,10 +199,15 @@ const controls = computed(() => [
   padding-right: 44px;
 }
 .hud-score,
-.hud-ping {
+.hud-ping,
+.hud-place-line {
   display: flex;
   justify-content: space-between;
   gap: 12px;
+}
+.hud-place-line {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .hud-label {
   opacity: 0.7;
