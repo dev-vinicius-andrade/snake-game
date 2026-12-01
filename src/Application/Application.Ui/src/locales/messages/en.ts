@@ -57,6 +57,7 @@ export const messages = {
     terms: "Terms of Service",
     privacy: "Privacy Policy",
     credits: "Credits and licenses",
+    support: "Buy me a coffee",
     language: "Language",
   },
   about: {

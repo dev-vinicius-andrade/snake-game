@@ -9,6 +9,8 @@ This project gathers some of the technologies that I've worked in the past, to c
 
 
 
+Play it at [snake.web.games.andradev.io](https://snake.web.games.andradev.io/). If you like it, you can [buy me a coffee](https://buymeacoffee.com/andradev.io).
+
 # Controls 
 
 - **Arrow Keys** - Move the snake

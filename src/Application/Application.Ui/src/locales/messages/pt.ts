@@ -57,6 +57,7 @@ export const messages = {
     privacy: "Política de Privacidade",
     credits: "Créditos e licenças",
     source: "Código no GitHub",
+    support: "Me pague um café",
     language: "Idioma",
   },
   about: {
