@@ -62,6 +62,21 @@ run "in-cluster run" KUBE_CONTEXT=in-cluster CONTAINER_TOOL=docker VERSION=1.2.3
   check "in-cluster: the other pods are not restarted by it" bash -c "! grep '^helm .*upgrade --install snake-\(game\|ui\)' '$WORK/log' | grep -q 'podAnnotations'"
 }
 
+# --- cross-origin: nothing about CORS is set unless asked for, so a deploy keeps what the services do by default
+run "no cors run" KUBE_CONTEXT=in-cluster CONTAINER_TOOL=docker VERSION=1.2.3 && {
+  check "cors: nothing is set by default" log_lacks 'CorsConfiguration'
+}
+
+# --- cross-origin: CORS_ORIGIN_PATTERNS turns AllowAll off and lists the patterns, on the manager and the game server only
+run "cors run" KUBE_CONTEXT=in-cluster CONTAINER_TOOL=docker VERSION=1.2.3 CORS_ORIGIN_PATTERNS=' https://*.itch.zone, ,https://*.hwcdn.net ' && {
+  for release in snake-manager snake-game; do
+    check "cors: $release gets AllowAll off" bash -c "grep '^helm .*upgrade --install $release ' '$WORK/log' | grep -q 'env\.AppSettings__CorsConfiguration__AllowAll=false'"
+    check "cors: $release gets the first pattern" bash -c "grep '^helm .*upgrade --install $release ' '$WORK/log' | grep -qF 'env.AppSettings__CorsConfiguration__AllowedOriginPatterns__0=https://*.itch.zone '"
+    check "cors: $release gets the second pattern, blanks skipped" bash -c "grep '^helm .*upgrade --install $release ' '$WORK/log' | grep -qF 'env.AppSettings__CorsConfiguration__AllowedOriginPatterns__1=https://*.hwcdn.net'"
+  done
+  check "cors: the site is not touched" bash -c "! grep '^helm .*upgrade --install snake-ui ' '$WORK/log' | grep -q 'CorsConfiguration'"
+}
+
 # --- values in .env are cleaned: a space or a line ending after a key must not become part of the key
 printf 'OAUTH_GITHUB_CLIENT_ID=the-id  \r\nOAUTH_GITHUB_CLIENT_SECRET = "the-secret" \t\r\n  # comment\r\n' > "$WORK/dirty.env"
 run "dirty env file" KUBE_CONTEXT=in-cluster CONTAINER_TOOL=docker VERSION=1.2.3 ENV_FILE="$WORK/dirty.env" && {

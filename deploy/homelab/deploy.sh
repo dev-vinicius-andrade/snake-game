@@ -19,6 +19,9 @@
 #   TAG            One tag for every image (all are rebuilt). Default: per-image source tags.
 #   FORCE_BUILD=1  Rebuild every image even when the registry already has its tag.
 #   SKIP_BUILD=1   Build nothing; the images must already be in the registry under their tags.
+#   CORS_ORIGIN_PATTERNS  Optional, no default. Comma separated origins the manager and the game server let in from another host, where
+#                  a host may start with *. (e.g. https://*.itch.zone,https://*.hwcdn.net for the itch.io build, docs/ITCH.md). Set, it
+#                  turns AllowAll off on both, so only these origins (and the site itself, on the same host) get in. Unset, nothing changes.
 #
 # Only what changed is built: each image is built under src-<hash> of the files it is built from (working tree included).
 # An image whose tag is already in the registry is not rebuilt and its pods are not restarted.
@@ -288,15 +291,30 @@ install() { # release name values-file tag host [extra helm args...]
     --set-string "ingress.className=$INGRESS_CLASS" --set-string "ingress.clusterIssuer=$CLUSTER_ISSUER" \
     ${VERSION:+--set-string "appVersion=v$VERSION"} "$@"
 }
+# Cross-origin (docs/ITCH.md): only when CORS_ORIGIN_PATTERNS is set; otherwise the services keep their own default.
+CORS_ARGS=()
+if [ -n "${CORS_ORIGIN_PATTERNS:-}" ]; then
+  CORS_ARGS+=(--set-string "env.AppSettings__CorsConfiguration__AllowAll=false")
+  cors_index=0
+  IFS=',' read -r -a cors_patterns <<< "$CORS_ORIGIN_PATTERNS"
+  for pattern in "${cors_patterns[@]}"; do
+    pattern="${pattern#"${pattern%%[![:space:]]*}"}"; pattern="${pattern%"${pattern##*[![:space:]]}"}"
+    [ -n "$pattern" ] || continue
+    CORS_ARGS+=(--set-string "env.AppSettings__CorsConfiguration__AllowedOriginPatterns__$cors_index=$pattern")
+    cors_index=$((cors_index + 1))
+  done
+fi
 # Only the site is reached from outside; it passes /api and /game on, so the other two get no ingress of their own.
 install snake-manager snake-manager manager "$MANAGER_TAG" "" --set "ingress.enabled=false" \
   --set-string "env.OAuth__PublicApiUrl=https://$UI_HOST/api" \
   --set-string "env.OAuth__PublicUiUrl=https://$UI_HOST" \
-  --set-string "podAnnotations.secrets=$SECRETS_HASH"
+  --set-string "podAnnotations.secrets=$SECRETS_HASH" \
+  ${CORS_ARGS[@]+"${CORS_ARGS[@]}"}
 install snake-game snake-game-server game-server "$GAME_TAG" "" --set "ingress.enabled=false" \
   --set-string "env.ServerConfiguration__Domain=$UI_HOST" \
   --set-string "env.ServerConfiguration__InternalUrl=$GAME_INTERNAL_URL" \
-  --set-string "env.AppSettings__ManagementApiConfiguration__BaseUrl=$MANAGER_INTERNAL_URL"
+  --set-string "env.AppSettings__ManagementApiConfiguration__BaseUrl=$MANAGER_INTERNAL_URL" \
+  ${CORS_ARGS[@]+"${CORS_ARGS[@]}"}
 install snake-ui snake-ui ui "$UI_TAG" "$UI_HOST"
 
 if [ "$TUNNEL" = "true" ]; then
