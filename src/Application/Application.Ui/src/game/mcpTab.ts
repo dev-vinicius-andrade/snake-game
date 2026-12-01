@@ -27,7 +27,12 @@ export interface McpTool {
 
 export interface McpStatus {
   on: boolean;
+  /** Every key that works now, by level. */
   keys: { read: number; admin: number };
+  /** The same, from the deploy settings only (left out by an older manager). */
+  fromSettings?: { read: number; admin: number };
+  /** The same, made on this page only (left out by an older manager). */
+  stored?: { read: number; admin: number };
   /** Why configured keys were left out. They carry the key's label and the reason, never the key. */
   notes: string[];
 }
@@ -114,11 +119,14 @@ function historyOf(value: unknown): McpHistory {
 /** What the manager answered, kept to the fields the tab shows; null when it is not an answer of this endpoint. */
 export function parseMcpPayload(data: unknown): McpPayload | null {
   if (!isObject(data) || !isObject(data.status) || typeof data.address !== "string" || !Array.isArray(data.tools)) return null;
-  const keys = isObject(data.status.keys) ? data.status.keys : {};
+  const levels = (value: unknown) => (isObject(value) ? { read: count(value.read), admin: count(value.admin) } : null);
+  const keys = levels(data.status.keys) ?? { read: 0, admin: 0 };
   return {
     status: {
       on: data.status.on === true,
-      keys: { read: count(keys.read), admin: count(keys.admin) },
+      keys,
+      fromSettings: levels(data.status.fromSettings) ?? undefined,
+      stored: levels(data.status.stored) ?? undefined,
       notes: Array.isArray(data.status.notes) ? data.status.notes.filter((note): note is string => typeof note === "string") : [],
     },
     address: data.address,
@@ -126,6 +134,13 @@ export function parseMcpPayload(data: unknown): McpPayload | null {
     guarantees: Array.isArray(data.guarantees) ? data.guarantees.filter((line): line is string => typeof line === "string") : [],
     history: historyOf(data.history),
   };
+}
+
+/** Where the keys that work come from, by level: the settings and this page. An older manager says nothing of it: then all are from the settings. */
+export function keySources(status: McpStatus): { fromSettings: number; stored: number } {
+  const settings = status.fromSettings ?? status.keys;
+  const stored = status.stored ?? { read: 0, admin: 0 };
+  return { fromSettings: settings.read + settings.admin, stored: stored.read + stored.admin };
 }
 
 /** The tools in two groups, each by name. */

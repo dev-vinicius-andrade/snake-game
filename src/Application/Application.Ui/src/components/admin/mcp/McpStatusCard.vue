@@ -1,9 +1,15 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { getText } from "@/helpers";
-import type { McpStatus } from "@/game/mcpTab";
+import { keySources, type McpStatus } from "@/game/mcpTab";
 
-/** Whether the MCP server is on, how many keys of each level it accepts (a number: the page never knows a key), and what to do when it is off. */
-defineProps<{ status: McpStatus }>();
+/**
+ * Whether the MCP server is on, how many keys of each level it accepts and where they come from (the deploy settings or this page; numbers only), and what to
+ * do when it is off.
+ */
+const props = defineProps<{ status: McpStatus }>();
+
+const sources = computed(() => keySources(props.status));
 </script>
 
 <template>
@@ -15,6 +21,9 @@ defineProps<{ status: McpStatus }>();
       </VChip>
       <span class="text-body-2" data-test="mcp-keys">{{ getText({ key: "adminMcp.keysLine", params: { read: status.keys.read, admin: status.keys.admin } }) }}</span>
     </div>
+    <p class="text-caption mb-1" data-test="mcp-key-sources">
+      {{ getText({ key: "adminMcp.keySources", params: { settings: sources.fromSettings, stored: sources.stored } }) }}
+    </p>
     <VAlert v-if="!status.on" type="info" variant="tonal" density="compact" class="mb-2" data-test="mcp-off-help">
       {{ getText({ key: "adminMcp.offHelp", params: { read: "MCP_READ_KEY", admin: "MCP_ADMIN_KEY" } }) }}
     </VAlert>
