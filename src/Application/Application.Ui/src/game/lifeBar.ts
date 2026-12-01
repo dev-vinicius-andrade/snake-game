@@ -28,3 +28,8 @@ export function lifeBar(mass: number, peak: number): LifeBar {
   if (now <= CRITICAL_MASS) return { fill, level: "critical" };
   return { fill, level: fill < LOW_SHARE ? "low" : "good" };
 }
+
+/** The mass as the small figure next to the bar: a whole number, 0 for a mass that is nothing or not a number. */
+export function lifeMassLabel(mass: number): string {
+  return String(Number.isFinite(mass) && mass > 0 ? Math.round(mass) : 0);
+}

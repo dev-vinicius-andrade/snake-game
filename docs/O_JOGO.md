@@ -14,6 +14,9 @@ Diferencial: dá para jogar com os olhos e o rosto, pela câmera.
   de três vezes mais que um no corpo, e quem atira maior leva mais. Quando a massa acaba, a cobra morre. Comer é ganhar vida.
 - **Uma cobra grande não acaba com uma pequena num tiro só**, a não ser que ela tenha muito pouca massa: um tiro leva no máximo 20% da
   massa no corpo e 60% na cabeça (e no mínimo 3 e 10).
+- **Na tela:** a barra de vida fica embaixo, no meio, logo acima das vantagens, com a massa ao lado. No canto de cima, à esquerda, sob a
+  pontuação, ficam os totais desta vida: cobras mortas, torretas derrubadas, cofres abertos, prêmios pegos e recompensas recebidas. Cada um
+  só aparece depois de passar de zero, e toda vida nova começa limpa.
 - **Controles:** teclado, mira com mouse, toque no celular, controle e olhos ou rosto pela câmera.
 
 ## Vantagens durante a partida (perks)

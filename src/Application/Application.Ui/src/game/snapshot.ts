@@ -21,6 +21,7 @@ import type {
 } from "@/types/game";
 import { MAX_CELLS, MAX_CORRIDOR, MIN_CELLS, MIN_CORRIDOR } from "./maze";
 import { parseEnemies, type SwarmKeeper } from "./swarm";
+import { parseTally, type LifeTally } from "./lifeTally";
 
 type Dictionary = Record<string, unknown>;
 
@@ -352,6 +353,7 @@ export function parseSnapshot(raw: unknown, heard?: SnakesHeard, swarm?: SwarmKe
     vault: parseVault(raw.vault),
     serverMs: isFinite(raw.t) ? raw.t : undefined,
     ...customEventsOf(raw.ev),
+    ...tallyOf(raw.me),
   };
 }
 
@@ -385,6 +387,12 @@ export function parseCustomEvent(entry: unknown): CustomEventSnapshot | null {
     msLeft: isFinite(entry.t) ? Math.max(0, entry.t) : 0,
     ...(hasArea ? { area: { position: { x: area.x as number, y: area.y as number }, radius: area.r as number } } : {}),
   };
+}
+
+/** `me` of a snapshot, only when the own life has done something: a snapshot without one keeps no key for it. */
+function tallyOf(raw: unknown): { me?: LifeTally } {
+  const me = parseTally(raw);
+  return me ? { me } : {};
 }
 
 /** `ev` of a snapshot, only when there is one: a snapshot without custom events keeps no key for them. */

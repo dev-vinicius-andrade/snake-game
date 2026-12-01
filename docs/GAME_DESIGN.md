@@ -155,6 +155,27 @@ The snapshot sends no health (`health` is gone from each snake). A client from b
 health; a client of now ignores the `health` a server from before still sends. A hit is told as `DamageDealt` with the mass it took
 (`hit`), or with all the snake had when it killed (`kill`); `broke` is no longer sent.
 
+### On the HUD
+
+- **The life bar** sits at the bottom centre, right above the perks (`LifeBar.vue` inside `BottomDock.vue`, which holds the bar and the
+  perk list, `PerkList.vue`, as one block). It is a small pixel bar with the mass as a number next to it, shown from the first second of
+  a life, with no perk yet as well, and it lets touches through, so on a phone it never takes the thumb of the stick; on a narrow screen
+  the block stays between the leave button and the round buttons of the touch controls. It measures the mass against the most this life
+  has had (`game/lifeBar.ts`): green while most of it is there, amber under 40% of that best, red at 10 mass or less (one shot on the
+  head may be the last), `role="meter"` with the label "Life". It used to be a thin line in the player panel, which no longer has it.
+- **The tally of this life** sits in the player panel at the top left, under the score (`LifeTally.vue`, `game/lifeTally.ts`): a small icon
+  and number each for **snakes killed**, **turrets brought down**, **vaults opened**, **prizes taken** and **bounties claimed**, in that
+  order. A counter shows only once it is above zero, so a new life starts with a clean HUD, and its number pops when it goes up (not
+  with `prefers-reduced-motion`). The death screen shows the score only, so there is nothing for it to agree with.
+- The server counts it (`GameStateService.TallyOf`, kept with the rest of the life of each snake, with an account or without, and gone
+  when the life ends) and the client only shows it. A turret and a vault count for the snake whose shot was the last; a prize is a food of
+  kind prize (the prize of the maze among them); a kill counts as a kill of the stats does, and the bounty comes with its kill.
+- **On the wire**, `me` in the snapshot a player is sent: `{ k, t, v, p, b }` for kills, turrets, vaults, prizes and bounties, each key
+  left out while it is zero and the whole object left out while all are, so a snapshot of a snake that has done nothing is byte for byte
+  what it was. It is put in the snapshot of the player it is about after it is cut to its view (`SnapshotBuilder.WithTally`), never in
+  the one of the room and never about another snake, so it cannot tell a bot from a person. A client from before ignores it. At most
+  about 35 bytes (`"me":{"k":9,"t":9,"v":9,"p":9,"b":9}`), and nothing for a snake that has done none.
+
 ## 5. Collision rules (non-shot)
 
 - Head vs another snake's body segment (any index >= 1): head owner dies.

@@ -14,6 +14,9 @@ import { usePowerUpCue } from "@/composables/usePowerUpCue";
 import GameStage from "@/components/game/GameStage.vue";
 import TouchControls from "@/components/game/TouchControls.vue";
 import PerkList from "@/components/game/PerkList.vue";
+import BottomDock from "@/components/game/BottomDock.vue";
+import LifeBar from "@/components/game/LifeBar.vue";
+import { tallyKey } from "@/game/lifeTally";
 import BossHint from "@/components/game/BossHint.vue";
 import ZoneHint from "@/components/game/ZoneHint.vue";
 import BountyHint from "@/components/game/BountyHint.vue";
@@ -110,6 +113,8 @@ watch(() => game.death.value, (death) => death && (lifeBest.value = 0));
 // Whether there is a snake is read by itself: the snake changes with every snapshot, the bar only when the mass does.
 const alive = computed(() => ownSnake.value !== null);
 const life = computed(() => (alive.value ? lifeBar(game.score.value, lifeBest.value) : null));
+/** What the own life has done (the server says it in `me`); handed on only when a number changed, not with every snapshot. */
+const tally = useStableValue(() => game.snapshot.value?.me ?? null, tallyKey);
 const compass = computed(() => (game.snapshot.value ? prizeCompass(game.snapshot.value, game.self.value?.guid) : null));
 const boss = computed(() => (game.snapshot.value ? bossCompass(game.snapshot.value, game.self.value?.guid) : null));
 const zone = computed(() => (game.snapshot.value ? zoneWarning(game.snapshot.value, game.self.value?.guid) : null));
@@ -251,7 +256,7 @@ onBeforeUnmount(() => {
       :nickname="nickname"
       :score="game.score.value"
       :ping="game.ping.value"
-      :life="life"
+      :tally="tally"
       :place="place"
       :map-size="mapSize"
       :leaderboard="game.leaderboard.value"
@@ -277,15 +282,20 @@ onBeforeUnmount(() => {
         <PowerUpToast :gained="powerUpCue.gained.value" />
       </template>
     </GameHud>
-    <PerkList
-      v-if="perfSwitches.perks"
-      :perks="ownPerks"
-      :tiers="ownTiers"
-      :catalog="perkCatalog.perks.value"
-      :abilities="ownAbilities"
-      :power-ups="ownPowerUps"
-      :lives="ownSnake?.lives"
-    />
+    <BottomDock>
+      <template #life>
+        <LifeBar v-if="life && perfSwitches.hud" :life="life" :mass="game.score.value" />
+      </template>
+      <PerkList
+        v-if="perfSwitches.perks"
+        :perks="ownPerks"
+        :tiers="ownTiers"
+        :catalog="perkCatalog.perks.value"
+        :abilities="ownAbilities"
+        :power-ups="ownPowerUps"
+        :lives="ownSnake?.lives"
+      />
+    </BottomDock>
     <template v-if="perfSwitches.hints">
       <PrizeHint :compass="compass" />
       <StrikeHint :warning="strikes" />

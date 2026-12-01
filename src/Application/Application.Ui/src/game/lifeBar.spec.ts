@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CRITICAL_MASS, LIFE_FLOOR, lifeBar, lifePeak } from "./lifeBar";
+import { CRITICAL_MASS, LIFE_FLOOR, lifeBar, lifeMassLabel, lifePeak } from "./lifeBar";
 
 describe("lifePeak", () => {
   it("keeps the most mass this life has had", () => {
@@ -35,5 +35,18 @@ describe("lifeBar", () => {
     expect(lifeBar(500, 100).fill).toBe(1);
     expect(lifeBar(-5, 100).fill).toBe(0);
     expect(lifeBar(Number.NaN, 100).fill).toBe(0);
+  });
+});
+
+describe("lifeMassLabel", () => {
+  it("is the mass as a whole number for the small figure next to the bar", () => {
+    expect(lifeMassLabel(120)).toBe("120");
+    expect(lifeMassLabel(37.6)).toBe("38");
+  });
+
+  it("is 0 for a mass that is nothing, negative or not a number", () => {
+    expect(lifeMassLabel(0)).toBe("0");
+    expect(lifeMassLabel(-3)).toBe("0");
+    expect(lifeMassLabel(Number.NaN)).toBe("0");
   });
 });

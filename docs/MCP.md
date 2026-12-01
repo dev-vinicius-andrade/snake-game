@@ -216,6 +216,10 @@ When survival gets settings an admin can change, they get write tools in the sam
 knows no live value, no read tool reports the snake rules (`survival_settings` is the one tool that gives defaults built into the game,
 and it is the numbers of the survival mode), and there is nothing for an administrator to change, so no write tool. The numbers are in
 [GAME_DESIGN.md](GAME_DESIGN.md), section 2. When the snake rules get settings an admin can change, they get their tools in the same change.
+## The HUD tally (no tool)
+
+The life bar and the tally of the life on the HUD ([GAME_DESIGN.md](GAME_DESIGN.md), "On the HUD") are display only: the counts live and die with a
+snake's life, nothing is stored and there is no setting, so there is nothing to read or administer through the manager and no tool for it.
 
 ## What it never tells
 

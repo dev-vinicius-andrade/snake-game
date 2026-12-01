@@ -2,6 +2,8 @@
  * Client side model of what the game server sends. The wire shape is pinned by
  * SnapshotContractTests on the server; `game/snapshot.ts` turns the wire shape into these types.
  */
+import type { LifeTally } from "@/game/lifeTally";
+
 export type ControlDirection = "left" | "up" | "right" | "down";
 export type SnakeDirection = ControlDirection | "angular";
 
@@ -247,6 +249,8 @@ export interface GameSnapshot {
   enemies?: EnemyList;
   /** The custom events going on (`ev`, docs/CUSTOM_EVENTS.md). Left out: none, as from a server that does not know them. */
   ev?: CustomEventSnapshot[];
+  /** What the own snake has done in its life (`me`, docs/GAME_DESIGN.md). Left out while nothing, and from a server that does not know it. */
+  me?: LifeTally;
 }
 
 /**

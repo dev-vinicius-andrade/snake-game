@@ -146,19 +146,16 @@ watch(
 </template>
 
 <style scoped>
-/* Bottom centre: the top corners already hold the name, the room code and the ranking. */
+/* Bottom centre, inside the BottomDock (which places it, with the life bar above it): the top corners already hold the name, the room code and the ranking. */
 .perk-list {
-  position: fixed;
-  z-index: 10;
-  bottom: 8px;
-  left: 50%;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 4px;
   width: max-content;
-  max-width: min(60vw, 520px);
-  transform: translateX(-50%);
+  max-width: 100%;
+  /* The dock lets touches through; the perks take them back, for their tooltips. */
+  pointer-events: auto;
 }
 .perk-tier {
   position: absolute;
