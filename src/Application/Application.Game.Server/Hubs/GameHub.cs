@@ -81,7 +81,7 @@ namespace Application.Game.Server.Hubs
         /// in a full room that list was tens of kilobytes to every player, and no client read it.
         /// </summary>
         private Task SendFirstSnapshotAsync(IGameState gameState)
-            => Clients.Client(Context.ConnectionId).Snapshot(SnapshotBuilder.Build(gameState, includeFoods: false));
+            => Clients.Client(Context.ConnectionId).Snapshot(SnapshotBuilder.Build(gameState, includeFoods: false) with { Mm = MinimapHeads.Of(gameState) });
 
         /// <summary>
         /// A signed-in player shows the join ticket it was given in the hub address: it plays as its account, under its display name,

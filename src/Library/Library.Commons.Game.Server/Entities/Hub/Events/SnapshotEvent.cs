@@ -82,6 +82,16 @@ public record SnapshotEvent
     public List<SnapshotCustomEvent>? Ev { get; set; }
 
     /// <summary>
+    /// The heads of every living snake of the room for the minimap (docs/GAME_DESIGN.md), as whole numbers: first the number of columns of
+    /// a grid laid over the room (the cell is the room's width over it, and square), then the cells the heads are in from the lowest
+    /// up, each as its distance from the one before (the first from 0); a cell is <c>row * columns + column</c>. The same for everyone
+    /// in the room and in no other way told apart: no name, no size, no kind. In about every fifteenth snapshot, not every one; a
+    /// client keeps the last it heard. Left out in the others, and when no snake is alive, so a snapshot without it is as it always was.
+    /// </summary>
+    [JsonPropertyName("mm"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<int>? Mm { get; set; }
+
+    /// <summary>
     /// What the player's own snake has done in its present life, for its HUD (docs/GAME_DESIGN.md, the HUD). Only ever in the snapshot a
     /// player is sent for itself, never about another snake, so it cannot tell a bot from a person. Left out while all of it is zero.
     /// </summary>

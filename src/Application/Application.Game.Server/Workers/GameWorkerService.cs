@@ -45,6 +45,8 @@ public class GameWorkerService : BackgroundService
     private readonly TimeProvider _time;
     private readonly PlayerViews _views;
     private readonly ConcurrentDictionary<Guid, FixedTimestepClock> _clocks = new();
+    /// <summary>When each room last put the heads of its snakes for the minimap in a snapshot: about twice a second.</summary>
+    private readonly MinimapGate _minimap = new();
     /// <summary>What each room last heard as its ranking, and what each player last heard as their score: said again only when it changes.</summary>
     /// <summary>The ranking each connection was last sent, as <see cref="RoomRanking.Signature"/> has it.</summary>
     private readonly ConcurrentDictionary<string, string> _lastRanking = new();
@@ -228,6 +230,8 @@ public class GameWorkerService : BackgroundService
         SendRanking(gameState);
         SendPlayerScores(gameState);
         var snapshot = SnapshotBuilder.Build(gameState, _time.GetUtcNow(), includeFoods: false, gameMs);
+        // The heads for the minimap: built once for the room, and only in about every fifteenth snapshot.
+        if (_minimap.IsDue(roomId, gameMs)) snapshot = snapshot with { Mm = MinimapHeads.Of(gameState) };
         var lean = new Dictionary<Guid, SnapshotSnake>();
         foreach (var player in PeopleOf(gameState))
         {
@@ -318,6 +322,7 @@ public class GameWorkerService : BackgroundService
         foreach (var closedRoomId in _clocks.Keys.Where(id => !open.Contains(id)))
         {
             _clocks.TryRemove(closedRoomId, out _);
+            _minimap.Forget(closedRoomId);
             _bots.Forget(closedRoomId);
         }
     }
