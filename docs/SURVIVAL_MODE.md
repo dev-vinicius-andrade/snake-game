@@ -494,6 +494,8 @@ Every step ends in something that runs and can be played or measured. Sizes: S i
 - **Not in it:** no hit point scale over time (a Mite always has 1), no food floor (the room has its usual foods), no `ek` (a Mite shot dead
   stays on screen for up to 5 snapshots, about 170 ms), no compass, no run HUD or end screen beyond the usual death screen.
 
+- **MCP:** the manager's MCP server shows a room's `mode` in `rooms` and the defaults of `SurvivalOptions` in `survival_settings`, read only ([MCP.md](MCP.md#survival-mode-through-mcp)); nothing here is administered yet.
+
 A reasonable first release is steps 1 to 4 behind the dev link, then 5 and 6. If time is short, **steps 1 and 2 alone already are a mode**
 (no rewards, no board): a lobby button and a mode that does not pay.
 

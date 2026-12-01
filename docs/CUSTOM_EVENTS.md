@@ -69,6 +69,12 @@ blocks of steps 3 and 4 (hold pay, a pot) must. The caps are constants for now, 
 role) makes, edits, checks, tries (Trial), deletes and starts events, and may take one off Live; putting one Live or changing a Live one answers
 **403 `ownerOnly`** without the key, on the Events endpoints and on the gameplay save alike (`CustomEventRules.LiveChanges`).
 
+### MCP tools
+
+An assistant reaches the same service through the manager's MCP server ([MCP.md](MCP.md#custom-events-through-mcp)): `custom_events`, `custom_event`, `custom_event_options`
+(read), `check_custom_event`, and `save_custom_event`, `set_custom_event_status`, `delete_custom_event`, `start_custom_event` (two calls each). The MCP admin key is
+not the owner: it can never put an event Live or change a Live one.
+
 ### Storage and transport
 
 `GameplayConfig.CustomEvents`, saved and checked with the rest of the config, in the table `custom_events` (migration **`CustomEvents`**, ready,

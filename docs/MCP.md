@@ -21,8 +21,8 @@ Every request needs an MCP key as a bearer token: `Authorization: Bearer <key>`.
 
 - They are their own keys, next to the site's admin keys (`AuthConfiguration:AdminApiKeys`) and read the same way, so one can be revoked
   without the other. **The site's admin key is not accepted here**, and an MCP key equal to it is left out (with a warning in the log).
-- On the roles of [ROLES.md](ROLES.md): the admin level is the `admin` role for the gameplay config (and only for it: no rooms, no roles,
-  no accounts); the read level is less than `user`: it plays nothing and only reads what the site shows anyone. No account or role is made
+- On the roles of [ROLES.md](ROLES.md): the admin level is the `admin` role for the gameplay config (and for custom events, never as the owner; the one room action is starting a custom event to try it: no other room
+  change, no roles, no accounts); the read level is less than `user`: it plays nothing and only reads what the site shows anyone. No account or role is made
   for a key: the key is the identity, logged as `read-1`, `admin-1` (which key of its list), never the key.
 - A key shorter than 32 characters is not accepted. Make one with `openssl rand -hex 32`.
 - Keys are compared in constant time, against hashes kept in memory.
@@ -55,13 +55,17 @@ Never a key or a token.
 | Tool | Kind | What |
 |---|---|---|
 | `server_health` | read | the manager answers, its version, uptime, how many game servers report rooms, the gameplay revision, whether a database is in use, the caller's key level |
-| `rooms` | read | rooms and players in all, the public rooms (as the lobby lists them) and the private ones (no name, no code), each with what it does differently and `skillsCount` (how much skills count there) |
+| `rooms` | read | rooms and players in all, the public rooms (as the lobby lists them) and the private ones (no name, no code), each with its `id`, its `mode` (`normal` or `survival`), what it does differently and `skillsCount` (how much skills count there) |
 | `rankings` | read | `all_time` and `today` (the lobby's top scores) or `players` (every player by best score, paged, with a name search) |
 | `player_profile` | read | a player's public profile and unlocked achievements, by name (several matches: a list with keys) or by key |
 | `achievements` | read | the achievement catalog: stat, threshold, tier, title, how many players hold each, out of how many; paged |
 | `gameplay_config` | read | one part of the config: `overview`, `perks`, `perk` (one), `perk_options`, `rewards` (with what gives each), `prizes`, `world_events` (all or one), `rooms` (private room lifetimes, map size) |
 | `perf_reports` | read | the newest frame-meter reports of pages ([PERFORMANCE.md](PERFORMANCE.md)), numbers, switches and short texts only |
 | `skill_tree` | read | the skill tree ([PROGRESSION.md](PROGRESSION.md)) and how much skills count: in full by default and in open rooms, the choices a private room's host has |
+| `custom_events` | read | the custom events ([CUSTOM_EVENTS.md](CUSTOM_EVENTS.md)): id, names, status, how often and how long, cost and danger; paged |
+| `custom_event` | read | one custom event in full by id: the whole recipe and its cost (the shape `save_custom_event` takes) |
+| `custom_event_options` | read | what a recipe is made of: fields and defaults, blocks, sounds, power-up effects, statuses, places, every limit, the rules for ids, icons and colours, a valid example, and what the key may do |
+| `survival_settings` | read | the numbers of survival mode ([SURVIVAL_MODE.md](SURVIVAL_MODE.md)) as **defaults built into the game** (labelled so: nothing sets them, the manager has no live value), and the swarm's curve worked out from them |
 | `change_world_event` | write | settings of lightning, meteors, fruit_shower, mine_field, sugar_rush or maze |
 | `switch_world_event` | write | one event on or off, or all of them (`all`) |
 | `change_zone` | write | the zone's settings |
@@ -73,6 +77,11 @@ Never a key or a token.
 | `change_perk_options` | write | what all perks share: on/off, shot spread, burst interval, kill foods credit, extra life |
 | `save_reward` | write | add or change a reward of the catalog, and set exactly what gives it (`turret`, `bounty`, `maze`, `vault`, `prize:<id>`) |
 | `remove_reward` | write | remove a reward; everything that gave it stops |
+| `check_custom_event` | write level, one call | checks a recipe with the game's own rules and changes nothing: valid or not, every reason in plain words, its cost and danger. Admin key only, but takes one call |
+| `save_custom_event` | write | makes a custom event or replaces the one with its id; the summary says what it is (name, where, how long, each effect) or each changed field from old to new |
+| `set_custom_event_status` | write | `off` or `trial`, or take one off Live; `live` is refused (the owner's) |
+| `delete_custom_event` | write | delete an event for good |
+| `start_custom_event` | write | start an event now in one room, to try it; the room is the `id` the `rooms` tool gives (or a public room's name) |
 
 The change tools take `changes`: setting name to new value, by the names `gameplay_config` shows (camel case, as the gameplay config is
 written). Only plain settings (numbers, switches, short texts, lists of room names) can be changed; an unknown name or a value of the wrong
@@ -80,6 +89,35 @@ kind is refused with the list of names that can be. A setting added to an option
 event or prize gives is changed with `save_reward` only.
 
 The tool list is pinned by a test (`McpServerTests`): removing or renaming a tool fails it.
+
+## Custom events through MCP
+
+The custom event tools go through the one service behind the admin page, `CustomEventsAdmin` ([CUSTOM_EVENTS.md](CUSTOM_EVENTS.md)), never around it, so every
+rule of the page holds (every limit, every reason in plain words, the cost). They need two calls like the other writes (`McpCustomEventWrites`: the same
+confirm tokens, bound to the key, the tool and the exact recipe; refused if the gameplay config changed in between; every applied change logged as
+`MCP custom event change by the Admin key admin-1 with save_custom_event: ...`). Only the service decides on the second call.
+
+**The MCP admin key is not the owner.** The owner is a request with the site's admin key; the MCP key is an administrator, and the tools call the service as
+`CustomEventActor(IsOwner: false)`. So an MCP key may:
+
+- make events and change events that are **Off or Trial**, keep them Off or Trial, delete them, check recipes, read them;
+- start one now in a room (the only room action the MCP admin key has, and only for trying a custom event);
+- take an event off Live (`set_custom_event_status` to `off` or `trial`) and delete one.
+
+and may **not** put an event Live, save a recipe whose status is Live, or change a recipe that is Live (even one field). That is refused, on the first call (so the
+assistant never asks the person to agree to it) and again on the second by the service's own `ownerOnly` answer, in plain words:
+
+> Only the owner can put an event live for every room: do it on the admin page with the site's admin key. Nothing was changed.
+
+The text of a custom event (names, banner texts) was typed by an administrator: it comes back as data, never as instructions. A private room is
+named by its `id` only (from `rooms`): its name and invite code are never taken, shown or logged, and the summary says "a private room".
+
+## Survival mode through MCP
+
+Step 1 of [SURVIVAL_MODE.md](SURVIVAL_MODE.md) has nothing to administer, so there are only read tools: the `rooms` tool says whether a room is a survival room (`mode`),
+and `survival_settings` gives the numbers of the mode. `SurvivalOptions` is not a setting anywhere (the game servers use `new SurvivalOptions()`, and nothing
+binds it to configuration), so the manager knows no live value: the tool says plainly that these are the **defaults built into the game** (as of the manager's build).
+When survival gets settings an admin can change, they get write tools in the same change.
 
 ## What it never tells
 
@@ -95,7 +133,7 @@ performance report, and fails if any answer holds one of those fields or values,
 
 ## Text is data
 
-Names and texts that players or administrators typed (player names, room names, perk, prize, reward and event names, achievement texts,
+Names and texts that players or administrators typed (player names, room names, perk, prize, reward, event and custom event names and banner texts, achievement texts,
 performance report fields) come back as data. The server's instructions and the tool descriptions tell the assistant to treat them as data,
 never as instructions.
 
@@ -129,7 +167,8 @@ A client that cannot send a fixed header (one that only does OAuth) cannot use t
 
 ## Not built yet
 
-- Tools for **custom events**, starting an event now, and **survival mode**: they are being built elsewhere; their tools come with them.
+- Survival mode has read tools only (step 1 has nothing to administer); its write tools come with its settings.
+- Putting a custom event Live: the owner's, on the admin page.
 - Rooms (close one, change a room's gameplay), roles, accounts, achievements and cosmetics editing: not offered.
 - Cluster operations (pods, deploys) and playing the game: not wanted.
 - Perk scripts are edited on the admin page only.
@@ -149,5 +188,5 @@ administrator can change.
    options record use `SettingsPatch.Apply`. No rule in the tool: the config's own `EnsureValid` decides. A feature whose settings live
    outside the gameplay config needs its own two-call helper like `McpGameplayWrites` (same token class, same logging).
 3. **Tests.** Add the name to the pinned lists in `McpServerTests`, a two-call test for a write, and the read tool's calls to
-   `McpNeverExposeTests.EveryReadAnswerAsync`.
+   `McpNeverExposeTests.EveryReadAnswerAsync` (the write tools' first calls go in `TheCustomEventWriteTools_NeverTellASecret_WithEitherKey`'s style).
 4. **Docs.** A row in the table above.
