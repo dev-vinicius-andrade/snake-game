@@ -824,19 +824,27 @@ public sealed class BotRunnerTests
     }
 
     [Fact]
-    public async Task Update_AZoneAnnounced_EveryBotOutsideTheCircleMarked_HeadsIntoIt()
+    public async Task Update_AZoneAnnounced_EveryBotFarFromTheCircleMarked_HeadsForIt()
     {
         HostAskedFor(4);
         AddPerson();
         var runner = Runner(Options(options => options with { FillAtOnce = true }), Turning());
-        _state.Zone = new WorldZone(400, 1500, 3000, 200, WorldZonePhase.Warning, _time.Now.AddSeconds(8));
+        await runner.UpdateAsync(_state);
+        foreach (var (bot, index) in Bots().Select((bot, index) => (bot, index)))
+            (bot.CurrentPosition, bot.Path) = (new PointAxis { X = 200 + 200 * index, Y = 500 }, [new PointAxis { X = 200 + 200 * index, Y = 500 }]);
+        // 1300 or more from its middle, the circle 200 wide: even the greediest bot draws nearer.
+        (_room.Width, _room.Height) = (4000, 4000);
+        _state.Zone = new WorldZone(400, 1800, 3000, 200, WorldZonePhase.Warning, _time.Now.AddSeconds(2.5));
 
         foreach (var _ in Enumerable.Range(0, 150)) await PassAsync(runner, 0.01);
 
         var steers = LastSteers();
         Assert.Equal(4, Bots().Length);
-        var inward = Math.Atan2(1000, -100);
-        Assert.All(Bots(), bot => Assert.InRange(steers[bot.Id], inward - 0.3, inward + 0.3));
+        Assert.All(Bots(), bot =>
+        {
+            var inward = Math.Atan2(1300, 400 - bot.CurrentPosition.X);
+            Assert.InRange(steers[bot.Id], inward - 0.35, inward + 0.35);
+        });
     }
 
     [Fact]
@@ -913,6 +921,39 @@ public sealed class BotRunnerTests
         await PlayAsync(runner, 2);
 
         _gameStates.DidNotReceiveWithAnyArgs().UseAbilityByPlayerId(default!);
+    }
+
+    [Fact]
+    public async Task Update_ABotJustBorn_DoesNotShoot_WhileItsProtectionLasts_ItWouldEndIt()
+    {
+        var person = AddPerson(x: 700, y: 500);
+        var runner = Runner(Options(TriggerHappy));
+        await PlayAsync(runner, 5);
+        var bot = Assert.Single(Bots());
+        bot.Score = 10;
+        bot.SpawnProtectedUntil = _time.Now.AddSeconds(3);
+
+        await PlayAsync(runner, 2);
+        await _gameStates.DidNotReceiveWithAnyArgs().Shoot(default!, default!, default!);
+
+        await PlayAsync(runner, 3);
+        await _gameStates.Received().Shoot(_state, _room, bot);
+        Assert.NotEqual(person.Guid, bot.Guid);
+    }
+
+    [Fact]
+    public async Task Update_AStrikeMarkedOverABot_ItSteersOutOfIt()
+    {
+        AddPerson();
+        var runner = Runner(Options(options => options with { TargetSnakes = 2 }));
+        await PlayAsync(runner, 5);
+        var bot = Assert.Single(Bots());
+        _state.Strikes[Guid.NewGuid()] = new WorldStrike(560, 500, 90, _time.Now.AddSeconds(1.5));
+        _gameStates.ClearReceivedCalls();
+
+        await PlayAsync(runner, 2);
+
+        _gameStates.Received().SteerByPlayerId(bot.Id, Arg.Is<double>(angle => Math.Abs(angle) > 2.4));
     }
 
     [Fact]

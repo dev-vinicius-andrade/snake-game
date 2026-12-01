@@ -40,14 +40,101 @@ public sealed class BotGoalsTests
     }
 
     [Fact]
-    public void Next_AZoneAnnounced_ItGoesIntoTheCircleMarked_FromOutsideIt_AndOnlyThen()
+    public void Next_AZoneAnnounced_ItDrawsNearTheCircleMarked_FromAfar_AndOnlyThen()
     {
-        var zone = new BotZone(new Point(1500, 500), 3000, FinalRadius: 300, Announced: true, SecondsLeft: 8);
-        var inside = zone with { Middle = new Point(700, 500) };
+        var zone = new BotZone(new Point(2000, 500), 3000, FinalRadius: 300, Announced: true, SecondsLeft: 8);
+        var near = zone with { Middle = new Point(1000, 500) };
 
         Assert.Equal(BotGoalKind.Zone, Next(View(zone: zone)).Kind);
-        Assert.Equal(new Point(1500, 500), Next(View(zone: zone)).Target);
-        Assert.NotEqual(BotGoalKind.Zone, Next(View(zone: inside)).Kind);
+        Assert.InRange(Distance(Next(View(zone: zone)).Target, zone.Middle), 0, 120);
+        Assert.NotEqual(BotGoalKind.Zone, Next(View(zone: near)).Kind);
+    }
+
+    private static double Distance(Point from, Point to) => Math.Sqrt((to.X - from.X) * (to.X - from.X) + (to.Y - from.Y) * (to.Y - from.Y));
+
+    [Fact]
+    public void Next_IntoTheZone_EachBotPicksASpotOfItsOwn_WellInsideTheCircle_NotAllItsMiddle()
+    {
+        var zone = new BotZone(new Point(2000, 500), 3000, FinalRadius: 300, Announced: true, SecondsLeft: 8);
+
+        var spots = Many(View(zone: zone), count: 50).Select(goal => goal.Target).ToArray();
+
+        Assert.All(spots, spot => Assert.InRange(Distance(spot, zone.Middle), 0, 120));
+        Assert.True(spots.Distinct().Count() > 40);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public void Next_AZoneAnnounced_ACarefulBotDrawsNearer_AGreedyOneStaysFartherOut(double greed, bool goes)
+    {
+        // 800 from the middle of a circle 300 wide: 500 from its edge. The most careful bot draws to 150 of it, the greediest to 500.
+        var zone = new BotZone(new Point(1300, 500), 3000, FinalRadius: 300, Announced: true, SecondsLeft: 8);
+
+        var goal = Next(View(zone: zone), Middling with { Greed = greed });
+
+        Assert.Equal(goes, goal.Kind == BotGoalKind.Zone);
+    }
+
+    [Fact]
+    public void Next_AZoneAnnounced_OnItsWay_ItGoesOnUntilItIsAsNearAsItWants_NotStoppingAtEveryThought()
+    {
+        var zone = new BotZone(new Point(1050, 500), 3000, FinalRadius: 300, Announced: true, SecondsLeft: 8);
+        var going = Set(new BotGoal(BotGoalKind.Zone, zone.Middle, Now.AddHours(1)));
+
+        Assert.NotEqual(BotGoalKind.Zone, Next(View(zone: zone), Middling with { Greed = 0 }).Kind);
+        Assert.Equal(BotGoalKind.Zone, Next(View(zone: zone), Middling with { Greed = 0 }, going).Kind);
+    }
+
+    [Theory]
+    [InlineData(10, false)]
+    [InlineData(4, true)]
+    public void Next_AZoneClosing_ItGoesInWhenTheEdgeWouldReachItBeforeItCanGetInside(double secondsLeft, bool goes)
+    {
+        // 600 from the middle, the edge at 900 closing to 200: it needs 2 s to be 70% in, and keeps 2 more to spare; the edge reaches it
+        // in 300 / (700 / s) seconds: 4.3 with 10 s left, 1.7 with 4.
+        var zone = new BotZone(new Point(1100, 500), 900, FinalRadius: 200, SecondsLeft: secondsLeft);
+
+        var goal = Next(View(zone: zone) with { Speed = 225 });
+
+        Assert.Equal(goes, goal.Kind == BotGoalKind.Zone);
+    }
+
+    [Fact]
+    public void Next_JustBorn_ItSeeksOpenGroundFirst_ForAsLongAsItsProtectionLasts()
+    {
+        var view = View(foods: [Food(800, 500, 5)], rivals: [Rival(Big, 700, 500, 200)]) with { BornSeconds = 2.5 };
+
+        var goal = Next(view);
+
+        Assert.Equal(BotGoalKind.Shelter, goal.Kind);
+        Assert.Equal(Now.AddSeconds(2.5), goal.Until);
+    }
+
+    [Fact]
+    public void Next_AStrikeMarkedOverItsHead_ItGetsOut_BeforeAnythingElse()
+    {
+        var zone = new BotZone(new Point(2000, 500), 3000, FinalRadius: 300, Announced: true, SecondsLeft: 8);
+        var over = View(zone: zone, rivals: [Rival(Big, 700, 500, 200)]) with { Strikes = [new BotStrike(new Point(540, 520), 90, 1.2)] };
+        var beside = over with { Strikes = [new BotStrike(new Point(800, 500), 90, 1.2)] };
+
+        var goal = Next(over);
+
+        Assert.Equal(BotGoalKind.Escape, goal.Kind);
+        Assert.Equal(new Point(540, 520), goal.Target);
+        Assert.NotEqual(BotGoalKind.Escape, Next(beside).Kind);
+    }
+
+    [Fact]
+    public void Next_OfTwoPilesAlike_TheOneNoOtherHeadIsNear_IsTheOneItFeedsOn()
+    {
+        BotFood[] piles = [Food(800, 500, 6), Food(200, 500, 6)];
+        var view = View(foods: piles, rivals: [Rival(Small, 850, 650, 5, coming: false), Rival(Big, 700, 380, 5, coming: false)]);
+
+        var feeding = Many(view).Where(goal => goal.Kind == BotGoalKind.Feed).ToArray();
+
+        Assert.NotEmpty(feeding);
+        Assert.All(feeding, goal => Assert.Equal(200, goal.Target.X, 6));
     }
 
     [Fact]
@@ -57,9 +144,9 @@ public sealed class BotGoalsTests
         var going = Set(new BotGoal(BotGoalKind.Zone, zone.Middle, Now.AddHours(1)));
 
         Assert.Equal(BotGoalKind.Zone, Next(View(zone: zone)).Kind);
-        Assert.NotEqual(BotGoalKind.Zone, Next(View(zone: zone with { Radius = 1400 })).Kind);
-        Assert.Equal(BotGoalKind.Zone, Next(View(zone: zone with { Radius = 1400 }), memory: going).Kind);
-        Assert.NotEqual(BotGoalKind.Zone, Next(View(zone: zone with { Radius = 1800 }), memory: going).Kind);
+        Assert.NotEqual(BotGoalKind.Zone, Next(View(zone: zone with { Radius = 1250 })).Kind);
+        Assert.Equal(BotGoalKind.Zone, Next(View(zone: zone with { Radius = 1250 }), memory: going).Kind);
+        Assert.NotEqual(BotGoalKind.Zone, Next(View(zone: zone with { Radius = 1400 }), memory: going).Kind);
     }
 
     [Fact]
@@ -249,7 +336,7 @@ public sealed class BotGoalsTests
     {
         var zone = new BotZone(new Point(500, 500), 3000, FinalRadius: 400, Announced: true);
 
-        var goals = Many(View(foods: [Food(1200, 500, 5)], zone: zone) with { Prize = new Point(500, 1200) });
+        var goals = Many(View(foods: [Food(1200, 500, 5)], zone: zone) with { Prize = new Point(500, 1300) });
 
         Assert.DoesNotContain(goals, goal => goal.Kind is BotGoalKind.Feed or BotGoalKind.Prize);
     }

@@ -44,7 +44,21 @@ public readonly record struct BotZone(Point Middle, double Radius, double FinalR
 {
     /// <summary>How far it will reach once closed.</summary>
     public double Final => FinalRadius > 0 ? FinalRadius : Radius;
+
+    /// <summary>
+    /// Seconds until the edge reaches a point this far from the middle, at the speed it closes (what is left of it over the seconds left):
+    /// 0 for a point already outside, and never for one inside the circle it closes to, or while it is only announced or holding.
+    /// </summary>
+    public double EdgeSeconds(double distance)
+    {
+        if (distance >= Radius) return 0;
+        if (Announced || distance <= Final || SecondsLeft <= 0 || Radius <= Final) return double.PositiveInfinity;
+        return (Radius - distance) / ((Radius - Final) / SecondsLeft);
+    }
 }
+
+/// <summary>A spot a strike is marked on, as every player sees it, and the seconds until it falls.</summary>
+public readonly record struct BotStrike(Point At, double Radius, double SecondsLeft);
 
 /// <summary>Something that stands still on the map and that every player is pointed to: the vault, the turret.</summary>
 public readonly record struct BotTarget(Point At, double Size);
@@ -110,6 +124,12 @@ public sealed record BotView(
 
     /// <summary>Whether a sugar rush is on: boosting costs nothing (everyone sees the banner).</summary>
     public bool SugarRush { get; init; }
+
+    /// <summary>The strikes marked near it, and when each falls.</summary>
+    public IReadOnlyList<BotStrike> Strikes { get; init; } = [];
+
+    /// <summary>Seconds left of the protection it was born with (its ring blinks); 0 once it is gone.</summary>
+    public double BornSeconds { get; init; }
 }
 
 /// <summary>What a bot does until it decides again.</summary>
@@ -223,6 +243,14 @@ public sealed class BotBrain
     private const int VacuumFoods = 4;
     /// <summary>How near the head of another snake must be for a bot not to race for a rich food.</summary>
     private const double CrowdReach = 250;
+    /// <summary>How big a turn sweeps ground worth a look halfway, in radians (60 degrees).</summary>
+    private const double SweepTurn = Math.PI / 3;
+    /// <summary>How far it looks halfway through a big turn: about what the turn sweeps (a snake turns a full turn a second).</summary>
+    private const double SweepReach = 110;
+    /// <summary>How near the snakes must be for a bot just born to keep away from them.</summary>
+    private const double ShelterReach = 400;
+    /// <summary>The seconds a bot keeps to spare to get out of a strike before it falls, or it boosts.</summary>
+    private const double StrikeSpare = 0.3;
 
     private readonly BotOptions _options;
     private readonly BotAim _aim;
@@ -246,7 +274,7 @@ public sealed class BotBrain
         var goal = _goals.Next(view, skill, felt, ref dice);
         var wander = Normalize(memory.Wander + dice.Between(-WanderTurn, WanderTurn));
         var food = FoodFor(view, skill, goal);
-        var aimed = RivalFor(view, skill, goal);
+        var aimed = goal.Kind == BotGoalKind.Shelter ? null : RivalFor(view, skill, goal);
         double? aim = aimed is { } rival ? _aim.AngleAt(view, rival, TurnRateOf(view, rival, memory), skill, ref dice) : null;
         var objective = ObjectiveOf(view, goal);
         double? objectiveAim = objective is { } shotAt && Distance(view, shotAt.At) <= Reach(view) ? _aim.AngleAt(view, shotAt.At, skill, ref dice) : null;
@@ -256,7 +284,7 @@ public sealed class BotBrain
         var (linedUp, head) = aimed is { } target && IsAimedAt(view, target, aim!.Value) && CanShoot(view, skill)
             ? (true, true)
             : LinedUp(view, skill, ref dice);
-        var shoot = linedUp && (head || view.Score >= 2 * _options.MinScoreToShoot)
+        var shoot = linedUp && goal.Kind != BotGoalKind.Shelter && (head || view.Score >= 2 * _options.MinScoreToShoot)
                     && dice.Chance(ShotChanceOf(skill, head) * (goal.Kind == BotGoalKind.Hunt && aimed is not null ? HuntFocus : 1));
         if (!shoot && objective is { } shotTarget && objectiveAim is { } onIt && IsAimedAt(view, shotTarget, onIt)
             && skill.Aggression > 0 && view.Score >= _options.MinScoreForObjectives / 2)
@@ -284,21 +312,24 @@ public sealed class BotBrain
 
     /// <summary>
     /// Whether it boosts, and only when it pays, never all the time: to get away from the snake it flees once it is close, to close in on a
-    /// snake it hunts that is much smaller than it, to reach a prize another snake is near too, back into the zone while it pays outside, to
-    /// a rich food when it likes a chase and no other head is near it, and during a sugar rush, when boosting is free, whenever it goes
-    /// somewhere. The caller checks the way is clear as far as it looks when boosting.
+    /// snake it hunts that is much smaller than it, to reach a prize another snake is near too, into the zone when it would be late, out of
+    /// a strike that would fall on it first, to a rich food when it likes a chase and no other head is near it, and during a sugar rush, when
+    /// boosting is free, whenever it goes somewhere. Never just born: it keeps its mass. The caller checks the way is clear as far as it
+    /// looks when boosting.
     /// </summary>
     private static bool Boosts(BotView view, BotSkill skill, BotGoal goal, BotFood? food)
     {
         var distance = Distance(view, goal.Target);
-        if (view.SugarRush && goal.Kind is not (BotGoalKind.Wander or BotGoalKind.Vault or BotGoalKind.Turret)) return true;
+        if (view.SugarRush && goal.Kind is not (BotGoalKind.Wander or BotGoalKind.Vault or BotGoalKind.Turret or BotGoalKind.Shelter)) return true;
         return goal.Kind switch
         {
             BotGoalKind.Flee => distance <= EscapeBoostReach,
             BotGoalKind.Hunt => skill.Aggression >= ChaseAggression && distance <= Reach(view)
                                 && Find(view, goal.Rival) is { } prey && prey.Score <= view.Score * KillShare,
             BotGoalKind.Prize => distance <= PrizeRush && IsContested(view, goal.Target),
-            BotGoalKind.Zone => view.Zone is { } zone && Distance(view, zone.Middle) > zone.Radius,
+            BotGoalKind.Zone => view.Zone is { } zone && IsLate(view, zone),
+            BotGoalKind.Escape => view.Strikes.Count > 0 && IsLate(view, goal.Target),
+            BotGoalKind.Shelter => false,
             _ => food is { } rich && rich.Value >= RichFoodValue && skill.Aggression >= ChaseAggression && !IsCrowded(view)
         };
     }
@@ -308,6 +339,26 @@ public sealed class BotBrain
     {
         for (var index = 0; index < view.Rivals.Count; index++)
             if (Distance(view, view.Rivals[index].Head) <= CrowdReach) return true;
+        return false;
+    }
+
+    /// <summary>Whether it pays outside the zone already, or the edge will reach it before it gets inside the circle it closes to.</summary>
+    private static bool IsLate(BotView view, BotZone zone)
+    {
+        var distance = Distance(view, zone.Middle);
+        return distance > zone.Radius || (distance > zone.Final && zone.EdgeSeconds(distance) < (distance - zone.Final) / Math.Max(1, view.Speed));
+    }
+
+    /// <summary>Whether the strike it is under, at <paramref name="at"/>, falls before it gets out at its speed.</summary>
+    private static bool IsLate(BotView view, Point at)
+    {
+        for (var index = 0; index < view.Strikes.Count; index++)
+        {
+            var strike = view.Strikes[index];
+            if (Length(Delta(strike.At, at, view.RoomWidth, view.RoomHeight)) > 1) continue;
+            var outIn = (strike.Radius + view.Width - Distance(view, strike.At)) / Math.Max(1, view.Speed);
+            return strike.SecondsLeft < outIn + StrikeSpare;
+        }
         return false;
     }
 
@@ -322,22 +373,24 @@ public sealed class BotBrain
 
     /// <summary>
     /// Whether it presses the key of its cooldown perks, when one that is ready would help (a press uses them all, as a person's does): a
-    /// shield burst when a shot is about to hit its head; a dash to get away from what it flees, or to finish a much smaller snake it
-    /// hunts, or back into the zone; a heal pulse when it is being hurt, or now and then once ready; a vacuum burst when food lies thick
-    /// around it.
+    /// shield burst when a shot is about to hit its head; a dash to get away from what it flees, or to finish a much smaller snake it hunts,
+    /// or into the zone or out of a strike when it would be late; a heal pulse when it is being hurt, or now and then once ready; a vacuum
+    /// burst when food lies thick around it. With a dash ready that it does not want, it presses only for a shield: anything else would
+    /// send it off fast where it did not mean to go.
     /// </summary>
     private bool UsesAbility(BotView view, BotGoal goal, BotMemory memory, ref BotDice dice)
     {
         var kit = view.Kit;
         if (kit.Shield && ShotComing(view)) return true;
-        if (kit.Dash && goal.Kind switch
+        if (kit.Dash)
+            return goal.Kind switch
             {
                 BotGoalKind.Flee => Distance(view, goal.Target) <= EscapeBoostReach,
                 BotGoalKind.Hunt => Find(view, goal.Rival) is { } prey && prey.Score <= view.Score * KillShare && Distance(view, prey.Head) <= Reach(view),
-                BotGoalKind.Zone => view.Zone is { } zone && Distance(view, zone.Middle) > zone.Radius,
+                BotGoalKind.Zone => view.Zone is { } zone && IsLate(view, zone),
+                BotGoalKind.Escape => IsLate(view, goal.Target),
                 _ => false
-            })
-            return true;
+            };
         if (kit.Heal && (view.Now - memory.HurtAt < HealAfterHurt || dice.Chance(HealAnyway))) return true;
         return kit.Vacuum && FoodsWithin(view, kit.VacuumReach) >= VacuumFoods;
     }
@@ -392,10 +445,13 @@ public sealed class BotBrain
         return (Danger(view, skill, overshot) <= Danger(view, skill, shaken) ? overshot : shaken, false);
     }
 
-    /// <summary>The way it wants, unless something is in it; then the way nearest to it that is clear, or the least blocked one.</summary>
+    /// <summary>
+    /// The way it wants, unless something is in it; then the way nearest to it that is clear, or the least blocked one. A big turn sweeps
+    /// the ground between: what is near in the middle of the turn blocks it as much as what is at its end.
+    /// </summary>
     private static double Steer(BotView view, BotSkill skill, double wanted)
     {
-        if (Danger(view, skill, wanted) == 0) return wanted;
+        if (Blocked(view, skill, wanted) == 0) return wanted;
         var best = wanted;
         var bestAppeal = Appeal(view, skill, wanted, wanted);
         foreach (var turn in TurnsInDegrees)
@@ -411,8 +467,16 @@ public sealed class BotBrain
 
     private static double Appeal(BotView view, BotSkill skill, double candidate, double wanted)
         => Math.Cos(candidate - wanted)
-           - DangerWeight * Danger(view, skill, candidate)
+           - DangerWeight * Blocked(view, skill, candidate)
            - TurnCostPerRadian * Math.Abs(Normalize(candidate - view.Heading));
+
+    /// <summary>How blocked a way is, the sweep of turning to it counted: for a turn past <see cref="SweepTurn"/>, what is near halfway.</summary>
+    private static double Blocked(BotView view, BotSkill skill, double candidate)
+    {
+        var danger = Danger(view, skill, candidate);
+        var turn = Normalize(candidate - view.Heading);
+        return Math.Abs(turn) < SweepTurn ? danger : Math.Max(danger, Danger(view, skill, view.Heading + turn / 2, lookahead: SweepReach));
+    }
 
     /// <summary>
     /// Where its goal takes it: into the zone; away from the snake it flees (off straight by the bias of the flight); at the snake it hunts,
@@ -429,6 +493,10 @@ public sealed class BotBrain
                 return AngleTo(view, goal.Target);
             case BotGoalKind.Flee:
                 return AngleTo(view, goal.Target) + Math.PI + goal.Bias;
+            case BotGoalKind.Escape:
+                return Distance(view, goal.Target) < 1 ? view.Heading : AngleTo(view, goal.Target) + Math.PI;
+            case BotGoalKind.Shelter:
+                return OpenWay(view);
             case BotGoalKind.Hunt when Distance(view, goal.Target) < BreakOffLeast + BreakOffMore * Math.Clamp(skill.Composure, 0, 1):
                 return AngleTo(view, goal.Target) + (goal.Bias < 0 ? -1 : 1) * BreakOffTurn;
             case BotGoalKind.Hunt:
@@ -444,6 +512,23 @@ public sealed class BotBrain
             default:
                 return aim ?? (food is { } nibble ? AngleTo(view, nibble.At) : wander);
         }
+    }
+
+    /// <summary>
+    /// The way to open ground: away from the snakes near it, the nearer the more (each pushes it off by one over its distance); straight on
+    /// when none is near.
+    /// </summary>
+    private static double OpenWay(BotView view)
+    {
+        var (awayX, awayY) = (0.0, 0.0);
+        for (var index = 0; index < view.Snakes.Count; index++)
+        {
+            var delta = Delta(view, view.Snakes[index].At);
+            var distance = Length(delta);
+            if (distance < 1 || distance > ShelterReach) continue;
+            (awayX, awayY) = (awayX - delta.X / (distance * distance), awayY - delta.Y / (distance * distance));
+        }
+        return awayX == 0 && awayY == 0 ? view.Heading : Math.Atan2(awayY, awayX);
     }
 
     /// <summary>How near an objective a bot comes before it circles it: within the reach of its shots, not on top of it.</summary>
@@ -596,13 +681,14 @@ public sealed class BotBrain
     /// of its own is on), up to twice that the more composed it is: a person who knows it is slow keeps its distance, and a careful one
     /// keeps more.
     /// </summary>
-    private static double Danger(BotView view, BotSkill skill, double angle, bool? boosting = null)
+    /// <param name="lookahead">How far it looks; left out, as far as it sees and as far again as it goes before it can react.</param>
+    private static double Danger(BotView view, BotSkill skill, double angle, bool? boosting = null, double? lookahead = null)
     {
         var danger = 0.0;
         var speed = view.Speed * ((boosting ?? view.Boosting) ? BoostFactor : 1) * Math.Max(1, view.DashFactor);
-        var lookahead = skill.Lookahead + speed * skill.ReactionMilliseconds / 1000 * (1 + Math.Clamp(skill.Composure, 0, 1));
-        for (var index = 0; index < view.Snakes.Count; index++) danger = Math.Max(danger, Closeness(view, view.Snakes[index], angle, lookahead));
-        for (var index = 0; index < view.Hazards.Count; index++) danger = Math.Max(danger, Closeness(view, view.Hazards[index], angle, lookahead));
+        var far = lookahead ?? skill.Lookahead + speed * skill.ReactionMilliseconds / 1000 * (1 + Math.Clamp(skill.Composure, 0, 1));
+        for (var index = 0; index < view.Snakes.Count; index++) danger = Math.Max(danger, Closeness(view, view.Snakes[index], angle, far));
+        for (var index = 0; index < view.Hazards.Count; index++) danger = Math.Max(danger, Closeness(view, view.Hazards[index], angle, far));
         return danger;
     }
 

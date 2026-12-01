@@ -341,6 +341,18 @@ public sealed class BotBrainTests
     }
 
     [Fact]
+    public void Think_WithADashReadyItDoesNotWant_ItPressesOnlyForAShield_APressWouldSendItOffFast()
+    {
+        var hurt = BotMemory.Fresh(0) with { LastScore = 30, Goal = Feed(800, 500) };
+        var dice = new BotDice(1);
+        var view = View(score: 25, foods: [Food(800, 500)]) with { Kit = new BotKit(Dash: true, Heal: true) };
+        var shot = view with { Shots = [new BotShot(new Point(650, 500), -1, 0)], Kit = new BotKit(Shield: true, Dash: true) };
+
+        Assert.False(_brain.Think(view, Sharp, hurt, ref dice).Decision.UseAbility);
+        Assert.True(Decide(shot, Sharp, goal: Feed(800, 500)).UseAbility);
+    }
+
+    [Fact]
     public void Think_FoodThickAroundIt_ItBurstsItsVacuum_IfOneIsReady()
     {
         var thick = Enumerable.Range(0, 4).Select(index => Food(560 + index * 20, 540)).ToArray();
@@ -686,6 +698,45 @@ public sealed class BotBrainTests
 
         Assert.Equal(0, Decide(view, skill, goal: Feed(1000, 500)).Angle, 9);
         Assert.NotEqual(0, Decide(view with { Boosting = true }, skill, goal: Feed(1000, 500)).Angle, 3);
+    }
+
+    [Fact]
+    public void Decide_ATurnThatWouldSweepThroughABodyNearItsHead_IsNotTaken_ItTurnsTheOtherWay()
+    {
+        // The food is behind it on the left; the end of that turn is clear, but a body lies where the turn would sweep.
+        var (foodX, foodY) = (500 + 300 * Math.Cos(Math.PI * 150 / 180), 500 + 300 * Math.Sin(Math.PI * 150 / 180));
+        var body = (500 + 60 * Math.Cos(Math.PI * 75 / 180), 500 + 60 * Math.Sin(Math.PI * 75 / 180));
+
+        var decision = Decide(View(foods: [Food(foodX, foodY)], snakes: [body]), Sharp, goal: Feed(foodX, foodY));
+
+        Assert.True(decision.Angle < 0, $"It turned to {Degrees(decision.Angle)} degrees.");
+    }
+
+    [Fact]
+    public void Decide_UnderAStrike_ItGoesStraightOut_AndBoostsWhenItWouldNotMakeItOtherwise()
+    {
+        var escape = new BotGoal(BotGoalKind.Escape, new Point(560, 500), Now.AddSeconds(2));
+        var soon = View(score: 40) with { Strikes = [new BotStrike(new Point(560, 500), 90, 0.4)] };
+        var later = View(score: 40) with { Strikes = [new BotStrike(new Point(560, 500), 90, 1.5)] };
+
+        var hurried = Decide(soon, Sharp, goal: escape);
+
+        Assert.Equal(Math.PI, Math.Abs(hurried.Angle), 6);
+        Assert.True(hurried.Boost);
+        Assert.False(Decide(later, Sharp, goal: escape).Boost);
+    }
+
+    [Fact]
+    public void Decide_JustBorn_ItHeadsForOpenGround_AndNeitherShootsNorBoosts()
+    {
+        var shelter = new BotGoal(BotGoalKind.Shelter, new Point(500, 500), Now.AddSeconds(3));
+        var view = View(score: 40, heads: [(850, 500)], snakes: [(500, 300), (520, 300), (540, 300)], foods: [Food(800, 500, 10)]) with { BornSeconds = 3 };
+
+        var decision = Decide(view, Sharp, goal: shelter);
+
+        Assert.True(Math.Sin(decision.Angle) > 0.3, $"It went to {Degrees(decision.Angle)} degrees.");
+        Assert.False(decision.Shoot);
+        Assert.False(decision.Boost);
     }
 
     [Fact]

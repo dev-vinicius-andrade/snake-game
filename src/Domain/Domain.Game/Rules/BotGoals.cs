@@ -20,7 +20,11 @@ public enum BotGoalKind
     /// <summary>Go to the turret, to bring it down.</summary>
     Turret,
     /// <summary>Get inside the safe zone.</summary>
-    Zone
+    Zone,
+    /// <summary>Get out of a spot a strike is marked on, before it falls.</summary>
+    Escape,
+    /// <summary>Just born, and safe for a moment: get to open ground rather than fight.</summary>
+    Shelter
 }
 
 /// <summary>A goal of a bot: what, where, until when, and for a hunt or a flight, which snake.</summary>
@@ -35,8 +39,8 @@ public readonly record struct BotGoal(BotGoalKind Kind, Point Target, DateTimeOf
 
 /// <summary>
 /// Chooses what a bot is set on, as a person would: it keeps a goal for some seconds instead of deciding from nothing at every thought, and
-/// drops it when it is done, when it is hopeless, when its time is up, or when something more urgent comes up; staying alive comes first (the
-/// zone, then a snake to flee). Among the goals it could take, it draws one, the likelier the better it suits its personality and what it
+/// drops it when it is done, when it is hopeless, when its time is up, or when something more urgent comes up; staying alive comes first
+/// (just born, it gets to open ground; then out of a strike about to fall, into the zone in time, away from a snake to flee). Among the goals it could take, it draws one, the likelier the better it suits its personality and what it
 /// sees, so two bots in the same spot do not do the same; now and then it looks again at what else it could do. Pure: the random numbers
 /// are the bot's own, passed in.
 /// </summary>
@@ -67,8 +71,21 @@ public sealed class BotGoals
     private static readonly TimeSpan HurtFor = TimeSpan.FromSeconds(1.5);
     /// <summary>The share of its radius a zone a bot is in is safe to roam: near the edge it heads for the middle.</summary>
     private const double ZoneEdgeShare = 0.85;
-    /// <summary>How deep into the circle of a zone a bot goes before it is done going in.</summary>
-    private const double ZoneDepth = 0.7;
+    /// <summary>How deep into a zone that closes a bot goes before it is done going in, as a share of its radius now.</summary>
+    private const double ZoneDepth = 0.75;
+    /// <summary>
+    /// How near the circle marked for a zone announced the most careful bot draws, and the greediest, beyond its edge; and how much farther
+    /// out a bot may be before it sets out, so it does not set out and stop at every thought.
+    /// </summary>
+    private const double ApproachLeast = 150;
+    private const double ApproachMost = 500;
+    private const double ApproachSlack = 200;
+    /// <summary>How far from the middle of the circle a zone closes to a bot picks its spot, as a share of its radius.</summary>
+    private const double ZoneSpread = 0.4;
+    /// <summary>The seconds a bot keeps to spare before the edge of a closing zone reaches it.</summary>
+    private const double ZoneSpare = 2;
+    /// <summary>How near the middle of a pile the head of another snake must be to make it crowded.</summary>
+    private const double PileCrowdReach = 250;
     private const double FarFuture = 3600;
 
     private readonly BotOptions _options;
@@ -84,8 +101,10 @@ public sealed class BotGoals
     {
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(skill);
-        if (ZoneCalls(view, memory.Goal))
-            return memory.Goal.Kind == BotGoalKind.Zone ? memory.Goal : new BotGoal(BotGoalKind.Zone, view.Zone!.Value.Middle, view.Now.AddSeconds(FarFuture));
+        if (view.BornSeconds > 0) return new BotGoal(BotGoalKind.Shelter, view.Head, view.Now.AddSeconds(view.BornSeconds));
+        if (StrikeOver(view) is { } strike) return new BotGoal(BotGoalKind.Escape, strike.At, view.Now.AddSeconds(strike.SecondsLeft + 0.3));
+        if (ZoneCalls(view, skill, memory.Goal))
+            return memory.Goal.Kind == BotGoalKind.Zone ? memory.Goal : IntoZone(view, ref dice);
         if (Threat(view, skill, memory) is { } threat)
             return memory.Goal.Kind == BotGoalKind.Flee && memory.Goal.Rival == threat.Id && memory.Goal.Until > view.Now
                 ? memory.Goal with { Target = threat.Head }
@@ -96,14 +115,49 @@ public sealed class BotGoals
         return Choose(view, skill, kept, ref dice);
     }
 
-    /// <summary>Whether the bot must get into the zone now: it is outside the circle that was announced, or near the edge of one closing.</summary>
-    private static bool ZoneCalls(BotView view, BotGoal goal)
+    /// <summary>
+    /// Whether the bot must get into the zone now, as a person who has seen one close does: it stays near the edge, inside, rather than
+    /// pile on the middle with everyone. Announced (nobody pays yet, the room is still all safe): it draws near the circle marked, to within
+    /// <see cref="ApproachLeast"/> to <see cref="ApproachMost"/> of its edge (the greedier, the farther it stays out), and goes on with what
+    /// it does there. Closing: when it is near the edge, or when the edge, at the speed it closes, will reach it before it can get inside the
+    /// circle it closes to, with 2 s to spare; then until it is 75% of the way in. Held: near the edge.
+    /// </summary>
+    private static bool ZoneCalls(BotView view, BotSkill skill, BotGoal goal)
     {
         if (view.Zone is not { } zone) return false;
         var distance = Distance(view, zone.Middle);
-        var safe = zone.Announced ? zone.Final : zone.Radius;
-        if (goal.Kind == BotGoalKind.Zone) return distance > safe * ZoneDepth;
-        return distance > (zone.Announced ? safe : safe * ZoneEdgeShare);
+        var going = goal.Kind == BotGoalKind.Zone;
+        if (zone.Announced)
+        {
+            var near = zone.Final + ApproachLeast + (ApproachMost - ApproachLeast) * Math.Clamp(skill.Greed, 0, 1);
+            return distance > (going ? near : near + ApproachSlack);
+        }
+        if (going) return distance > zone.Radius * ZoneDepth;
+        var timeIn = Math.Max(0, distance - zone.Final * ZoneDepth) / Math.Max(1, view.Speed);
+        return distance > zone.Radius * ZoneEdgeShare || (distance > zone.Final && zone.EdgeSeconds(distance) < timeIn + ZoneSpare);
+    }
+
+    /// <summary>On its way into the zone, to a spot of its own well inside the circle it closes to, so the bots do not all pile on its middle.</summary>
+    private static BotGoal IntoZone(BotView view, ref BotDice dice)
+    {
+        var zone = view.Zone!.Value;
+        var (angle, reach) = (dice.Next() * 2 * Math.PI, Math.Sqrt(dice.Next()) * zone.Final * ZoneSpread);
+        var spot = new Point(zone.Middle.X + Math.Cos(angle) * reach, zone.Middle.Y + Math.Sin(angle) * reach);
+        return new BotGoal(BotGoalKind.Zone, spot, view.Now.AddSeconds(FarFuture));
+    }
+
+    /// <summary>The strike marked over its head that falls soonest, if any: the head is within its reach, the width of its own head to spare.</summary>
+    private static BotStrike? StrikeOver(BotView view)
+    {
+        BotStrike? soonest = null;
+        for (var index = 0; index < view.Strikes.Count; index++)
+        {
+            var strike = view.Strikes[index];
+            if (Distance(view, strike.At) > strike.Radius + view.Width) continue;
+            if (soonest is { } found && found.SecondsLeft <= strike.SecondsLeft) continue;
+            soonest = strike;
+        }
+        return soonest;
     }
 
     /// <summary>
@@ -223,12 +277,20 @@ public sealed class BotGoals
     /// <summary>1 next to the bot, a half at <paramref name="scale"/> away, less the farther.</summary>
     private static double Near(BotView view, Point point, double scale) => 1 / (1 + Distance(view, point) / scale);
 
-    /// <summary>Where the zone, if there is one, lets a bot go: inside the circle announced, or well inside the one closing.</summary>
+    /// <summary>Where the zone, if there is one, lets a bot go: near the circle announced, or well inside the one closing.</summary>
     private static bool IsSafe(BotView view, Point point)
     {
         if (view.Zone is not { } zone) return true;
         var distance = Length(Delta(point, zone.Middle, view.RoomWidth, view.RoomHeight));
-        return distance <= (zone.Announced ? zone.Final : zone.Radius * ZoneEdgeShare);
+        return distance <= (zone.Announced ? zone.Final + ApproachLeast : zone.Radius * ZoneEdgeShare);
+    }
+
+    private static int HeadsNear(BotView view, Point point)
+    {
+        var count = 0;
+        for (var index = 0; index < view.Rivals.Count; index++)
+            if (Length(Delta(view.Rivals[index].Head, point, view.RoomWidth, view.RoomHeight)) <= PileCrowdReach) count++;
+        return count;
     }
 
     private static BotRival? Find(BotView view, Guid id)
@@ -249,8 +311,8 @@ public sealed class BotGoals
 
     /// <summary>
     /// The pile of food worth the trip most, among what the bot senses: the foods are summed by patches round its head, and the patch with
-    /// the most for the way wins (what a dead snake left, a shower, a thick patch). Its middle is where the food of the patch lies. Null with
-    /// no food in sense.
+    /// the most for the way wins (what a dead snake left, a shower, a thick patch), each other head near it halving and thirding what it is
+    /// worth (a crowd is where snakes die). Its middle is where the food of the patch lies. Null with no food in sense.
     /// </summary>
     private static (Point At, double Value)? BestPile(BotView view, BotSkill skill)
     {
@@ -280,7 +342,7 @@ public sealed class BotGoals
         {
             if (values[patch] <= 0) continue;
             var middle = new Point(sumX[patch] / values[patch], sumY[patch] / values[patch]);
-            var worth = values[patch] / (1 + Length(middle) / PileDistanceScale);
+            var worth = values[patch] / (1 + Length(middle) / PileDistanceScale) / (1 + HeadsNear(view, new Point(view.Head.X + middle.X, view.Head.Y + middle.Y)));
             if (worth <= bestWorth) continue;
             best = patch;
             bestWorth = worth;

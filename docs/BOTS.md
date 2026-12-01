@@ -127,16 +127,18 @@ average: about 0.2 s for the quickest hard bot, half a second for the slowest ea
 startled, as a person is: it acts, and looks again, in 0.6 of the time.
 
 **Its goals** (`BotGoals`). A bot does not decide from nothing at every thought: it keeps a goal for some seconds, and drops it when it is
-done, when it is hopeless, when its time is up, or when something more urgent comes up. Staying alive comes first: the zone, then a snake
-to flee, are looked at every thought and win over anything else. Otherwise, when its goal ends, it draws a new one among the ones it could
+done, when it is hopeless, when its time is up, or when something more urgent comes up. Staying alive comes first: being just born, a
+strike over its head, the zone, then a snake to flee, are looked at every thought, in that order, and win over anything else. Otherwise, when its goal ends, it draws a new one among the ones it could
 take, each the likelier the better it suits its personality and what it sees, so two bots in the same spot do not do the same; and at any
 thought, one time in about sixteen (6%), it looks again at what else it could do, the goal it has counting twice.
 
 | Goal | It can take it when | How likely | What it does | It drops it when |
 | --- | --- | --- | --- | --- |
-| Zone (first) | a zone is announced and it is outside the circle marked, or one is closing and it is past 85% of its radius | always | heads for the middle | it is 70% of the way in |
+| Shelter (first) | it was just born and its protection lasts (3 s) | always | heads for open ground, away from the snakes within 400 (each pushes it off by one over its distance); it neither shoots (a shot would end its protection) nor boosts | its protection ends |
+| Escape (next) | a strike is marked over its head (its reach and the width of a head) | always | straight out, away from its middle; it boosts, or dashes, when it would not get out 0.3 s before it falls | it is out, or the strike fell |
+| Zone (next) | a zone is announced and it is far from the circle marked (200 farther than it wants to be); or one is closing and it is past 85% of its radius, or the edge, at the speed it closes, would reach it before it can get 75% into the circle it closes to, with 2 s to spare; or one holds and it is past 85% of it | always | heads for a spot of its own, up to 40% of the final radius from the middle, so the bots do not all pile on it; it boosts, or dashes, when it pays outside already or the edge would catch it | announced: it is 150 to 500 from the edge of the circle marked (the greedier, the farther out it stays: a person who has seen one close waits near the edge, inside, rather than pile on the middle); closing: it is 75% of the way in |
 | Flee (next) | a snake bigger than it, by 1.2 to 2.5 times its mass and 10 more (the bolder, the bigger), comes at it within 260; or one points at it while it is being hurt (it lost 3 mass or more between two thoughts, in the last 1.5 s) | always | away from it, off straight by up to a third of a right angle either way | after 1.5 to 3 s (a timid bot up to half as long again), or the snake is out of sight |
-| Feed | it senses food | (0.4 + greed) times (0.3 + what the pile is worth / 6, at most 1.5) | goes for the food worth most for the way within 200 of the middle of the pile: what a dead snake left, a shower, a thick patch | the pile is eaten |
+| Feed | it senses food | (0.4 + greed) times (0.3 + what the pile is worth / 6, at most 1.5); the pile is the one worth the trip most, each other head within 250 of it halving, thirding what it is worth (a crowd is where snakes die) | goes for the food worth most for the way within 200 of the middle of the pile: what a dead snake left, a shower, a thick patch | the pile is eaten |
 | Hunt | it has twice the mass to shoot, and senses a snake with no ring, of 10 mass or more (a newcomer drops nothing; any mass for the wanted one), at most 1.2 to 1.8 times its own (the bolder, the bigger) | aggression times 1.5 times what it is worth: its mass over the bot's (at most 1), less the farther, twice for the wanted one | goes after it wherever it is, leading it, and fires when its aim is on the head, twice as readily as at a snake it happens on; closer than 160 to 300 (the more composed, the farther) it breaks off to one side rather than run into it | it is out of sight, ringed, grown past 1.5 + aggression times the bot's mass, or the bot has no mass to shoot |
 | Prize | there is a prize (every compass points at it) | (0.3 + greed) times 1.4, less the farther | goes to it | it is taken |
 | Vault | there is a vault and it has `MinScoreForObjectives` (25) | (0.3 + half its greed and aggression) times 1.2, less the farther | goes to it; within the reach of its shots (at most 320) points at it and shoots it, `ObjectiveShotChance` (0.6) at each thought its aim is on it, and turns off round it when closer than 55% of that | it is gone, or its mass falls under half of that (it stops shooting there too) |
@@ -144,7 +146,8 @@ thought, one time in about sixteen (6%), it looks again at what else it could do
 | Wander | always | 0.15 | goes along a way that drifts a little at each thought, and eats what is within 120 on it | its time is up |
 
 A goal lasts `GoalSeconds` (6) give or take 40%: a hunt half as long again, a prize four times, the vault six, the turret four, wandering
-half. Nothing outside the circle of a zone is taken as a goal, and a goal there is dropped.
+half. Nothing outside a zone is taken as a goal (farther than 150 from the circle announced, or past 85% of one closing), and a goal
+there is dropped.
 
 **Each thought:**
 
@@ -155,7 +158,9 @@ half. Nothing outside the circle of a zone is taken as a goal, and a goal there 
    nearest to the one it wants; a blocked way is taken only when every way is blocked. In the way are the bodies of other snakes and where
    their heads are going, shots and their line, mines, pending strikes; not the turret, which is safe to touch (its shots are not). It
    looks as far ahead as it sees, and as far again as it goes before it can react (1.8 times that while it boosts), up to twice that the
-   more composed it is: a person who knows it is slow keeps its distance, and a careful one keeps more.
+   more composed it is: a person who knows it is slow keeps its distance, and a careful one keeps more. A turn of more than 60 degrees
+   sweeps the ground between: what lies within 110 halfway through the turn blocks it as much as what is at its end, so it turns the
+   other way rather than through a body beside its head.
 3. Its hand: the heading shakes by up to `SteeringNoiseDegrees` (4) either way for the least composed bot, not at all for the steadiest.
    Now and then it slips (`SlipChance`, 6% of the thoughts of the least composed bot, 0.15 of that for the most composed): it overshoots a
    turn by 15 to 40 degrees, never into more danger than the turn it meant, or it acts a beat late (half a reaction time to more than a
@@ -176,22 +181,25 @@ half. Nothing outside the circle of a zone is taken as a goal, and a goal there 
    or the turret it is set on, see the goals above.
 7. It boosts only when it pays, never all the time, and only with the mass to spare (`MinScoreToBoost`) and a way clear as far as it would
    look boosting: away from the snake it flees once it is within 300; to close in on a snake it hunts that is in range and at most 0.6 of
-   its mass, when it likes a chase; to a prize within 500 that another snake is about as near to; back into a zone it is outside of; to a
-   rich food when it likes a chase and no other head is within 250. While a dash of its own is on, it looks as far ahead as boosting.
+   its mass, when it likes a chase; to a prize within 500 that another snake is about as near to; into a zone it pays outside of, or whose
+   edge would catch it; out of a strike that would fall on it first; to a rich food when it likes a chase and no other head is within 250.
+   Never just born. While a dash of its own is on, it looks as far ahead as boosting.
    During a sugar rush boosting is free, so it boosts, whatever its mass, whenever it goes somewhere (not when it wanders or circles an
    objective).
 8. Its cooldown perks (shield burst, dash, heal pulse, vacuum burst): it knows which of its own are ready, as its HUD shows them, and
    presses the key when one would help; a press uses every ready one, as a person's does. A shield burst when a shot flies at its head and
    gets there within half a second; a dash to get away from the snake it flees within 300, to finish a snake it hunts that is in range and
-   at most 0.6 of its mass, or back into a zone it is outside of; a heal pulse within 3 s of being hurt, or now and then once ready (3% of
-   its thoughts: a person remembers it now and then); a vacuum burst when four foods or more lie within its reach.
+   at most 0.6 of its mass, or into the zone or out of a strike when it would be late; a heal pulse within 3 s of being hurt, or now and then once ready (3% of
+   its thoughts: a person remembers it now and then); a vacuum burst when four foods or more lie within its reach. With a dash ready
+   that it does not want, it presses only for a shield: anything else would send it off fast where it did not mean to go.
 
 Distances are the short way round the world, which wraps. Maze walls are not avoided: they cost mass, they do not kill. A bot that shoots
 the vault earns its share of the pot, and the prize when its shot opens it, like anyone ([WORLD_EVENTS.md](WORLD_EVENTS.md#vault)).
 
-**What it may know.** Only what a person in its place sees: the bodies, shots and hazards near it (460 units), the heads of the snakes
+**What it may know.** Only what a person in its place sees: the bodies, shots, mines and strikes near it (460 units, with the seconds
+until each strike falls), the heads of the snakes
 within what it senses with how big each is, where it goes, whether it boosts, whether a protection rings it and whether a bounty marks it
-(all on everyone's screen), and its own mass. Of what is farther, only what every player is pointed to: the nearest prize (the compass),
+(all on everyone's screen), and its own mass, cooldowns and protection. Of what is farther, only what every player is pointed to: the nearest prize (the compass),
 the vault and the turret (their banners), the zone (its circles, its phase and the seconds the banner counts). Never another snake's perks
 or cooldowns.
 

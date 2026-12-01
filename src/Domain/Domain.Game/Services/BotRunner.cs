@@ -364,8 +364,26 @@ public sealed class BotRunner
             Kit = KitOf(gameState, bot, mind, now, out var dash),
             DashFactor = 1 + dash,
             Shots = shots,
-            SugarRush = gameState.SugarRushEndsAt > now
+            SugarRush = gameState.SugarRushEndsAt > now,
+            Strikes = StrikesNear(gameState, head, now),
+            BornSeconds = bot.SpawnProtectedUntil is { } born && born > now ? (born - now).TotalSeconds : 0
         };
+    }
+
+    [ThreadStatic] private static List<BotStrike>? _strikesNear;
+
+    /// <summary>The strikes marked near it (every player sees them), with the seconds until each falls.</summary>
+    private static List<BotStrike> StrikesNear(IGameState gameState, Point head, DateTimeOffset now)
+    {
+        var near = _strikesNear ??= new List<BotStrike>(8);
+        near.Clear();
+        foreach (var (_, strike) in gameState.Strikes)
+        {
+            var at = new Point(strike.X, strike.Y);
+            if (IsNear(gameState.Room, head, new BotThreat(at, strike.Radius)))
+                near.Add(new BotStrike(at, strike.Radius, Math.Max(0, (strike.StrikesAt - now).TotalSeconds)));
+        }
+        return near;
     }
 
     /// <summary>

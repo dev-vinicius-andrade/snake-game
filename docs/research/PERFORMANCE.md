@@ -196,6 +196,34 @@ write), the body move, shot hits. In a room of bots: the body move is two thirds
   (7 new), `vue-tsc` clean.
 - Not done of S7: the path in whole units, and the cooldowns (`ab`) that repeat the perk id as text in every snapshot.
 
+### Then: bots that play like people (what it costs)
+
+The bots got a personality, a reaction time, an aim with an error, goals they keep, their cooldown perks, the objectives and the zone
+([BOTS.md](../BOTS.md#how-a-bot-decides)). What a thought does more: a goal (drawn only when one ends, or at one thought in sixteen: the
+piles of food by patches of the grid of foods it already reads, the snakes it could hunt), the heads of the snakes it senses (one look at
+each snake, no segment), the shots and strikes near it, its own cooldowns (worked out again only when their number changes or every
+5 s), one more way to weigh (the one it wants, at any angle) and a look halfway through a turn of more than 60 degrees. What it does less:
+the view is filled into lists kept per thread instead of new arrays and LINQ at every thought, and the mind of a bot is kept, not made
+anew. Nothing is searched beyond what the bots read before (the cells of the food grid around the head, the boxes of the snakes).
+
+- **Measured** with the same kind of throwaway program as below (a console program stepping a real room through the real services, the
+  way `BotPlayTests` does: the shipped room, 5760 x 3240, 450 foods, 1 person and 7 bots, world events off, Release, 30 s of warm-up and
+  120 s measured), the bots of the commit before (`11a95ee`) and of now, each twice, one after the other on the same machine. Per tick, the
+  time and the garbage of `BotRunner.UpdateAsync`, and per thought:
+
+| Scenario | Bots us per tick, before / now | Per thought us, before / now | Garbage per tick, before / now | Thoughts a second |
+| --- | --- | --- | --- | --- |
+| 1 person + 7 bots, scores as they come | 43 and 35 / 48 and 64 | 87 and 76 / 88 and 107 | 4.3 and 4.1 KB / 3.2 and 3.4 KB | 28 to 36 |
+| the same, score 40 | 15 and 18 / 30 and 19 | 33 and 31 / 53 and 38 | 4.4 and 5.2 KB / 3.4 and 3.2 KB | 27 to 35 |
+| the same, score 200 | 24 and 29 / 48 and 27 | 45 and 46 / 75 and 51 | 5.4 and 6.4 KB / 3.4 and 3.3 KB | 31 to 38 |
+
+  A thought costs about a third more (5 to 20 us); the bots of a room cost 5 to 20 us more per tick, against a tick of 140 to 330 us of
+  simulation in the same runs: a few percent of a tick, within the spread of the runs. They make about a third less garbage. They think
+  about as often as before (once per reaction time on average, now never on a fixed beat). The p99 of a tick of the bots moves with the
+  runs (120 to 540 us, before and now), so no claim is made on it.
+- Tests: `Domain.Game.Tests`, `Application.Game.Server.Tests` and `Application.Manager.Api.Tests` pass (counts in the commits); the
+  domain suite still runs in about a second, the duels of `BotPlayTests` (96 of a minute each, side by side) take about 2 s.
+
 ## How it was measured
 
 - **Server.** A throwaway console program stepped a real room through the real services (`IGameStateService`, `BotRunner`,
@@ -470,7 +498,7 @@ Effort: S is a few hours in one or two files, M is a day or two, L is more and t
   2 to 7 KB/s per person); the view cut and the JSON of a snapshot together are 4 to 8% of the tick.
 - **JSON as a CPU cost.** Serializing is 1 to 4% of the tick. MessagePack would be for the bytes, not for the server's time.
 - **The loop itself.** A fixed step with at most 5 steps to catch up, rooms in parallel, a timer at half a tick. Nothing to change.
-- **Bots think on a timer** (every 110 to 350 ms each), not every tick.
+- **Bots think on a timer** (about once per reaction time, 110 to 350 ms each, varied by 30% either way), not every tick.
 - **The canvas.** It is drawn at logical size (about 214 x 120 on a desktop, larger as the snake fattens) with about 300 rectangles a
   frame. The interpolation buffer and the jitter correction do little work.
 - **The hints and the sound watcher** are cheap as plain JavaScript (about a microsecond each per snapshot).
