@@ -1,5 +1,6 @@
 import gameIconNames from "./gameIconNames.json";
 import { GAME_ICON_PREFIX } from "./gameIcons";
+import { isIconName } from "./iconPicker";
 
 /** The effects a perk can have, as the server names them. */
 export const PERK_EFFECTS = [
@@ -60,10 +61,8 @@ const ICONS: Readonly<Record<string, string>> = {
 /** The icon of an effect; an effect this client does not know yet still gets one. */
 export const perkIcon = (effect: string): string => ICONS[effect] ?? "game-icons:sparkles";
 
-/** Icons an admin can pick for a perk: the game icons the game ships. Any Material Design Icons name (mdi-...) can still be typed. */
+/** The game icons the game ships (the icon picker offers the Pixelarticons and Phosphor ones too). Any Material Design Icons name (mdi-...) can still be typed. */
 export const PERK_ICON_CHOICES: readonly string[] = gameIconNames.map((name) => `${GAME_ICON_PREFIX}${name}`);
-
-const ICON_NAME = /^(mdi-[a-z0-9]+(-[a-z0-9]+)*|game-icons:[a-z0-9]+(-[a-z0-9]+)*)$/;
 
 interface IconSource {
   icon?: string | null;
@@ -71,7 +70,7 @@ interface IconSource {
 }
 
 /** The icon a perk is shown with: the one it was given (a game icon or a Material Design icon), else the icon of its first effect. */
-export const perkIconOf = (perk: IconSource): string => (perk.icon && ICON_NAME.test(perk.icon) ? perk.icon : perkIcon(perk.effects[0]?.effect ?? ""));
+export const perkIconOf = (perk: IconSource): string => (perk.icon && isIconName(perk.icon) ? perk.icon : perkIcon(perk.effects[0]?.effect ?? ""));
 
 /** Where the sentence that says what an effect does is kept in the language files. */
 export const perkTooltipKey = (effect: string, target?: string | null): string =>

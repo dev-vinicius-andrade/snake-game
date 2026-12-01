@@ -21,6 +21,8 @@ const OFL = "https://openfontlicense.org/";
 
 export const CREDITS: readonly Credit[] = [
   { name: "game-icons.net", by: "Lorc, Delapouite and contributors", license: "CC BY 3.0", licenseUrl: CC_BY_3, url: "https://game-icons.net", group: "art" },
+  { name: "Pixelarticons", by: "Gerrit Halfmann", license: "MIT", licenseUrl: "https://github.com/halfmage/pixelarticons/blob/master/LICENSE", url: "https://github.com/halfmage/pixelarticons", group: "art" },
+  { name: "Phosphor Icons", by: "Phosphor Icons", license: "MIT", licenseUrl: "https://github.com/phosphor-icons/core/blob/main/LICENSE", url: "https://github.com/phosphor-icons/core", group: "art" },
   { name: "Material Design Icons", by: "Pictogrammers", license: "Apache 2.0", licenseUrl: APACHE, url: "https://pictogrammers.com/library/mdi/", group: "art" },
 
   { name: "Press Start 2P", by: "CodeMan38", license: "SIL OFL 1.1", licenseUrl: OFL, url: "https://fonts.google.com/specimen/Press+Start+2P", group: "fonts" },

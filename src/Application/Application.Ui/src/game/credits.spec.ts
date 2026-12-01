@@ -27,6 +27,17 @@ describe("credits", () => {
     expect(icons?.licenseUrl).toBe("https://creativecommons.org/licenses/by/3.0/");
   });
 
+  it("credits the two open icon sets next to the game icons, under the MIT licence", () => {
+    for (const name of ["Pixelarticons", "Phosphor Icons"]) {
+      const credit = CREDITS.find((entry) => entry.name === name);
+
+      expect(credit?.license, name).toBe("MIT");
+      expect(credit?.group, name).toBe("art");
+      expect(credit?.licenseUrl, name).toMatch(/^https:\/\/github\.com\/.+\/LICENSE$/);
+    }
+    expect(CREDITS.find((entry) => entry.name === "Pixelarticons")?.by).toBe("Gerrit Halfmann");
+  });
+
   it("every group has a title in both languages", () => {
     for (const group of CREDIT_GROUPS) {
       expect((en.credits.groups as Record<string, string>)[group], `en ${group}`).toBeTruthy();

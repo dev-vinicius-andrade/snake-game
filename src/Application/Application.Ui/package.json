@@ -35,6 +35,8 @@
   },
   "devDependencies": {
     "@iconify-json/game-icons": "^1.2.4",
+    "@iconify-json/ph": "1.2.2",
+    "@iconify-json/pixelarticons": "1.2.10",
     "@iconify/vue": "^4.0.2",
     "@intlify/unplugin-vue-i18n": "^0.8.1",
     "@types/lodash": "^4.14.191",
