@@ -57,7 +57,7 @@ public sealed partial class GameStateServiceTests
     // ResolveMines: a head that touches an armed mine sets it off.
 
     [Fact]
-    public void ResolveMines_AHeadOnAnArmedMine_SetsItOffAndBreaksTheSegmentsNearIt()
+    public void ResolveMines_AHeadOnAnArmedMine_SetsItOff_AndCostsTheMassOfTheSegmentsNearIt()
     {
         var victim = AddPlayer("victim", 500, 500, length: 11, score: 10);
         var head = victim.CurrentPosition;
@@ -67,14 +67,14 @@ public sealed partial class GameStateServiceTests
 
         Assert.Empty(_state.Mines);
         Assert.True(victim.IsAlive);
-        Assert.True(victim.Path.Count < 11);
-        Assert.True(victim.Score < 10);
-        Assert.NotEmpty(_state.Foods);
-        Assert.Contains(_state.Hits, hit => hit.Kind == DamageKind.Lost && hit.TargetGuid == victim.Guid);
+        Assert.Equal(11, victim.Path.Count);
+        Assert.Equal(9, victim.Score);
+        Assert.Equal(1, _state.Foods.Values.Sum(food => food.Value));
+        Assert.Contains(_state.Hits, hit => hit.Kind == DamageKind.Lost && hit.TargetGuid == victim.Guid && hit.Damage == 1);
     }
 
     [Fact]
-    public void ResolveMines_TheBlastNeverKillsTheSnakeThatTouchedIt()
+    public void ResolveMines_TheBlastNeverKillsTheSnakeThatTouchedIt_EvenWhenItTakesAllItsMass()
     {
         var victim = AddPlayer("victim", 500, 500, length: 11, score: 10);
         AddMine(Middle(victim.CurrentPosition.X), Middle(victim.CurrentPosition.Y), radius: 500);
@@ -82,7 +82,8 @@ public sealed partial class GameStateServiceTests
         _service.ResolveMines(_state);
 
         Assert.True(victim.IsAlive);
-        Assert.Equal(InitialLength, victim.Path.Count);
+        Assert.Equal(0, victim.Score);
+        Assert.Equal(10, _state.Foods.Values.Sum(food => food.Value));
     }
 
     [Fact]
@@ -168,7 +169,7 @@ public sealed partial class GameStateServiceTests
 
         _service.ResolveMines(_state);
 
-        Assert.True(bystander.Path.Count < 11);
+        Assert.True(bystander.Score < 10);
         Assert.True(bystander.IsAlive);
     }
 

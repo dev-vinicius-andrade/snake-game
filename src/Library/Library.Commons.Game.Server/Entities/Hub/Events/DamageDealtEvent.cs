@@ -20,7 +20,7 @@ public record DamageDealtEvent
     [JsonPropertyName("y")]
     public double Y { get; set; }
 
-    /// <summary>HP taken from the segment; 0 for a kill.</summary>
+    /// <summary>The mass the shot took; for a kill, all the snake had.</summary>
     [JsonPropertyName("damage")]
     public double Damage { get; set; }
 

@@ -378,9 +378,9 @@ public sealed class WorldEventRulesTests
     {
         var body = Body((0, 0), (100, 0), (200, 0), (300, 0));
 
-        var hit = WorldEventRules.Resolve(body, new Point(110, 10), 30, HeadSize, minLength: 1);
+        var hit = WorldEventRules.Resolve(body, new Point(110, 10), 30, HeadSize);
 
-        Assert.Equal([1], hit.BrokenSegments);
+        Assert.Equal([1], hit.Reached);
         Assert.False(hit.HeadHit);
     }
 
@@ -389,7 +389,7 @@ public sealed class WorldEventRulesTests
     {
         var body = Body((0, 0), (100, 0), (200, 0));
 
-        var hit = WorldEventRules.Resolve(body, new Point(205, 5), 30, HeadSize, minLength: 1);
+        var hit = WorldEventRules.Resolve(body, new Point(205, 5), 30, HeadSize);
 
         Assert.True(hit.HeadHit);
     }
@@ -399,37 +399,38 @@ public sealed class WorldEventRulesTests
     {
         var body = Body((0, 0), (100, 0), (200, 0));
 
-        var hit = WorldEventRules.Resolve(body, new Point(110 + 40, 10), 40, HeadSize, minLength: 1);
+        var hit = WorldEventRules.Resolve(body, new Point(110 + 40, 10), 40, HeadSize);
 
-        Assert.Equal([1], hit.BrokenSegments);
+        Assert.Equal([1], hit.Reached);
     }
 
     [Fact]
     public void Resolve_NothingNear_HitsNothing()
     {
-        var hit = WorldEventRules.Resolve(Body((0, 0), (100, 0), (200, 0)), new Point(900, 900), 50, HeadSize, minLength: 1);
+        var hit = WorldEventRules.Resolve(Body((0, 0), (100, 0), (200, 0)), new Point(900, 900), 50, HeadSize);
 
         Assert.False(hit.HeadHit);
-        Assert.Empty(hit.BrokenSegments);
+        Assert.Empty(hit.Reached);
     }
 
     [Fact]
-    public void Resolve_NeverBreaksTheBodyBelowTheMinimumLength_KeepingTheFarthestSegments()
+    public void Resolve_AWholeSnakeInside_ReachesEverySegmentOfTheBody_TailFirst_AndTheHead()
     {
+        // Nothing breaks off any more: what a strike costs is the mass of the segments it reached, so none is left out.
         var body = Body((0, 0), (20, 0), (40, 0), (60, 0), (80, 0), (100, 0));
 
-        var hit = WorldEventRules.Resolve(body, new Point(35, 10), 1000, HeadSize, minLength: 4);
+        var hit = WorldEventRules.Resolve(body, new Point(35, 10), 1000, HeadSize);
 
-        Assert.Equal(2, hit.BrokenSegments.Count);
-        Assert.Equal([1, 2], hit.BrokenSegments.OrderBy(index => index));
+        Assert.Equal([0, 1, 2, 3, 4], hit.Reached);
+        Assert.True(hit.HeadHit);
     }
 
     [Fact]
     public void Resolve_NoSegmentsAtAll_HitsNothing()
     {
-        var hit = WorldEventRules.Resolve([], new Point(0, 0), 50, HeadSize, minLength: 1);
+        var hit = WorldEventRules.Resolve([], new Point(0, 0), 50, HeadSize);
 
         Assert.False(hit.HeadHit);
-        Assert.Empty(hit.BrokenSegments);
+        Assert.Empty(hit.Reached);
     }
 }

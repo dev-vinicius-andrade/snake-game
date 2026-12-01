@@ -142,6 +142,23 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
+    public async Task CreatePlayerInRoom_ANewSnakeHasNoMass_SoOnceItsProtectionIsOver_AShotOnItsBodyKillsIt()
+    {
+        var shooter = AddPlayer("shooter", 1900, 1000, score: 50);
+        var newborn = await Join("ana");
+        var tail = newborn.Path[0];
+        AddShot(shooter, tail.X, tail.Y);
+        await AsShipped().CheckObstacleCollision(_state, newborn);
+        Assert.True(newborn.IsAlive);
+
+        _clock.Advance(TimeSpan.FromSeconds(3.01));
+        AddShot(shooter, tail.X, tail.Y);
+        await AsShipped().CheckObstacleCollision(_state, newborn);
+
+        Assert.False(newborn.IsAlive);
+    }
+
+    [Fact]
     public async Task CreatePlayerInRoom_ABotIsBornProtectedTheSameWay()
     {
         var bot = await Join(BotIdentity.NewId());

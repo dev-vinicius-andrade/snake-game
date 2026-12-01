@@ -28,7 +28,7 @@ public sealed class LifeStats
     private long _shotsFired;
     private long _shotsHit;
     private double _damageDealt;
-    private long _segmentsBroken;
+    private double _segmentsBroken;
     private long _bounties;
     private long _mazePrizes;
     private long _zonesSurvived;
@@ -85,15 +85,16 @@ public sealed class LifeStats
     /// <summary>One shot left the snake (every shot of a volley counts).</summary>
     public void ShotFired() => _shotsFired++;
 
-    /// <summary>One of its shots hit another snake, and took this much off it (nothing for a hit on the head, which kills).</summary>
-    public void ShotHit(double damage)
+    /// <summary>
+    /// One of its shots hit another snake and took <paramref name="massTaken"/> off it, worth <paramref name="segmentsTaken"/> of its
+    /// segments (by the mass a segment of that snake holds): the stats of damage dealt and segments broken off add them up.
+    /// </summary>
+    public void ShotHit(double massTaken, double segmentsTaken)
     {
         _shotsHit++;
-        _damageDealt += Math.Max(0, damage);
+        _damageDealt += Math.Max(0, massTaken);
+        _segmentsBroken += Math.Max(0, segmentsTaken);
     }
-
-    /// <summary>One of its shots broke a body segment off another snake.</summary>
-    public void SegmentBroken() => _segmentsBroken++;
 
     /// <summary>The snake spent this long boosting.</summary>
     public void Boosted(TimeSpan time) => _boosted += time;
@@ -134,7 +135,7 @@ public sealed class LifeStats
             [StatKeys.ShotsFired] = _shotsFired,
             [StatKeys.ShotsHit] = _shotsHit,
             [StatKeys.DamageDealt] = (long)_damageDealt,
-            [StatKeys.SegmentsBroken] = _segmentsBroken,
+            [StatKeys.SegmentsBroken] = (long)_segmentsBroken,
             [StatKeys.BoostSeconds] = (long)_boosted.TotalSeconds,
             [StatKeys.Bounties] = _bounties,
             [StatKeys.MazePrizes] = _mazePrizes,
@@ -153,7 +154,7 @@ public sealed class LifeStats
             [StatKeys.BestPrizesInLife] = _prizes,
             [StatKeys.BestBountiesInLife] = _bounties,
             [StatKeys.BestSnakesEatenInLife] = _snakesEaten,
-            [StatKeys.BestSegmentsBrokenInLife] = _segmentsBroken,
+            [StatKeys.BestSegmentsBrokenInLife] = (long)_segmentsBroken,
             [StatKeys.BestShotsHitInLife] = _shotsHit,
         };
         return new LifeStatsReport(reportId, Capped(counters), Capped(maxima));

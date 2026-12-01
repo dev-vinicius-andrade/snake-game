@@ -41,20 +41,22 @@ public sealed partial class GameStateServiceTests
         Assert.Equal(new SnakeRulesOptions().MaxLength, player.Path.Count);
     }
 
-    [Fact]
-    public async Task CheckObstacleCollision_BreakOfASnakeAtTheFullLengthOfASmallRoom_CostsTheMassItsSegmentsHold()
+    [Theory]
+    // In a room 2280 wide a snake is at most 76 long: one of 76 with 700 of mass is at its full length and counts for 706, so a shot of a
+    // new snake takes 5 of it. On the full map the same snake can still get longer: it counts for its 76 segments, and loses 16.
+    [InlineData(2280, 1320, 695)]
+    [InlineData(5760, 3240, 684)]
+    public async Task CheckObstacleCollision_ASnakeAtTheFullLengthOfASmallRoom_CountsForItsMass_AndLosesLessOfIt(int width, int height, long left)
     {
-        // In a room 2280 wide a snake is at most 76 long: 700 of mass over 70 body segments, each holds 10.
-        SizeRoom(2280, 1320);
+        SizeRoom(width, height);
         var target = AddPlayer("target", 1200, 500, length: 76, score: 700);
-        target.SegmentHealth[9] = 0.0001;
         var shooter = AddPlayer("shooter", 1500, 100);
         AddShot(shooter, target.Path[9].X - 0.1, 500);
 
         await _service.CheckObstacleCollision(_state, target);
 
-        Assert.Equal(66, target.Path.Count);
-        Assert.Equal(600, target.Score);
+        Assert.True(target.IsAlive);
+        Assert.Equal(left, target.Score);
     }
 
     [Theory]
@@ -112,6 +114,6 @@ public sealed partial class GameStateServiceTests
             Options.Create(new SnakeConfiguration { Speed = 15, HeadSize = HeadSize, InitialSnakeSize = InitialLength - 1 }),
             _playerService, _playerRooms, _roomsService, _states, new TrackableIdGeneratorService(), _knownDirections, _axes, _tickRate,
             _obstacleService, new SnakeSizeRules(_rules), new SnakeCollisionRules(), new DeathDropRules(_rules), new SnakeBodyRules(),
-            new BodyShotRules(), new BodyHealthRules(new BodyHealer()), new BoostRules(_rules), _damage, _rules, new ShotCooldownRules(_rules),
+            new BodyShotRules(), new BoostRules(_rules), _damage, _rules, new ShotCooldownRules(_rules),
             new HeadingRules(_rules), _perks, _clock);
 }

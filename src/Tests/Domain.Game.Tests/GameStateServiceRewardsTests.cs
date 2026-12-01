@@ -66,19 +66,37 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
-    public async Task ExtraLife_ASavedSnake_IsHealedAndCannotBeHurtWhileProtected()
+    public async Task ExtraLife_ASavedSnake_CannotBeHurtWhileProtected()
     {
         var service = WithPerks(RewardPerk("life", PerkEffect.ExtraLife, 2));
         var victim = AddFed("v", 500, 500, score: 40);
-        victim.SegmentHealth = victim.SegmentHealth.Select(_ => 0.2).ToList();
         await ShootAtTheHead(service, victim);
-
-        Assert.All(victim.SegmentHealth, health => Assert.Equal(1.0, health));
 
         await ShootAtTheHead(service, victim);
 
         Assert.True(victim.IsAlive);
         Assert.Equal(1, victim.LivesUsed);
+        Assert.Equal(20, victim.Score);
+    }
+
+    [Fact]
+    public async Task ExtraLife_AHitOnTheBodyThatTakesTheLastMass_IsSaved_KeepingHalfOfWhatItHadBeforeTheHit()
+    {
+        var service = Build(new PerkRules(new PerkOptions
+        {
+            ExtraLifeKeepShare = 0.5, ExtraLifeProtectSeconds = 3, Perks = [RewardPerk("life", PerkEffect.ExtraLife, 1)]
+        }), damage: _shipped);
+        var victim = AddFed("v", 500, 500, length: 10, score: 2);
+        var shooter = AddPlayer("s", 100, 900);
+        AddShot(shooter, victim.Path[2].X - 0.1, 500);
+
+        await service.CheckObstacleCollision(_state, victim);
+
+        Assert.True(victim.IsAlive);
+        Assert.Equal(1, victim.Score);
+        Assert.Equal(1, victim.LivesUsed);
+        Assert.Equal(1, _state.Foods.Values.Sum(food => food.Value));
+        Assert.DoesNotContain(_state.Hits, hit => hit.Kind == DamageKind.Kill);
     }
 
     [Fact]
@@ -123,7 +141,6 @@ public sealed partial class GameStateServiceTests
         var runner = AddFed("runner", 0, 0);
         runner.Path = [At(wall.Path[3].X, wall.Path[3].Y)];
         runner.CurrentPosition = runner.Path[^1];
-        runner.SegmentHealth = [1.0];
 
         await service.ResolveSnakeCollisions(_state);
 
@@ -231,7 +248,7 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
-    public void StrikeArea_WithResistance_FewerSegmentsBreak()
+    public void StrikeArea_WithResistance_LosesLessMass()
     {
         var service = WithPerks(RewardPerk("tough", PerkEffect.EventResistance, 0.5, target: "lightning"));
         var spared = AddFed("spared", 500, 500, length: 11, score: 10);
@@ -240,8 +257,23 @@ public sealed partial class GameStateServiceTests
         service.StrikeArea(_state, Middle(spared.Path[1].X), Middle(500), HeadSize * 1.2);
         service.StrikeArea(_state, Middle(plain.Path[1].X), Middle(800), HeadSize * 1.2);
 
-        Assert.True(spared.Path.Count > plain.Path.Count);
-        Assert.True(spared.Path.Count < 11);
+        Assert.Equal(8, spared.Score);
+        Assert.Equal(7, plain.Score);
+    }
+
+    [Fact]
+    public void StrikeArea_WithResistance_OnTheHead_LosesLess_AndCanLiveThroughWhatWouldHaveKilledIt()
+    {
+        var service = Build(new PerkRules(new PerkOptions { Perks = [RewardPerk("tough", PerkEffect.EventResistance, 0.5, target: "lightning")] }),
+            damage: _shipped);
+        var spared = AddFed("spared", 500, 500, length: 15, score: 9);
+        var plain = AddPlayer("plain", 500, 800, length: 15, score: 9);
+
+        var died = service.StrikeArea(_state, Middle(500), Middle(500), 5).Concat(service.StrikeArea(_state, Middle(500), Middle(800), 5)).ToArray();
+
+        Assert.Same(plain, Assert.Single(died));
+        Assert.True(spared.IsAlive);
+        Assert.Equal(4, spared.Score);
     }
 
     [Fact]
@@ -252,11 +284,11 @@ public sealed partial class GameStateServiceTests
 
         service.StrikeArea(_state, Middle(victim.Path[1].X), Middle(500), HeadSize * 1.2, WorldStrikeKind.Meteor);
 
-        Assert.True(victim.Path.Count < 11 - 1);
+        Assert.Equal(7, victim.Score);
     }
 
     [Fact]
-    public void ResolveMines_WithResistance_FewerSegmentsBreak()
+    public void ResolveMines_WithResistance_LosesLessMass_ButNeverNothing()
     {
         var service = WithPerks(RewardPerk("tough", PerkEffect.EventResistance, 0.95, target: "mines"));
         var victim = AddFed("v", 500, 500, length: 11, score: 10);
@@ -265,6 +297,7 @@ public sealed partial class GameStateServiceTests
         service.ResolveMines(_state);
 
         Assert.Equal(11, victim.Path.Count);
+        Assert.Equal(9, victim.Score);
     }
 
     // Plunder.
@@ -299,13 +332,22 @@ public sealed partial class GameStateServiceTests
     [Fact]
     public void Reward_BonusMassAndMend_AreGivenAtOnce()
     {
+        // A mend gives what a hit on the head by a snake of its size takes: a quarter of 36 is 9, under the least such a hit takes, 10.
         var player = AddFed("p", 500, 500, score: 10);
-        player.SegmentHealth = player.SegmentHealth.Select(_ => 0.3).ToList();
 
-        Eat(_service, player, new PerkReward { BonusMass = 25, Mend = true });
+        Eat(AsShipped(), player, new PerkReward { BonusMass = 25, Mend = true });
 
-        Assert.Equal(10 + 1 + 25, player.Score);
-        Assert.All(player.SegmentHealth, health => Assert.Equal(1.0, health));
+        Assert.Equal(10 + 1 + 25 + 10, player.Score);
+    }
+
+    [Fact]
+    public void Reward_Mend_GivesABigSnakeAQuarterOfItsMass()
+    {
+        var player = AddFed("p", 500, 500, score: 199);
+
+        Eat(AsShipped(), player, new PerkReward { Mend = true });
+
+        Assert.Equal(200 + 50, player.Score);
     }
 
     [Fact]
@@ -770,17 +812,30 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
-    public async Task UseAbility_AHealPulse_HealsTheBodyAtOnce()
+    public async Task UseAbility_AHealPulse_GivesMassAtOnce_WhatHitsOnTheBodyByASnakeOfItsSizeTake()
     {
-        var pulse = RewardPerk("pulse", PerkEffect.HealPulse, 1000, cooldown: 10);
+        // 60 points: one hit and a half. A snake of 200 loses 16 to such a hit, so it gets 24; a small one gets one and a half of the least, 3.
+        var pulse = RewardPerk("pulse", PerkEffect.HealPulse, 60, cooldown: 10);
         var service = WithPerks(pulse);
-        var player = AbilityUser(pulse);
+        var player = AbilityUser(pulse, score: 199);
         await Refreshed(player, service);
-        player.SegmentHealth = player.SegmentHealth.Select(_ => 0.1).ToList();
 
         service.UseAbilityByPlayerId("user");
 
-        Assert.All(player.SegmentHealth, health => Assert.Equal(1.0, health, 6));
+        Assert.Equal(200 + 24, player.Score);
+    }
+
+    [Fact]
+    public async Task UseAbility_AHealPulse_GivesASmallSnakeAtLeastWhatTheLeastHitTakes()
+    {
+        var pulse = RewardPerk("pulse", PerkEffect.HealPulse, 60, cooldown: 10);
+        var service = WithPerks(pulse);
+        var player = AbilityUser(pulse, score: 0);
+        await Refreshed(player, service);
+
+        service.UseAbilityByPlayerId("user");
+
+        Assert.Equal(1 + 5, player.Score);
     }
 
     [Fact]
@@ -835,21 +890,19 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
-    public async Task AutoAbilities_AHealPulse_GoesOffWhenTheBodyIsHurt()
+    public async Task AutoAbilities_AHealPulse_GoesOffAsSoonAsItIsReady_SinceItAlwaysGivesMass()
     {
-        var pulse = RewardPerk("pulse", PerkEffect.HealPulse, 1000, cooldown: 10);
+        var pulse = RewardPerk("pulse", PerkEffect.HealPulse, 60, cooldown: 10);
         var service = WithPerks(pulse);
         var player = AbilityUser(pulse);
         await Refreshed(player, service);
         player.AutoAbilities = true;
-        await service.MovePlayer(_state, player);
-        Assert.Equal(default, player.Abilities["pulse"].ActiveUntil);
         Assert.True(player.Abilities["pulse"].ReadyAt <= _clock.GetUtcNow());
 
-        player.SegmentHealth = player.SegmentHealth.Select(_ => 0.3).ToList();
         await service.MovePlayer(_state, player);
 
         Assert.True(player.Abilities["pulse"].ReadyAt > _clock.GetUtcNow());
+        Assert.Equal(6 + 5, player.Score);
     }
 
     [Fact]

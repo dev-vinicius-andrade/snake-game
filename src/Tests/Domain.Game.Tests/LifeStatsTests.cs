@@ -140,8 +140,7 @@ public sealed class LifeStatsTests
         stats.Ate(FoodKind.Prize);
         stats.ClaimedBounty();
         for (var i = 0; i < 4; i++) stats.AteWholeSnake();
-        for (var i = 0; i < 5; i++) stats.SegmentBroken();
-        for (var i = 0; i < 6; i++) stats.ShotHit(2);
+        for (var i = 0; i < 6; i++) stats.ShotHit(2, 0.9);
 
         var maxima = Finish(stats).Maxima;
 
@@ -227,29 +226,44 @@ public sealed class LifeStatsTests
     }
 
     [Fact]
-    public void ShotFired_AndShotHit_CountShotsHitsAndTheDamageTheyDid()
+    public void ShotFired_AndShotHit_CountShotsHitsAndTheMassTheyTook()
     {
         var stats = LifeStats.Begin(Start, 0, 6);
 
         stats.ShotFired();
         stats.ShotFired();
         stats.ShotFired();
-        stats.ShotHit(2.4);
-        stats.ShotHit(0);
+        stats.ShotHit(3, 3);
+        stats.ShotHit(0, 0);
 
         var report = Finish(stats);
-        Assert.Equal((3L, 2L, 2L), (report.Counters[StatKeys.ShotsFired], report.Counters[StatKeys.ShotsHit], report.Counters[StatKeys.DamageDealt]));
+        Assert.Equal((3L, 2L, 3L), (report.Counters[StatKeys.ShotsFired], report.Counters[StatKeys.ShotsHit], report.Counters[StatKeys.DamageDealt]));
     }
 
     [Fact]
-    public void SegmentBroken_CountsTheBodyPartsThatThisSnakeShotOff()
+    public void ShotHit_CountsTheSegmentsTheMassTakenWasWorth_AddingUpTheParts()
     {
         var stats = LifeStats.Begin(Start, 0, 6);
 
-        stats.SegmentBroken();
-        stats.SegmentBroken();
+        stats.ShotHit(16, 1.5);
+        stats.ShotHit(16, 1.5);
+        stats.ShotHit(5, 0.4);
 
-        Assert.Equal(2, Finish(stats).Counters[StatKeys.SegmentsBroken]);
+        var report = Finish(stats);
+        Assert.Equal(3, report.Counters[StatKeys.SegmentsBroken]);
+        Assert.Equal(3, report.Maxima[StatKeys.BestSegmentsBrokenInLife]);
+        Assert.Equal(37, report.Counters[StatKeys.DamageDealt]);
+    }
+
+    [Fact]
+    public void ShotHit_NothingNegativeCounts()
+    {
+        var stats = LifeStats.Begin(Start, 0, 6);
+
+        stats.ShotHit(-4, -2);
+
+        var report = Finish(stats);
+        Assert.Equal((1L, 0L, 0L), (report.Counters[StatKeys.ShotsHit], report.Counters[StatKeys.DamageDealt], report.Counters[StatKeys.SegmentsBroken]));
     }
 
     [Fact]
@@ -282,8 +296,9 @@ public sealed class LifeStatsTests
     public void Finish_EveryNewValueIsCapped_LikeTheOthers()
     {
         var stats = LifeStats.Begin(Start, 0, 6);
-        for (var shot = 0; shot < 5; shot++) stats.ShotHit(1_000_000);
+        for (var shot = 0; shot < 5; shot++) stats.ShotHit(1_000_000, 1_000_000);
 
         Assert.Equal(LifeStats.MaxReportedValue, Finish(stats).Counters[StatKeys.DamageDealt]);
+        Assert.Equal(LifeStats.MaxReportedValue, Finish(stats).Counters[StatKeys.SegmentsBroken]);
     }
 }

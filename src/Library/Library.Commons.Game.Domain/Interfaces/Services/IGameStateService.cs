@@ -47,10 +47,6 @@ public interface IGameStateService
     Task CheckObstacleCollision(IGameState gameState, IPlayer player);
     Task MoveObstacles(IGameState gameState);
     Task ResolveSnakeCollisions(IGameState gameState);
-    /// <summary>
-    /// Lightning on a spot: body segments within the radius break off like a broken part, a head within it dies, and the mass
-    /// falls as pellets. Snakes that cannot be harmed are skipped. Returns the snakes that died, for the caller to notify and remove.
-    /// </summary>
     /// <summary>Fires a shot from the boss of the room along each angle (radians, 0 to the right, clockwise on screen). Nothing without a boss.</summary>
     void FireTurret(IGameState gameState, IReadOnlyList<double> angles);
 
@@ -73,11 +69,16 @@ public interface IGameStateService
     IReadOnlyList<IPlayer> ApplyZoneDamage(IGameState gameState, double x, double y, double radius, long mass);
 
     /// <summary>
-    /// Sets off every armed mine that a living head touches (the invulnerable pass over them): the mine goes, and the body segments of
-    /// every snake within its blast break off like in a strike. A head is never killed by it.
+    /// Sets off every armed mine that a living head touches (the invulnerable pass over them): the mine goes, and every snake within its
+    /// blast loses the mass of its segments in it, like a strike on the body. It never kills.
     /// </summary>
     void ResolveMines(IGameState gameState);
 
+    /// <summary>
+    /// Lightning or a meteor on a spot: a snake loses the mass of its body segments within the radius, or, when its head is within it, what a
+    /// shot of a new snake on its head takes, which kills it when that is the last of its mass. The mass falls as food where it was hit.
+    /// Snakes that cannot be harmed are skipped. Returns the snakes that died, for the caller to notify and remove.
+    /// </summary>
     /// <param name="kind">What falls: a snake that loses mass to it counts a hit of this kind in its stats.</param>
     IReadOnlyList<IPlayer> StrikeArea(IGameState gameState, double x, double y, double radius, WorldStrikeKind kind = WorldStrikeKind.Lightning);
     IPlayer? GetPlayer(IGameState gameState, ITrackableId trackableId);

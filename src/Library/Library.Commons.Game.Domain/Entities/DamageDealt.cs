@@ -1,18 +1,21 @@
 namespace Library.Commons.Game.Domain.Entities;
 
-/// <summary>What a shot did to a snake, kept for a moment so the players involved can be told.</summary>
-/// <param name="Damage">HP taken from the segment that was hit; 0 for a shot on the head.</param>
+/// <summary>What a shot (or a strike, or the zone) did to a snake, kept for a moment so the players involved can be told.</summary>
+/// <param name="Damage">The mass the hit took; for a kill, all the snake had.</param>
 /// <param name="Kind">How it ended for the target.</param>
 public readonly record struct DamageDealt(
     Guid ShooterGuid, Guid TargetGuid, double X, double Y, double Damage, DamageKind Kind);
 
 public enum DamageKind
 {
-    /// <summary>A segment lost some HP.</summary>
+    /// <summary>The shot took some of the snake's mass, which is its life. The position is where it hit, body or head.</summary>
     Hit,
-    /// <summary>A segment lost all its HP and broke off.</summary>
+    /// <summary>
+    /// No longer sent: segments had hit points and broke off. A snake's mass is its life now and nothing breaks. Kept so the names on the
+    /// wire stay what they were, which a client of the time still reads.
+    /// </summary>
     Broke,
-    /// <summary>The shot hit the head and the snake died.</summary>
+    /// <summary>The shot took the last of the snake's mass, or found none, and the snake died.</summary>
     Kill,
     /// <summary>
     /// Not a shot: the snake lost mass to lightning, a meteor or the zone. <c>Damage</c> is the mass lost and the position is the head.

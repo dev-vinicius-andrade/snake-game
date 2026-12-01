@@ -41,9 +41,8 @@ public class GameStateService : IGameStateService
     private readonly DeathDropRules _deathDropRules;
     private readonly SnakeBodyRules _snakeBodyRules;
     private readonly BodyShotRules _bodyShotRules;
-    private readonly BodyHealthRules _bodyHealthRules;
     private readonly BoostRules _boostRules;
-    private readonly DamageCalculator _damageCalculator;
+    private readonly MassDamageRules _massDamage;
     private readonly SnakeRulesOptions _rulesOptions;
     private readonly ShotCooldownRules _shotCooldownRules;
     private readonly HeadingRules _headingRules;
@@ -58,8 +57,6 @@ public class GameStateService : IGameStateService
     /// <summary>Food in reach for a vacuum burst to be worth using by itself.</summary>
     private const int VacuumTriggerFoods = 3;
 
-    /// <summary>Health under which a heal pulse is used by itself.</summary>
-    private const double HealPulseTriggerHealth = 0.5;
     /// <summary>What a player's perks did when last worked out, kept for a moment: scripts are not asked 60 times a second.</summary>
     private readonly ConcurrentDictionary<Guid, (DateTimeOffset At, PerkEffects Effects)> _scriptedEffects = new();
     private static readonly TimeSpan ScriptedEffectsLifetime = TimeSpan.FromMilliseconds(250);
@@ -109,8 +106,8 @@ public class GameStateService : IGameStateService
         IPointAxisServices pointAxisServices,
         ITickRateService tickRateService, IObstacleService obstacleService,
         SnakeSizeRules snakeSizeRules, SnakeCollisionRules snakeCollisionRules, DeathDropRules deathDropRules,
-        SnakeBodyRules snakeBodyRules, BodyShotRules bodyShotRules, BodyHealthRules bodyHealthRules,
-        BoostRules boostRules, DamageCalculator damageCalculator, SnakeRulesOptions rulesOptions,
+        SnakeBodyRules snakeBodyRules, BodyShotRules bodyShotRules,
+        BoostRules boostRules, MassDamageRules massDamage, SnakeRulesOptions rulesOptions,
         ShotCooldownRules shotCooldownRules, HeadingRules headingRules, PerkRules perkRules,
         TimeProvider? clock = null,
         IStatsReporter? statsReporter = null,
@@ -124,9 +121,8 @@ public class GameStateService : IGameStateService
         _headingRules = headingRules;
         _snakeBodyRules = snakeBodyRules;
         _bodyShotRules = bodyShotRules;
-        _bodyHealthRules = bodyHealthRules;
         _boostRules = boostRules;
-        _damageCalculator = damageCalculator;
+        _massDamage = massDamage;
         _rulesOptions = rulesOptions;
         _snakeSizeRules = snakeSizeRules;
         _snakeCollisionRules = snakeCollisionRules;
@@ -251,7 +247,7 @@ public class GameStateService : IGameStateService
             if (!perk.Any(wanted)) continue;
             var first = perk.First();
             player.Abilities[perk.Key] = new AbilityTimer(now.AddMilliseconds(first.CooldownMilliseconds), now.AddMilliseconds(first.DurationMilliseconds));
-            foreach (var spec in perk.Where(spec => spec.Effect == PerkEffect.HealPulse)) HealByPulse(gameState.Room, player, spec.Amount);
+            foreach (var spec in perk.Where(spec => spec.Effect == PerkEffect.HealPulse)) HealByPulse(player, spec.Amount);
             if (perk.Any(spec => spec.Effect == PerkEffect.ShieldBurst))
                 player.ProtectedUntil = new[] { player.ProtectedUntil ?? now, now.AddMilliseconds(first.DurationMilliseconds) }.Max();
             used = true;
@@ -259,11 +255,8 @@ public class GameStateService : IGameStateService
         return used;
     }
 
-    private void HealByPulse(IRoom room, IPlayer player, double hitPoints)
-    {
-        var maxHp = _damageCalculator.MaxSegmentHp(SizeOf(room, player));
-        player.SegmentHealth = _bodyHealthRules.Heal(player.SegmentHealth.ToArray(), maxHp, hitPoints).ToList();
-    }
+    /// <summary>A heal pulse gives mass at once: what a hit on the body by a snake of its own size takes, for every 40 points (<see cref="MassDamageRules.HealMass"/>).</summary>
+    private void HealByPulse(IPlayer player, double points) => player.Score += _massDamage.HealMass(points, player.Score);
 
     /// <summary>For a snake that uses its abilities by itself: each ready one goes off when it would help.</summary>
     private void AutoUseAbilities(IGameState gameState, IPlayer player)
@@ -284,7 +277,8 @@ public class GameStateService : IGameStateService
             case PerkEffect.Dash:
                 return player.IsBoosting;
             case PerkEffect.HealPulse:
-                return player.SegmentHealth.Any(health => health < HealPulseTriggerHealth);
+                // It gives mass, more the more the snake has, and waiting only puts its next use off: it helps whenever it is ready.
+                return true;
             case PerkEffect.VacuumBurst:
                 return gameState.Foods.Values.Count(food => food.Kind != FoodKind.Prize
                     && Math.Sqrt(Math.Pow(food.Position.X - head.X, 2) + Math.Pow(food.Position.Y - head.Y, 2)) <= spec.Amount) >= VacuumTriggerFoods;
@@ -326,7 +320,7 @@ public class GameStateService : IGameStateService
 
         player.CurrentPosition = newCurrentPosition;
         MoveBody(gameState, player, newCurrentPosition);
-        RegenerateBody(gameState.Room, player, perks);
+        Regenerate(player, perks);
         ContinueBurst(gameState, player, perks);
         StatsOf(player)?.Observe(player.Score, player.Path.Count);
         ObservePeak(player);
@@ -466,7 +460,6 @@ public class GameStateService : IGameStateService
         GrantPerk(player, food);
         ApplyReward(gameState, player, food.Reward);
         RefreshPerks(gameState, player);
-        HealBody(gameState.Room, player, food.Value);
         ApplyEatingRewards(gameState, player, food);
 
     }
@@ -504,7 +497,7 @@ public class GameStateService : IGameStateService
         if (reward is null || reward.IsEmpty || reward.Problem() is not null) return;
         if (reward.BonusMass > 0) player.Score += reward.BonusMass;
         if (reward.ExtraLives > 0) player.BonusLives = Math.Min(PerkReward.MaxLives, player.BonusLives + reward.ExtraLives);
-        if (reward.Mend) player.SegmentHealth = player.SegmentHealth.Select(_ => 1.0).ToList();
+        if (reward.Mend) player.Score += _massDamage.MendMass(player.Score);
         if (reward.GrantsRandomPerk) GrantRandomPerk(gameState, player);
         if (reward.HasTierSurge) SurgeTier(gameState, player, reward);
         if (reward.HasPowerUp) GivePowerUp(player, reward);
@@ -647,12 +640,15 @@ public class GameStateService : IGameStateService
         player.BurstTicks = BurstIntervalTicks;
     }
 
-    private void RegenerateBody(IRoom room, IPlayer player, PerkEffects perks)
+    /// <summary>Regeneration gives a little mass every tick (<see cref="MassDamageRules.RegenerationPerSecond"/>); the parts add up until they make a whole one.</summary>
+    private void Regenerate(IPlayer player, PerkEffects perks)
     {
-        if (perks.RegenPerSecond <= 0 || player.SegmentHealth.All(ratio => ratio >= 1)) return;
-        var maxHp = _damageCalculator.MaxSegmentHp(SizeOf(room, player));
-        var amount = perks.RegenPerSecond * _tickRateService.TickRate.TotalSeconds;
-        player.SegmentHealth = _bodyHealthRules.Heal(player.SegmentHealth.ToArray(), maxHp, amount).ToList();
+        if (perks.RegenPerSecond <= 0) return;
+        player.RegeneratedMass += _massDamage.RegenerationPerSecond(perks.RegenPerSecond) * _tickRateService.TickRate.TotalSeconds;
+        if (player.RegeneratedMass < 1) return;
+        var whole = Math.Floor(player.RegeneratedMass);
+        player.Score += (long)whole;
+        player.RegeneratedMass -= whole;
     }
 
     /// <summary>Food close to a snake with a magnet drifts toward its head. The prize is left alone: it is to be fought for.</summary>
@@ -737,10 +733,7 @@ public class GameStateService : IGameStateService
         if (impact.Shot.Piercing) RememberPierced(impact, player);
         else gameState.Obstacles.Remove(impact.Shot.Guid);
         if (EffectsOf(gameState, player).Invulnerable) return;
-        if (impact.Hit.IsHead)
-            HitHeadByShot(gameState, player, impact);
-        else
-            DamageBody(gameState, player, impact);
+        HitByShot(gameState, player, impact);
     }
 
     /// <summary>
@@ -833,108 +826,74 @@ public class GameStateService : IGameStateService
     }
 
     /// <summary>
-    /// The mass a hit on the head costs a snake, by the length of who hit it; null when the hit kills. A snake with no mass to lose
-    /// dies, and so does one hit by something so much bigger that the hit takes all of it (<see cref="DamageCalculator.HeadShotShare"/>).
+    /// A shot takes a share of the mass of the snake it hits, about three times as much on the head as on the body, scaled by the size of
+    /// the shooter against the snake's (<see cref="MassDamageRules"/>; the turret shoots as a new snake), less what the snake's armor
+    /// spares it. The mass falls as food where the shot hit. A shot that takes the last of its mass, or finds none, kills it.
     /// </summary>
-    private long? HeadHitCost(IRoom room, IPlayer player, int hitterLength, double factor = 1)
+    private void HitByShot(IGameState gameState, IPlayer player, ShotImpact impact)
     {
-        if (player.Score <= 0) return null;
-        var share = _damageCalculator.HeadShotShare(Math.Max(hitterLength, 1), SizeOf(room, player));
-        if (share >= 1) return null;
-        share *= factor;
-        return share <= 0 ? 0 : Math.Max(1, (long)Math.Ceiling(player.Score * share));
-    }
-
-    /// <summary>Takes mass off a snake and leaves it as food along its tail, which is the part it loses.</summary>
-    private void LoseMass(IGameState gameState, IPlayer player, long mass)
-    {
-        var lost = Math.Min(mass, player.Score);
-        if (lost <= 0) return;
-        var segments = (int)Math.Clamp(Math.Ceiling(lost / SegmentMassOf(gameState.Room, player)), 1, Math.Max(player.Path.Count - 1, 1));
-        var tail = ToPoints(player.Path).Take(segments).ToArray();
-        player.Score -= lost;
-        foreach (var drop in _deathDropRules.Plan(lost, tail)) AddPellet(gameState, drop, player.BackgroundColor);
-        UpdatePlayer(player);
-    }
-
-    /// <summary>A shot on the head: it kills, or takes a share of the mass of a snake too big for the shooter to kill at once.</summary>
-    private void HitHeadByShot(IGameState gameState, IPlayer player, ShotImpact impact)
-    {
+        var room = gameState.Room;
         var shooter = GetPlayer(gameState, impact.Shot.CreatedyBy);
-        var cost = HeadHitCost(gameState.Room, player, shooter is null ? InitialLength : SizeOf(gameState.Room, shooter), EffectsOf(gameState, player).DamageFactor);
-        if (cost is not { } lost)
+        var part = impact.Hit.IsHead ? HitPart.Head : HitPart.Body;
+        var shooterSize = shooter is null ? InitialLength : SizeOf(room, shooter);
+        var targetSize = SizeOf(room, player);
+        var factor = EffectsOf(gameState, player).DamageFactor;
+        // What a segment holds is asked of the snake as it was hit, before the mass it lost made it shorter or thinner.
+        var segmentMass = SegmentMassOf(room, player);
+        if (_massDamage.Kills(part, shooterSize, targetSize, player.Score, factor))
         {
-            KillByShot(gameState, player, impact);
+            KillByShot(gameState, player, impact, shooter, segmentMass);
             return;
         }
-        var head = player.CurrentPosition;
-        if (shooter is not null) StatsOf(shooter)?.ShotHit(0);
-        if (lost <= 0) return;
-        lost = Math.Min(lost, player.Score);
-        HurtHead(player, lost);
-        LoseMass(gameState, player, lost);
-        gameState.Hits.Enqueue(new DamageDealt(impact.Shot.CreatedyBy.Guid, player.Guid, head.X, head.Y, lost, DamageKind.Hit));
+        var lost = _massDamage.MassLost(part, shooterSize, targetSize, player.Score, factor);
+        var at = player.Path[impact.Hit.SegmentIndex];
+        LoseMass(gameState, player, lost, impact.Hit.SegmentIndex);
+        CountHit(shooter, lost, segmentMass);
+        gameState.Hits.Enqueue(new DamageDealt(impact.Shot.CreatedyBy.Guid, player.Guid, at.X, at.Y, lost, DamageKind.Hit));
     }
 
     /// <summary>
-    /// A hit on the head that did not kill leaves its mark: the head loses the share of its health that the snake lost of its mass.
-    /// It changes no rule; players see a hurt head, and food heals it before the body (<see cref="BodyHealer"/>).
+    /// Takes mass off a snake and leaves it as food on the stretch of its body around the segment <paramref name="around"/>, where it was
+    /// hit, as many segments as the mass fills. The snake gets shorter, or thinner, from its tail as it moves on.
     /// </summary>
-    private static void HurtHead(IPlayer player, long massLost)
+    private void LoseMass(IGameState gameState, IPlayer player, long mass, int around)
     {
-        if (massLost <= 0 || player.Score <= 0 || player.SegmentHealth.Count == 0) return;
-        var health = player.SegmentHealth.ToArray();
-        health[^1] = Math.Max(0, health[^1] - Math.Min(1, (double)massLost / player.Score));
-        player.SegmentHealth = health;
-    }
-
-    private void KillByShot(IGameState gameState, IPlayer player, ShotImpact impact)
-    {
-        var head = player.CurrentPosition;
-        if (GetPlayer(gameState, impact.Shot.CreatedyBy) is { } shooter) StatsOf(shooter)?.ShotHit(0);
-        if (!KillPlayer(gameState, player)) return;
-        gameState.Hits.Enqueue(new DamageDealt(impact.Shot.CreatedyBy.Guid, player.Guid, head.X, head.Y, 0, DamageKind.Kill));
-        RegisterKill(gameState, impact.Shot.CreatedyBy.Guid, player);
-    }
-
-    private void DamageBody(IGameState gameState, IPlayer player, ShotImpact impact)
-    {
-        var targetLength = player.Path.Count;
-        var targetSize = SizeOf(gameState.Room, player);
-        var shooter = GetPlayer(gameState, impact.Shot.CreatedyBy);
-        var shooterSize = shooter is null ? InitialLength : SizeOf(gameState.Room, shooter);
-        var damage = _damageCalculator.ShotDamage(shooterSize, targetSize) * EffectsOf(gameState, player).DamageFactor;
-        var maxHp = _damageCalculator.MaxSegmentHp(targetSize);
-        var hitAt = player.Path[impact.Hit.SegmentIndex];
-        var hpBefore = player.SegmentHealth[impact.Hit.SegmentIndex] * maxHp;
-        var outcome = _bodyShotRules.ApplyDamage(ToBodyState(player), impact.Hit.SegmentIndex, damage,
-            maxHp, canBreak: targetLength > InitialLength, keep: InitialLength);
-        RecordDamage(gameState, impact, player, hitAt, Math.Min(damage, hpBefore), outcome.SegmentBroken);
-        CountBodyShot(shooter, Math.Min(damage, hpBefore), outcome.SegmentBroken);
-        // What a segment holds is asked of the snake as it was hit, before the cut made it shorter.
-        var segmentMass = SegmentMassOf(gameState.Room, player);
-        ApplyBody(player, outcome.Body);
-        DropCutTail(gameState, player, outcome.Fallen, segmentMass);
+        var lost = Math.Min(mass, player.Score);
+        if (lost <= 0) return;
+        var body = ToPoints(player.Path);
+        var segments = (int)Math.Clamp(Math.Ceiling(lost / SegmentMassOf(gameState.Room, player)), 1, Math.Max(body.Length, 1));
+        var start = Math.Clamp(around - segments / 2, 0, Math.Max(body.Length - segments, 0));
+        IReadOnlyList<Point> where = body.Length == 0
+            ? [ToPoint(player.CurrentPosition)]
+            : new ArraySegment<Point>(body, start, Math.Min(segments, body.Length));
+        player.Score -= lost;
+        foreach (var drop in _deathDropRules.Plan(lost, where)) AddPellet(gameState, drop, player.BackgroundColor);
         UpdatePlayer(player);
     }
 
-    /// <summary>The part of its body a break cut off a snake: it lies as food where it was, and the snake loses its mass.</summary>
-    private void DropCutTail(IGameState gameState, IPlayer player, IReadOnlyList<Point> fallen, double segmentMass)
+    /// <summary>
+    /// A shot that takes the last of a snake's mass kills it, unless a life saves it. The shooter's hit counts with what the snake lost: all
+    /// of its mass when it died, what a saved one dropped.
+    /// </summary>
+    private void KillByShot(IGameState gameState, IPlayer player, ShotImpact impact, IPlayer? shooter, double segmentMass)
     {
-        if (fallen.Count == 0) return;
-        var lost = Math.Min(player.Score, (long)Math.Ceiling(fallen.Count * segmentMass));
-        if (lost <= 0) return;
-        player.Score -= lost;
-        foreach (var drop in _deathDropRules.Plan(lost, fallen)) AddPellet(gameState, drop, player.BackgroundColor);
+        var head = player.CurrentPosition;
+        var before = player.Score;
+        var died = KillPlayer(gameState, player);
+        CountHit(shooter, died ? before : before - player.Score, segmentMass);
+        if (!died) return;
+        gameState.Hits.Enqueue(new DamageDealt(impact.Shot.CreatedyBy.Guid, player.Guid, head.X, head.Y, before, DamageKind.Kill));
+        RegisterKill(gameState, impact.Shot.CreatedyBy.Guid, player);
     }
 
-    /// <summary>A shot of a signed-in snake that hurt another snake's body: it counts as a hit, with the damage it did, and a segment broken off.</summary>
-    private void CountBodyShot(IPlayer? shooter, double damage, bool segmentBroken)
+    /// <summary>
+    /// A shot of a signed-in snake that hit another snake: it counts as a hit, with the mass it took, and the segments that mass was worth
+    /// (<see cref="SnakeSizeRules.SegmentMass"/>), which is how much shorter it made the snake, or as much thinner.
+    /// </summary>
+    private void CountHit(IPlayer? shooter, long massTaken, double segmentMass)
     {
         if (shooter is null) return;
-        var stats = StatsOf(shooter);
-        stats?.ShotHit(damage);
-        if (segmentBroken) stats?.SegmentBroken();
+        StatsOf(shooter)?.ShotHit(massTaken, segmentMass > 0 ? massTaken / segmentMass : 0);
     }
 
     public void FireTurret(IGameState gameState, IReadOnlyList<double> angles)
@@ -1095,7 +1054,7 @@ public class GameStateService : IGameStateService
                 if (KillPlayer(gameState, player)) died.Add(player);
                 continue;
             }
-            var lost = Math.Min(player.Score, Resisted(gameState, player, PerkRules.Zone, mass));
+            var lost = Math.Min(player.Score, Resisted(mass, EffectsOf(gameState, player).ResistanceTo(PerkRules.Zone)));
             if (lost <= 0) continue;
             player.Score -= lost;
             AddPellet(gameState, new PelletDrop(new Point(player.CurrentPosition.X, player.CurrentPosition.Y), lost), player.BackgroundColor);
@@ -1110,39 +1069,62 @@ public class GameStateService : IGameStateService
         ArgumentNullException.ThrowIfNull(gameState);
         var died = new List<IPlayer>();
         var headSize = _snakeConfiguration.Value.HeadSize;
+        var resisted = kind == WorldStrikeKind.Meteor ? PerkRules.Meteors : PerkRules.Lightning;
         foreach (var player in gameState.Players.Values.Where(player => player.IsAlive).ToArray())
         {
             if (EffectsOf(gameState, player).Invulnerable) continue;
-            var hit = WorldEventRules.Resolve(ToPoints(player.Path), new Point(x, y), radius, headSize, InitialLength);
-            var resisted = kind == WorldStrikeKind.Meteor ? PerkRules.Meteors : PerkRules.Lightning;
-            if (hit.HeadHit && HeadHitCost(gameState.Room, player, InitialLength) is { } cost)
+            var hit = WorldEventRules.Resolve(ToPoints(player.Path), new Point(x, y), radius, headSize);
+            if (hit.HeadHit)
             {
-                // Too big to die of one strike: it loses a share of its mass, as to a shot on the head by a new snake.
-                var lost = Math.Min(Resisted(gameState, player, resisted, cost), player.Score);
-                HurtHead(player, lost);
-                LoseMass(gameState, player, lost);
-                TellLoss(gameState, player, lost);
-                CountStrike(player, kind, lost);
+                if (StrikeHead(gameState, player, kind, resisted)) died.Add(player);
             }
-            else if (hit.HeadHit)
-            {
-                var mass = player.Score;
-                CountStrike(player, kind, mass);
-                if (!KillPlayer(gameState, player)) continue;
-                died.Add(player);
-                TellLoss(gameState, player, mass);
-            }
-            else if (hit.BrokenSegments.Count > 0)
-            {
-                var before = player.Score;
-                var broken = Spared(hit.BrokenSegments, EffectsOf(gameState, player).ResistanceTo(resisted));
-                if (broken.Count == 0) continue;
-                BreakSegments(gameState, player, broken);
-                TellLoss(gameState, player, before - player.Score);
-                CountStrike(player, kind, before - player.Score);
-            }
+            else if (hit.Reached.Count > 0)
+                StrikeBody(gameState, player, hit.Reached, EffectsOf(gameState, player).ResistanceTo(resisted), kind);
         }
         return died;
+    }
+
+    /// <summary>
+    /// A strike on the head is a hit on the head by a new snake (<see cref="MassDamageRules"/>), less what the snake resists: it takes a share
+    /// of the mass, which falls as food by the head, and kills when it takes the last of it or finds none. True when the snake died.
+    /// </summary>
+    private bool StrikeHead(IGameState gameState, IPlayer player, WorldStrikeKind kind, string resisted)
+    {
+        var factor = 1 - EffectsOf(gameState, player).ResistanceTo(resisted);
+        var size = SizeOf(gameState.Room, player);
+        var mass = player.Score;
+        if (_massDamage.Kills(HitPart.Head, InitialLength, size, mass, factor))
+        {
+            CountStrike(player, kind, mass);
+            if (!KillPlayer(gameState, player)) return false;
+            TellLoss(gameState, player, mass);
+            return true;
+        }
+        var lost = _massDamage.MassLost(HitPart.Head, InitialLength, size, mass, factor);
+        LoseMass(gameState, player, lost, player.Path.Count - 1);
+        TellLoss(gameState, player, lost);
+        CountStrike(player, kind, lost);
+        return false;
+    }
+
+    /// <summary>
+    /// A strike or a mine on the body costs the mass of the segments it reached (<see cref="SnakeSizeRules.SegmentMass"/>), less what the
+    /// snake resists, and never more than it has; that mass falls as food where they were. It never kills. A mine counts as no strike.
+    /// </summary>
+    private void StrikeBody(IGameState gameState, IPlayer player, IReadOnlyList<int> reached, double resistance, WorldStrikeKind? kind = null)
+    {
+        if (player.Score <= 0) return;
+        var mass = (long)Math.Ceiling(reached.Count * SegmentMassOf(gameState.Room, player));
+        var lost = Math.Min(player.Score, Resisted(mass, resistance));
+        if (lost <= 0) return;
+        var body = ToPoints(player.Path);
+        var where = new Point[reached.Count];
+        for (var index = 0; index < where.Length; index++) where[index] = body[reached[index]];
+        player.Score -= lost;
+        foreach (var drop in _deathDropRules.Plan(lost, where)) AddPellet(gameState, drop, player.BackgroundColor);
+        UpdatePlayer(player);
+        TellLoss(gameState, player, lost);
+        if (kind is { } strike) CountStrike(player, strike, lost);
     }
 
     public void ResolveMines(IGameState gameState)
@@ -1162,35 +1144,22 @@ public class GameStateService : IGameStateService
         }
     }
 
-    /// <summary>A mine going off breaks the body segments within its reach, like a strike, but never kills a head.</summary>
+    /// <summary>A mine going off costs the snakes in its blast the mass of their segments in it, like a strike on the body: it never kills.</summary>
     private void Blast(IGameState gameState, WorldMine mine)
     {
         var headSize = _snakeConfiguration.Value.HeadSize;
         foreach (var player in gameState.Players.Values.Where(player => player.IsAlive).ToArray())
         {
             if (EffectsOf(gameState, player).Invulnerable) continue;
-            var hit = WorldEventRules.Resolve(ToPoints(player.Path), new Point(mine.X, mine.Y), mine.Radius, headSize, InitialLength);
-            var broken = Spared(hit.BrokenSegments, EffectsOf(gameState, player).ResistanceTo(PerkRules.Mines));
-            if (broken.Count == 0) continue;
-            var before = player.Score;
-            BreakSegments(gameState, player, broken);
-            TellLoss(gameState, player, before - player.Score);
+            var hit = WorldEventRules.Resolve(ToPoints(player.Path), new Point(mine.X, mine.Y), mine.Radius, headSize);
+            if (hit.Reached.Count == 0) continue;
+            StrikeBody(gameState, player, hit.Reached, EffectsOf(gameState, player).ResistanceTo(PerkRules.Mines));
         }
     }
 
-    /// <summary>The mass an event would take from a snake, less the share its perks spare it. Never nothing while there is something to take.</summary>
-    private long Resisted(IGameState gameState, IPlayer player, string kind, long mass)
-    {
-        var resistance = EffectsOf(gameState, player).ResistanceTo(kind);
-        return resistance <= 0 ? mass : Math.Max(1, (long)Math.Round(mass * (1 - resistance), MidpointRounding.AwayFromZero));
-    }
-
-    /// <summary>The segments that still break once the snake's resistance spares its share of them; the nearest to the impact break first.</summary>
-    private static IReadOnlyList<int> Spared(IReadOnlyList<int> broken, double resistance)
-    {
-        if (resistance <= 0 || broken.Count == 0) return broken;
-        return broken.Take((int)Math.Round(broken.Count * (1 - resistance), MidpointRounding.AwayFromZero)).ToArray();
-    }
+    /// <summary>The mass an event would take, less the share a resistance spares. Never nothing while there is something to take.</summary>
+    private static long Resisted(long mass, double resistance)
+        => resistance <= 0 ? mass : Math.Max(1, (long)Math.Round(mass * (1 - resistance), MidpointRounding.AwayFromZero));
 
     /// <summary>Killing the snake that is wanted pays the killer in mass and in foods, once, and takes the mark off.</summary>
     private void PayBounty(IGameState gameState, IPlayer killer, IPlayer victim)
@@ -1217,38 +1186,6 @@ public class GameStateService : IGameStateService
     {
         if (mass <= 0) return;
         gameState.Hits.Enqueue(new DamageDealt(Guid.Empty, player.Guid, player.CurrentPosition.X, player.CurrentPosition.Y, mass, DamageKind.Lost));
-    }
-
-    private void BreakSegments(IGameState gameState, IPlayer player, IReadOnlyList<int> indices)
-    {
-        var mass = (long)Math.Ceiling(SegmentMassOf(gameState.Room, player));
-        var body = ToBodyState(player);
-        var lost = indices.ToHashSet();
-        var kept = Enumerable.Range(0, body.Segments.Count).Where(index => !lost.Contains(index)).ToArray();
-        ApplyBody(player, body with
-        {
-            Segments = kept.Select(index => body.Segments[index]).ToArray(),
-            Health = kept.Select(index => body.Health[index]).ToArray()
-        });
-        foreach (var index in indices) DropBrokenSegment(gameState, player, body.Segments[index], mass);
-        UpdatePlayer(player);
-    }
-
-    private static void RecordDamage(IGameState gameState, ShotImpact impact, IPlayer target, IPointAxis at, double damage, bool broke)
-        => gameState.Hits.Enqueue(new DamageDealt(
-            impact.Shot.CreatedyBy.Guid, target.Guid, at.X, at.Y, damage, broke ? DamageKind.Broke : DamageKind.Hit));
-
-    private void DropBrokenSegment(IGameState gameState, IPlayer player, Point at, long lostMass)
-    {
-        player.Score = Math.Max(0, player.Score - lostMass);
-        AddPellet(gameState, new PelletDrop(at, lostMass), player.BackgroundColor);
-    }
-
-    private void HealBody(IRoom room, IPlayer player, long fruitValue)
-    {
-        var maxHp = _damageCalculator.MaxSegmentHp(SizeOf(room, player));
-        var healed = _bodyHealthRules.Heal(player.SegmentHealth.ToArray(), maxHp, _damageCalculator.HealAmount(fruitValue));
-        player.SegmentHealth = healed.ToList();
     }
 
     private void MoveBody(IGameState gameState, IPlayer player, IPointAxis head)
@@ -1363,18 +1300,27 @@ public class GameStateService : IGameStateService
 
     private ScriptContext ContextOf(IGameState gameState, IPlayer player)
     {
-        var health = player.SegmentHealth;
+        var health = HealthOf(player);
         var now = _clock.GetUtcNow();
         var life = LifeOf(player);
         var snake = new ScriptSnake(
-            player.Name, player.Path.Count, player.Score, player.FoodsEaten,
-            health.Count == 0 ? 1.0 : health.Average(), health.Count == 0 ? 1.0 : health.Min(),
+            player.Name, player.Path.Count, player.Score, player.FoodsEaten, health, health,
             player.IsBoosting, player.Perks.ToArray(),
             now.ToUnixTimeMilliseconds(), (long)Math.Max(0, (now - life.SpawnedAt).TotalMilliseconds), life.Kills);
         var room = gameState.Room;
         var view = new ScriptRoom(
             gameState.Players.Count, room.Name ?? string.Empty, room.Code ?? string.Empty, room.Width, room.Height, now.ToUnixTimeMilliseconds());
         return new ScriptContext(snake, view, life.States);
+    }
+
+    /// <summary>
+    /// What a script reads as the health of a snake, its mass being its life: the mass it has against the most it had in this life, from 0
+    /// to 1, and 1 for a snake that never had any.
+    /// </summary>
+    private double HealthOf(IPlayer player)
+    {
+        var best = Math.Max(player.Score, _peakScores.GetValueOrDefault(player.Guid));
+        return best <= 0 ? 1.0 : Math.Clamp((double)player.Score / best, 0, 1);
     }
 
     private SnakeLife LifeOf(IPlayer player) => _lives.GetOrAdd(player.Guid, _ => new SnakeLife(_clock.GetUtcNow()));
@@ -1400,26 +1346,25 @@ public class GameStateService : IGameStateService
         if (!_perkRules.HasScripts(killer.FoodsEaten, gameState.Room, GrantedOf(killer))) return;
         var rewards = _perkRules.RewardsForKilling(
             killer.FoodsEaten, gameState.Room, ContextOf(gameState, killer), new ScriptVictim(victim.Name, victim.Path.Count, victim.Score), GrantedOf(killer));
-        ApplyRewards(gameState.Room, killer, rewards);
+        ApplyRewards(killer, rewards);
         _scriptedEffects.TryRemove(killer.Guid, out _);
     }
 
-    /// <summary>What the scripts of the snake's perks give for eating this: extra mass, and healing in HP.</summary>
+    /// <summary>What the scripts of the snake's perks give for eating this: extra mass, and a heal, which is mass too.</summary>
     private void ApplyEatingRewards(IGameState gameState, IPlayer player, IFood food)
     {
         if (!_perkRules.HasScripts(player.FoodsEaten, gameState.Room, GrantedOf(player))) return;
         var rewards = _perkRules.RewardsForEating(
             player.FoodsEaten, gameState.Room, ContextOf(gameState, player), new ScriptFood(food.Value, food.Kind == FoodKind.Prize), GrantedOf(player));
-        ApplyRewards(gameState.Room, player, rewards);
+        ApplyRewards(player, rewards);
         _scriptedEffects.TryRemove(player.Guid, out _);
     }
 
-    private void ApplyRewards(IRoom room, IPlayer player, ScriptRewards rewards)
+    /// <summary>The mass a script gives, and its heal, which gives mass as a heal pulse of as many points does (<see cref="MassDamageRules.HealMass"/>).</summary>
+    private void ApplyRewards(IPlayer player, ScriptRewards rewards)
     {
-        player.Score += rewards.Mass;
-        if (rewards.Heal <= 0) return;
-        var maxHp = _damageCalculator.MaxSegmentHp(SizeOf(room, player));
-        player.SegmentHealth = _bodyHealthRules.Heal(player.SegmentHealth.ToArray(), maxHp, rewards.Heal).ToList();
+        var healed = rewards.Heal > 0 ? _massDamage.HealMass(rewards.Heal, player.Score) : 0;
+        player.Score += rewards.Mass + healed;
     }
 
     private bool IsOwnShot(IObstacle obstacle, IPlayer player)
@@ -1448,8 +1393,8 @@ public class GameStateService : IGameStateService
     }
 
     /// <summary>
-    /// Spends an extra life, if the snake has one: it keeps a share of its mass (the rest falls as food where it was), is healed, and
-    /// cannot be hurt for a few seconds. The client is told with a <see cref="DamageKind.Saved"/> notice.
+    /// Spends an extra life, if the snake has one: it keeps a share of the mass it had before what would have killed it (the rest falls as
+    /// food where it was), and cannot be hurt for a few seconds. The client is told with a <see cref="DamageKind.Saved"/> notice.
     /// </summary>
     private bool TrySaveWithLife(IGameState gameState, IPlayer player)
     {
@@ -1460,7 +1405,6 @@ public class GameStateService : IGameStateService
         var kept = (long)Math.Floor(player.Score * _perkRules.ExtraLifeKeepShare);
         foreach (var drop in _deathDropRules.Plan(player.Score - kept, ToPoints(player.Path))) AddPellet(gameState, drop, player.BackgroundColor);
         player.Score = kept;
-        player.SegmentHealth = player.SegmentHealth.Select(_ => 1.0).ToList();
         player.ProtectedUntil = _clock.GetUtcNow().AddSeconds(_perkRules.ExtraLifeProtectSeconds);
         var head = player.CurrentPosition;
         gameState.Hits.Enqueue(new DamageDealt(Guid.Empty, player.Guid, head.X, head.Y, player.LivesLeft, DamageKind.Saved));

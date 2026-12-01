@@ -99,8 +99,8 @@ public enum ZoneAction
 /// <param name="Radius">For Damage: how far from the middle the zone reaches now.</param>
 public sealed record ZoneStep(ZoneState State, ZoneAction Action, double Radius);
 
-/// <summary>What a strike did: the body segments it destroyed (the head is not among them) and whether it reached the head.</summary>
-public readonly record struct StrikeHit(bool HeadHit, IReadOnlyList<int> BrokenSegments);
+/// <summary>What a strike reached of a snake: whether its head, and which of its body segments (the head is not among them), tail first.</summary>
+public readonly record struct StrikeHit(bool HeadHit, IReadOnlyList<int> Reached);
 
 /// <summary>
 /// Decides when a room is hit by a storm (lightning, a meteor rain), what each strike of it is and where it lands, and what a
@@ -503,25 +503,19 @@ public sealed class WorldEventRules
         => delta > size / 2 ? delta - size : delta < -size / 2 ? delta + size : delta;
 
     /// <summary>
-    /// What a strike at <paramref name="center"/> reaches of a body (tail first, head last). A segment is a square of
-    /// <paramref name="headSize"/> anchored at its point, and counts when its middle is within the radius. The body is never
-    /// broken below <paramref name="minLength"/> segments: the ones nearest to the centre go first.
+    /// What a strike at <paramref name="center"/> reaches of a body (tail first, head last): the body segments, tail first, and whether
+    /// the head. A segment is a square of <paramref name="headSize"/> anchored at its point, and counts when its middle is within the radius.
     /// </summary>
-    public static StrikeHit Resolve(IReadOnlyList<Point> segments, Point center, double radius, double headSize, int minLength)
+    public static StrikeHit Resolve(IReadOnlyList<Point> segments, Point center, double radius, double headSize)
     {
         ArgumentNullException.ThrowIfNull(segments);
         if (segments.Count == 0) return new StrikeHit(false, []);
 
-        bool Reaches(Point point) => DistanceToMiddle(point, center, headSize) <= radius;
-        var headHit = Reaches(segments[^1]);
-        var allowed = Math.Max(0, segments.Count - Math.Max(minLength, 1));
-        var broken = Enumerable.Range(0, segments.Count - 1)
-            .Where(index => Reaches(segments[index]))
-            .OrderBy(index => DistanceToMiddle(segments[index], center, headSize))
-            .Take(allowed)
-            .OrderBy(index => index)
-            .ToArray();
-        return new StrikeHit(headHit, broken);
+        var headHit = DistanceToMiddle(segments[^1], center, headSize) <= radius;
+        List<int>? reached = null;
+        for (var index = 0; index < segments.Count - 1; index++)
+            if (DistanceToMiddle(segments[index], center, headSize) <= radius) (reached ??= new List<int>()).Add(index);
+        return new StrikeHit(headHit, reached is null ? [] : reached);
     }
 
     private static double DistanceToMiddle(Point segment, Point center, double headSize)

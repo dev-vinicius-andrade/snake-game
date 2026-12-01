@@ -26,12 +26,15 @@ public sealed partial class GameStateServiceTests
     private readonly IPlayerRoomService _playerRooms = Substitute.For<IPlayerRoomService>();
     private readonly IRoomsService _roomsService = Substitute.For<IRoomsService>();
     /// <summary>
-    /// In these tests a hit on the head kills whatever the sizes, which is what most of them need a head shot for. The tests of the
-    /// share a bigger snake loses instead play by the rules as they ship (<see cref="AsShipped"/>).
+    /// In these tests a hit on the head kills whatever the sizes and the mass, which is what most of them need a head shot for. The tests
+    /// of the share a snake loses instead play by the rules as they ship (<see cref="AsShipped"/>, <see cref="_shipped"/>).
     /// </summary>
-    private readonly DamageCalculator _damage = new(new DamageModelOptions { HeadShotMassShare = 1000 });
+    private readonly MassDamageRules _damage = new(new MassDamageOptions { HeadMinimum = 1_000_000 });
 
-    private GameStateService AsShipped() => Build(_perks, damage: new DamageCalculator(new DamageModelOptions()));
+    /// <summary>The damage rules as they ship.</summary>
+    private readonly MassDamageRules _shipped = new(new MassDamageOptions());
+
+    private GameStateService AsShipped() => Build(_perks, damage: _shipped);
     private readonly PerkRules _perks = new(new PerkOptions
     {
         ShotSpreadDegrees = 10,
@@ -78,7 +81,7 @@ public sealed partial class GameStateServiceTests
         _service = Build(_perks);
     }
 
-    private GameStateService Build(PerkRules perks, IStatsReporter? statsReporter = null, IScoreReporter? scoreReporter = null, DamageCalculator? damage = null)
+    private GameStateService Build(PerkRules perks, IStatsReporter? statsReporter = null, IScoreReporter? scoreReporter = null, MassDamageRules? damage = null)
     {
         var rules = _rules;
         var states = _states;
@@ -100,7 +103,6 @@ public sealed partial class GameStateServiceTests
             new DeathDropRules(rules),
             new SnakeBodyRules(),
             new BodyShotRules(),
-            new BodyHealthRules(new BodyHealer()),
             new BoostRules(rules),
             damage ?? _damage,
             rules,
@@ -237,32 +239,32 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
-    public async Task CheckFoodCollision_Pellet_AddsItsValueAndHealsTheMostDamagedSegment()
+    public async Task CheckFoodCollision_Pellet_AddsItsValue_WhichIsLife()
     {
-        var player = AddPlayer("a", 500, 500);
-        player.SegmentHealth[1] = 0.2;
+        var player = AddPlayer("a", 500, 500, score: 4);
         AddFood(500, 500, value: 3);
 
         await _service.CheckFoodCollision(_state, player);
 
-        Assert.Equal(3, player.Score);
+        Assert.Equal(7, player.Score);
         Assert.Empty(_state.Foods);
-        Assert.True(player.SegmentHealth[1] > 0.9);
-        Assert.Equal(1.0, player.SegmentHealth[0]);
     }
 
     [Fact]
-    public async Task CheckObstacleCollision_ShotOnBody_DamagesThatSegmentAndConsumesTheShot()
+    public async Task CheckObstacleCollision_ShotOnBody_TakesAShareOfTheMass_ThatFallsAsFoodWhereItHit_AndIsSpent()
     {
-        var target = AddPlayer("target", 500, 500);
-        var shooter = AddPlayer("shooter", 1500, 100);
-        var shot = AddShot(shooter, target.Path[2].X - 0.1, 500);
+        // Two snakes of 20: a hit on the body takes 8% of it, 1.6, which is under the least a hit on the body takes, 3.
+        var target = AddPlayer("target", 500, 500, length: 26, score: 20);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 26, score: 20);
+        var hitAt = target.Path[10];
+        var shot = AddShot(shooter, hitAt.X - 0.1, 500);
 
         await _service.CheckObstacleCollision(_state, target);
 
-        var expected = 1 - _damage.ShotDamage(InitialLength, InitialLength) / _damage.MaxSegmentHp(InitialLength);
-        Assert.Equal(expected, target.SegmentHealth[2], 6);
         Assert.True(target.IsAlive);
+        Assert.Equal(17, target.Score);
+        Assert.Equal(3, _state.Foods.Values.Sum(food => food.Value));
+        Assert.All(_state.Foods.Values, food => Assert.InRange(food.Position.X, target.Path[9].X, target.Path[11].X));
         Assert.DoesNotContain(shot.Guid, _state.Obstacles.Keys);
     }
 
@@ -270,7 +272,7 @@ public sealed partial class GameStateServiceTests
     public async Task CheckObstacleCollision_AfterTheSnakeMoved_AShotOnItsBodyStillHits_AndOneBesideItDoesNot()
     {
         // Once a snake has moved its body is kept as points with a box around them, and shots outside the box are not looked at.
-        var target = AddPlayer("target", 500, 500);
+        var target = AddPlayer("target", 500, 500, score: 10);
         var shooter = AddPlayer("shooter", 1500, 100);
         await _service.MovePlayer(_state, target);
         Assert.IsType<PointPath>(target.Path);
@@ -280,99 +282,78 @@ public sealed partial class GameStateServiceTests
 
         await _service.CheckObstacleCollision(_state, target);
 
-        Assert.Equal(1.0, target.SegmentHealth[2]);
+        Assert.Equal(10, target.Score);
         Assert.Equal(new[] { beside.Guid, above.Guid, ahead.Guid }.Order(), _state.Obstacles.Keys.Order());
 
         var onBody = AddShot(shooter, target.Path[2].X - 0.1, 500);
         await _service.CheckObstacleCollision(_state, target);
 
-        Assert.True(target.SegmentHealth[2] < 1);
+        Assert.True(target.Score < 10);
+        Assert.True(target.IsAlive);
         Assert.DoesNotContain(onBody.Guid, _state.Obstacles.Keys);
     }
 
     [Fact]
-    public async Task MovePlayer_KeepsTheHealthOfEachSegment_WhenTheBodyGrowsAndWhenItShrinks()
+    public async Task CheckObstacleCollision_BiggerShooter_TakesMore()
     {
-        var player = AddPlayer("a", 500, 500, score: 1);
-        player.SegmentHealth[^2] = 0.4;
+        // Two snakes of 200 at the full length of this room (64) count for 206; a new snake counts for 6 and one of 400 for 406.
+        var hitBySmall = AddPlayer("hit by small", 1200, 500, length: 64, score: 200);
+        var hitByBig = AddPlayer("hit by big", 1200, 800, length: 64, score: 200);
+        var small = AddPlayer("small", 1500, 100);
+        var big = AddPlayer("big", 1500, 1000, length: 64, score: 400);
+        AddShot(small, hitBySmall.Path[30].X - 0.1, 500);
+        AddShot(big, hitByBig.Path[30].X - 0.1, 800);
 
-        await _service.MovePlayer(_state, player);
+        await _service.CheckObstacleCollision(_state, hitBySmall);
+        await _service.CheckObstacleCollision(_state, hitByBig);
 
-        // One more segment, at the tail and in full health; the hurt one is still the one behind the head.
-        Assert.Equal(InitialLength + 1, player.Path.Count);
-        Assert.Equal(player.Path.Count, player.SegmentHealth.Count);
-        Assert.Equal(1.0, player.SegmentHealth[0]);
-        Assert.Equal(0.4, player.SegmentHealth[^2]);
-
-        player.Score = 0;
-        await _service.MovePlayer(_state, player);
-
-        Assert.Equal(InitialLength, player.Path.Count);
-        Assert.Equal(player.Path.Count, player.SegmentHealth.Count);
-        Assert.Equal(0.4, player.SegmentHealth[^2]);
+        Assert.Equal(197, hitBySmall.Score);
+        Assert.Equal(178, hitByBig.Score);
     }
 
     [Fact]
-    public async Task CheckObstacleCollision_BiggerShooter_HitsHarder()
+    public async Task CheckObstacleCollision_ShotOnBody_CutsNothing_TheSnakeGetsShorterFromItsTailAsItMoves()
     {
-        var target = AddPlayer("target", 500, 500);
-        var big = AddPlayer("big", 1500, 100, length: 30, score: 24);
-        AddShot(big, target.Path[2].X - 0.1, 500);
+        var target = AddPlayer("target", 500, 500, length: 26, score: 20);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 26, score: 20);
+        AddShot(shooter, target.Path[3].X - 0.1, 500);
 
         await _service.CheckObstacleCollision(_state, target);
 
-        Assert.True(target.SegmentHealth[2] < 1 - _damage.ShotDamage(InitialLength, InitialLength) / _damage.MaxSegmentHp(InitialLength));
+        Assert.Equal(26, target.Path.Count);
+        Assert.Equal(17, target.Score);
+        Assert.DoesNotContain(_state.Hits, hit => hit.Kind == DamageKind.Broke);
+
+        await _service.MovePlayer(_state, target);
+
+        Assert.Equal(InitialLength + 17, target.Path.Count);
     }
 
     [Fact]
-    public async Task CheckObstacleCollision_LethalHitOnMassBackedSegment_CutsTheSnakeThere_AndWhatFellLiesAsFood()
-    {
-        var target = AddPlayer("target", 500, 500, length: 12, score: 6);
-        target.SegmentHealth[3] = 0.05;
-        var brokenAt = target.Path[3];
-        var shooter = AddPlayer("shooter", 1500, 100);
-        AddShot(shooter, brokenAt.X - 0.1, 500);
-
-        await _service.CheckObstacleCollision(_state, target);
-
-        Assert.Equal(8, target.Path.Count);
-        Assert.Equal(8, target.SegmentHealth.Count);
-        Assert.Equal(2, target.Score);
-        Assert.Equal(4, _state.Foods.Values.Sum(food => food.Value));
-        Assert.All(_state.Foods.Values, food => Assert.True(food.Position.X <= brokenAt.X));
-        Assert.All(target.Path, point => Assert.True(point.X > brokenAt.X));
-        Assert.Equal(DamageKind.Broke, Assert.Single(_state.Hits).Kind);
-    }
-
-    [Fact]
-    public async Task CheckObstacleCollision_LethalHitNearTheHeadOfAShortSnake_KeepsItAtItsStartingLength()
-    {
-        var target = AddPlayer("target", 500, 500, length: 8, score: 2);
-        target.SegmentHealth[5] = 0.05;
-        var shooter = AddPlayer("shooter", 1500, 100);
-        AddShot(shooter, target.Path[5].X - 0.1, 500);
-
-        await _service.CheckObstacleCollision(_state, target);
-
-        Assert.Equal(6, target.Path.Count);
-        Assert.Equal(0, target.Score);
-        Assert.All(target.SegmentHealth, health => Assert.Equal(1, health));
-        Assert.Equal(2, _state.Foods.Values.Sum(food => food.Value));
-    }
-
-    [Fact]
-    public async Task CheckObstacleCollision_LethalHitOnInitialSegment_StaysAtZeroHp()
+    public async Task CheckObstacleCollision_ShotOnTheBodyOfASnakeWithNoMass_KillsIt()
     {
         var target = AddPlayer("target", 500, 500, score: 0);
-        target.SegmentHealth[2] = 0.01;
         var shooter = AddPlayer("shooter", 1500, 100);
         AddShot(shooter, target.Path[2].X - 0.1, 500);
 
-        await _service.CheckObstacleCollision(_state, target);
+        await AsShipped().CheckObstacleCollision(_state, target);
 
-        Assert.Equal(InitialLength, target.Path.Count);
-        Assert.Equal(0, target.SegmentHealth[2]);
+        Assert.False(target.IsAlive);
         Assert.Empty(_state.Foods);
+        Assert.Equal(DamageKind.Kill, Assert.Single(_state.Hits).Kind);
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_ShotOnBody_TheLeastItTakesIsMoreThanTheMassLeft_Kills_AndAllOfItFallsAsFood()
+    {
+        var target = AddPlayer("target", 500, 500, length: 8, score: 2);
+        var shooter = AddPlayer("shooter", 1500, 100);
+        AddShot(shooter, target.Path[2].X - 0.1, 500);
+
+        await AsShipped().CheckObstacleCollision(_state, target);
+
+        Assert.False(target.IsAlive);
+        Assert.Equal(2, _state.Foods.Values.Sum(food => food.Value));
     }
 
     [Fact]
@@ -390,44 +371,79 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
-    public async Task CheckObstacleCollision_ShotOnHead_FromASnakeOfItsSize_TakesMostOfItsMass_AndItLives()
+    public async Task CheckObstacleCollision_ShotOnHead_FromASnakeOfItsSize_TakesAQuarterOfItsMass_AndItLives()
     {
-        var target = AddPlayer("target", 500, 500, length: 11, score: 10);
-        var shooter = AddPlayer("shooter", 1500, 100, length: 11, score: 10);
+        // Two snakes of 200 at the full length of this room count for 206: a hit on the head takes 25%, three times what one on the body would.
+        var target = AddPlayer("target", 1200, 500, length: 64, score: 200);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 64, score: 200);
         var shot = AddShot(shooter, target.CurrentPosition.X, 500);
 
         await AsShipped().CheckObstacleCollision(_state, target);
 
         Assert.True(target.IsAlive);
-        Assert.Equal(4, target.Score);
-        Assert.Equal(0.4, target.SegmentHealth[^1], 6);
-        Assert.All(target.SegmentHealth.SkipLast(1), health => Assert.Equal(1, health));
-        Assert.Equal(6, _state.Foods.Values.Sum(food => food.Value));
+        Assert.Equal(150, target.Score);
+        Assert.Equal(50, _state.Foods.Values.Sum(food => food.Value));
         Assert.DoesNotContain(shot.Guid, _state.Obstacles.Keys);
         var hit = Assert.Single(_state.Hits);
-        Assert.Equal((shooter.Guid, target.Guid, 6.0, DamageKind.Hit), (hit.ShooterGuid, hit.TargetGuid, hit.Damage, hit.Kind));
+        Assert.Equal((shooter.Guid, target.Guid, 50.0, DamageKind.Hit), (hit.ShooterGuid, hit.TargetGuid, hit.Damage, hit.Kind));
     }
 
     [Fact]
-    public async Task CheckObstacleCollision_ShotOnHead_TheMassLostLiesAlongTheTail()
+    public async Task CheckObstacleCollision_ShotOnHead_OfASmallSnake_TakesTheLeastItTakes()
     {
-        var target = AddPlayer("target", 500, 500, length: 11, score: 10);
-        var shooter = AddPlayer("shooter", 1500, 100, length: 11, score: 10);
+        var target = AddPlayer("target", 500, 500, length: 26, score: 20);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 26, score: 20);
         AddShot(shooter, target.CurrentPosition.X, 500);
 
         await AsShipped().CheckObstacleCollision(_state, target);
 
-        Assert.All(_state.Foods.Values, food => Assert.True(food.Position.X < target.Path[6].X));
+        Assert.True(target.IsAlive);
+        Assert.Equal(10, target.Score);
     }
 
     [Fact]
-    public async Task CheckObstacleCollision_ShotOnHead_FromAMuchBiggerSnake_Kills()
+    public async Task CheckObstacleCollision_ShotOnHead_TakingExactlyTheMassLeft_Kills()
     {
-        var target = AddPlayer("target", 500, 500, length: 11, score: 10);
-        var shooter = AddPlayer("shooter", 1500, 100, length: 40, score: 60);
+        var target = AddPlayer("target", 500, 500, length: 16, score: 10);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 16, score: 10);
         AddShot(shooter, target.CurrentPosition.X, 500);
 
         await AsShipped().CheckObstacleCollision(_state, target);
+
+        Assert.False(target.IsAlive);
+        Assert.Equal(10, _state.Foods.Values.Sum(food => food.Value));
+        var kill = Assert.Single(_state.Hits);
+        Assert.Equal((DamageKind.Kill, 10.0), (kill.Kind, kill.Damage));
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_ShotOnHead_TheMassLostFallsByTheHead()
+    {
+        var target = AddPlayer("target", 1200, 500, length: 64, score: 200);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 64, score: 200);
+        AddShot(shooter, target.CurrentPosition.X, 500);
+
+        await AsShipped().CheckObstacleCollision(_state, target);
+
+        Assert.NotEmpty(_state.Foods);
+        Assert.All(_state.Foods.Values, food => Assert.True(food.Position.X >= target.Path[45].X));
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_ShotOnHead_FromAMuchBiggerSnake_TakesAtMost60Percent_AndTheNextOneKills()
+    {
+        var target = AddPlayer("target", 500, 500, length: 26, score: 20);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 64, score: 2000);
+        var shipped = AsShipped();
+        AddShot(shooter, target.CurrentPosition.X, 500);
+
+        await shipped.CheckObstacleCollision(_state, target);
+
+        Assert.True(target.IsAlive);
+        Assert.Equal(8, target.Score);
+
+        AddShot(shooter, target.CurrentPosition.X, 500);
+        await shipped.CheckObstacleCollision(_state, target);
 
         Assert.False(target.IsAlive);
     }
@@ -435,44 +451,34 @@ public sealed partial class GameStateServiceTests
     [Fact]
     public async Task CheckObstacleCollision_ShotOnHead_FromASmallSnake_CostsABigOneLittle()
     {
-        var target = AddPlayer("target", 800, 500, length: 59, score: 100);
+        // A snake of 1000 at full length counts for 1006: a new snake's shot on its head takes 1.9% of it.
+        var target = AddPlayer("target", 1200, 500, length: 64, score: 1000);
         var shooter = AddPlayer("shooter", 1500, 100);
         AddShot(shooter, target.CurrentPosition.X, 500);
 
         await AsShipped().CheckObstacleCollision(_state, target);
 
         Assert.True(target.IsAlive);
-        Assert.Equal(80, target.Score);
+        Assert.Equal(981, target.Score);
     }
 
     [Fact]
     public async Task CheckObstacleCollision_ShotOnHead_OfASnakeAtFullLength_CostsLessTheFatterItIs()
     {
-        // 192 segments is as long as a snake gets: with a mass of 1860 it counts for one of 1866, and loses 3.4% of it.
-        var target = AddPlayer("target", 1200, 500, length: 192, score: 1860);
+        // At full length a snake that keeps eating gets wider and counts for its mass: 500 counts for 506, 1000 for 1006.
+        var thinner = AddPlayer("thinner", 1200, 500, length: 64, score: 500);
+        var fatter = AddPlayer("fatter", 1200, 800, length: 64, score: 1000);
         var shooter = AddPlayer("shooter", 1500, 100);
-        AddShot(shooter, target.CurrentPosition.X, 500);
+        AddShot(shooter, thinner.CurrentPosition.X, 500);
+        AddShot(shooter, fatter.CurrentPosition.X, 800);
+        var shipped = AsShipped();
 
-        await AsShipped().CheckObstacleCollision(_state, target);
+        await shipped.CheckObstacleCollision(_state, thinner);
+        await shipped.CheckObstacleCollision(_state, fatter);
 
-        Assert.True(target.IsAlive);
-        Assert.Equal(1796, target.Score);
-    }
-
-    [Fact]
-    public async Task CheckObstacleCollision_BreakOfASnakeAtFullLength_CostsTheMassItsSegmentsHold()
-    {
-        // 1860 of mass over 186 body segments: each holds 10.
-        var target = AddPlayer("target", 1200, 500, length: 192, score: 1860);
-        target.SegmentHealth[9] = 0.0001;
-        var shooter = AddPlayer("shooter", 1500, 100);
-        AddShot(shooter, target.Path[9].X - 0.1, 500);
-
-        await _service.CheckObstacleCollision(_state, target);
-
-        Assert.Equal(182, target.Path.Count);
-        Assert.Equal(1760, target.Score);
-        Assert.Equal(100, _state.Foods.Values.Sum(food => food.Value));
+        Assert.Equal(486, thinner.Score);
+        Assert.Equal(981, fatter.Score);
+        Assert.True((1000 - fatter.Score) / 1000.0 < (500 - thinner.Score) / 500.0);
     }
 
     [Fact]
@@ -488,7 +494,7 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
-    public void StrikeArea_TheHeadOfASnakeWithMass_TakesAShareOfIt_AndItLives()
+    public void StrikeArea_TheHeadOfASnakeWithMass_TakesAShareOfIt_AsAShotOfANewSnake_AndItLives()
     {
         var victim = AddPlayer("victim", 500, 500, length: 24, score: 20);
 
@@ -496,11 +502,21 @@ public sealed partial class GameStateServiceTests
 
         Assert.Empty(died);
         Assert.True(victim.IsAlive);
-        Assert.Equal(14, victim.Score);
-        Assert.Equal(0.7, victim.SegmentHealth[^1], 6);
-        Assert.Equal(6, _state.Foods.Values.Sum(food => food.Value));
+        Assert.Equal(10, victim.Score);
+        Assert.Equal(10, _state.Foods.Values.Sum(food => food.Value));
         var lost = Assert.Single(_state.Hits, hit => hit.Kind == DamageKind.Lost);
-        Assert.Equal((victim.Guid, 6.0), (lost.TargetGuid, lost.Damage));
+        Assert.Equal((victim.Guid, 10.0), (lost.TargetGuid, lost.Damage));
+    }
+
+    [Fact]
+    public void StrikeArea_TheHeadOfASnakeWhoseMassItTakesAll_Kills()
+    {
+        var victim = AddPlayer("victim", 500, 500, length: 15, score: 9);
+
+        var died = AsShipped().StrikeArea(_state, Middle(500), Middle(500), 5);
+
+        Assert.Same(victim, Assert.Single(died));
+        Assert.Equal(9, _state.Foods.Values.Sum(food => food.Value));
     }
 
     [Fact]
@@ -515,17 +531,17 @@ public sealed partial class GameStateServiceTests
         await _service.CheckObstacleCollision(_state, target);
 
         Assert.True(target.IsAlive);
-        Assert.Equal(10, target.Score);
-        Assert.Equal(1, target.SegmentHealth[^1]);
-        Assert.True(target.SegmentHealth[^2] < 1);
+        Assert.Equal(7, target.Score);
+        var hit = Assert.Single(_state.Hits);
+        Assert.Equal((DamageKind.Hit, target.Path[^2].X), (hit.Kind, hit.X));
         Assert.DoesNotContain(shot.Guid, _state.Obstacles.Keys);
     }
 
     [Fact]
     public async Task CheckObstacleCollision_PiercingShot_GoesThroughTheBodyAndStillHitsTheHead_Once()
     {
-        var target = AddPlayer("target", 500, 500, length: 11, score: 10);
-        var shooter = AddPlayer("shooter", 1500, 100, length: 11, score: 10);
+        var target = AddPlayer("target", 500, 500, length: 26, score: 20);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 26, score: 20);
         var shot = AddShot(shooter, target.Path[2].X - 0.1, 500);
         shot.Piercing = true;
         var shipped = AsShipped();
@@ -533,15 +549,16 @@ public sealed partial class GameStateServiceTests
         await shipped.CheckObstacleCollision(_state, target);
         var afterBody = target.Score;
         await shipped.CheckObstacleCollision(_state, target);
+        var afterBodyAgain = target.Score;
         shot.CurrentPosition = At(target.CurrentPosition.X, 500);
         await shipped.CheckObstacleCollision(_state, target);
         var afterHead = target.Score;
         await shipped.CheckObstacleCollision(_state, target);
 
-        Assert.Equal(10, afterBody);
-        Assert.True(target.SegmentHealth[2] < 1);
-        Assert.Equal(4, afterHead);
-        Assert.Equal(4, target.Score);
+        Assert.Equal(17, afterBody);
+        Assert.Equal(17, afterBodyAgain);
+        Assert.Equal(7, afterHead);
+        Assert.Equal(7, target.Score);
         Assert.Contains(shot.Guid, _state.Obstacles.Keys);
     }
 
@@ -1146,17 +1163,17 @@ public sealed partial class GameStateServiceTests
     [Fact]
     public async Task CheckObstacleCollision_PiercingShot_KeepsFlyingAndHitsASnakeOnce()
     {
-        var target = AddPlayer("target", 500, 500);
+        var target = AddPlayer("target", 500, 500, length: 16, score: 10);
         var shooter = AddPlayer("shooter", 1500, 100);
         var shot = AddShot(shooter, target.Path[2].X - 0.1, 500);
         shot.Piercing = true;
 
         await _service.CheckObstacleCollision(_state, target);
-        var afterFirst = target.SegmentHealth[2];
+        var afterFirst = target.Score;
         await _service.CheckObstacleCollision(_state, target);
 
-        Assert.True(afterFirst < 1);
-        Assert.Equal(afterFirst, target.SegmentHealth[2], 9);
+        Assert.Equal(7, afterFirst);
+        Assert.Equal(7, target.Score);
         Assert.Contains(shot.Guid, _state.Obstacles.Keys);
     }
 
@@ -1175,45 +1192,82 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
-    public async Task CheckObstacleCollision_Armor_TakesLessDamage()
+    public async Task CheckObstacleCollision_Armor_TakesLessMass_OnTheBody()
     {
         var service = With(PerkEffect.Armor, 0.5);
-        var plain = AddPlayer("plain", 500, 500);
-        var armored = AddPlayer("armored", 500, 800);
+        var plain = AddPlayer("plain", 1200, 500, length: 64, score: 200);
+        var armored = AddPlayer("armored", 1200, 800, length: 64, score: 200);
         armored.FoodsEaten = 1;
-        var shooter = AddPlayer("shooter", 1500, 100);
-        AddShot(shooter, plain.Path[2].X - 0.1, 500);
-        AddShot(shooter, armored.Path[2].X - 0.1, 800);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 64, score: 200);
+        AddShot(shooter, plain.Path[30].X - 0.1, 500);
+        AddShot(shooter, armored.Path[30].X - 0.1, 800);
 
         await service.CheckObstacleCollision(_state, plain);
         await service.CheckObstacleCollision(_state, armored);
 
-        Assert.Equal((1 - plain.SegmentHealth[2]) / 2, 1 - armored.SegmentHealth[2], 6);
+        Assert.Equal(184, plain.Score);
+        Assert.Equal(192, armored.Score);
     }
 
     [Fact]
-    public async Task MovePlayer_WithRegeneration_HealsTheMostDamagedSegment()
+    public async Task CheckObstacleCollision_Armor_TakesLessMass_OnTheHeadToo()
     {
+        var service = Build(Only(PerkEffect.Armor, 0.5), damage: _shipped);
+        var plain = AddPlayer("plain", 1200, 500, length: 64, score: 200);
+        var armored = AddPlayer("armored", 1200, 800, length: 64, score: 200);
+        armored.FoodsEaten = 1;
+        var shooter = AddPlayer("shooter", 1500, 100, length: 64, score: 200);
+        AddShot(shooter, plain.CurrentPosition.X, 500);
+        AddShot(shooter, armored.CurrentPosition.X, 800);
+
+        await service.CheckObstacleCollision(_state, plain);
+        await service.CheckObstacleCollision(_state, armored);
+
+        Assert.Equal(150, plain.Score);
+        Assert.Equal(175, armored.Score);
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_Armor_CanSaveASnakeAHitWouldHaveKilled()
+    {
+        var service = Build(Only(PerkEffect.Armor, 0.5), damage: _shipped);
+        var armored = AddPlayer("armored", 500, 500, length: 15, score: 9);
+        armored.FoodsEaten = 1;
+        var shooter = AddPlayer("shooter", 1500, 100, length: 15, score: 9);
+        AddShot(shooter, armored.CurrentPosition.X, 500);
+
+        await service.CheckObstacleCollision(_state, armored);
+
+        Assert.True(armored.IsAlive);
+        Assert.Equal(4, armored.Score);
+    }
+
+    [Fact]
+    public async Task MovePlayer_WithRegeneration_GainsALittleMassEachSecond_AddingUpTheParts()
+    {
+        // 30 points: 1.5 mass a second, 0.025 a tick.
         var service = With(PerkEffect.Regeneration, 30);
         var player = AddPlayer("a", 500, 500);
         player.FoodsEaten = 1;
-        player.SegmentHealth[1] = 0.5;
+
+        for (var tick = 0; tick < 30; tick++) await service.MovePlayer(_state, player);
+        Assert.Equal(0, player.Score);
+
+        for (var tick = 0; tick < 40; tick++) await service.MovePlayer(_state, player);
+        Assert.Equal(1, player.Score);
 
         for (var tick = 0; tick < 60; tick++) await service.MovePlayer(_state, player);
-
-        var healedHp = 30 * 60 * _tickRate.TickRate.TotalSeconds;
-        Assert.Equal(0.5 + healedHp / _damage.MaxSegmentHp(player.Path.Count), player.SegmentHealth[1], 3);
+        Assert.Equal(3, player.Score);
     }
 
     [Fact]
-    public async Task MovePlayer_WithoutRegeneration_NothingHeals()
+    public async Task MovePlayer_WithoutRegeneration_GainsNothing()
     {
-        var player = AddPlayer("a", 500, 500);
-        player.SegmentHealth[1] = 0.5;
+        var player = AddPlayer("a", 500, 500, score: 5);
 
-        for (var tick = 0; tick < 60; tick++) await _service.MovePlayer(_state, player);
+        for (var tick = 0; tick < 600; tick++) await _service.MovePlayer(_state, player);
 
-        Assert.Equal(0.5, player.SegmentHealth[1], 6);
+        Assert.Equal(5, player.Score);
     }
 
     [Fact]
@@ -1276,11 +1330,11 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
-    public async Task CheckObstacleCollision_ShotOnBody_RecordsTheDamageForThePlayersInvolved()
+    public async Task CheckObstacleCollision_ShotOnBody_RecordsTheMassItTookForThePlayersInvolved()
     {
-        var target = AddPlayer("target", 500, 500);
-        var shooter = AddPlayer("shooter", 1500, 100);
-        var hitAt = target.Path[2];
+        var target = AddPlayer("target", 500, 500, length: 26, score: 20);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 26, score: 20);
+        var hitAt = target.Path[10];
         AddShot(shooter, hitAt.X - 0.1, 500);
 
         await _service.CheckObstacleCollision(_state, target);
@@ -1289,38 +1343,37 @@ public sealed partial class GameStateServiceTests
         Assert.Equal(shooter.Guid, hit.ShooterGuid);
         Assert.Equal(target.Guid, hit.TargetGuid);
         Assert.Equal(DamageKind.Hit, hit.Kind);
-        Assert.Equal(_damage.ShotDamage(InitialLength, InitialLength), hit.Damage, 6);
+        Assert.Equal(3, hit.Damage);
         Assert.Equal(hitAt.X, hit.X);
         Assert.Equal(hitAt.Y, hit.Y);
     }
 
     [Fact]
-    public async Task CheckObstacleCollision_ArmoredTarget_RecordsTheDamageItReallyTook()
+    public async Task CheckObstacleCollision_ArmoredTarget_RecordsTheMassItReallyLost()
     {
         var service = With(PerkEffect.Armor, 0.5);
-        var target = AddPlayer("target", 500, 500);
+        var target = AddPlayer("target", 1200, 500, length: 64, score: 200);
         target.FoodsEaten = 1;
-        var shooter = AddPlayer("shooter", 1500, 100);
-        AddShot(shooter, target.Path[2].X - 0.1, 500);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 64, score: 200);
+        AddShot(shooter, target.Path[30].X - 0.1, 500);
 
         await service.CheckObstacleCollision(_state, target);
 
-        Assert.Equal(_damage.ShotDamage(InitialLength, InitialLength) / 2, Assert.Single(_state.Hits).Damage, 6);
+        Assert.Equal(8, Assert.Single(_state.Hits).Damage);
     }
 
     [Fact]
-    public async Task CheckObstacleCollision_SegmentWithLittleHpLeft_RecordsOnlyWhatWasLeft()
+    public async Task CheckObstacleCollision_AHitThatTakesTheLastMass_RecordsAKill_WithAllTheSnakeHad()
     {
         var target = AddPlayer("target", 500, 500, length: 8, score: 2);
-        target.SegmentHealth[2] = 0.05;
         var shooter = AddPlayer("shooter", 1500, 100);
         AddShot(shooter, target.Path[2].X - 0.1, 500);
 
         await _service.CheckObstacleCollision(_state, target);
 
         var hit = Assert.Single(_state.Hits);
-        Assert.Equal(DamageKind.Broke, hit.Kind);
-        Assert.Equal(0.05 * _damage.MaxSegmentHp(8), hit.Damage, 6);
+        Assert.Equal((DamageKind.Kill, 2.0), (hit.Kind, hit.Damage));
+        Assert.DoesNotContain(_state.Hits, notice => notice.Kind == DamageKind.Broke);
     }
 
     [Fact]
@@ -1350,7 +1403,7 @@ public sealed partial class GameStateServiceTests
     [Fact]
     public async Task CheckObstacleCollision_PiercingShotPassingAgain_RecordsOnce()
     {
-        var target = AddPlayer("target", 500, 500);
+        var target = AddPlayer("target", 500, 500, length: 16, score: 10);
         var shooter = AddPlayer("shooter", 1500, 100);
         AddShot(shooter, target.Path[2].X - 0.1, 500).Piercing = true;
 
@@ -1452,23 +1505,36 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
-    public async Task Script_OnEat_HealsTheMostDamagedSegment()
+    public async Task Script_OnEat_AHealGivesMass_AsAHealPulseOfAsManyPointsDoes()
     {
-        var service = WithScript("function onEat() { return { heal: 20 }; }", _room.Guid.ToString());
-        var player = AddPlayer("a", 500, 500);
+        // 80 points: what two hits on the body of a snake of its size take, 3 each for a snake this small.
+        var service = WithScript("function onEat() { return { heal: 80 }; }", _room.Guid.ToString());
+        var player = AddPlayer("a", 500, 500, length: 16, score: 10);
         player.FoodsEaten = 1;
-        player.SegmentHealth[1] = 0.5;
-        AddFood(500, 500, 0 + 1);
-        var plain = AddPlayer("plain", 500, 900);
-        plain.FoodsEaten = 1;
-        plain.SegmentHealth[1] = 0.5;
-        AddFood(500, 900, 1);
+        AddFood(500, 500, 1);
 
         await service.CheckFoodCollision(_state, player);
-        await service.CheckFoodCollision(_state, plain);
 
-        Assert.True(player.SegmentHealth[1] > plain.SegmentHealth[1] - 1e-9);
-        Assert.Equal(0.5 + 20 / _damage.MaxSegmentHp(player.Path.Count) + _damage.HealAmount(1) / _damage.MaxSegmentHp(player.Path.Count), player.SegmentHealth[1], 4);
+        Assert.Equal(10 + 1 + 6, player.Score);
+    }
+
+    [Fact]
+    public async Task Script_ReadsTheHealthOfASnake_AsItsMassAgainstTheMostItHadInThisLife()
+    {
+        var service = WithScript("function modify(snake) { return { extraShots: snake.health < 0.5 ? 1 : 0 }; }", _room.Guid.ToString());
+        var player = AddPlayer("a", 500, 500, score: 20);
+        player.FoodsEaten = 1;
+        await service.MovePlayer(_state, player);
+        await service.Shoot(_state, _room, player);
+        Assert.Single(_state.Obstacles);
+
+        _state.Obstacles.Clear();
+        player.Score = 8;
+        player.ShotCooldownTicks = 0;
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await service.Shoot(_state, _room, player);
+
+        Assert.Equal(2, _state.Obstacles.Count);
     }
 
     [Fact]
@@ -1502,17 +1568,18 @@ public sealed partial class GameStateServiceTests
     public async Task Script_AnotherSnakesScriptEffectApplies_ToItsOwnArmor()
     {
         var service = WithScript("function modify() { return { damageFactor: 0.5 }; }", _room.Guid.ToString());
-        var plain = AddPlayer("plain", 500, 500);
-        var armored = AddPlayer("armored", 500, 800);
+        var plain = AddPlayer("plain", 1200, 500, length: 64, score: 200);
+        var armored = AddPlayer("armored", 1200, 800, length: 64, score: 200);
         armored.FoodsEaten = 1;
-        var shooter = AddPlayer("shooter", 1500, 100);
-        AddShot(shooter, plain.Path[2].X - 0.1, 500);
-        AddShot(shooter, armored.Path[2].X - 0.1, 800);
+        var shooter = AddPlayer("shooter", 1500, 100, length: 64, score: 200);
+        AddShot(shooter, plain.Path[30].X - 0.1, 500);
+        AddShot(shooter, armored.Path[30].X - 0.1, 800);
 
         await service.CheckObstacleCollision(_state, plain);
         await service.CheckObstacleCollision(_state, armored);
 
-        Assert.Equal((1 - plain.SegmentHealth[2]) / 2, 1 - armored.SegmentHealth[2], 6);
+        Assert.Equal(184, plain.Score);
+        Assert.Equal(192, armored.Score);
     }
 
     [Fact]
@@ -1665,7 +1732,7 @@ public sealed partial class GameStateServiceTests
     private static double Middle(double position) => position + HeadSize / 2.0;
 
     [Fact]
-    public void StrikeArea_ASegmentInsideTheRadius_BreaksOffAndDropsItsMassAsAPellet()
+    public void StrikeArea_ASegmentInsideTheRadius_CostsTheMassItHolds_WhichFallsWhereItWas_AndNothingBreaksOff()
     {
         var victim = AddPlayer("victim", 500, 500, length: 11, score: 10);
         var tail = victim.Path[0];
@@ -1674,8 +1741,7 @@ public sealed partial class GameStateServiceTests
 
         Assert.Empty(died);
         Assert.True(victim.IsAlive);
-        Assert.Equal(10, victim.Path.Count);
-        Assert.Equal(10, victim.SegmentHealth.Count);
+        Assert.Equal(11, victim.Path.Count);
         Assert.Equal(9, victim.Score);
         var pellet = Assert.Single(_state.Foods.Values);
         Assert.Equal((tail.X, tail.Y, 1L), (pellet.Position.X, pellet.Position.Y, pellet.Value));
@@ -1688,9 +1754,34 @@ public sealed partial class GameStateServiceTests
 
         _service.StrikeArea(_state, Middle(victim.Path[1].X), Middle(500), HeadSize * 1.2);
 
-        Assert.Equal(8, victim.Path.Count);
+        Assert.Equal(11, victim.Path.Count);
         Assert.Equal(3, _state.Foods.Count);
         Assert.Equal(7, victim.Score);
+    }
+
+    [Fact]
+    public void StrikeArea_OnTheBodyOfASnakeAtFullLength_CostsTheMassItsSegmentsHold()
+    {
+        // 1860 of mass over 186 body segments: each holds 10.
+        var victim = AddPlayer("victim", 1200, 500, length: 192, score: 1860);
+
+        _service.StrikeArea(_state, Middle(victim.Path[100].X), Middle(500), HeadSize * 1.2);
+
+        Assert.Equal(1830, victim.Score);
+        Assert.Equal(30, _state.Foods.Values.Sum(food => food.Value));
+    }
+
+    [Fact]
+    public void StrikeArea_OnTheBody_NeverKills_EvenWhenItTakesTheLastMass()
+    {
+        var victim = AddPlayer("victim", 500, 500, length: 11, score: 2);
+
+        var died = _service.StrikeArea(_state, Middle(victim.Path[1].X), Middle(500), HeadSize * 1.2);
+
+        Assert.Empty(died);
+        Assert.True(victim.IsAlive);
+        Assert.Equal(0, victim.Score);
+        Assert.Equal(2, _state.Foods.Values.Sum(food => food.Value));
     }
 
     [Fact]
@@ -1729,15 +1820,17 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
-    public void StrikeArea_ASnakeAtItsStartingLength_KeepsItsBody()
+    public void StrikeArea_ASnakeWithNoMass_LosesNothingToAStrikeOnItsBody_AndLives()
     {
-        var small = AddPlayer("small", 500, 500, length: InitialLength, score: 5);
+        var small = AddPlayer("small", 500, 500, length: InitialLength, score: 0);
 
-        _service.StrikeArea(_state, Middle(small.Path[0].X), Middle(500), 5);
+        var died = _service.StrikeArea(_state, Middle(small.Path[0].X), Middle(500), 5);
 
+        Assert.Empty(died);
+        Assert.True(small.IsAlive);
         Assert.Equal(InitialLength, small.Path.Count);
         Assert.Empty(_state.Foods);
-        Assert.Equal(5, small.Score);
+        Assert.Empty(_state.Hits);
     }
 
     [Fact]
@@ -1951,6 +2044,20 @@ public sealed partial class GameStateServiceTests
 
         Assert.False(target.IsAlive);
         Assert.Empty(_state.Obstacles);
+    }
+
+    [Fact]
+    public async Task CheckObstacleCollision_AShotFromTheBoss_HitsAsAShotOfANewSnake()
+    {
+        // A new snake's shot on the head of a snake of 1000 at full length takes 19 of it.
+        var boss = AddBoss();
+        var target = AddPlayer("target", 1200, 500, length: 64, score: 1000);
+        AddBossShot(boss, target.CurrentPosition.X, 500);
+
+        await AsShipped().CheckObstacleCollision(_state, target);
+
+        Assert.True(target.IsAlive);
+        Assert.Equal(981, target.Score);
     }
 
     // ApplyZoneDamage: snakes outside the safe zone pay.
@@ -2587,7 +2694,7 @@ public sealed partial class GameStateServiceTests
     public async Task StrikeArea_NoMassLost_CountsNoHit()
     {
         var (service, reports) = Reporting();
-        var small = AddAccountPlayer(service, AccountA, "small", 500, 500, length: InitialLength, score: 5);
+        var small = AddAccountPlayer(service, AccountA, "small", 500, 500, length: InitialLength, score: 0);
 
         service.StrikeArea(_state, Middle(small.Path[0].X), Middle(500), 5);
         await service.DisconnectPlayer(_room, small);
@@ -2653,11 +2760,11 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
-    public async Task CheckObstacleCollision_AShotOnTheBody_CountsAHitAndTheDamageForTheShooter_NotForTheTarget()
+    public async Task CheckObstacleCollision_AShotOnTheBody_CountsAHitAndTheMassItTookForTheShooter_NotForTheTarget()
     {
         var (service, reports) = Reporting();
-        var target = AddAccountPlayer(service, AccountA, "target", 500, 500);
-        var shooter = AddAccountPlayer(service, AccountB, "shooter", 1500, 100);
+        var target = AddAccountPlayer(service, AccountA, "target", 500, 500, length: 26, score: 20);
+        var shooter = AddAccountPlayer(service, AccountB, "shooter", 1500, 100, length: 26, score: 20);
         AddShot(shooter, target.Path[2].X - 0.1, 500);
 
         await service.CheckObstacleCollision(_state, target);
@@ -2666,14 +2773,12 @@ public sealed partial class GameStateServiceTests
 
         var dealt = ReportOf(reports, AccountB).Counters;
         var suffered = ReportOf(reports, AccountA).Counters;
-        Assert.Equal(1, dealt[StatKeys.ShotsHit]);
-        Assert.True(dealt[StatKeys.DamageDealt] >= 1);
-        Assert.Equal(0, dealt[StatKeys.SegmentsBroken]);
-        Assert.Equal((0L, 0L), (suffered[StatKeys.ShotsHit], suffered[StatKeys.DamageDealt]));
+        Assert.Equal((1L, 3L, 3L), (dealt[StatKeys.ShotsHit], dealt[StatKeys.DamageDealt], dealt[StatKeys.SegmentsBroken]));
+        Assert.Equal((0L, 0L, 0L), (suffered[StatKeys.ShotsHit], suffered[StatKeys.DamageDealt], suffered[StatKeys.SegmentsBroken]));
     }
 
     [Fact]
-    public async Task CheckObstacleCollision_AHeadShot_CountsAHitWithoutDamage()
+    public async Task CheckObstacleCollision_AHeadShotThatKills_CountsAHit_AndAllTheMassItTook()
     {
         var (service, reports) = Reporting();
         var target = AddAccountPlayer(service, AccountA, "target", 500, 500, length: 11, score: 5);
@@ -2684,22 +2789,25 @@ public sealed partial class GameStateServiceTests
         await service.DisconnectPlayer(_room, shooter);
 
         var dealt = ReportOf(reports, AccountB).Counters;
-        Assert.Equal((1L, 0L), (dealt[StatKeys.ShotsHit], dealt[StatKeys.DamageDealt]));
+        Assert.Equal((1L, 5L, 5L), (dealt[StatKeys.ShotsHit], dealt[StatKeys.DamageDealt], dealt[StatKeys.SegmentsBroken]));
     }
 
     [Fact]
-    public async Task CheckObstacleCollision_AShotThatBreaksASegmentOff_CountsItForTheShooter()
+    public async Task CheckObstacleCollision_AShotOnASnakeAtFullLength_CountsTheSegmentsByTheMassTheyHold()
     {
+        // 1860 of mass over 186 body segments: each holds 10. A hit by a snake as big takes 149, which is 14.9 of them.
         var (service, reports) = Reporting();
-        var target = AddPlayer("target", 500, 500, length: 8, score: 2);
-        target.SegmentHealth[2] = 0.05;
-        var shooter = AddAccountPlayer(service, AccountB, "shooter", 1500, 100);
-        AddShot(shooter, target.Path[2].X - 0.1, 500);
+        var target = AddPlayer("target", 1200, 500, length: 192, score: 1860);
+        var shooter = AddAccountPlayer(service, AccountB, "shooter", 1500, 100, length: 192, score: 1860);
+        AddShot(shooter, target.Path[100].X - 0.1, 500);
 
         await service.CheckObstacleCollision(_state, target);
         await service.DisconnectPlayer(_room, shooter);
 
-        Assert.Equal(1, ReportOf(reports, AccountB).Counters[StatKeys.SegmentsBroken]);
+        Assert.Equal(1711, target.Score);
+        var dealt = ReportOf(reports, AccountB);
+        Assert.Equal((149L, 14L), (dealt.Counters[StatKeys.DamageDealt], dealt.Counters[StatKeys.SegmentsBroken]));
+        Assert.Equal(14, dealt.Maxima[StatKeys.BestSegmentsBrokenInLife]);
     }
 
     [Fact]
