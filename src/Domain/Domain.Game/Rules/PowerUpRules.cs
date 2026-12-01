@@ -51,4 +51,17 @@ public static class PowerUpRules
         }
         return effects;
     }
+
+    /// <summary>
+    /// The power-ups after one is given until <paramref name="until"/>, as the area of a custom event gives it again and again: one of the effect
+    /// that lasts at least as long is left as it is (a reward's longer one is never cut short), else it is set to this amount and end. Those
+    /// that are over are dropped. An effect a power-up cannot have gives nothing.
+    /// </summary>
+    public static IReadOnlyList<ActivePowerUp> Refresh(IEnumerable<ActivePowerUp> active, string effect, double amount, DateTimeOffset until, DateTimeOffset now)
+    {
+        var kept = ActiveAt(active, now);
+        if (PerkReward.PowerUpKindOf(effect) is not { } kind || until <= now) return kept;
+        if (kept.Any(powerUp => powerUp.Effect == kind.Effect && powerUp.EndsAt >= until)) return kept;
+        return kept.Where(powerUp => powerUp.Effect != kind.Effect).Append(new ActivePowerUp(kind.Effect, amount, until)).ToArray();
+    }
 }

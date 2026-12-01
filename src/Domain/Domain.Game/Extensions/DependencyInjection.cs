@@ -56,6 +56,10 @@ public static class DependencyInjection
         services.AddSingleton<MineFieldRunner>();
         services.AddSingleton<SugarRushRunner>();
         services.AddSingleton<MazeRunner>();
+        services.AddSingleton<CustomEventCatalog>(_ => new CustomEventCatalog());
+        services.AddSingleton<CustomEventRunner>(provider => new CustomEventRunner(
+            provider.GetRequiredService<WorldEventRules>(), provider.GetRequiredService<CustomEventCatalog>(), provider.GetRequiredService<IGameStateService>(),
+            provider.GetService<TimeProvider>() ?? TimeProvider.System, failed: provider.GetService<Action<CustomEventFailure>>()));
         services.AddSingleton(botOptions ?? new BotOptions());
         services.AddSingleton<BotBrain>();
         services.AddSingleton<ReservedNames>();

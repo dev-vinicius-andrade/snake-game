@@ -41,4 +41,7 @@ public interface IGameState
     /// <summary>Damage dealt since the last time it was read; the game loop drains it and tells the players.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     System.Collections.Concurrent.ConcurrentQueue<Library.Commons.Game.Domain.Entities.DamageDealt> Hits { get; }
+    /// <summary>The custom events going on in the room (docs/CUSTOM_EVENTS.md), by their instance id: what players are shown of them.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    System.Collections.Concurrent.ConcurrentDictionary<int, Library.Commons.Game.Domain.Entities.WorldCustomEvent> CustomEvents { get; }
 }

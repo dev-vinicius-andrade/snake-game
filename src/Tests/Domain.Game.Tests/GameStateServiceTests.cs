@@ -81,13 +81,13 @@ public sealed partial class GameStateServiceTests
         _service = Build(_perks);
     }
 
-    private GameStateService Build(PerkRules perks, IStatsReporter? statsReporter = null, IScoreReporter? scoreReporter = null, MassDamageRules? damage = null)
+    private GameStateService Build(PerkRules perks, IStatsReporter? statsReporter = null, IScoreReporter? scoreReporter = null, MassDamageRules? damage = null, ServerConfiguration? server = null)
     {
         var rules = _rules;
         var states = _states;
         var tickRate = _tickRate;
         return new GameStateService(
-            Options.Create(new ServerConfiguration()),
+            Options.Create(server ?? new ServerConfiguration()),
             Options.Create(new SnakeConfiguration { Speed = 15, HeadSize = HeadSize, InitialSnakeSize = InitialLength - 1 }),
             _playerService,
             _playerRooms,

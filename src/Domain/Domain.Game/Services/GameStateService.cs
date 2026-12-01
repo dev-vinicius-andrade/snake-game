@@ -1788,4 +1788,44 @@ public partial class GameStateService : IGameStateService
         return gameState;
     }
 
+    public IReadOnlyList<IPlayer> StrikeArea(IGameState gameState, double x, double y, double radius, WorldStrikeKind kind, bool headsToo)
+    {
+        ArgumentNullException.ThrowIfNull(gameState);
+        if (headsToo) return StrikeArea(gameState, x, y, radius, kind);
+        var headSize = _snakeConfiguration.Value.HeadSize;
+        var resisted = kind == WorldStrikeKind.Meteor ? PerkRules.Meteors : PerkRules.Lightning;
+        foreach (var player in gameState.Players.Values.Where(player => player.IsAlive).ToArray())
+        {
+            if (EffectsOf(gameState, player).Invulnerable) continue;
+            var hit = WorldEventRules.Resolve(ToPoints(player.Path), new Point(x, y), radius, headSize);
+            if (hit.Reached.Count > 0) StrikeBody(gameState, player, hit.Reached, EffectsOf(gameState, player).ResistanceTo(resisted), kind);
+        }
+        return [];
+    }
+
+    public IFood? RainFood(IGameState gameState, double x, double y, long value, double roomShare)
+    {
+        ArgumentNullException.ThrowIfNull(gameState);
+        if (gameState.Foods.Count >= MaxFoodsOf(gameState.Room) * roomShare) return null;
+        var color = GetRandomAvailableColor(gameState.Room);
+        var food = new Food(Guid.NewGuid())
+        {
+            Position = _pointAxisServices.Create((int)Math.Round(x), (int)Math.Round(y)),
+            Color = new Color(color, color),
+            Value = Math.Max(1, value),
+        };
+        gameState.Foods.Add(food.Guid, food);
+        return food;
+    }
+
+    public void RefreshPowerUp(IGameState gameState, IPlayer player, string effect, double amount, DateTimeOffset until)
+    {
+        ArgumentNullException.ThrowIfNull(gameState);
+        ArgumentNullException.ThrowIfNull(player);
+        var now = _clock.GetUtcNow();
+        player.PowerUps = PowerUpRules.Refresh(player.PowerUps, effect, amount, until, now).ToList();
+        if (PerkReward.PowerUpKindOf(effect)?.Effect == PowerUpKind.Invulnerable)
+            player.ProtectedUntil = new[] { player.ProtectedUntil ?? now, until }.Max();
+        player.AutoFire = WithPowerUps(player, BaseEffectsOf(gameState, player)).AutoFire;
+    }
 }

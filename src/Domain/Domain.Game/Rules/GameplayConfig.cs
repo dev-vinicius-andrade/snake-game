@@ -21,6 +21,12 @@ public sealed record GameplayConfig
     /// </summary>
     public List<RewardDefinition> Rewards { get; init; } = [];
 
+    /// <summary>
+    /// World events an administrator made from building blocks on the admin page (docs/CUSTOM_EVENTS.md). A config written before them has none;
+    /// a game server of an older build ignores them.
+    /// </summary>
+    public List<CustomEventDefinition> CustomEvents { get; init; } = [];
+
     /// <summary>How the config is written and read: camel case names, and effects by name.</summary>
     public static JsonSerializerOptions Json { get; } = new()
     {
@@ -111,6 +117,7 @@ public sealed record GameplayConfig
         EnsureRewardCatalogValid();
         _ = new RoomLifetimeSettings(Rooms);
         _ = new WorldEventRules(WorldEvents);
+        CustomEventRules.EnsureValid(CustomEvents ?? []);
     }
 
     /// <summary>A prize can only give a perk that is in the list (the built-in set when no list was given), and its rewards must be sane.</summary>

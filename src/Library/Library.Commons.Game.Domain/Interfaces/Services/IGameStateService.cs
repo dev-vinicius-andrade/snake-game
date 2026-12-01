@@ -100,4 +100,22 @@ public interface IGameStateService
 
     /// <summary>The stats of a signed-in snake that died and is not removed yet (they are reported then); null otherwise.</summary>
     LifeStatsReport? FinishedStatsOf(IPlayer player);
+
+    /// <summary>
+    /// A strike of a custom event: as <see cref="StrikeArea(IGameState, double, double, double, WorldStrikeKind)"/>, but with
+    /// <paramref name="headsToo"/> false a head inside it is not hit: the strike takes only the body segments it reaches and never kills.
+    /// </summary>
+    IReadOnlyList<IPlayer> StrikeArea(IGameState gameState, double x, double y, double radius, WorldStrikeKind kind, bool headsToo);
+
+    /// <summary>
+    /// Food of a custom event's rain, worth <paramref name="value"/>, at a spot, through the food field like any food. Null, and nothing added,
+    /// when the room already holds <paramref name="roomShare"/> times its normal food count.
+    /// </summary>
+    IFood? RainFood(IGameState gameState, double x, double y, long value, double roomShare);
+
+    /// <summary>
+    /// Gives a snake a power-up effect until <paramref name="until"/>, as an area of a custom event does many times a second; one the snake
+    /// already has for longer is left as it is. Auto fire and invulnerability are shown as a reward's are.
+    /// </summary>
+    void RefreshPowerUp(IGameState gameState, IPlayer player, string effect, double amount, DateTimeOffset until);
 }
