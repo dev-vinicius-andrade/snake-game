@@ -268,6 +268,11 @@ LOGIN_PEPPER=$(secret_value "$NS" snake-secrets login-pepper); LOGIN_PEPPER=${LO
 # The Postgres connection string of the manager (docs/DATABASE.md): from .env, else what the Secret already has. None: no database.
 DATABASE_CONNECTION=${DATABASE_CONNECTION:-$(secret_value "$NS" snake-secrets database-connection)}
 [ -z "$DATABASE_CONNECTION" ] || OAUTH_ARGS+=("--from-literal=database-connection=$DATABASE_CONNECTION")
+# The MCP server's keys (docs/MCP.md): from .env, else what the Secret already has. None: the MCP server is off.
+MCP_READ_KEY=${MCP_READ_KEY:-$(secret_value "$NS" snake-secrets mcp-read-key)}
+[ -z "$MCP_READ_KEY" ] || OAUTH_ARGS+=("--from-literal=mcp-read-key=$MCP_READ_KEY")
+MCP_ADMIN_KEY=${MCP_ADMIN_KEY:-$(secret_value "$NS" snake-secrets mcp-admin-key)}
+[ -z "$MCP_ADMIN_KEY" ] || OAUTH_ARGS+=("--from-literal=mcp-admin-key=$MCP_ADMIN_KEY")
 kube create secret generic snake-secrets \
   --from-literal=api-key="$API_KEY" \
   --from-literal=login-pepper="$LOGIN_PEPPER" \

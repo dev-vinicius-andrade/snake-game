@@ -84,3 +84,12 @@ secretEnv:
   AuthConfiguration__AdminApiKeys__0:
     secretName: snake-secrets
     key: admin-key
+  # The MCP server at /api/mcp (docs/MCP.md): off unless one of these is set. Their own keys, never the admin key; deploy.sh fills them from .env.
+  AuthConfiguration__McpReadKeys__0:
+    secretName: snake-secrets
+    key: mcp-read-key
+    optional: true
+  AuthConfiguration__McpAdminKeys__0:
+    secretName: snake-secrets
+    key: mcp-admin-key
+    optional: true
