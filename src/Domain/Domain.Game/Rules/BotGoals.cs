@@ -199,10 +199,10 @@ public sealed class BotGoals
             BotGoalKind.Wander => true,
             BotGoalKind.Feed => IsSafe(view, goal.Target) && PileAt(view, goal.Target) >= 1,
             BotGoalKind.Hunt => Find(view, goal.Rival) is { } prey && !prey.Shielded && IsSafe(view, prey.Head)
-                                && prey.Score <= view.Score * (1.5 + skill.Aggression) && view.Score >= _options.MinScoreToShoot,
+                                && prey.Score <= view.Score * (1.5 + skill.Aggression) && view.MassToSpend >= _options.MinScoreToShoot,
             BotGoalKind.Prize => view.Prize is { } prize && Length(Delta(prize, goal.Target, view.RoomWidth, view.RoomHeight)) < 60 && IsSafe(view, prize),
-            BotGoalKind.Vault => view.Vault is { } vault && IsSafe(view, vault.At) && view.Score >= _options.MinScoreForObjectives / 2,
-            BotGoalKind.Turret => view.Turret is { } turret && IsSafe(view, turret.At) && view.Score >= _options.MinScoreForObjectives / 2,
+            BotGoalKind.Vault => view.Vault is { } vault && IsSafe(view, vault.At) && view.MassToSpend >= _options.MinScoreForObjectives / 2,
+            BotGoalKind.Turret => view.Turret is { } turret && IsSafe(view, turret.At) && view.MassToSpend >= _options.MinScoreForObjectives / 2,
             BotGoalKind.Flee => Find(view, goal.Rival) is not null,
             _ => false
         };
@@ -234,7 +234,7 @@ public sealed class BotGoals
             draw.Offer(new BotGoal(BotGoalKind.Hunt, prey.Rival.Head, view.Now.AddSeconds(seconds * 1.5), prey.Rival.Id, side), boldness * 1.5 * prey.Worth);
         if (view.Prize is { } prize && IsSafe(view, prize))
             draw.Offer(new BotGoal(BotGoalKind.Prize, prize, view.Now.AddSeconds(seconds * 4)), (0.3 + greed) * 1.4 * Near(view, prize, 1500));
-        var objectives = view.Score >= _options.MinScoreForObjectives;
+        var objectives = view.MassToSpend >= _options.MinScoreForObjectives;
         if (objectives && view.Vault is { } vault && IsSafe(view, vault.At))
             draw.Offer(new BotGoal(BotGoalKind.Vault, vault.At, view.Now.AddSeconds(seconds * 6), Bias: side),
                 (0.3 + 0.5 * (greed + boldness)) * 1.2 * Near(view, vault.At, 2000));
@@ -359,7 +359,7 @@ public sealed class BotGoals
     /// </summary>
     private (BotRival Rival, double Worth)? Prey(BotView view, BotSkill skill)
     {
-        if (view.Score < 2 * _options.MinScoreToShoot) return null;
+        if (view.MassToSpend < 2 * _options.MinScoreToShoot) return null;
         var most = view.Score * (1.2 + 0.6 * Math.Clamp(skill.Aggression, 0, 1));
         (BotRival Rival, double Worth)? best = null;
         for (var index = 0; index < view.Rivals.Count; index++)

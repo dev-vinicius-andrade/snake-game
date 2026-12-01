@@ -35,6 +35,7 @@ public sealed class BotRunner
     private readonly IOptions<SnakeConfiguration> _snake;
     private readonly SnakeRulesOptions _rules;
     private readonly PerkRules? _perks;
+    private readonly ShotCostRules _shotCost;
     private readonly TimeProvider _time;
     private readonly Func<double> _random;
     private readonly ReservedNames _reserved;
@@ -74,6 +75,11 @@ public sealed class BotRunner
         public IReadOnlyList<AbilitySpec> Abilities { get; set; } = [];
         public int AbilitiesCount { get; set; }
         public DateTimeOffset AbilitiesAt { get; set; }
+
+        /// <summary>The shots one pull of its trigger fires (a volley, times the volleys of a burst) as last worked out, for how many foods eaten, and when.</summary>
+        public int ShotsPerPull { get; set; } = 1;
+        public int ShotsPerPullFoods { get; set; } = -1;
+        public DateTimeOffset ShotsPerPullAt { get; set; }
 
         /// <summary>Keeps a decision to act on at a moment; with too many waiting, the oldest is dropped.</summary>
         public void Plan(BotDecision decision, DateTimeOffset at)
@@ -117,6 +123,7 @@ public sealed class BotRunner
         _snake = snake;
         _rules = rules ?? new SnakeRulesOptions();
         _perks = perks;
+        _shotCost = new ShotCostRules(_rules);
         _time = time;
         _random = random ?? Random.Shared.NextDouble;
         _reserved = reserved ?? new ReservedNames();
@@ -367,6 +374,7 @@ public sealed class BotRunner
             Prize = NearestPrize(gameState, head),
             Vault = gameState.Vault is { } vault ? new BotTarget(new Point(vault.X, vault.Y), vault.Size) : null,
             Turret = gameState.Boss is { } turret ? new BotTarget(new Point(turret.X, turret.Y), turret.Size) : null,
+            ShotCost = _shotCost.TotalFor(bot.Score, ShotsPerPullOf(gameState, bot, mind, now)),
             Kit = KitOf(gameState, bot, mind, now, out var dash),
             DashFactor = 1 + dash,
             Shots = shots,
@@ -374,6 +382,23 @@ public sealed class BotRunner
             Strikes = StrikesNear(gameState, head, now),
             BornSeconds = bot.SpawnProtectedUntil is { } born && born > now ? (born - now).TotalSeconds : 0
         };
+    }
+
+    /// <summary>
+    /// How many shots one pull of its trigger fires, from the perks it has as its own HUD shows them: a volley, and the volleys of a
+    /// burst after it. Worked out again only when the foods it has eaten change, or every few seconds.
+    /// </summary>
+    private int ShotsPerPullOf(IGameState gameState, IPlayer bot, BotMind mind, DateTimeOffset now)
+    {
+        if (_perks is null) return 1;
+        if (mind.ShotsPerPullFoods != bot.FoodsEaten || now - mind.ShotsPerPullAt > AbilitiesKept)
+        {
+            var effects = _perks.EffectsFor(bot.FoodsEaten, gameState.Room, bot.GrantedPerks.ToArray(),
+                bot.TierSurges.Count == 0 ? null : new Dictionary<string, int>(bot.TierSurges));
+            mind.ShotsPerPull = (1 + effects.ExtraShots) * (1 + effects.BurstExtraShots);
+            (mind.ShotsPerPullFoods, mind.ShotsPerPullAt) = (bot.FoodsEaten, now);
+        }
+        return mind.ShotsPerPull;
     }
 
     [ThreadStatic] private static List<BotStrike>? _strikesNear;

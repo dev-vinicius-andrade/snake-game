@@ -130,6 +130,18 @@ public sealed record BotView(
 
     /// <summary>Seconds left of the protection it was born with (its ring blinks); 0 once it is gone.</summary>
     public double BornSeconds { get; init; }
+
+    /// <summary>
+    /// What one pull of its trigger costs it now, in mass: every shot of its volleys at the price its mass sets
+    /// (<see cref="ShotCostRules"/>), as it works out from its own mass and perks. 1 for a snake of a shot a pull and little mass.
+    /// </summary>
+    public long ShotCost { get; init; } = 1;
+
+    /// <summary>
+    /// Its mass, less what a pull of its trigger costs beyond the one mass the thresholds of <see cref="BotOptions"/> (<c>MinScoreToShoot</c>
+    /// and the like) were set for: the mass it weighs against them, so a bot whose shots are dear keeps more and does not shoot itself thin.
+    /// </summary>
+    public long MassToSpend => Score - Math.Max(0, ShotCost - 1);
 }
 
 /// <summary>What a bot does until it decides again.</summary>
@@ -284,10 +296,10 @@ public sealed class BotBrain
         var (linedUp, head) = aimed is { } target && IsAimedAt(view, target, aim!.Value) && CanShoot(view, skill)
             ? (true, true)
             : LinedUp(view, skill, ref dice);
-        var shoot = linedUp && goal.Kind != BotGoalKind.Shelter && (head || view.Score >= 2 * _options.MinScoreToShoot)
+        var shoot = linedUp && goal.Kind != BotGoalKind.Shelter && (head || view.MassToSpend >= 2 * _options.MinScoreToShoot)
                     && dice.Chance(ShotChanceOf(skill, head) * (goal.Kind == BotGoalKind.Hunt && aimed is not null ? HuntFocus : 1));
         if (!shoot && objective is { } shotTarget && objectiveAim is { } onIt && IsAimedAt(view, shotTarget, onIt)
-            && skill.Aggression > 0 && view.Score >= _options.MinScoreForObjectives / 2)
+            && skill.Aggression > 0 && view.MassToSpend >= _options.MinScoreForObjectives / 2)
             (linedUp, shoot) = (true, dice.Chance(_options.ObjectiveShotChance));
         var ability = UsesAbility(view, goal, felt, ref dice);
         var alarm = Danger(view, skill, view.Heading) > 0 ? AlarmShare : 1;
@@ -561,7 +573,7 @@ public sealed class BotBrain
     }
 
     /// <summary>Whether it would shoot at all: it is not peaceful, and it has the mass to spend.</summary>
-    private bool CanShoot(BotView view, BotSkill skill) => skill.Aggression > 0 && view.Score >= _options.MinScoreToShoot;
+    private bool CanShoot(BotView view, BotSkill skill) => skill.Aggression > 0 && view.MassToSpend >= _options.MinScoreToShoot;
 
     /// <summary>The farthest the bot shoots from: <see cref="ShotDistance"/>, or less where shots do not fly so far.</summary>
     private static double Reach(BotView view) => Math.Min(ShotDistance, view.ShotRange);
@@ -572,7 +584,7 @@ public sealed class BotBrain
     /// </summary>
     private BotRival? RivalToAim(BotView view, BotSkill skill)
     {
-        if (skill.Aggression < ChaseAggression || view.Score < _options.MinScoreToShoot) return null;
+        if (skill.Aggression < ChaseAggression || view.MassToSpend < _options.MinScoreToShoot) return null;
         BotRival? nearest = null;
         var nearestDistance = double.MaxValue;
         var reach = Reach(view);
