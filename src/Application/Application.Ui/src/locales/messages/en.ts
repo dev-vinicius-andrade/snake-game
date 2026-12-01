@@ -222,7 +222,7 @@ export const messages = {
     },
     skills: {
       label: "Skills",
-      hint: "How much the skills of players with an account count in this room. In open rooms they never count.",
+      hint: "How much the skills of players with an account count in this room. In open rooms they always count in full.",
       caps: {
         none: "Do not count: everyone plays as equals",
         half: "Count half",
@@ -393,7 +393,7 @@ export const messages = {
     title: "Skills",
     back: "Back to the lobby",
     hint: "Every level you reach gives you a point. Put points into skills: small, lasting bonuses to how you shoot, how tough you are and how you gather. Take them all back for free whenever you like.",
-    where: "Skills count only in private rooms whose host lets them count, and in the harder rooms to come. They do not count in open rooms: there everyone plays the same game.",
+    where: "Skills count in every room. Only the host of a private room can turn them down or off for that room.",
     signedOut: "Skills need an account: each level it reaches gives a point to spend.",
     loadError: "Your skills could not be read. Try again in a moment.",
     empty: "There are no skills yet.",

@@ -55,13 +55,13 @@ public sealed class GameplayControllerTests
     }
 
     [Fact]
-    public void Toggles_TellsTheHowMuchAHostMayLetSkillsCount_NoneByDefault()
+    public void Toggles_TellsTheHowMuchAHostMayLetSkillsCount_InFullByDefault()
     {
         var result = Assert.IsType<JsonResult>(new GameplayController(new GameplayConfigStore()).Toggles());
         var skills = JsonDocument.Parse(JsonSerializer.Serialize(result.Value, GameplayConfig.Json)).RootElement.GetProperty("skills");
 
         Assert.Equal([0, 0.5, 1], skills.GetProperty("caps").EnumerateArray().Select(entry => entry.GetDouble()));
-        Assert.Equal(0, skills.GetProperty("defaultCap").GetDouble());
+        Assert.Equal(1, skills.GetProperty("defaultCap").GetDouble());
     }
 
     [Fact]

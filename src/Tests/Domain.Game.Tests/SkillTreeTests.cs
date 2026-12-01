@@ -289,20 +289,33 @@ public sealed class SkillRanksTests
 public sealed class RoomGameplaySkillsTests
 {
     [Fact]
-    public void ANewOne_DoesNotCountSkills()
-        => Assert.Equal(0, new RoomGameplay().Skills);
+    public void ANewOne_CountsSkillsInFull_SoTheyCountInEveryRoom()
+    {
+        Assert.Equal(1, new RoomGameplay().Skills);
+        Assert.True(new RoomGameplay().IsDefault);
+        Assert.Equal(1, RoomGameplay.FromMap(null).Skills);
+        Assert.Equal(1, RoomGameplay.FromMap(new Dictionary<string, string> { ["turret"] = "off" }).Skills);
+    }
+
+    [Theory]
+    [InlineData(0.5)]
+    [InlineData(0)]
+    public void CountingSkillsLess_IsNoLongerTheDefault(double cap)
+        => Assert.False(new RoomGameplay { Skills = cap }.IsDefault);
+
+    [Theory]
+    [InlineData(0.5, "0.5")]
+    [InlineData(0, "0")]
+    public void ToMap_WritesTheCap_WhenSkillsCountLessThanInFull(double cap, string text)
+        => Assert.Equal(text, new RoomGameplay { Skills = cap }.ToMap()[RoomGameplay.SkillsKey]);
 
     [Fact]
-    public void CountingSkills_IsNoLongerTheDefault()
-        => Assert.False(new RoomGameplay { Skills = 0.5 }.IsDefault);
-
-    [Fact]
-    public void ToMap_WritesTheCap_WhenSkillsCount()
-        => Assert.Equal("0.5", new RoomGameplay { Skills = 0.5 }.ToMap()[RoomGameplay.SkillsKey]);
-
-    [Fact]
-    public void ToMap_LeavesItOut_WhenTheyDoNot()
+    public void ToMap_LeavesItOut_WhenTheyCountInFull()
         => Assert.False(new RoomGameplay().ToMap().ContainsKey(RoomGameplay.SkillsKey));
+
+    [Fact]
+    public void ARoomThatSwitchedSkillsOff_StaysOffThroughTheWire()
+        => Assert.Equal(0, RoomGameplay.FromMap(new RoomGameplay { Skills = 0 }.ToMap()).Skills);
 
     [Theory]
     [InlineData("1", 1)]
@@ -310,8 +323,9 @@ public sealed class RoomGameplaySkillsTests
     [InlineData("0.25", 0.25)]
     [InlineData("7", 1)]
     [InlineData("-1", 0)]
-    [InlineData("half", 0)]
-    [InlineData("NaN", 0)]
+    [InlineData("0", 0)]
+    [InlineData("half", 1)]
+    [InlineData("NaN", 1)]
     public void FromMap_ReadsACapFromZeroToOne(string text, double cap)
         => Assert.Equal(cap, RoomGameplay.FromMap(new Dictionary<string, string> { ["skills"] = text }).Skills);
 
@@ -320,6 +334,6 @@ public sealed class RoomGameplaySkillsTests
         => Assert.NotEqual(new RoomGameplay { Skills = 1 }, new RoomGameplay { Skills = 0.5 });
 
     [Fact]
-    public void CapOf_ARoomWithoutGameplay_IsZero()
-        => Assert.Equal(0, SkillTree.CapOf(null));
+    public void CapOf_ARoomWithoutGameplay_IsInFull()
+        => Assert.Equal(1, SkillTree.CapOf(null));
 }

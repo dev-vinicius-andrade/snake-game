@@ -52,14 +52,15 @@ public sealed record RoomGameplay
     /// <summary>How good those bots are. Means nothing without <see cref="Bots"/>.</summary>
     public BotDifficulty BotDifficulty { get; init; }
 
-    /// <summary>The wire name of <see cref="Skills"/>: the cap, as text (<c>0.5</c>).</summary>
+    /// <summary>The wire name of <see cref="Skills"/>: the cap, as text (<c>0.5</c>, or <c>0</c> for a room where skills do not count).</summary>
     public const string SkillsKey = "skills";
 
     /// <summary>
-    /// How much the skills of the accounts count in the room (docs/PROGRESSION.md): 0, the default, not at all, so everyone plays the game
-    /// as a guest does; up to 1, in full. Everything a skill gives is scaled by it.
+    /// How much the skills of the accounts count in the room (docs/PROGRESSION.md): 1, the default, in full, in every room, open ones
+    /// too; down to 0, not at all, which the host of a private room may choose so everyone plays as a guest does. Everything a skill
+    /// gives is scaled by it.
     /// </summary>
-    public double Skills { get; init; }
+    public double Skills { get; init; } = 1;
 
     /// <summary>The kinds of thing a room can switch, as the first part of a toggle key (<c>perk:magnet</c>).</summary>
     public static IReadOnlyList<string> ToggleKinds { get; } = ["perk", "prize", "reward", "event"];
@@ -85,7 +86,7 @@ public sealed record RoomGameplay
     }
 
     /// <summary>True when the room changes nothing: it is just the default.</summary>
-    public bool IsDefault => Toggles.Count == 0 && Bots <= 0 && SkillCap <= 0 && Features.All(feature => PresetOf(feature) == FeaturePreset.Inherit);
+    public bool IsDefault => Toggles.Count == 0 && Bots <= 0 && SkillCap >= 1 && Features.All(feature => PresetOf(feature) == FeaturePreset.Inherit);
 
     /// <summary>The difficulty that counts: none without bots.</summary>
     private BotDifficulty DifficultyInForce => Bots > 0 ? BotDifficulty : BotDifficulty.Normal;
@@ -93,7 +94,7 @@ public sealed record RoomGameplay
     /// <summary>The cap that counts: 0 to 1, in hundredths.</summary>
     private double SkillCap => CapOf(Skills);
 
-    private static double CapOf(double value) => double.IsNaN(value) ? 0 : Math.Round(Math.Clamp(value, 0, 1), 2);
+    private static double CapOf(double value) => double.IsNaN(value) ? 1 : Math.Round(Math.Clamp(value, 0, 1), 2);
 
     public bool Equals(RoomGameplay? other)
         => other is not null && Perks == other.Perks && Prizes == other.Prizes && Lightning == other.Lightning && Meteors == other.Meteors
@@ -122,13 +123,13 @@ public sealed record RoomGameplay
 
     /// <summary>
     /// The wire form: every feature, with its preset in lower case, then each toggle as <c>kind:id</c> to <c>on</c> or <c>off</c>, and the
-    /// bots (<see cref="BotsKey"/>, <see cref="BotDifficultyKey"/>) when there are any, and how much skills count (<see cref="SkillsKey"/>) when they do.
+    /// bots (<see cref="BotsKey"/>, <see cref="BotDifficultyKey"/>) when there are any, and how much skills count (<see cref="SkillsKey"/>) when it is less than in full.
     /// </summary>
     public IReadOnlyDictionary<string, string> ToMap()
     {
         var map = Features.ToDictionary(feature => feature, feature => PresetOf(feature).ToString().ToLowerInvariant());
         foreach (var (key, on) in Toggles) map[key] = on ? "on" : "off";
-        if (SkillCap > 0) map[SkillsKey] = SkillCap.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (SkillCap < 1) map[SkillsKey] = SkillCap.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (Bots <= 0) return map;
         map[BotsKey] = Bots.ToString(System.Globalization.CultureInfo.InvariantCulture);
         map[BotDifficultyKey] = BotDifficulty.ToString().ToLowerInvariant();
@@ -167,11 +168,11 @@ public sealed record RoomGameplay
             ? Math.Clamp(bots, 0, MaxBots)
             : 0;
 
-    /// <summary>A number from 0 to 1, in hundredths; anything else is 0.</summary>
+    /// <summary>A number from 0 to 1, in hundredths; a room that says nothing, or nothing that can be read, counts skills in full.</summary>
     private static double ReadSkills(IReadOnlyDictionary<string, string> map)
         => double.TryParse(ValueOf(map, SkillsKey)?.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cap)
             ? CapOf(cap)
-            : 0;
+            : 1;
 
     /// <summary>The difficulty by its name, any case; anything else is <see cref="BotDifficulty.Normal"/>.</summary>
     private static BotDifficulty ReadDifficulty(IReadOnlyDictionary<string, string> map)

@@ -63,7 +63,7 @@ public class GameplayController(IGameplayConfigStore store) : Controller
             perks, prizes, rewards,
             events = kinds.Select(kind => new { id = kind.Id, onByDefault = kind.On, intensity = kind.Intensity }),
             bots = new { difficulties = BotDifficulties.Names, defaultDifficulty = "normal", max = Library.Commons.Game.Domain.Entities.RoomGameplay.MaxBots },
-            skills = new { caps = SkillCaps, defaultCap = 0 },
+            skills = new { caps = SkillCaps, defaultCap = 1 },
         });
     }
 

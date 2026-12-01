@@ -58,12 +58,12 @@ with no account and on no score board. They travel with the other choices of the
 
 ## Skills in a private room
 
-The skills players with an account bought with their levels ([PROGRESSION.md](PROGRESSION.md#skill-tree)) count **not at all in an open
-room**. The host of a private room picks how much they count there, in the **Create private room** dialog (**Skills**): *do not count*
-(everyone plays as equals, the default), *count half* or *count in full*. Everything a skill gives is multiplied by that number (0, 0.5 or
-1). It travels with the other choices of the room, in its gameplay: `"skills": "0.5"`, left out when it is 0. The dialog shows the choice
-only when `GET /gameplay/toggles` offers it (`skills: { caps: [0, 0.5, 1], defaultCap: 0 }`); a server that does not know the key ignores
-it, and skills then do not count. An administrator's **Configure** of the room keeps it when it says nothing of it. Rooms are in memory,
+The skills players with an account bought with their levels ([PROGRESSION.md](PROGRESSION.md#skill-tree)) count **in full in an open
+room**. The host of a private room picks how much they count there, in the **Create private room** dialog (**Skills**): *count in full*
+(the default), *count half* or *do not count* (everyone plays as equals). Everything a skill gives is multiplied by that number (1, 0.5
+or 0). It travels with the other choices of the room, in its gameplay: `"skills": "0.5"` or `"skills": "0"`, left out when it is 1. The
+dialog shows the choice only when `GET /gameplay/toggles` offers it (`skills: { caps: [0, 0.5, 1], defaultCap: 1 }`); a room that says
+nothing of it counts them in full. An administrator's **Configure** of the room keeps it when it says nothing of it. Rooms are in memory,
 so nothing about it is stored.
 
 ## Gameplay of a room

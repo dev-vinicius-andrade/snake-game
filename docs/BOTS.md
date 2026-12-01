@@ -101,7 +101,7 @@ have no account.
   server learns what each wears with its account.
 - **A bot spends its skill points** ([PROGRESSION.md](PROGRESSION.md#bot-snakes)): every point its level gives, as a person who spends
   them all, worked out by the manager from its level and its account id each time a game server asks (`POST accounts/bots` answers
-  `skills`), never stored. They count where a person's would: nowhere in an open room. The bots a host asks for have none.
+  `skills`), never stored. They count where a person's would: in full in an open room, as the host chose in a private one. The bots a host asks for have none.
 - Nothing is sent to a bot: no snapshots, scores or events.
 
 ## How a bot decides

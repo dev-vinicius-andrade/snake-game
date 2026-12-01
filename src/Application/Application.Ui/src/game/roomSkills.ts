@@ -1,7 +1,7 @@
 /**
  * How much the skills of accounts count in a private room (docs/PROGRESSION.md): the host picks it among what the manager offers
- * (`skills` in `GET /gameplay/toggles`), from 0 (not at all, as in open rooms) to 1 (in full). It travels with the other choices of the
- * room as `skills`, and only when it is above 0: a room that says nothing does not count them.
+ * (`skills` in `GET /gameplay/toggles`), from 0 (not at all) to 1 (in full, as in open rooms and by default). It travels with the other choices of the
+ * room as `skills`, and only when it is less than 1: a room that says nothing counts them in full.
  */
 export interface SkillOffer {
   caps: number[];
@@ -29,12 +29,12 @@ export function skillCapKey(cap: number): { key: string; percent: number } {
   return { key: "rooms.skills.caps.share", percent };
 }
 
-/** The other choices of the room with the cap added, when the manager offers one and it is above 0; undefined when nothing was chosen. */
+/** The other choices of the room with the cap added, when the manager offers one and it is less than in full; undefined when nothing was chosen. */
 export function withSkills(
   choices: Record<string, string> | undefined,
   cap: number,
   offer: SkillOffer | undefined
 ): Record<string, string> | undefined {
-  const counted = offer && offer.caps.includes(cap) && cap > 0 ? { skills: String(cap) } : undefined;
+  const counted = offer && offer.caps.includes(cap) && cap < 1 ? { skills: String(cap) } : undefined;
   return choices || counted ? { ...choices, ...counted } : undefined;
 }

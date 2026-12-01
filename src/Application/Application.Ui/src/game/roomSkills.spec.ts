@@ -28,17 +28,17 @@ describe("skillCapKey", () => {
 });
 
 describe("withSkills", () => {
-  const offer = { caps: [0, 0.5, 1], defaultCap: 0 };
+  const offer = { caps: [0, 0.5, 1], defaultCap: 1 };
 
-  it("adds the cap to the other choices when it is above 0", () => {
+  it("adds the cap to the other choices when it is less than in full", () => {
     expect(withSkills({ turret: "off" }, 0.5, offer)).toEqual({ turret: "off", skills: "0.5" });
-    expect(withSkills(undefined, 1, offer)).toEqual({ skills: "1" });
+    expect(withSkills(undefined, 0, offer)).toEqual({ skills: "0" });
   });
 
-  it("sends nothing of skills that do not count, or when the manager offers no choice", () => {
-    expect(withSkills({ turret: "off" }, 0, offer)).toEqual({ turret: "off" });
-    expect(withSkills(undefined, 0, offer)).toBeUndefined();
-    expect(withSkills(undefined, 1, undefined)).toBeUndefined();
+  it("sends nothing of skills that count in full, or when the manager offers no choice", () => {
+    expect(withSkills({ turret: "off" }, 1, offer)).toEqual({ turret: "off" });
+    expect(withSkills(undefined, 1, offer)).toBeUndefined();
+    expect(withSkills(undefined, 0, undefined)).toBeUndefined();
     expect(withSkills(undefined, 0.3, offer)).toBeUndefined();
   });
 });

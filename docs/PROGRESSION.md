@@ -120,11 +120,12 @@ not a setting yet). The manager and the game servers use the same built-in tree.
 A room has a **skill cap**, from 0 (skills do not count at all) to 1 (in full), in its gameplay choices (`RoomGameplay.Skills`, wire key
 `skills`). Everything a skill gives is multiplied by it.
 
-- **Open rooms: 0.** A public room is made with no choices, so nobody's skills count there, people and bot snakes alike: a new player and
-  a guest play the game exactly as before.
-- **Private rooms:** the host picks it in the **Create private room** dialog (**Skills**: do not count, count half, count in full; the
-  choices come from `GET /gameplay/toggles`, `skills: { caps: [0, 0.5, 1], defaultCap: 0 }`), and it travels with the room as
-  `"skills": "0.5"`. Not choosing is 0. A site that is not offered the choice sends none.
+- **Open rooms: 1.** A public room is made with no choices, and a room that says nothing counts skills in full, people and bot snakes
+  alike. The bonuses are small on purpose (about half of what the matching perk gives at its cap), so a guest or a new player is behind
+  by a little, not out of the fight.
+- **Private rooms:** the host picks it in the **Create private room** dialog (**Skills**: count in full, the default, count half, do
+  not count; the choices come from `GET /gameplay/toggles`, `skills: { caps: [0, 0.5, 1], defaultCap: 1 }`), and it travels with the
+  room as `"skills": "0.5"` or `"skills": "0"`, left out when it is 1. A site that is not offered the choice sends none, which is in full.
 - An administrator's **Configure** of a room keeps the cap when it says nothing of it (the admin page does not show it yet).
 - Room tiers (round 4) will set it for the harder rooms.
 
@@ -182,8 +183,7 @@ Code: `Accounts/Skills.cs` (`SkillService`, `ISkillStore`), `Persistence/EfSkill
 
 1. **Done:** experience and levels.
 2. **Done:** a skill tree, a point per level, spent on small permanent bonuses made of the effects perks already have ([Skill tree](#skill-tree)).
-3. **Done:** the game server applies the skills of a snake, capped by the room (none in open rooms, a host's choice in a private room).
-4. Room tiers: a room asks for a level, caps how much skills count (none in the open room, so a new player and a guest play the game as
-   it is today), and gives more experience and coins.
+3. **Done:** the game server applies the skills of a snake, capped by the room (in full in open rooms, a host's choice in a private room).
+4. Room tiers: a room asks for a level, may cap how much skills count, and gives more experience and coins.
 5. What makes a tier harder: sharper bots, wilder events, rewards that are only there.
 6. Skills that need new effects (base speed, a head start).

@@ -222,7 +222,7 @@ export const messages = {
     },
     skills: {
       label: "Habilidades",
-      hint: "Quanto as habilidades de quem joga com conta valem nesta sala. Nas salas abertas elas nunca valem.",
+      hint: "Quanto as habilidades de quem joga com conta valem nesta sala. Nas salas abertas elas sempre valem por inteiro.",
       caps: {
         none: "Não valem: todos jogam de igual para igual",
         half: "Valem pela metade",
@@ -393,7 +393,7 @@ export const messages = {
     title: "Habilidades",
     back: "Voltar ao saguão",
     hint: "Cada nível que você alcança dá um ponto. Coloque os pontos em habilidades: bônus pequenos e permanentes no tiro, na resistência e na coleta. Pegue todos de volta de graça quando quiser.",
-    where: "As habilidades só valem nas salas privadas em que o anfitrião deixa, e nas salas mais difíceis que estão por vir. Elas não valem nas salas abertas: lá todos jogam o mesmo jogo.",
+    where: "As habilidades valem em todas as salas. Só o anfitrião de uma sala privada pode reduzi-las ou desligá-las naquela sala.",
     signedOut: "Habilidades precisam de uma conta: cada nível que ela alcança dá um ponto para gastar.",
     loadError: "Não foi possível ler suas habilidades. Tente de novo em instantes.",
     empty: "Ainda não há habilidades.",

@@ -183,13 +183,13 @@ public sealed class RoomGameplayPassingTests
     }
 
     [Fact]
-    public void Request_AHostThatSaysNothingOfSkills_MakesARoomWhereTheyDoNotCount()
+    public void Request_AHostThatSaysNothingOfSkills_MakesARoomWhereTheyCountInFull()
     {
         var service = new RoomCreationService(_registry, new InviteCodeGenerator(), _publisher);
 
         service.Request("c1", "Friends", 6, new Dictionary<string, string> { ["turret"] = "off" });
 
-        _publisher.Received(1).Publish(Arg.Is<RoomCreatePayload>(payload => payload.Gameplay!.Skills == 0));
+        _publisher.Received(1).Publish(Arg.Is<RoomCreatePayload>(payload => payload.Gameplay!.Skills == 1));
     }
 
     [Fact]

@@ -48,7 +48,7 @@ watch(botOffer, (offer) => {
 
 /** How much the skills of accounts count in the room (docs/PROGRESSION.md). Offered only when the manager says a host may choose. */
 const skillOffer = computed(() => toggles.catalog.value.skills);
-const skillCap = ref(0);
+const skillCap = ref(1);
 const skillCapItems = computed(() =>
   (skillOffer.value?.caps ?? []).map((value) => {
     const { key, percent } = skillCapKey(value);

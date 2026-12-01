@@ -59,8 +59,8 @@ Dá para jogar como convidado. Com conta, tudo abaixo passa a contar.
 - **Experiência e níveis:** cada vida dá experiência; os níveis vão até 30 e aparecem no perfil e nos rankings.
 - **Árvore de habilidades:** cada nível acima do primeiro dá um ponto para gastar em bônus pequenos e permanentes, em três ramos: tiro
   (mira mais firme, recarga, alcance com limite), corpo (armadura, cura, resistência a eventos) e coleta (ímã, fôlego no impulso, saque).
-  Cada habilidade tem até 5 graus; dá para pegar todos os pontos de volta de graça. **As habilidades não valem nas salas abertas**, onde
-  todos jogam o mesmo jogo: valem só nas salas privadas em que o anfitrião deixa (pela metade ou por inteiro).
+  Cada habilidade tem até 5 graus; dá para pegar todos os pontos de volta de graça. **As habilidades valem em todas as salas**; só o
+  anfitrião de uma sala privada pode reduzi-las pela metade ou desligá-las naquela sala.
 - **Rankings:** de todos os tempos e do dia, mais o ranking da sala com a sua posição sempre visível.
 - **Páginas de jogadores:** perfil público de cada um, com pontuação e conquistas.
 
