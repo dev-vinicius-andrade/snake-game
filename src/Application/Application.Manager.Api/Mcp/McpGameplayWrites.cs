@@ -20,7 +20,7 @@ public sealed record GameplayPlan(GameplayConfig? Config, IReadOnlyList<string> 
 /// <see cref="IGameplayConfigStore.Update"/> as the admin page does, provided the config did not change in between. Every applied write is logged with the
 /// key level and label, what changed and the revisions; never a key or a token.
 /// </summary>
-public sealed class McpGameplayWrites(IGameplayConfigStore store, McpConfirmTokens tokens, ILogger<McpGameplayWrites> logger)
+public sealed class McpGameplayWrites(IGameplayConfigStore store, McpConfirmTokens tokens, McpChangeLog history, ILogger<McpGameplayWrites> logger)
 {
     private readonly object _applyLock = new();
 
@@ -88,16 +88,23 @@ public sealed class McpGameplayWrites(IGameplayConfigStore store, McpConfirmToke
         lock (_applyLock)
         {
             if (store.Current.Revision != pending.Revision)
-                return McpResults.Error($"The gameplay config changed since this change was proposed, so nothing was applied. Call {tool} again without confirm to see the change against the config as it is now.");
+            {
+                var changed = $"The gameplay config changed since this change was proposed, so nothing was applied. Call {tool} again without confirm to see the change against the config as it is now.";
+                history.Record(caller, tool, pending.Lines, applied: false, changed, pending.Revision, null);
+                return McpResults.Error(changed);
+            }
             try
             {
                 saved = store.Update(pending.Config);
             }
             catch (ArgumentException exception)
             {
-                return McpResults.Error(Refusal(exception));
+                var refusal = Refusal(exception);
+                history.Record(caller, tool, pending.Lines, applied: false, refusal, pending.Revision, null);
+                return McpResults.Error(refusal);
             }
         }
+        history.Record(caller, tool, pending.Lines, applied: true, null, pending.Revision, saved.Revision);
         logger.LogInformation("MCP gameplay change by the {Level} key {KeyId} with {Tool}: {Summary}; revision {OldRevision} to {NewRevision}",
             caller.Level, caller.KeyId, tool, string.Join("; ", pending.Lines), pending.Revision, saved.Revision);
         return McpResults.Ok(new { status = "applied", summary = pending.Lines, revision = saved.Revision, note = "The game servers pick the new config up within a few seconds." });

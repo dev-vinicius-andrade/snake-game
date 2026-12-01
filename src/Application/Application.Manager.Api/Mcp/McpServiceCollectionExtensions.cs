@@ -1,4 +1,6 @@
 using System.Reflection;
+using Application.Manager.Api.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ModelContextProtocol.Protocol;
 
@@ -16,7 +18,12 @@ public static class McpServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
-        var (keys, _) = McpKeyRing.Load(configuration);
+        var (keys, notes) = McpKeyRing.Load(configuration);
+        // For the admin page's MCP tab, on or off: what it says about the keys, and the stored history of changes.
+        services.TryAddSingleton(McpOverview.Of(keys, notes));
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton(provider => new McpChangeLog(provider.GetService<IDbContextFactory<SnakeDbContext>>(), provider.GetRequiredService<TimeProvider>(),
+            provider.GetService<ILogger<McpChangeLog>>()));
         if (keys.IsEmpty) return services;
         services.AddSingleton(keys);
         services.AddHttpContextAccessor();

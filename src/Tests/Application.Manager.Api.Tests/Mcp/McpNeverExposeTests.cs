@@ -92,6 +92,8 @@ public sealed class McpNeverExposeTests
             ("custom_events", new()),
             ("custom_event", new() { ["id"] = "gold-rush" }),
             ("custom_event_options", new()),
+            ("mcp_changes", new()),
+            ("mcp_changes", new() { ["skip"] = 0, ["take"] = 100 }),
             ("gameplay_config", new() { ["part"] = "rewards" }),
             ("gameplay_config", new() { ["part"] = "rooms" }),
         };

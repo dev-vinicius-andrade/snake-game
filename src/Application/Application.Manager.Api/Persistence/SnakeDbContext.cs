@@ -98,6 +98,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
 
     public DbSet<CustomEventRow> CustomEvents => Set<CustomEventRow>();
 
+    public DbSet<McpChangeRow> McpChanges => Set<McpChangeRow>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration)
         => configuration.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
 
@@ -263,6 +265,7 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
         });
         GameplayModel.Configure(model);
         CustomEventModel.Configure(model);
+        McpChangeModel.Configure(model);
         UseSnakeCaseNames(model);
     }
 

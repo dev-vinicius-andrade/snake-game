@@ -1,9 +1,13 @@
 using System.Collections.Concurrent;
 using Application.Manager.Api.Accounts;
 using Application.Manager.Api.Gameplay;
+using Application.Manager.Api.Controllers;
 using Application.Manager.Api.Mcp;
+using Application.Manager.Api.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Application.Manager.Api.Rooms;
 using Application.Manager.Api.Telemetry;
+using Library.Commons.Api.Extensions;
 using Microsoft.AspNetCore.Builder;
 using NSubstitute;
 using Microsoft.AspNetCore.Hosting;
@@ -56,7 +60,7 @@ internal sealed class McpTestHost : IAsyncDisposable
         ["AuthConfiguration:AdminApiKeys:0"] = SiteAdminKey,
     };
 
-    public static async Task<McpTestHost> StartAsync(Dictionary<string, string?>? settings = null)
+    public static async Task<McpTestHost> StartAsync(Dictionary<string, string?>? settings = null, IDbContextFactory<SnakeDbContext>? database = null)
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
         var logs = new LogCapture();
@@ -76,12 +80,19 @@ internal sealed class McpTestHost : IAsyncDisposable
         services.AddSingleton<CustomEventsAdmin>(provider => new CustomEventsAdmin(provider.GetRequiredService<IGameplayConfigStore>(), provider.GetRequiredService<RoomAdminService>()));
         services.AddSingleton<PerfReportStore>();
         services.AddSingleton(new SimulatedRooms(new SimulatedRoomsOptions()));
+        if (database is not null) services.AddSingleton(database);
+        services.AddApiKeyAuth(builder.Configuration);
         services.AddAccounts(builder.Configuration);
+        services.AddControllers().AddApplicationPart(typeof(AdminMcpController).Assembly);
         services.AddSnakeMcp(builder.Configuration);
         var app = builder.Build();
         app.UseRouting();
         app.UseSnakeMcp();
-        app.UseEndpoints(endpoints => endpoints.MapSnakeMcp());
+        app.UseEndpoints(endpoints =>
+        {
+            endpoints.MapControllers();
+            endpoints.MapSnakeMcp();
+        });
         await app.StartAsync();
         return new McpTestHost(app, time, logs, servers);
     }

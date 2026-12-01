@@ -27,7 +27,7 @@ public sealed record CustomEventPlan(IReadOnlyList<string> Lines, Func<CustomEve
 /// else, provided the config did not change in between. The MCP key is never the owner (<see cref="Actor"/>): the service refuses to put an event Live or to
 /// change a Live one for it, and that refusal is told in plain words (<see cref="OwnerOnlyMessage"/>).
 /// </summary>
-public sealed class McpCustomEventWrites(IGameplayConfigStore store, McpConfirmTokens tokens, CustomEventsAdmin events, ILogger<McpCustomEventWrites> logger)
+public sealed class McpCustomEventWrites(IGameplayConfigStore store, McpConfirmTokens tokens, CustomEventsAdmin events, McpChangeLog history, ILogger<McpCustomEventWrites> logger)
 {
     /// <summary>An MCP key is an administrator, not the owner (the holder of the site's admin key): it may make events, keep them Off or Trial, try them and take one off Live.</summary>
     public static CustomEventActor Actor { get; } = new(IsOwner: false);
@@ -83,9 +83,19 @@ public sealed class McpCustomEventWrites(IGameplayConfigStore store, McpConfirmT
         }
         if (redeemed.Payload is not Pending pending) return McpResults.Error($"That confirm token is not for this kind of change. Nothing was changed. Call {tool} again without confirm.");
         if (store.Current.Revision != pending.Revision)
-            return McpResults.Error($"The gameplay config changed since this change was proposed, so nothing was applied. Call {tool} again without confirm to see the change against the config as it is now.");
+        {
+            var changed = $"The gameplay config changed since this change was proposed, so nothing was applied. Call {tool} again without confirm to see the change against the config as it is now.";
+            history.Record(caller, tool, pending.Lines, applied: false, changed, pending.Revision, null);
+            return McpResults.Error(changed);
+        }
         var result = await pending.Apply(events, cancellationToken);
-        if (result.Outcome != CustomEventOutcome.Done) return McpResults.Error(Refusal(result));
+        if (result.Outcome != CustomEventOutcome.Done)
+        {
+            var refusal = Refusal(result);
+            history.Record(caller, tool, pending.Lines, applied: false, refusal, pending.Revision, null);
+            return McpResults.Error(refusal);
+        }
+        history.Record(caller, tool, pending.Lines, applied: true, null, pending.Revision, store.Current.Revision);
         logger.LogInformation("MCP custom event change by the {Level} key {KeyId} with {Tool}: {Summary}; revision {OldRevision} to {NewRevision}",
             caller.Level, caller.KeyId, tool, string.Join("; ", pending.Lines), pending.Revision, store.Current.Revision);
         return McpResults.Ok(new { status = "applied", summary = pending.Lines, revision = store.Current.Revision, note = "The game servers pick the new config up within a few seconds." });

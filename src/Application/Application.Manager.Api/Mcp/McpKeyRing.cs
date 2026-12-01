@@ -38,6 +38,9 @@ public sealed class McpKeyRing
     /// <summary>True when no key is configured: the MCP server is off and <c>/mcp</c> does not exist.</summary>
     public bool IsEmpty => _keys.Count == 0;
 
+    /// <summary>How many keys of a level are accepted (a number only: never anything about a key).</summary>
+    public int CountOf(McpLevel level) => _keys.Count(key => key.Access.Level == level);
+
     /// <summary>The access the key gives, or null for a key that is not one. Every configured key is compared, in constant time.</summary>
     public McpAccess? Match(string? provided)
     {
