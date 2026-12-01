@@ -11,7 +11,7 @@ The Vue UI (`src/Application/Application.Ui`) makes its sounds in the browser wi
   and master volume is capped so full volume is not painful. Without Web Audio it stays silent.
 - `soundDirector.ts`: turns what changes between snapshots, plus damage and death notices, into `play` calls. It holds no audio, so specs use
   `FakeSoundEngine` (`src/test/fakeAudio.ts`). The first snapshot after a reset only seeds it, so joining a room is quiet.
-- `soundSettings.ts`: mute and volume, saved in `localStorage` under `snake.sound` (every access in try/catch; blocked storage means defaults).
+- `soundSettings.ts`: mute and volume, saved in `localStorage` under `snake.sound` (every access in try/catch; blocked storage means defaults). The game now starts from the player's preferences object (`snake.controls`, [ACCOUNTS.md](ACCOUNTS.md#control-preferences-how-a-player-prefers-to-play)), where sound is chosen too, and tells it every change; `snake.sound` is still written and is read once as the starting value when there is no preferences object.
 - `useGameSounds.ts`: wires the director to the game connection, listens for the first gesture, and exposes `muted`, `volume`, `toggleMute`, `setVolume`.
 
 ## Where it is heard

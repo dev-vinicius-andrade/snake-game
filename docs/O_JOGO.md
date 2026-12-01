@@ -17,7 +17,7 @@ Diferencial: dá para jogar com os olhos e o rosto, pela câmera.
 - **Na tela:** a barra de vida fica embaixo, no meio, logo acima das vantagens, com a massa ao lado. No canto de cima, à esquerda, sob a
   pontuação, ficam os totais desta vida: cobras mortas, torretas derrubadas, cofres abertos, prêmios pegos e recompensas recebidas. Cada um
   só aparece depois de passar de zero, e toda vida nova começa limpa.
-- **Controles:** teclado, mira com mouse, toque no celular, controle e olhos ou rosto pela câmera.
+- **Controles:** teclado, mira com mouse, toque no celular, controle e olhos ou rosto pela câmera. Na página "Como você joga" (no lobby) você escolhe de uma vez como conduz a cobra, o som e o que aparece na tela, e com uma conta isso acompanha você em outros aparelhos.
 - **Minimapa:** um mapa pequeno no canto da tela mostra você, a tela, a zona segura, a torreta, o cofre, o prêmio, a cobra procurada
   e onde estão as outras cobras (pontos iguais, sem nome nem tamanho, só "mais ou menos ali"). A tecla **M** liga e desliga.
 

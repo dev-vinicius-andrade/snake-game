@@ -30,7 +30,12 @@ The server and the client use the same convention.
 | 2. Client steer intent, aim steering, One Euro smoothing, arbiter, pointer source, `useGazeControls`, HUD toggle "Mouse aim" | done |
 | 3. MediaPipe source: joystick mapping from eye blendshapes, calibration, blink to shoot, far gaze to boost, camera permission and tracking-lost UI | built, **not tried with a real camera** (see below) |
 
-Mouse aim is off by default (a resting hand would steer the snake). The HUD button switches it on and the choice is stored in `localStorage`.
+Mouse aim is off by default (a resting hand would steer the snake). The HUD button switches it on and the choice is remembered.
+
+**Preferences.** The choices that used to sit in their own `localStorage` keys (`snake.mouseAim`, `snake.hudDetails`, `snake.sound`, `snake.faceMode`, `snake.cameraId`) are now one
+versioned object, `snake.controls`, chosen on the "How you play" page (`/controls`) and applied when a game starts; for a signed-in player it follows the account (the camera id and
+the calibration, `snake.gazeCalibration` and `snake.headCalibration`, stay on the device). The old keys are read once as the starting values. A game with face control preferred starts
+it (camera asked once) only when this device is calibrated for that mode, else it starts with the keyboard and says so. See [ACCOUNTS.md](ACCOUNTS.md#control-preferences-how-a-player-prefers-to-play).
 
 ## Open points for milestone 3
 

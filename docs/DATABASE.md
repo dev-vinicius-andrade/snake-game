@@ -40,6 +40,7 @@ not running. A store never answers "no such account" for a database it could not
 | `scores` | the score boards of the lobby (docs/ACHIEVEMENTS.md): the best score under one key in one period. `period` is `all` or a UTC day (`2026-11-29`); `key` is `a:` and an account id, or `n:` and the lowered name of a snake without an account | period + key |
 
 | `wallets` | the coins of an account, the UTC day it last got the daily coins, and `version`, a concurrency token (docs/COSMETICS.md) | account |
+| `account_preferences` | how an account prefers to play, one small JSON document ([ACCOUNTS.md](ACCOUNTS.md#control-preferences-how-a-player-prefers-to-play)): `account_id` (primary key), `document` (the checked JSON, up to 1024), `steering` and `updated_at` (copies of two of its fields, so the MCP summary counts without reading every document; `updated_at` is the device's clock in ms), `version` (a concurrency token). Never the camera or the calibration. Made by the migration `AccountPreferences`. No foreign key | account |
 | `cosmetics` | the catalogue of the shop: id, kind, price, colours (`#rrggbb` separated by commas), step, `enabled`, sort order, `style` (how it is drawn, empty for the plain way), `unlocked_by` (the achievement that gives it, empty for one that is sold), `available_until` (when it leaves the shop, empty for one that stays) and `is_unique` (only one account can own it). Filled from the code when the manager starts (only the ones not there yet), then **changed from the admin page** | id |
 | `cosmetic_texts` | the name of a cosmetic an administrator wrote, by language | cosmetic + language |
 | `owned_cosmetics` | which cosmetic an account bought, and when; points at `cosmetics` | account + cosmetic |
@@ -243,6 +244,17 @@ and unlocked as before, and the combined defaults are left out of the sync until
 combined or one-life achievement is refused with `409 needsMigration`; saving a one-stat one works. Apply it by hand like the others (above), and give the
 owner rights on the new table if another user applies it. **Order:** apply the migration, then deploy the new manager: an older manager still running after it
 would read a combined achievement as its first condition only.
+
+### `AccountPreferences` (made, **not applied**)
+
+Creates only the table `account_preferences` (`account_id` uuid primary key, `document` varchar(1024), `steering` varchar(16), `updated_at` bigint, `version`
+integer). It touches no existing table or column and has no foreign key. Apply it by hand like the others (above), and give the owner rights on the new table
+if another user applies it.
+
+**The manager works without it.** The store throws without the table and the service turns that into "nothing": reading answers `204` (no preferences), saving
+answers `503 preferencesUnavailable`, the MCP summary says the preferences are not kept right now, and the site keeps the player's preferences on the device,
+with no message to the player (a test drops the table and calls the endpoints). A page asks for the account's preferences once and stops asking after the first `503`. Apply the migration,
+then the preferences start to follow accounts with no deploy.
 
 ## Tests
 

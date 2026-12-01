@@ -200,6 +200,66 @@ For a test server or GitHub Enterprise, a provider can be pointed at other addre
 Server side: `OAuthService` (`Accounts/OAuth/`), `SteamOpenId`, `OAuthController` (`accounts/oauth`), `AccountService.SignInWithExternal`, `LoginIdentifier`; accounts keep their social
 logins as `externalLogins` (`provider`, `idHash`, `linkedAt`) in the accounts file.
 
+## Control preferences (how a player prefers to play)
+
+One small document for an account, so the way a player likes to play follows them to another device. The site's page for it is "How you play" (`/controls`,
+a tile on the lobby, and a link in the game's details panel). Everything on that page also works with no account: it is kept on the device.
+
+**What is in it** (version 1; the same shape on the device and on the account, except the `device` part, which never leaves the device):
+
+| Field | Values | Default |
+| --- | --- | --- |
+| `version` | `1` | `1` |
+| `updatedAt` | milliseconds since 1970 of the player's last change, by the device's clock; `0` = never changed | `0` |
+| `steering` | `keyboard`, `mouse` (mouse aim), `head` (head and face), `eyes` | `keyboard` |
+| `faceMode` | `head` or `eyes`, kept while another way is chosen; equal to `steering` while that is `head` or `eyes` | `head` |
+| `sound` | `{ muted: boolean, volume: 0 to 1 }` | `{ false, 0.5 }` |
+| `hud` | `{ details: boolean, minimap: boolean }` (`details`: the controls panel of the game; `minimap` is kept for the minimap's switch) | `{ false, true }` |
+| `device` | `{ cameraId }`: **device only**, never sent. Calibration data has its own keys on the device and is not in the object | none |
+
+Keyboard, controller and touch always work, whatever `steering` says (a key or the stick takes the steering back for a second from a way that aims by itself,
+and keys, mouse buttons and controller buttons shoot and boost). Mouse aim, head and face, and eyes steer by themselves, so only one of them is ever on:
+the page offers four ways, not a mix. Face control uses the perk powers with a cooldown for the player (there is no gesture for them).
+
+**On the device.** `localStorage` key `snake.controls` (JSON). Reading it is field by field: a value that is missing, of the wrong kind or not one of the
+known ones takes its default, and nothing throws (`src/input/controlPreferences.ts`). The old scattered keys (`snake.mouseAim`, `snake.hudDetails`,
+`snake.sound`, `snake.faceMode`, `snake.cameraId`) are read once, when `snake.controls` is not there, as the starting values (`updatedAt` stays 0: moving
+the old choices over is not the player changing something); the result is saved as `snake.controls` and the old keys are not looked at again. A player with
+only the old keys loses nothing. `snake.gazeCalibration`, `snake.headCalibration` and the face worker switch (`snake.faceWorker`) are unchanged.
+
+**When a game starts** it starts the preferred way (`gameStartPlan`): `mouse` turns mouse aim on; `head` or `eyes` asks for the camera once and turns face
+control on, when the browser has a camera API and that mode is calibrated on this device. Otherwise (no camera API, not calibrated, or the camera
+refused or missing) the game starts with the keyboard (and controller, touch), says why once (a notice with a link to the page; the camera panel
+shows the browser's reason), and never asks again in that game. The preference is left as it is. What the player changes inside a game (mouse aim, face
+control on or off, the mode, sound, the details panel) is remembered as the new preference.
+
+**On the account.** A signed-in player's preferences are sent to the account and read back on sign in:
+
+- Last change wins, by `updatedAt`. On sign in (and when the lobby opens, once per sign in) the device reads the account's copy: the newer of the two is kept.
+  A fresh device (never changed, `updatedAt` 0) takes the account's; a device whose change is newer than the account's keeps its own and sends it; a device
+  with only the old keys' choices takes the account's if there is one, else sends its own (dated now). A change made while signed in is sent about 0.8 s
+  later (changes that come close together go once). The device's copy is saved first, always.
+- The server enforces the same rule: it keeps a document only if no newer one is stored, and answers with what it keeps; the device takes that answer when it is newer.
+  A device clock more than 10 minutes ahead is cut back to the manager's time, so a wrong clock cannot win every conflict.
+- Camera ids and calibration data are specific to a device and are **never sent**. Only the synced part above is.
+- Without the table (the database is there but the migration `AccountPreferences` is not applied) or without a network, nothing is shown to the player:
+  reading finds nothing, saving answers `503 preferencesUnavailable`, the device stops asking for the rest of the page and its preferences stay the device's.
+
+**Private.** Preferences are the owner's: never in a public profile, a players page, a ranking or told to other players; no endpoint lists who has any;
+bots have none (a bot's account never has a row, and the summary never counts bot accounts anyway). The only view of them is one MCP read tool with counts
+([MCP.md](MCP.md): `control_preferences_summary`).
+
+| Call | Body | Success | Errors |
+| --- | --- | --- | --- |
+| `GET /accounts/me/preferences` | bearer | `200` the document, or `204` when the account saved none (also when they cannot be read now) | `401 invalidToken` |
+| `PUT /accounts/me/preferences` | bearer; the document (`version`, `updatedAt`, `steering` required; `faceMode`, `sound`, `hud` optional) | `200` what is kept: the document sent, or the newer one already there | `400 invalidPreferences`, `401 invalidToken`, `413 preferencesTooLarge`, `503 preferencesUnavailable` |
+
+Checks on save (`ControlPreferenceRules`): the body is at most 2048 bytes (the request limit is 8 KiB); `version` is 1; `updatedAt` an integer of 0 or more
+(cut back to the manager's clock plus 10 minutes); `steering` and `faceMode` one of the known words; `sound.volume` from 0 to 1; booleans are booleans. A missing
+part takes its default, **unknown fields are dropped** (so a camera id or anything else sent by mistake is not kept), a wrong type or an out of range value is
+`400`. Server side: `ControlPreferenceService`, `ControlPreferencesController`, `IControlPreferenceStore` (`EfControlPreferenceStore`, or memory without a
+database). Device side: `useControlPreferences` (the shared store, the sync) and `src/input/controlPreferences.ts` (the object, tested).
+
 ## Later
 
 Stats counters and achievements (see the plan in the conversation): game servers send stat deltas for signed-in players, the manager keeps them next to the account.

@@ -299,4 +299,6 @@ Rules live in `Domain/Domain.Game/Rules/PerkRules.cs` and `PrizeRules.cs`; `Priz
 
 ## Controls
 
+How a player steers (keyboard, mouse aim, head and face, or eyes), the sound and what the game shows are chosen once on the "How you play" page and every game starts that way ([ACCOUNTS.md](ACCOUNTS.md#control-preferences-how-a-player-prefers-to-play)); keyboard, controller and touch always work next to the choice.
+
 Left click shoots and holding the right mouse button boosts, next to Space and Shift. A game controller works as well: left stick steers, d-pad turns, A / bumper / right trigger shoots, B / left bumper / left trigger boosts. `E` or `Q` (controller `X` or `Y`, the `POWER` button on a touch screen) uses the cooldown perks, see [Cooldown perks](#cooldown-perks).

@@ -149,6 +149,7 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `gameplay_config` | read | one part of the config: `overview`, `perks`, `perk` (one), `perk_options`, `rewards` (with what gives each), `prizes`, `world_events` (all or one), `rooms` (private room lifetimes, map size) |
 | `perf_reports` | read | the newest frame-meter reports of pages ([PERFORMANCE.md](PERFORMANCE.md)), numbers, switches and short texts only |
 | `skill_tree` | read | the skill tree ([PROGRESSION.md](PROGRESSION.md)) and how much skills count: in full by default and in open rooms, the choices a private room's host has |
+| `control_preferences_summary` | read | how many accounts chose each way to steer in their saved control preferences ([ACCOUNTS.md](ACCOUNTS.md#control-preferences-how-a-player-prefers-to-play)): `keyboard`, `mouse`, `head`, `eyes`. Counts only; a way chosen by 1 to 4 accounts is told as `"fewer than 5"` (0 is told as 0); no total; bot accounts and accounts with no saved choice are not counted. See "Control preferences through MCP" |
 | `custom_events` | read | the custom events ([CUSTOM_EVENTS.md](CUSTOM_EVENTS.md)): id, names, status, how often and how long, cost and danger; paged |
 | `custom_event` | read | one custom event in full by id: the whole recipe and its cost (the shape `save_custom_event` takes) |
 | `custom_event_options` | read | what a recipe is made of: fields and defaults, blocks, sounds, power-up effects, statuses, places, every limit, the rules for ids, icons and colours, a valid example, and what the key may do |
@@ -220,6 +221,20 @@ and it is the numbers of the survival mode), and there is nothing for an adminis
 
 The life bar and the tally of the life on the HUD ([GAME_DESIGN.md](GAME_DESIGN.md), "On the HUD") are display only: the counts live and die with a
 snake's life, nothing is stored and there is no setting, so there is nothing to read or administer through the manager and no tool for it.
+## Control preferences through MCP
+
+How a player prefers to play (steering, sound, what the game shows) is personal, so there is **no tool that reads or changes one player's preferences**, and none
+that lists who has any. The only tool is the aggregate `control_preferences_summary` (read and admin key):
+
+- It counts accounts by `steering`: `keyboard`, `mouse` (mouse aim), `head` (head and face), `eyes`. A count is told only when it is 0 or at least 5; 1 to 4 is told as
+  `"fewer than 5"`, so nobody is singled out by a small group. 0 is told as 0.
+- **There is no total.** A total next to a hidden group would give its size away by subtraction.
+- **Bots cannot be inferred from it.** A bot's account never has preferences (no sign in, no device token, so nothing can save them), and the count also skips
+  bot accounts by rule, so even a row that should not be there is not counted. The answer does not change with the number of bots (a test adds forty).
+  The tool also does not report "accounts with no preferences", which is where bots would show.
+- The camera, calibration and every other detail are not in the answer, and they are not on the account at all.
+- Without the table (the migration `AccountPreferences` not applied) the tool answers that the preferences are not kept right now.
+- Nothing here is a write, so there are no write tools for preferences: the owner of the preferences is the player, from the site.
 
 ## What it never tells
 
@@ -227,6 +242,7 @@ snake's life, nothing is stored and there is no setting, so there is nothing to 
   lists, rankings, profiles and counts are built from the same services and answers as the site's own (`/leaderboard`, `/players`, `/badges`,
   `/rooms/summary`): bot snakes are players there, the made-up rooms of the lobby are rooms, a room's players are the snakes the lobby counts.
 - Sign-in secrets: recovery phrases, password or token hashes, device tokens, emails, account ids, tags.
+- The control preferences of any one player: only the counts of `control_preferences_summary` (groups under 5 hidden, no total, no bots).
 - Connection strings, api keys, admin keys, MCP keys, invite codes, game server addresses, names of private rooms.
 - A perk's script (only whether it has one), and bot settings (they live in the game servers; when in doubt, left out).
 
