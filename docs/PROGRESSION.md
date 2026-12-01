@@ -1,8 +1,9 @@
-# Progression: experience and levels
+# Progression: experience, levels and skills
 
-A player with an account earns **experience** (XP) by playing, and its experience makes its **level**. This is the first round of the
-progression system: levels are shown, and change no rule of the game yet. The rounds that follow (a skill tree bought with a point per
-level, rooms that ask for a level) are at the end.
+A player with an account earns **experience** (XP) by playing, and its experience makes its **level**. Each level past the first gives a
+**skill point**, spent on a small tree of permanent bonuses ([Skill tree](#skill-tree)). Skills count only in a room that lets them: **not
+in open rooms**, so a new player and a guest play there the game as it always was. The rounds still to come (rooms that ask for a level)
+are at the end.
 
 ## Experience
 
@@ -70,11 +71,118 @@ Without a database: memory only, gone at restart.
 
 Code: `Accounts/Progression.cs` (`XpRules`, `ProgressionService`, `IProgressStore`), `Persistence/EfProgress.cs`.
 
-## Rounds to come (design, not built)
+## Skill tree
+
+### Points
+
+An account has **one point for each level past the first** (`SkillTree.PointsAt`): none at level 1, 29 at level 30. A point is spent on
+one rank of one skill; **taking every point back is free** and can be done at any time. The tree holds 45 ranks, so a level 30 account
+(29 points) must choose: no account can max everything.
+
+### The tree
+
+Every skill is an effect a perk already has ([PERKS.md](PERKS.md)), combined with the perks the way perks of the same effect combine
+(strengths add up, shares take their part of what is left and never pass the floors of the perks). The first skill of each branch needs
+nothing; the other two need **2 ranks** of it. Numbers are where skills count in full; a room scales them (below).
+
+| Branch | Skill (`id`) | Effect | Per rank | Ranks | At the cap | Needs |
+|---|---|---|---|---|---|---|
+| Shooting | Steady aim (`aim`) | `Precision`: the shots of a volley closer together | 4% | 5 | 20% tighter fan | |
+| Shooting | Quick hands (`reload`) | `FasterReload`: shorter wait between shots | 2% | 5 | 10% | aim 2 |
+| Shooting | Long shot (`range`) | `ShotRange`: shots fly farther | 3% | 5 | +15% range | aim 2 |
+| Body | Thick scales (`armor`) | `Armor`: less mass lost to shots | 2% | 5 | 10% | |
+| Body | Mending (`regeneration`) | `Regeneration` points | 0.2 | 5 | 1 point: 3 mass a minute | armor 2 |
+| Body | Weathered (`resistance`) | `EventResistance`: less mass lost to lightning, meteors, mines, zone | 4% | 5 | 20% | armor 2 |
+| Harvest | Food sense (`magnet`) | `Magnet`: food pulled in around the head | 6 units | 5 | 30 units | |
+| Harvest | Deep lungs (`boost`) | `EfficientBoost`: more boost per mass | 3% | 5 | 15% | magnet 2 |
+| Harvest | Scavenger (`plunder`) | `Plunder`: share of a killed snake's mass taken at once | 1% | 5 | 5% | magnet 2 |
+
+**A maxed tree is small on purpose.** Every skill maxed at once (which takes 45 points, more than anyone has) would give: a fan 20%
+tighter, 10% faster reload, 15% more range, 10% less mass lost to a shot, 3 mass a minute, 20% less from events, a 30 unit magnet, 15%
+more boost and 5% plunder. Compare single perks: the built-in armor perk alone is 20%, the magnet perk 60 units, the regeneration perk 9
+mass a minute. `SkillTreeOptions.EnsureValid` refuses a skill that gives more than a quarter of any share (or of the range), 60 units of
+magnet or 2 points of regeneration at its cap, a skill that is there twice, a prerequisite that is not another skill of the tree, one that
+needs a skill that itself needs another (the tree is two steps deep), or more ranks of a prerequisite than it has.
+
+- **Range** is still capped as it always was: never past `SnakeRules:MaxShotRangeFactor` times the base, and never past 40% of the
+  smaller side of the room ([ROOMS.md](ROOMS.md#the-map-of-a-room)). In a small room a shot already flies as far as the room allows, so
+  the range skill adds nothing there.
+- **Aim** only changes anything for a snake that fires more than one shot a volley (the twin and triple shot perks).
+- Skills that would need effects of their own (a faster base speed, a head start) are not in the tree: round 6.
+
+The rule is `SkillTree` (`src/Domain/Domain.Game/Rules/SkillTree.cs`): the points of a level, checking an allocation (an unknown skill, a
+rank over its cap, more points than the level gives, a prerequisite not met), spending one point, what counts of some ranks
+(`Counted`), and what a set of ranks adds to the effects of a snake (`Apply`). The numbers are `SkillTreeOptions` (code, like `XpRules`;
+not a setting yet). The manager and the game servers use the same built-in tree.
+
+### How much skills count in a room
+
+A room has a **skill cap**, from 0 (skills do not count at all) to 1 (in full), in its gameplay choices (`RoomGameplay.Skills`, wire key
+`skills`). Everything a skill gives is multiplied by it.
+
+- **Open rooms: 0.** A public room is made with no choices, so nobody's skills count there, people and bot snakes alike: a new player and
+  a guest play the game exactly as before.
+- **Private rooms:** the host picks it in the **Create private room** dialog (**Skills**: do not count, count half, count in full; the
+  choices come from `GET /gameplay/toggles`, `skills: { caps: [0, 0.5, 1], defaultCap: 0 }`), and it travels with the room as
+  `"skills": "0.5"`. Not choosing is 0. A site that is not offered the choice sends none.
+- An administrator's **Configure** of a room keeps the cap when it says nothing of it (the admin page does not show it yet).
+- Room tiers (round 4) will set it for the harder rooms.
+
+### Bot snakes
+
+A bot plays on an account with a level like a person's ([BOTS.md](BOTS.md)), so it has skills like a person of its level: **it spends
+every point its level gives**, one at a time on a skill it can take, leaning to a branch of its own, always the same for the same account
+(`SkillTree.AutoSpend`, seeded by the account id). Nothing of it is stored: the manager works it out from the level each time a game
+server asks for its bots (`POST accounts/bots` answers `skills` per bot). Skills count for a bot exactly where they count for a person.
+The bots a host asks for in a private room (`BOT_` names) have no account and so no skills. No answer a browser can read tells the skills of
+any account but the caller's own, so skills tell nothing of who is who.
+
+### Wire and HTTP
+
+| Where | What |
+|---|---|
+| `GET /skills` (anyone) | `{ pointsPerLevel, skills: [ { id, branch, effect, perRank, maxRanks, requires?, requiresRank? } ] }` |
+| `GET /accounts/me/skills` (bearer) | the same, and `level`, `points`, `spent`, `free`, `ranks: { aim: 2 }` |
+| `POST /accounts/me/skills/{id}/spend` (bearer) | the same answer after one point more; `404 unknownSkill`, `409 rankOverCap`, `409 notEnoughPoints`, `409 prerequisiteMissing` |
+| `POST /accounts/me/skills/reset` (bearer) | the same answer with every point free |
+| `PlayerJoinPayload.skills` (manager to game servers) | the ranks of a signed-in player as `aim:2,range:1`; left out for none and for a guest |
+| `POST accounts/bots` (api key) | each bot also has `skills`, in the same form |
+| `GET /gameplay/toggles` (anyone) | `skills: { caps, defaultCap }` |
+| Room gameplay (`POST /rooms`, room created, heartbeat) | `skills`: the cap as text, left out when it is 0 |
+
+`401 invalidToken` for a bearer that is no account, as everywhere. Every addition is a new field: a game server that does not know
+`skills` ignores it (and plays without skills), and a site that is not told offers nothing. Skills that cannot be read when a player joins
+never keep it out: it plays without them. The ranks are only sent once checked against the level of the account (none at all when they are
+more than the level gives, which only a tree changed by hand could leave).
+
+The game server keeps the ranks on the player (`IPlayer.Skills`, never sent to any client) and adds them to the effects of its perks,
+scaled by the cap of its room (`GameStateService.WithSkills`).
+
+### Site
+
+`/skills` (`views/skills`, `components/skills/SkillPoints.vue`, `SkillBranch.vue`, `SkillCard.vue`, logic in `game/skills.ts` and
+`composables/useSkills.ts`), reached from a **Skills** tile on the home page, from the profile window and from the profile page. It says
+the level and the free points, each branch with each skill's rank of its cap, what it gives now and what the next rank gives, what a locked
+skill needs, **Spend a point** and **Take all points back**. It says plainly that skills count only in private rooms whose host lets them
+(and in the harder rooms to come), and not in open rooms. A guest sees the tree and that it needs an account. The host's choice is in
+`components/rooms/RoomActions.vue` (`game/roomSkills.ts`).
+
+### Storage
+
+With a database: `skill_allocations` (`account_id`, `ranks` as `aim:2,range:1`, `version` as a concurrency token), one row per account
+that spent a point. Migration `SkillTree`: it only creates that table. **Ready, not applied; apply it before the new manager goes live**
+([DATABASE.md](DATABASE.md)). Without the table that manager still lets everyone join and play (a join whose skills cannot be read goes
+through without them), but the Skills page answers `500`.
+
+Without a database: memory only, gone at restart.
+
+Code: `Accounts/Skills.cs` (`SkillService`, `ISkillStore`), `Persistence/EfSkills.cs`, `Controllers/SkillsController.cs`.
+
+## Rounds to come
 
 1. **Done:** experience and levels.
-2. A skill tree: a point per level, spent on small permanent bonuses made of the effects perks already have ([PERKS.md](PERKS.md)).
-3. The game server applies the skills of a snake, capped by the room.
+2. **Done:** a skill tree, a point per level, spent on small permanent bonuses made of the effects perks already have ([Skill tree](#skill-tree)).
+3. **Done:** the game server applies the skills of a snake, capped by the room (none in open rooms, a host's choice in a private room).
 4. Room tiers: a room asks for a level, caps how much skills count (none in the open room, so a new player and a guest play the game as
    it is today), and gives more experience and coins.
 5. What makes a tier harder: sharper bots, wilder events, rewards that are only there.

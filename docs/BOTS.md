@@ -99,6 +99,9 @@ have no account.
 - **A bot earns coins and wears what it buys** ([COSMETICS.md](COSMETICS.md)): by the same rules as a person, and after a life that gave
   coins it sometimes buys something others see (a skin, a glow, eyes, a trail, a burst) that it can afford and wears it, so bots do not all look plain next to people who shop. The game
   server learns what each wears with its account.
+- **A bot spends its skill points** ([PROGRESSION.md](PROGRESSION.md#bot-snakes)): every point its level gives, as a person who spends
+  them all, worked out by the manager from its level and its account id each time a game server asks (`POST accounts/bots` answers
+  `skills`), never stored. They count where a person's would: nowhere in an open room. The bots a host asks for have none.
 - Nothing is sent to a bot: no snapshots, scores or events.
 
 ## How a bot decides

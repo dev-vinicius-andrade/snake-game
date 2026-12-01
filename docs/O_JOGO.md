@@ -43,7 +43,8 @@ Ganhas comendo, dentro de cada vida, com níveis que as fortalecem:
 ## Salas
 
 - **Salas abertas:** entre e jogue, a sala nunca fica vazia.
-- **Salas privadas:** crie uma, convide por código ou link e escolha quais vantagens, prêmios e eventos valem nela.
+- **Salas privadas:** crie uma, convide por código ou link e escolha quais vantagens, prêmios e eventos valem nela, e quanto as
+  habilidades valem (nada, metade ou tudo).
 
 ## Conta, progresso e reconhecimento
 
@@ -56,6 +57,10 @@ Dá para jogar como convidado. Com conta, tudo abaixo passa a contar.
 - **Insígnia:** a conquista mais valiosa que você tem aparece ao lado do seu nome, na cor da faixa dela.
 - **Página de insígnias:** todas as que existem, como ganhar cada uma e quais você já tem.
 - **Experiência e níveis:** cada vida dá experiência; os níveis vão até 30 e aparecem no perfil e nos rankings.
+- **Árvore de habilidades:** cada nível acima do primeiro dá um ponto para gastar em bônus pequenos e permanentes, em três ramos: tiro
+  (mira mais firme, recarga, alcance com limite), corpo (armadura, cura, resistência a eventos) e coleta (ímã, fôlego no impulso, saque).
+  Cada habilidade tem até 5 graus; dá para pegar todos os pontos de volta de graça. **As habilidades não valem nas salas abertas**, onde
+  todos jogam o mesmo jogo: valem só nas salas privadas em que o anfitrião deixa (pela metade ou por inteiro).
 - **Rankings:** de todos os tempos e do dia, mais o ranking da sala com a sua posição sempre visível.
 - **Páginas de jogadores:** perfil público de cada um, com pontuação e conquistas.
 
@@ -80,7 +85,6 @@ Dá para jogar como convidado. Com conta, tudo abaixo passa a contar.
 ## Em preparação
 
 - **Itens diários:** cosméticos novos todos os dias por tempo limitado, e peças únicas com um só dono.
-- **Árvore de habilidades:** pontos por nível para melhorar, por exemplo, o alcance do tiro, com limite.
 - **Salas mais difíceis**, com exigência de nível e recompensas melhores.
 - **Modo sobrevivência:** ondas de inimigos vindo na sua direção.
 

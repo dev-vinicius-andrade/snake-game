@@ -44,6 +44,12 @@ not running. A store never answers "no such account" for a database it could not
 | `owned_cosmetics` | which cosmetic an account bought, and when; points at `cosmetics` | account + cosmetic |
 | `cosmetic_claims` | which account has the only copy of a cosmetic with `is_unique`; the key is what lets the database give it to one account | cosmetic |
 | `equipped_cosmetics` | the cosmetic an account wears of one kind; points at `cosmetics` | account + kind |
+| `skill_allocations` | the skills an account put its points in, as `aim:2,range:1`, and `version`, a concurrency token (docs/PROGRESSION.md); one row per account that spent a point | account |
+
+The migration `SkillTree` creates `skill_allocations` and changes nothing else: an older manager keeps working on the new schema. A manager
+with skills on a database without the table still lets everyone join and play (a join whose skills cannot be read goes through without
+them, and the skills of bot snakes are worked out from their levels, not read), but the Skills page answers `500`. Ready, **not
+applied**: apply it before a manager that has this change goes live, and let the user the manager runs as read and write the new table.
 
 The migration `Progression` creates `progress` (the experience of an account, [PROGRESSION.md](PROGRESSION.md)) and fills it for every
 account from the stats it already has (hand-written SQL in the migration, after the table is created; it reads `stat_values` and
