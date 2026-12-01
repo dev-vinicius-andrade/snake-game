@@ -89,16 +89,12 @@ public static partial class AchievementRules
     [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]
     private static partial Regex Slug();
 
-    /// <summary>A game icon (<c>game-icons:snake</c>) or a Material Design icon (<c>mdi-trophy</c>): the two the site can draw.</summary>
-    [GeneratedRegex("^([a-z0-9-]+:[a-z0-9-]+|mdi-[a-z0-9-]+)$")]
-    private static partial Regex IconName();
-
     /// <summary>The <see cref="AchievementErrors"/> code of the first thing wrong, or null.</summary>
     public static string? Validate(AchievementEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         if (entry.Id is not { Length: >= 2 and <= 40 } || !Slug().IsMatch(entry.Id)) return AchievementErrors.InvalidId;
-        if (entry.Icon is not { Length: > 0 and <= 128 } || !IconName().IsMatch(entry.Icon)) return AchievementErrors.InvalidIcon;
+        if (entry.Icon is not { Length: > 0 and <= 128 } || !IconNames.IsValid(entry.Icon)) return AchievementErrors.InvalidIcon;
         if (!StatKeys.IsCounter(entry.Stat ?? "") && !StatKeys.IsMaximum(entry.Stat ?? "")) return AchievementErrors.InvalidStat;
         if (entry.Threshold is < 1 or > MaxThreshold) return AchievementErrors.InvalidThreshold;
         if (entry.Tier is not null && !AchievementTiers.IsKnown(entry.Tier)) return AchievementErrors.InvalidTier;

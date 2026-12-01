@@ -55,9 +55,6 @@ public static partial class CustomEventRules
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex ColourPattern();
 
-    [GeneratedRegex("^(game-icons:|mdi-)[a-z0-9-]+$")]
-    private static partial Regex IconPattern();
-
     [GeneratedRegex(@"\{[^}]*\}")]
     private static partial Regex PlaceholderPattern();
 
@@ -126,8 +123,8 @@ public static partial class CustomEventRules
         TextProblems("the Portuguese name", definition.NamePt, CustomEventLimits.MaxNameLength, required: false, placeholders: false, add);
         TextProblems("the English text", definition.TextEn, CustomEventLimits.MaxTextLength, required: false, placeholders: true, add);
         TextProblems("the Portuguese text", definition.TextPt, CustomEventLimits.MaxTextLength, required: false, placeholders: true, add);
-        if (string.IsNullOrEmpty(definition.Icon) || definition.Icon.Length > CustomEventLimits.MaxIconLength || !IconPattern().IsMatch(definition.Icon))
-            add("the icon must be one of the game's icons (game-icons:name or mdi-name)");
+        if (string.IsNullOrEmpty(definition.Icon) || definition.Icon.Length > CustomEventLimits.MaxIconLength || !IconNames.IsValid(definition.Icon))
+            add($"the icon must be one of the game's icons ({IconNames.Rule})");
         if (string.IsNullOrEmpty(definition.Colour) || !ColourPattern().IsMatch(definition.Colour)) add("the colour must be written #rrggbb");
         if (!Sounds.Contains(definition.Sound)) add($"the sound must be one the game has ({string.Join(", ", Sounds)})");
         if (definition.TintColour is { } tint && !ColourPattern().IsMatch(tint)) add("the tint colour must be written #rrggbb");

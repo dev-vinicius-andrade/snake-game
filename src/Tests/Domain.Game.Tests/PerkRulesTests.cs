@@ -859,6 +859,8 @@ public sealed class PerkRulesTests
     [InlineData("mdi-numeric-5-circle")]
     [InlineData("game-icons:magnet")]
     [InlineData("game-icons:arrow-cluster")]
+    [InlineData("pixelarticons:trophy")]
+    [InlineData("ph:crown-simple-fill")]
     [InlineData(null)]
     [InlineData("")]
     public void Constructor_AValidIconOrNone_IsAccepted(string? icon)
@@ -880,6 +882,8 @@ public sealed class PerkRulesTests
     [InlineData("game-icons:magnet\"><script>")]
     [InlineData("game-icons:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     [InlineData("other:magnet")]
+    [InlineData("ph:Crown")]
+    [InlineData("pixelarticons:")]
     public void Constructor_AnIconThatIsNotAMaterialDesignOrGameIconsName_IsRefused(string icon)
     {
         var failure = Assert.Throws<ArgumentException>(() =>

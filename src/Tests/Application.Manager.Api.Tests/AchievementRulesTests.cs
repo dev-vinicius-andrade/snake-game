@@ -35,8 +35,19 @@ public sealed class AchievementRulesTests
     [InlineData("game icons:snake")]
     [InlineData("mdi-")]
     [InlineData("mdi_trophy")]
+    [InlineData("lucide:trophy")]
+    [InlineData("ph:Crown")]
+    [InlineData("pixelarticons:")]
     public void AnIconThatIsNotNamedLikeAGameIcon_IsRefused(string icon)
         => Assert.Equal(AchievementErrors.InvalidIcon, AchievementRules.Validate(Valid() with { Icon = icon }));
+
+    [Theory]
+    [InlineData("game-icons:snake")]
+    [InlineData("pixelarticons:trophy")]
+    [InlineData("ph:crown-simple-fill")]
+    [InlineData("mdi-trophy")]
+    public void AnIconOfAnySetTheClientShips_IsAccepted(string icon)
+        => Assert.Null(AchievementRules.Validate(Valid() with { Icon = icon }));
 
     [Theory]
     [InlineData("nothing")]
