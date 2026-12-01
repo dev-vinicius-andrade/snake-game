@@ -1,0 +1,81 @@
+namespace Domain.Game.Rules;
+
+/// <summary>Where a hit lands on a snake.</summary>
+public enum HitPart
+{
+    Body,
+    Head
+}
+
+/// <summary>
+/// A snake's mass is its life. A hit takes a share of the target's mass, about three times as much on the head as on the body, scaled by
+/// the size of the shooter against the target's (<see cref="SnakeSizeRules.SizeOf"/>); a hit that takes the last of it, or finds none, kills.
+/// Healing gives mass. Pure; the numbers are in <see cref="MassDamageOptions"/>.
+/// </summary>
+public sealed class MassDamageRules
+{
+    private readonly MassDamageOptions _options;
+
+    public MassDamageRules(MassDamageOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        options.EnsureValid();
+        _options = options;
+    }
+
+    /// <summary>The share of its mass a hit takes: base * (Ls / Lt)^exponent, never more than the part's most.</summary>
+    public double Share(HitPart part, int shooterSize, int targetSize)
+    {
+        EnsureValidSize(shooterSize, nameof(shooterSize));
+        EnsureValidSize(targetSize, nameof(targetSize));
+        var (share, _, most) = NumbersOf(part);
+        return Math.Min(most, share * Math.Pow((double)shooterSize / targetSize, _options.SizeRatioExponent));
+    }
+
+    /// <summary>
+    /// The mass a hit takes from a snake that has <paramref name="mass"/>: its share of the mass, never less than the part's minimum, times
+    /// <paramref name="factor"/> (armor and the like), rounded, at least 1 while the hit takes anything, and never more than the mass it has.
+    /// 0 for a snake with no mass.
+    /// </summary>
+    public long MassLost(HitPart part, int shooterSize, int targetSize, long mass, double factor = 1)
+    {
+        if (factor < 0) throw new ArgumentOutOfRangeException(nameof(factor), factor, "Must not be negative.");
+        var share = Share(part, shooterSize, targetSize);
+        if (mass <= 0) return 0;
+        var (_, minimum, _) = NumbersOf(part);
+        var taken = Math.Max(minimum, share * mass) * factor;
+        if (taken <= 0) return 0;
+        return Math.Min(mass, Math.Max(1, (long)Math.Round(taken, MidpointRounding.AwayFromZero)));
+    }
+
+    /// <summary>Whether the hit kills: the snake has no mass left, or the hit takes all it has.</summary>
+    public bool Kills(HitPart part, int shooterSize, int targetSize, long mass, double factor = 1)
+        => mass <= 0 || MassLost(part, shooterSize, targetSize, mass, factor) >= mass;
+
+    /// <summary>The mass a second a regeneration of this many points gives: a flat little, far less than eating.</summary>
+    public double RegenerationPerSecond(double points) => Math.Max(0, points) * _options.RegenerationMassPerPoint;
+
+    /// <summary>
+    /// The mass a heal of this many points gives a snake that has <paramref name="mass"/>: what a hit on its body by a snake of its own size
+    /// would take, once for every <see cref="MassDamageOptions.HealPointsPerBodyHit"/> points.
+    /// </summary>
+    public long HealMass(double points, long mass)
+    {
+        if (points < 0) throw new ArgumentOutOfRangeException(nameof(points), points, "Must not be negative.");
+        var bodyHit = Math.Max(_options.BodyMinimum, _options.BodyShare * Math.Max(mass, 0));
+        return (long)Math.Round(points / _options.HealPointsPerBodyHit * bodyHit, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>The mass a mend gives a snake that has <paramref name="mass"/>: what a hit on its head by a snake of its own size would take.</summary>
+    public long MendMass(long mass)
+        => (long)Math.Round(Math.Max(_options.HeadMinimum, _options.HeadShare * Math.Max(mass, 0)), MidpointRounding.AwayFromZero);
+
+    private (double Share, long Minimum, double Most) NumbersOf(HitPart part) => part == HitPart.Head
+        ? (_options.HeadShare, _options.HeadMinimum, _options.HeadMaxShare)
+        : (_options.BodyShare, _options.BodyMinimum, _options.BodyMaxShare);
+
+    private static void EnsureValidSize(int size, string name)
+    {
+        if (size < 1) throw new ArgumentOutOfRangeException(name, size, "Must be at least 1.");
+    }
+}
