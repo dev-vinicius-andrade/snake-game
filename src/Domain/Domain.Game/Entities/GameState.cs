@@ -43,5 +43,6 @@ internal record GameState:IGameState
     public WorldZone? Zone { get; set; }
     [JsonIgnore]
     public SwarmState? Swarm { get; set; }
+    [JsonIgnore]
     public ConcurrentDictionary<int, WorldCustomEvent> CustomEvents { get; } = new();
 }
