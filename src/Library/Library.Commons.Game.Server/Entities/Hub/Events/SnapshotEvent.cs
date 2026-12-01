@@ -80,6 +80,35 @@ public record SnapshotEvent
     /// <summary>The custom events going on (docs/CUSTOM_EVENTS.md). Left out while there are none, so a snapshot without them is as it always was.</summary>
     [JsonPropertyName("ev"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<SnapshotCustomEvent>? Ev { get; set; }
+
+    /// <summary>
+    /// What the player's own snake has done in its present life, for its HUD (docs/GAME_DESIGN.md, the HUD). Only ever in the snapshot a
+    /// player is sent for itself, never about another snake, so it cannot tell a bot from a person. Left out while all of it is zero.
+    /// </summary>
+    [JsonPropertyName("me"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SnapshotTally? Me { get; set; }
+}
+
+/// <summary>
+/// The tally of one life: kills, turrets brought down, vaults opened, prizes taken, bounties claimed. Each key is left out while it is
+/// zero, so a life that has done one thing sends one key.
+/// </summary>
+public record SnapshotTally
+{
+    [JsonPropertyName("k"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Kills { get; set; }
+
+    [JsonPropertyName("t"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Turrets { get; set; }
+
+    [JsonPropertyName("v"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Vaults { get; set; }
+
+    [JsonPropertyName("p"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Prizes { get; set; }
+
+    [JsonPropertyName("b"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Bounties { get; set; }
 }
 
 /// <summary>

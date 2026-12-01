@@ -97,6 +97,17 @@ public static class SnapshotBuilder
         return whole with { Snakes = snakes, Shots = shots, En = enemies };
     }
 
+    /// <summary>
+    /// The snapshot of a player with the tally of its own life (<see cref="SnapshotEvent.Me"/>). The snapshot given is never changed; it is
+    /// handed back as it is while the tally is empty, so a snapshot without one is what it always was.
+    /// </summary>
+    public static SnapshotEvent WithTally(SnapshotEvent mine, LifeTally tally)
+    {
+        ArgumentNullException.ThrowIfNull(mine);
+        if (tally.IsEmpty) return mine;
+        return mine with { Me = new SnapshotTally { Kills = tally.Kills, Turrets = tally.Turrets, Vaults = tally.Vaults, Prizes = tally.Prizes, Bounties = tally.Bounties } };
+    }
+
     /// <summary>The game time of a room that has run <paramref name="tick"/> ticks, in whole milliseconds.</summary>
     public static long GameMs(long tick, TimeSpan tickDuration) => (long)Math.Round(tick * tickDuration.TotalMilliseconds);
 

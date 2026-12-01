@@ -101,6 +101,9 @@ public interface IGameStateService
     /// <summary>The stats of a signed-in snake that died and is not removed yet (they are reported then); null otherwise.</summary>
     LifeStatsReport? FinishedStatsOf(IPlayer player);
 
+    /// <summary>What the snake has done in the life it is playing (kills, turrets, vaults, prizes, bounties), for its own HUD; empty for a snake not alive.</summary>
+    LifeTally TallyOf(IPlayer player);
+
     /// <summary>
     /// A strike of a custom event: as <see cref="StrikeArea(IGameState, double, double, double, WorldStrikeKind)"/>, but with
     /// <paramref name="headsToo"/> false a head inside it is not hit: the strike takes only the body segments it reaches and never kills.

@@ -238,6 +238,8 @@ public class GameWorkerService : BackgroundService
             TellCustomEvents(gameState, player.Id);
             var mine = area is { } seen ? SnapshotBuilder.ForViewer(snapshot, gameState, player, seen) : snapshot;
             if (view?.SnakeChanges == true) mine = WithoutWhatItHeard(player.Id, mine, lean, shared: ReferenceEquals(mine, snapshot));
+            // Last, so the snapshot of the room it may still be is never changed: the tally is its own and goes to nobody else.
+            mine = SnapshotBuilder.WithTally(mine, _gameStateService.TallyOf(player));
             _snapshots.Send(player.Id, mine);
         }
     }

@@ -67,6 +67,10 @@ public partial class GameStateService : IGameStateService
     {
         public DateTimeOffset SpawnedAt { get; } = spawnedAt;
         public int Kills { get; set; }
+        public int Turrets { get; set; }
+        public int Vaults { get; set; }
+        public int Prizes { get; set; }
+        public int Bounties { get; set; }
         public ScriptStates States { get; } = new();
     }
 
@@ -482,6 +486,7 @@ public partial class GameStateService : IGameStateService
         player.Score += food.Value;
         player.FoodsEaten += food.FoodsCredit;
         StatsOf(player)?.Ate(food.Kind);
+        if (food.Kind == FoodKind.Prize) CountForTally(player, life => life.Prizes++);
         if (food.PrizeId == MazeOptions.PrizeId) StatsOf(player)?.TookMazePrize();
         if (food.Corpse is Guid corpse) AteFromRemains(corpse, player);
         GrantPerk(player, food);
@@ -1002,6 +1007,7 @@ public partial class GameStateService : IGameStateService
     {
         if (!gameState.Players.TryGetValue(shooterId, out var shooter)) return;
         StatsOf(shooter)?.BroughtDownBoss();
+        CountForTally(shooter, life => life.Turrets++);
     }
 
     private void DropBossReward(IGameState gameState, WorldBoss boss)
@@ -1084,6 +1090,7 @@ public partial class GameStateService : IGameStateService
     {
         if (!gameState.Players.TryGetValue(openerId, out var opener)) return;
         StatsOf(opener)?.OpenedVault();
+        CountForTally(opener, life => life.Vaults++);
         if (!opener.IsAlive) return;
         if (!string.IsNullOrWhiteSpace(vault.GrantsPerk) && !opener.GrantedPerks.Contains(vault.GrantsPerk)) opener.GrantedPerks.Add(vault.GrantsPerk);
         opener.FoodsEaten += Math.Max(0, vault.FoodsCredit);
@@ -1221,6 +1228,7 @@ public partial class GameStateService : IGameStateService
         if (gameState.Bounty is not { } bounty || bounty.Target != victim.Guid) return;
         gameState.Bounty = null;
         StatsOf(killer)?.ClaimedBounty();
+        CountForTally(killer, life => life.Bounties++);
         killer.Score += bounty.RewardMass;
         ApplyReward(gameState, killer, bounty.Reward);
         killer.FoodsEaten += Math.Max(0, bounty.FoodsCredit);
@@ -1383,6 +1391,19 @@ public partial class GameStateService : IGameStateService
     {
         var best = Math.Max(player.Score, _peakScores.GetValueOrDefault(player.Guid));
         return best <= 0 ? 1.0 : Math.Clamp((double)player.Score / best, 0, 1);
+    }
+
+    public LifeTally TallyOf(IPlayer player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        if (!player.IsAlive || !_lives.TryGetValue(player.Guid, out var life)) return LifeTally.None;
+        return new LifeTally(life.Kills, life.Turrets, life.Vaults, life.Prizes, life.Bounties);
+    }
+
+    /// <summary>Adds to the tally of a snake that is alive; a dead one has no life to count in, and must not start one.</summary>
+    private void CountForTally(IPlayer player, Action<SnakeLife> count)
+    {
+        if (player.IsAlive) count(LifeOf(player));
     }
 
     private SnakeLife LifeOf(IPlayer player) => _lives.GetOrAdd(player.Guid, _ => new SnakeLife(_clock.GetUtcNow()));
