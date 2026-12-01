@@ -1,7 +1,7 @@
 import axios from "axios";
 import { shallowRef } from "vue";
 import { resolveManagerUrl } from "@/config/env";
-import type { AchievementTier } from "@/game/achievements";
+import type { AchievementCondition, AchievementScope, AchievementTier } from "@/game/achievements";
 import { adminHeaders, isRejected } from "./adminAuth";
 import { ADMIN_KEY_STORAGE_KEY, type KeyStorage } from "./useAdminRooms";
 
@@ -23,6 +23,10 @@ export interface AdminAchievement {
   tier?: AchievementTier;
   /** For the unique tier, on one of `titleStats`: it belongs to whoever has the record. */
   title?: boolean;
+  /** Where the conditions are checked; missing from a manager that has no combined achievements, which reads as over all lives. */
+  scope?: AchievementScope;
+  /** Everything it asks for, all of which must hold, the first one first (which is also `stat` and `threshold`). */
+  conditions?: AchievementCondition[];
 }
 
 export interface AchievementsPayload {
@@ -33,6 +37,10 @@ export interface AchievementsPayload {
   tiers?: AchievementTier[];
   /** The stats a title can be for: the ones that keep a record. */
   titleStats?: string[];
+  /** The stats a life reports for itself, the only ones a one-life achievement can ask for. Missing from a manager that has no combined achievements. */
+  perLifeStats?: string[];
+  /** The most conditions an achievement can have. */
+  maxConditions?: number;
   /** False when the manager has no database: the achievements are the code's and cannot be changed. */
   writable: boolean;
 }
@@ -103,12 +111,14 @@ export function useAdminAchievements(options: UseAdminAchievementsOptions = {}) 
   const storage = options.storage === undefined ? defaultStorage() : options.storage;
 
   const status = shallowRef<AchievementsStatus>("idle");
-  /** `unavailable`, `invalidKey`, or a code of the server: `invalidId`, `invalidIcon`, `invalidStat`, `invalidThreshold`, `invalidText`, `readOnly`, `inUse`, `notFound`. */
+  /** `unavailable`, `invalidKey`, or a code of the server: `invalidId`, `invalidIcon`, `invalidStat`, `invalidThreshold`, `invalidText`, `invalidScope`, `tooManyConditions`, `duplicateStat`, `notPerLife`, `combinedUnique`, `needsMigration`, `readOnly`, `inUse`, `notFound`. */
   const error = shallowRef<string | null>(null);
   const entries = shallowRef<AdminAchievement[]>([]);
   const stats = shallowRef<string[]>([]);
   const tiers = shallowRef<AchievementTier[]>([]);
   const titleStats = shallowRef<string[]>([]);
+  const perLifeStats = shallowRef<string[]>([]);
+  const maxConditions = shallowRef(4);
   const writable = shallowRef(true);
 
   function key(): string | null {
@@ -143,6 +153,8 @@ export function useAdminAchievements(options: UseAdminAchievementsOptions = {}) 
       stats.value = data.stats;
       tiers.value = Array.isArray(data.tiers) ? data.tiers : [];
       titleStats.value = Array.isArray(data.titleStats) ? data.titleStats : [];
+      perLifeStats.value = Array.isArray(data.perLifeStats) ? data.perLifeStats : data.stats.filter((stat) => stat !== "games" && stat !== "deaths");
+      maxConditions.value = typeof data.maxConditions === "number" ? data.maxConditions : 4;
       writable.value = data.writable;
       status.value = "ready";
     } catch (failure) {
@@ -164,6 +176,14 @@ export function useAdminAchievements(options: UseAdminAchievementsOptions = {}) 
       // Only a unique one can be a title; a tier left out keeps the one the game has for the id.
       if (entry.tier) body.tier = entry.tier;
       if (entry.tier === "unique" && entry.title) body.title = true;
+      // Several conditions, or all of them in one life, are said only then: an achievement of one stat over all lives is saved as it always was.
+      const asked = entry.conditions && entry.conditions.length > 0 ? entry.conditions : null;
+      if (asked) {
+        body.stat = asked[0].stat;
+        body.threshold = asked[0].threshold;
+      }
+      if (asked && asked.length > 1) body.conditions = asked.map((condition) => ({ stat: condition.stat, threshold: condition.threshold }));
+      if (entry.scope === "oneLife") body.scope = "oneLife";
       await http.put(`${base}/${encodeURIComponent(entry.id)}`, credential, body);
     } catch (failure) {
       failWith(failure);
@@ -187,5 +207,5 @@ export function useAdminAchievements(options: UseAdminAchievementsOptions = {}) 
     return true;
   }
 
-  return { status, error, entries, stats, tiers, titleStats, writable, load, save, remove };
+  return { status, error, entries, stats, tiers, titleStats, perLifeStats, maxConditions, writable, load, save, remove };
 }

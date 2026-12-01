@@ -4,13 +4,13 @@ import GameIcon from "@/components/game/GameIcon.vue";
 import IconPicker from "./IconPicker.vue";
 import type { AdminAchievement, useAdminAchievements } from "@/composables/useAdminAchievements";
 import { useLocale } from "@/composables/useLocale";
-import { achievementText, mergeAchievementTexts, parseTier, type AchievementTier } from "@/game/achievements";
+import { achievementText, conditionsOf, isOneLife, mergeAchievementTexts, parseTier, type AchievementCondition, type AchievementScope, type AchievementTier } from "@/game/achievements";
 import { BADGE_RARITY_COLORS } from "@/game/badges";
 import { ACHIEVEMENT_TEXTS } from "@/game/achievementTexts";
 import { getText } from "@/helpers";
 
 /**
- * The achievements of the game: what unlocks each (a stat reaching a threshold), its icon, its texts, and whether it is on. Changes are saved at
+ * The achievements of the game: what unlocks each (one or more stats each reaching a threshold, over all lives or all in one life), its icon, its texts, and whether it is on. Changes are saved at
  * once. A built-in achievement can be changed too; its words are the site's until one is written here.
  */
 const props = defineProps<{ achievements: ReturnType<typeof useAdminAchievements> }>();
@@ -39,10 +39,54 @@ const tierLabel = (tier: string) => getText({ key: `badges.rarity.${tier}` });
 const tierColor = (tier: AchievementTier | undefined) => BADGE_RARITY_COLORS[parseTier(tier) ?? "common"];
 const tierChoices = computed(() => props.achievements.tiers.value.map((tier) => ({ title: tierLabel(tier), value: tier })));
 /** A title is for a unique achievement on a stat that keeps a record. */
-const canBeTitle = computed(() => editing.value?.tier === "unique" && props.achievements.titleStats.value.includes(editing.value.stat));
+const canBeTitle = computed(
+  () => editing.value?.tier === "unique" && editing.value.conditions?.length === 1 && editing.value.scope !== "oneLife" && props.achievements.titleStats.value.includes(editing.value.conditions[0].stat)
+);
+
+/** What the form is asking for, whatever the achievement had before. */
+const conditions = computed<AchievementCondition[]>(() => editing.value?.conditions ?? []);
+const oneLife = computed(() => editing.value?.scope === "oneLife");
+/** The stats a condition can name: in one life, only those a life reports for itself. */
+const statChoices = computed(() =>
+  (oneLife.value ? props.achievements.perLifeStats.value : props.achievements.stats.value).map((stat) => ({ title: statLabel(stat), value: stat }))
+);
+const scopeChoices = computed(() => [
+  { title: getText({ key: "admin.achievements.scopeLifetime" }), value: "lifetime" },
+  { title: getText({ key: "admin.achievements.scopeOneLife" }), value: "oneLife" },
+]);
+const canAddCondition = computed(() => conditions.value.length < props.achievements.maxConditions.value);
+
+/** What an achievement asks for, in words: `Kills >= 5 + Longest life >= 600`, and that it is all in one life. */
+function ruleOf(entry: AdminAchievement): string {
+  const asked = conditionsOf(entry).map((condition) => `${statLabel(condition.stat)} \u2265 ${condition.threshold}`).join(" + ");
+  return isOneLife(entry) ? `${asked} (${getText({ key: "admin.achievements.sameLife" })})` : asked;
+}
+
+function addCondition() {
+  if (!editing.value || !canAddCondition.value) return;
+  const taken = new Set(conditions.value.map((condition) => condition.stat));
+  const next = statChoices.value.find((choice) => !taken.has(choice.value))?.value ?? statChoices.value[0]?.value ?? "kills";
+  editing.value.conditions = [...conditions.value, { stat: next, threshold: 1 }];
+}
+
+function removeCondition(index: number) {
+  if (!editing.value || conditions.value.length <= 1) return;
+  editing.value.conditions = conditions.value.filter((_, at) => at !== index);
+}
+
+/** Changing to one life where a condition names a stat a life does not report (games, deaths) would be refused: it is changed to one that works instead. */
+function changeScope(scope: AchievementScope) {
+  if (!editing.value) return;
+  editing.value.scope = scope;
+  if (scope !== "oneLife") return;
+  const allowed = new Set(props.achievements.perLifeStats.value);
+  const fallback = props.achievements.perLifeStats.value[0] ?? "kills";
+  editing.value.conditions = conditions.value.map((condition) => (allowed.has(condition.stat) ? condition : { ...condition, stat: fallback }));
+}
 
 function blank(): AdminAchievement {
-  return { id: "", icon: "game-icons:trophy", stat: props.achievements.stats.value[0] ?? "games", threshold: 1, enabled: true, tier: "common", title: false, texts: { en: { name: "", description: "" }, pt: { name: "", description: "" } } };
+  const stat = props.achievements.stats.value[0] ?? "games";
+  return { id: "", icon: "game-icons:trophy", stat, threshold: 1, conditions: [{ stat, threshold: 1 }], scope: "lifetime", enabled: true, tier: "common", title: false, texts: { en: { name: "", description: "" }, pt: { name: "", description: "" } } };
 }
 
 /** The texts of the form: what is written here, else the site's own words, so saving a built-in one keeps them. */
@@ -59,16 +103,20 @@ function add() {
 
 function edit(entry: AdminAchievement) {
   isNew.value = false;
-  editing.value = { ...entry, texts: formTexts(entry) };
+  editing.value = { ...entry, scope: entry.scope ?? "lifetime", conditions: conditionsOf(entry).map((condition) => ({ ...condition })), texts: formTexts(entry) };
 }
 
 async function save() {
   if (!editing.value) return;
   busy.value = true;
+  // The first condition is the achievement's own stat and threshold; the server checks all of them and says in words what is wrong.
+  const asked = conditions.value.map((condition) => ({ stat: condition.stat, threshold: Number(condition.threshold) }));
   const saved = await props.achievements.save({
     ...editing.value,
     id: editing.value.id.trim(),
-    threshold: Number(editing.value.threshold),
+    stat: asked[0]?.stat ?? editing.value.stat,
+    threshold: asked[0]?.threshold ?? Number(editing.value.threshold),
+    conditions: asked,
     title: canBeTitle.value && editing.value.title === true,
   });
   busy.value = false;
@@ -118,7 +166,7 @@ onMounted(() => void props.achievements.load());
             <div>{{ nameOf(entry.id) }}</div>
             <div class="text-caption id">{{ entry.id }}</div>
           </td>
-          <td>{{ statLabel(entry.stat) }} &ge; {{ entry.threshold }}</td>
+          <td :data-test="`achievement-rule-${entry.id}`">{{ ruleOf(entry) }}</td>
           <td :style="{ color: tierColor(entry.tier) }" :data-test="`achievement-tier-${entry.id}`">
             {{ entry.tier ? tierLabel(entry.tier) : "" }}<template v-if="entry.title"> · {{ getText({ key: "admin.achievements.titleShort" }) }}</template>
           </td>
@@ -136,10 +184,15 @@ onMounted(() => void props.achievements.load());
         <VCardText>
           <VTextField v-model="editing.id" :disabled="!isNew" :label="getText({ key: 'admin.achievements.id' })" :hint="getText({ key: 'admin.achievements.idHint' })" persistent-hint density="compact" class="mb-3" data-test="achievement-id" />
           <IconPicker v-model="editing.icon" :label="getText({ key: 'admin.achievements.icon' })" :hint="getText({ key: 'admin.achievements.iconHint' })" class="mb-3" />
-          <div class="rule mb-3">
-            <VSelect v-model="editing.stat" :items="achievements.stats.value.map((stat) => ({ title: statLabel(stat), value: stat }))" :label="getText({ key: 'admin.achievements.stat' })" density="compact" hide-details data-test="achievement-stat" />
-            <VTextField v-model.number="editing.threshold" type="number" min="1" :label="getText({ key: 'admin.achievements.threshold' })" density="compact" hide-details data-test="achievement-threshold" />
+          <div class="text-subtitle-2">{{ getText({ key: "admin.achievements.conditions" }) }}</div>
+          <div class="text-caption mb-1">{{ getText({ key: "admin.achievements.conditionsHint" }) }}</div>
+          <div v-for="(condition, index) in conditions" :key="index" class="rule mb-2" :data-test="`achievement-condition-${index}`">
+            <VSelect v-model="condition.stat" :items="statChoices" :label="getText({ key: 'admin.achievements.stat' })" density="compact" hide-details data-test="achievement-stat" />
+            <VTextField v-model.number="condition.threshold" type="number" min="1" :label="getText({ key: 'admin.achievements.threshold' })" density="compact" hide-details data-test="achievement-threshold" />
+            <VBtn icon="mdi-close" size="small" variant="text" :disabled="conditions.length <= 1" :aria-label="getText({ key: 'admin.achievements.removeCondition' })" :data-test="`achievement-condition-remove-${index}`" @click="removeCondition(index)" />
           </div>
+          <VBtn size="small" variant="outlined" class="mb-3" :disabled="!canAddCondition" data-test="achievement-condition-add" @click="addCondition">{{ getText({ key: "admin.achievements.addCondition" }) }}</VBtn>
+          <VSelect :model-value="editing.scope ?? 'lifetime'" :items="scopeChoices" :label="getText({ key: 'admin.achievements.scope' })" :hint="getText({ key: 'admin.achievements.scopeHint' })" persistent-hint density="compact" class="mb-3" data-test="achievement-scope" @update:model-value="changeScope($event as AchievementScope)" />
           <VSelect v-if="tierChoices.length > 0" v-model="editing.tier" :items="tierChoices" :label="getText({ key: 'admin.achievements.tier' })" :hint="getText({ key: 'admin.achievements.tierHint' })" persistent-hint density="compact" class="mb-3" data-test="achievement-tier" />
           <VSwitch v-if="canBeTitle" v-model="editing.title" :label="getText({ key: 'admin.achievements.title' })" density="compact" hide-details class="mb-2" data-test="achievement-title" />
           <VSwitch v-model="editing.enabled" :label="getText({ key: 'admin.achievements.enabled' })" density="compact" hide-details class="mb-2" />
@@ -180,7 +233,8 @@ onMounted(() => void props.achievements.load());
 }
 .rule {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: 2fr 1fr auto;
+  align-items: center;
   gap: 8px;
 }
 .texts {

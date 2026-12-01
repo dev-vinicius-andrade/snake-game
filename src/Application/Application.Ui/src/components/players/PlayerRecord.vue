@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import AchievementConditions from "@/components/badges/AchievementConditions.vue";
 import GameIcon from "@/components/game/GameIcon.vue";
 import { useLocale } from "@/composables/useLocale";
 import {
@@ -69,16 +70,25 @@ function description(id: string) {
             <span class="state">{{ getText({ key: view.unlocked ? "profile.stateUnlocked" : "profile.stateLocked" }) }}</span>
           </div>
           <div class="text-caption">{{ description(view.id) }}</div>
-          <VProgressLinear
-            :model-value="view.percent"
-            :color="view.unlocked ? 'success' : 'primary'"
-            height="6"
-            class="my-1"
-            :aria-label="name(view.id)"
+          <AchievementConditions
+            v-if="view.conditions.length > 1 || view.oneLife"
+            :conditions="view.conditions"
+            :one-life="view.oneLife"
+            :unlocked="view.unlocked"
+            :show-progress="true"
           />
-          <div class="text-caption">
-            {{ getText({ key: "profile.progress", params: { value: Math.min(view.value, view.threshold), threshold: view.threshold } }) }}
-          </div>
+          <template v-else>
+            <VProgressLinear
+              :model-value="view.percent"
+              :color="view.unlocked ? 'success' : 'primary'"
+              height="6"
+              class="my-1"
+              :aria-label="name(view.id)"
+            />
+            <div class="text-caption">
+              {{ getText({ key: "profile.progress", params: { value: Math.min(view.value, view.threshold), threshold: view.threshold } }) }}
+            </div>
+          </template>
         </div>
       </li>
     </ul>

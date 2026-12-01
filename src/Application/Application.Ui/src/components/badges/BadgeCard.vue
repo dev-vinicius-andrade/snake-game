@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import AchievementConditions from "@/components/badges/AchievementConditions.vue";
 import GameIcon from "@/components/game/GameIcon.vue";
+import { conditionsOf, isOneLife, type ConditionProgress } from "@/game/achievements";
 import { BADGE_RARITY_COLORS, type BadgeView } from "@/game/badges";
 import { getText } from "@/helpers";
 
@@ -14,7 +16,15 @@ const props = defineProps<{
   description: string;
   /** The day the player unlocked it, already written for the language of the site; null when not held or not known. */
   since: string | null;
+  /** How far the player is in each condition (`conditionProgress`); left out for a guest, whose progress is not known. */
+  progress?: ConditionProgress[] | null;
 }>();
+
+/** It asks for more than one thing, or for all of it in one life: the card lists the conditions instead of leaving it to the description alone. */
+const listsConditions = computed(() => conditionsOf(props.badge).length > 1 || isOneLife(props.badge));
+const conditions = computed(() => props.progress ?? conditionsOf(props.badge).map(({ stat, threshold }) => ({ stat, threshold, value: null, percent: null, met: false })));
+/** One thing over all lives that the player has not got yet: a bar says how far it is. */
+const single = computed(() => (!listsConditions.value && !props.badge.held && props.progress?.length === 1 ? props.progress[0] : null));
 
 const state = computed(() => getText({ key: props.badge.worn ? "badges.worn" : props.badge.held ? "badges.held" : "badges.locked" }));
 const color = computed(() => BADGE_RARITY_COLORS[props.badge.rarity]);
@@ -49,6 +59,11 @@ const uniqueRule = computed(() => (unique.value ? getText({ key: props.badge.tit
         </span>
       </div>
       <div class="text-body-2">{{ description }}</div>
+      <AchievementConditions v-if="listsConditions" :conditions="conditions" :one-life="isOneLife(badge)" :unlocked="badge.held" :show-progress="progress != null" />
+      <div v-else-if="single && single.percent !== null" data-test="badge-progress">
+        <VProgressLinear :model-value="single.percent" height="4" color="primary" class="my-1" :aria-label="name" />
+        <div class="text-caption">{{ getText({ key: "profile.progress", params: { value: Math.min(single.value ?? 0, single.threshold), threshold: single.threshold } }) }}</div>
+      </div>
       <div class="text-caption rarity" data-test="badge-rarity">
         <span class="rarity-name" data-test="badge-rarity-name">{{ rarityName }}</span>
         <template v-if="rarity"> · {{ rarity }}</template>

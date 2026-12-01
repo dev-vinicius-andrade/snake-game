@@ -3,7 +3,8 @@ import { computed, onMounted } from "vue";
 import BadgeCard from "@/components/badges/BadgeCard.vue";
 import { useBadges } from "@/composables/useBadges";
 import { useLocale } from "@/composables/useLocale";
-import { achievementText, mergeAchievementTexts } from "@/game/achievements";
+import { useProfile } from "@/composables/useProfile";
+import { achievementText, conditionProgress, mergeAchievementTexts } from "@/game/achievements";
 import { ACHIEVEMENT_TEXTS } from "@/game/achievementTexts";
 import { buildBadgeViews, heldCount } from "@/game/badges";
 import { getText } from "@/helpers";
@@ -13,6 +14,9 @@ const emit = defineEmits<{ (event: "sign-in"): void }>();
 
 const { status, catalog, load } = useBadges();
 const { locale } = useLocale();
+// The stats of the player, for how far each badge is. Only asked once the list says the player is signed in; without them no progress is shown.
+const account = useProfile();
+const stats = computed(() => (signedIn.value ? (account.profile.value?.stats ?? null) : null));
 
 const signedIn = computed(() => catalog.value?.signedIn ?? false);
 const texts = computed(() => mergeAchievementTexts(ACHIEVEMENT_TEXTS, catalog.value?.badges ?? []));
@@ -27,11 +31,15 @@ const cards = computed(() =>
     badge,
     ...achievementText(texts.value, locale.value, badge.id),
     since: badge.held ? day(badge.unlockedAt) : null,
+    progress: stats.value ? conditionProgress(stats.value, badge, badge.held) : null,
   }))
 );
 const held = computed(() => heldCount(cards.value.map((card) => card.badge)));
 
-onMounted(load);
+onMounted(async () => {
+  await load();
+  if (signedIn.value) await account.load();
+});
 </script>
 
 <template>
@@ -56,7 +64,7 @@ onMounted(load);
 
       <p v-if="cards.length === 0" data-test="badges-empty">{{ getText({ key: "badges.empty" }) }}</p>
       <ul v-else class="badges" data-test="badges-list">
-        <BadgeCard v-for="card in cards" :key="card.badge.id" :badge="card.badge" :name="card.name" :description="card.description" :since="card.since" />
+        <BadgeCard v-for="card in cards" :key="card.badge.id" :badge="card.badge" :name="card.name" :description="card.description" :since="card.since" :progress="card.progress" />
       </ul>
     </template>
   </div>

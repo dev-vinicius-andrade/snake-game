@@ -4,6 +4,8 @@ import {
   achievementText,
   badgeLabel,
   buildAchievementViews,
+  conditionProgress,
+  conditionsOf,
   formatPlayTime,
   mergeAchievementTexts,
   parseUnlockedIds,
@@ -109,5 +111,30 @@ describe("parseUnlockedIds", () => {
     expect(parseUnlockedIds({ ids: ["a", 3, "", "b"] })).toEqual(["a", "b"]);
     expect(parseUnlockedIds(null)).toEqual([]);
     expect(parseUnlockedIds({ ids: "a" })).toEqual([]);
+  });
+});
+
+describe("combined achievements", () => {
+  const both: AchievementDefinition = {
+    id: "storm-warrior", icon: "game-icons:thunder-blade", stat: "kills", threshold: 5,
+    conditions: [{ stat: "kills", threshold: 5 }, { stat: "lightningHits", threshold: 3 }],
+  };
+  const oneLife: AchievementDefinition = { ...both, scope: "oneLife" };
+
+  it("reads a single stat as one condition", () => {
+    expect(conditionsOf(kills)).toEqual([{ stat: "kills", threshold: 25 }]);
+  });
+  it("shows how far each condition is over all lives", () => {
+    const progress = conditionProgress({ kills: 5, lightningHits: 1 }, both);
+    expect(progress.map((c) => [c.stat, c.percent, c.met])).toEqual([["kills", 100, true], ["lightningHits", 33, false]]);
+  });
+  it("says nothing of progress for one life, only whether it is unlocked", () => {
+    expect(conditionProgress({ kills: 500, lightningHits: 500 }, oneLife).every((c) => c.value === null && c.percent === null && !c.met)).toBe(true);
+    expect(conditionProgress({}, oneLife, true).every((c) => c.met)).toBe(true);
+  });
+  it("builds the bar of a combined one as the mean, and of a locked one-life one as zero", () => {
+    const views = buildAchievementViews([both, oneLife], [], { kills: 5, lightningHits: 0 });
+    expect(views[0].percent).toBe(50);
+    expect(views[1].percent).toBe(0);
   });
 });

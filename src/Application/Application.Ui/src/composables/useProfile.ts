@@ -1,6 +1,6 @@
 import { shallowRef } from "vue";
 import { resolveManagerUrl } from "@/config/env";
-import { parseTier, type AchievementDefinition, type AchievementUnlock } from "@/game/achievements";
+import { parseTier, type AchievementCondition, type AchievementDefinition, type AchievementUnlock } from "@/game/achievements";
 import { parseStanding, type Standing } from "@/game/progress";
 import {
   axiosHttp,
@@ -55,16 +55,28 @@ function parseTexts(raw: unknown): AchievementDefinition["texts"] {
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
+/** The conditions of an achievement as the manager says them; what makes no sense is left out, and none are left when it says none. */
+function parseConditions(raw: unknown): AchievementCondition[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    const { stat, threshold } = asRecord(item);
+    return typeof stat === "string" && stat !== "" && typeof threshold === "number" && Number.isFinite(threshold) ? [{ stat, threshold }] : [];
+  });
+}
+
 export function parseDefinitions(data: unknown): AchievementDefinition[] {
   if (!Array.isArray(data)) throw new Error("Invalid achievements answer");
   return data.flatMap((raw) => {
-    const { id, icon, stat, threshold, texts, tier, title } = asRecord(raw);
+    const { id, icon, stat, threshold, texts, tier, title, scope, conditions } = asRecord(raw);
     if (typeof id !== "string" || typeof stat !== "string" || typeof threshold !== "number") return [];
     const definition: AchievementDefinition = { id, icon: typeof icon === "string" ? icon : "", stat, threshold, texts: parseTexts(texts) };
     // Left out when the manager does not say them, so an older manager reads as before.
     const known = parseTier(tier);
     if (known) definition.tier = known;
     if (title === true) definition.title = true;
+    if (scope === "oneLife") definition.scope = "oneLife";
+    const asked = parseConditions(conditions);
+    if (asked.length > 0) definition.conditions = asked;
     return [definition];
   });
 }
