@@ -64,7 +64,7 @@ export const messages = {
     back: "Back to the game",
     lead: "A multiplayer, pixel-art snake you can steer with your face. Open source, built to show how the pieces of a real-time web game fit together.",
     rulesTitle: "How it plays",
-    r1: "Eat to grow. Boosting and shooting spend what you ate, so you shrink again.",
+    r1: "Eat to grow. Boosting and shooting spend what you ate, so you shrink again. Each shot costs 1 mass, or half a percent of yours once you are big, and half of what a boost burns is left on the floor behind your tail.",
     r2: "Your head hitting another snake's body kills you, and your size drops as food for others.",
     r3: "Your mass is your life. A shot takes some of it, about three times as much on the head as on the body, more from a bigger shooter, and it falls as food where it hit. A snake whose mass runs out is dead.",
     r4: "Eating is gaining life. A shot stops at the first part of a snake it reaches, so your body shields your head.",

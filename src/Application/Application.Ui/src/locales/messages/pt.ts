@@ -64,7 +64,7 @@ export const messages = {
     back: "Voltar ao jogo",
     lead: "Uma cobrinha multiplayer em pixel art que você pode controlar com o rosto. Código aberto, feito para mostrar como as peças de um jogo web em tempo real se encaixam.",
     rulesTitle: "Como se joga",
-    r1: "Coma para crescer. Acelerar e atirar gastam o que você comeu, então você encolhe de novo.",
+    r1: "Coma para crescer. Acelerar e atirar gastam o que você comeu, então você encolhe de novo. Cada tiro custa 1 de massa, ou meio por cento da sua quando você é grande, e metade do que a aceleração gasta fica no chão atrás da sua cauda.",
     r2: "Se sua cabeça bater no corpo de outra cobra, você morre, e seu tamanho vira comida para os outros.",
     r3: "Sua massa é a sua vida. Um tiro leva uma parte dela, cerca de três vezes mais na cabeça do que no corpo, e mais se quem atira é maior, e ela cai como comida onde acertou. A cobra cuja massa acaba morre.",
     r4: "Comer é ganhar vida. Um tiro para na primeira parte da cobra que alcança, então o seu corpo protege a sua cabeça.",
