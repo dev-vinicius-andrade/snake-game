@@ -1,0 +1,101 @@
+name: itch.io
+
+# Builds the site for itch.io (npm run build:itch: relative files, hash routing) and uploads it with butler, itch's own tool, to the
+# html5 channel of the project in vars.ITCH_TARGET. Only the site goes there; the manager and the game server stay where they are.
+# Until the secret and the variable exist, the run ends green with a notice and uploads nothing. See docs/ITCH.md.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: itch
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Build and upload to itch.io
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Only whether they are set reaches this step, never the key itself.
+      - name: Is itch.io configured
+        id: configured
+        env:
+          HAS_KEY: ${{ secrets.BUTLER_API_KEY != '' }}
+          HAS_TARGET: ${{ vars.ITCH_TARGET != '' }}
+        run: |
+          missing=()
+          [ "$HAS_KEY" = "true" ] || missing+=("the repository secret BUTLER_API_KEY")
+          [ "$HAS_TARGET" = "true" ] || missing+=("the repository variable ITCH_TARGET (user/game)")
+          if [ ${#missing[@]} -gt 0 ]; then
+            list=$(printf '%s and ' "${missing[@]}"); list=${list% and }
+            echo "::notice title=itch.io::itch.io is not configured: set $list (docs/ITCH.md). Nothing was uploaded."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.configured.outputs.ok == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.configured.outputs.ok == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/Application/Application.Ui/package-lock.json
+
+      - name: Version
+        id: version
+        if: steps.configured.outputs.ok == 'true'
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then version="${REF_NAME#v}"; else version="dev-${GITHUB_SHA::12}"; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: $version"
+
+      - name: Build for itch.io
+        if: steps.configured.outputs.ok == 'true'
+        working-directory: src/Application/Application.Ui
+        env:
+          # The services the page talks to from itch's domain; they must let that origin in (CORS_ORIGIN_PATTERNS, docs/ITCH.md).
+          VITE_MANAGER_URL: ${{ vars.ITCH_MANAGER_URL || 'https://snake.web.games.andradev.io/api' }}
+          # Where invite links made on itch.io point.
+          VITE_PUBLIC_SITE_URL: ${{ vars.ITCH_PUBLIC_SITE_URL || 'https://snake.web.games.andradev.io' }}
+        run: |
+          case "$VITE_MANAGER_URL" in
+            https://*) ;;
+            *) echo "::error::ITCH_MANAGER_URL must be an absolute https address, such as https://snake.web.games.andradev.io/api"; exit 1 ;;
+          esac
+          npm ci
+          npm run build:itch
+          # itch serves the folder from a sub-path: a root-relative file would not load there.
+          if grep -nE '(src|href)="/[^/]' dist/index.html; then
+            echo "::error::dist/index.html has root-relative paths; the itch build must use relative ones."
+            exit 1
+          fi
+
+      # butler from itch's own download server. LATEST, because itch publishes no checksums to pin a version against.
+      - name: Install butler
+        if: steps.configured.outputs.ok == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/butler"
+          curl -fsSL -o "$RUNNER_TEMP/butler.zip" https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q -o "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+          echo "$RUNNER_TEMP/butler" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/butler/butler" -V
+
+      - name: Upload
+        if: steps.configured.outputs.ok == 'true'
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: butler push src/Application/Application.Ui/dist "$ITCH_TARGET:html5" --userversion "$VERSION"
