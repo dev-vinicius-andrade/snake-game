@@ -10,6 +10,7 @@ import TopScores from "@/components/lobby/TopScores.vue";
 import RoomActions from "@/components/rooms/RoomActions.vue";
 import CoinBalance from "@/components/shop/CoinBalance.vue";
 import { tokenRejected, useAccount } from "@/composables/useAccount";
+import { useControlPreferences } from "@/composables/useControlPreferences";
 import { useWallet } from "@/composables/useWallet";
 import { guestNicknameErrorKey, isGuestNicknameAllowed } from "@/game/accountName";
 import { getText } from "@/helpers";
@@ -22,6 +23,9 @@ const accounts = useAccount();
 /** Signed in: the account name replaces the nickname, and the manager sets it on join. */
 const signedIn = computed(() => accounts.status.value === "signedIn" && accounts.account.value !== null);
 onMounted(() => void accounts.loadMe());
+
+/** How the player prefers to play follows the account: meet it when the page opens (docs/ACCOUNTS.md). Nothing is shown of it here. */
+onMounted(() => void useControlPreferences().sync());
 
 /** The coins of the player next to the way to the shop (docs/COSMETICS.md). Nothing is shown of them until they are read. */
 const wallet = useWallet();
@@ -118,6 +122,12 @@ function playNow() {
         <VIcon size="28" aria-hidden="true">mdi-podium</VIcon>
         <span class="home-tile-title">{{ getText({ key: "home.nav.players" }) }}</span>
         <span class="home-tile-hint">{{ getText({ key: "home.nav.playersHint" }) }}</span>
+      </RouterLink>
+
+      <RouterLink class="home-tile pixel-card" :to="{ name: 'controls' }" data-test="controls-link">
+        <VIcon size="28" aria-hidden="true">mdi-gamepad-variant</VIcon>
+        <span class="home-tile-title">{{ getText({ key: "controls.link" }) }}</span>
+        <span class="home-tile-hint">{{ getText({ key: "home.nav.controlsHint" }) }}</span>
       </RouterLink>
     </nav>
 

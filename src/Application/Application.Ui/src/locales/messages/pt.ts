@@ -120,6 +120,7 @@ export const messages = {
       skillsHint: "Um ponto por nível",
       players: "Jogadores",
       playersHint: "Rankings",
+      controlsHint: "Teclado, mouse, rosto",
     },
   },
   lobby: {
@@ -1077,6 +1078,55 @@ export const messages = {
         model: "Não foi possível carregar o rastreamento de rosto. Verifique sua conexão.",
         unknown: "Não foi possível iniciar a câmera.",
       },
+    },
+  },
+  controls: {
+    link: "Como você joga",
+    back: "Voltar ao lobby",
+    title: "Como você joga",
+    hint: "Escolha como conduz a cobra, o que ouve e o que o jogo mostra. Toda partida começa do jeito que você escolher aqui. Dentro da partida você ainda pode mudar, e o jogo lembra disso também.",
+    openFromGame: "Escolher como jogar",
+    place: {
+      guest: "Guardado neste aparelho.",
+      device: "Guardado neste aparelho.",
+      account: "Guardado neste aparelho e na sua conta, então acompanha você em outros aparelhos.",
+    },
+    steering: {
+      title: "Como você conduz?",
+      hint: "Escolha uma.",
+      always:
+        "Teclado, controle e toque sempre funcionam, qualquer que seja a escolha: uma tecla ou o direcional retoma a condução por um segundo, e teclas, botões do mouse e botões do controle atiram e aceleram. Mira com o mouse, cabeça e rosto, e olhos conduzem sozinhos, então só um deles pode estar ligado por vez.",
+    },
+    ways: {
+      keyboard: { title: "Teclado", hint: "Setas ou WASD para conduzir, Espaço para atirar, Shift para acelerar. Controle e tela de toque funcionam do mesmo jeito." },
+      mouse: { title: "Mira com o mouse", hint: "A cobra vira para o mouse. Clique esquerdo atira, clique direito acelera. O teclado também funciona." },
+      head: {
+        title: "Cabeça e rosto",
+        hint: "Vire a cabeça para conduzir, abra a boca para atirar, levante as sobrancelhas para acelerar. Precisa da câmera. As teclas também atiram e aceleram.",
+      },
+      eyes: {
+        title: "Olhos",
+        hint: "Olhe para onde quer ir, segure uma piscada longa para atirar, olhe longe para o lado para acelerar. Precisa da câmera. As teclas também atiram e aceleram.",
+      },
+    },
+    face: {
+      title: "Câmera e calibração",
+      hint: "Só para cabeça e rosto, ou olhos. Escolha a câmera e calibre uma vez em cada aparelho, com nada se mexendo.",
+      hintOn: "Escolha a câmera e calibre uma vez neste aparelho, com nada se mexendo. Depois, toda partida começa com o controle pelo rosto ligado.",
+      privacy: "As imagens da câmera ficam no seu navegador e nunca são enviadas.",
+      device: "A câmera escolhida e a calibração ficam neste aparelho. Nunca vão para a sua conta.",
+      abilities: "Com o controle pelo rosto ligado, os poderes de perk (os que têm recarga) são usados por você quando ajudam: não há gesto para eles.",
+      fallback: "Se a câmera for recusada ou não existir, ou este aparelho ainda não estiver calibrado, a partida começa com o teclado e avisa uma vez.",
+    },
+    sound: { title: "Som", on: "Som ligado", volume: "Volume" },
+    hud: { title: "Na tela do jogo", details: "Mostrar o painel de controles (controles, mira com o mouse, controle pelo rosto)", minimap: "Mostrar o minimapa" },
+    language: "O idioma se escolhe no fim da página do lobby.",
+    fallback: {
+      noCameraApi: "Esta página não pode usar a câmera (precisa de https ou localhost). Jogando com o teclado.",
+      notCalibrated: "O controle pelo rosto ainda não está calibrado neste aparelho. Jogando com o teclado.",
+      refused: "O controle pelo rosto não pôde começar (veja o painel da câmera). Jogando com o teclado.",
+      open: "Abrir a página de controles",
+      dismiss: "Entendi",
     },
   },
   customEvent: {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useScrollLock, useStorage } from "@vueuse/core";
+import { useScrollLock } from "@vueuse/core";
 import { computed, onBeforeUnmount, onBeforeUpdate, onMounted, onUpdated, ref, shallowRef, watch } from "vue";
 import { hudPlace, mapSizeLabel, samePlace, type HudPlace } from "@/game/hudPlace";
 import { lifeBar, lifePeak } from "@/game/lifeBar";
@@ -40,12 +40,13 @@ import { useStableValue } from "@/composables/useStableValue";
 import { cooldownKey, perksKey } from "@/game/perkList";
 import { powerUpsKey } from "@/game/powerUps";
 import { useGazeControls } from "@/composables/useGazeControls";
+import FaceFallbackNotice from "@/components/controls/FaceFallbackNotice.vue";
+import { cameraOf, faceModeOf, useControlPreferences } from "@/composables/useControlPreferences";
+import { gameStartPlan } from "@/input/steeringWays";
 import { useGameSounds } from "@/composables/useGameSounds";
 import { useManagerJoin } from "@/composables/useManagerJoin";
 import { useSnakeSession } from "@/composables/useSnakeSession";
 import { HEAD_CALIBRATION_KEY, createCalibrationStorage } from "@/input/gaze/calibrationStorage";
-import { createFaceModePreference } from "@/input/gaze/faceModePreference";
-import { createCameraPreferenceStorage } from "@/input/gaze/cameraPreference";
 import { createMediaPipeGazeSource } from "@/input/gaze/mediapipeGazeSource";
 import { createPointerSource } from "@/input/gaze/pointerSource";
 import { targetOnScreen } from "@/render/camera";
@@ -71,7 +72,9 @@ import { floorOf } from "@/render/cosmetics";
 const router = useRouter();
 const route = useRoute();
 const playerStore = usePlayerStore();
-const game = useGameConnection({ pingIntervalMs: 2000 });
+/** How the player prefers to play, kept on the device and on the account (docs/ACCOUNTS.md); the game starts that way. */
+const preferences = useControlPreferences();
+const game =useGameConnection({ pingIntervalMs: 2000 });
 /** Own snake, read from the latest snapshot; the session asks whether the auto fire perk is on. */
 const ownAutoFire = () => !!game.snapshot.value?.snakes.find((snake) => snake.guid === game.self.value?.guid)?.autoFire;
 const session = useSnakeSession({ joiner: useManagerJoin(), game, autoFire: ownAutoFire, autoAbilities: () => eye.phase.value === "active" });
@@ -85,7 +88,7 @@ onMounted(() => {
   void shop.load();
   void wallet.load();
 });
-const sounds = useGameSounds({ snapshot: game.snapshot, damage: game.damage, death: game.death, selfGuid: () => game.self.value?.guid, eventLooks: game.eventLooks });
+const sounds = useGameSounds({ snapshot: game.snapshot, damage: game.damage, death: game.death, selfGuid: () => game.self.value?.guid, eventLooks: game.eventLooks, initial: preferences.preferences.value.sound, onChange: (sound) => preferences.update({ sound }) });
 const perkCatalog = usePerkCatalog();
 const stage = ref<InstanceType<typeof GameStage> | null>(null);
 const ownSnake = computed(() => game.snapshot.value?.snakes.find((snake) => snake.guid === game.self.value?.guid) ?? null);
@@ -131,9 +134,21 @@ const { locale } = useLocale();
 const customEvents = computed(() =>
   game.snapshot.value ? eventBanners(game.snapshot.value, game.eventLooks.value, game.self.value?.guid, locale.value, getText({ key: "customEvent.event" })) : []
 );
-const mouseAim = useStorage("snake.mouseAim", false);
+const eyeCalibration = createCalibrationStorage();
+const headCalibration = createCalibrationStorage(undefined, HEAD_CALIBRATION_KEY);
+/** What the preferences ask for at the start: mouse aim on, or face control (when this device can and has a calibration), else the keyboard. */
+const startPlan = gameStartPlan(preferences.preferences.value, {
+  calibrated: { head: headCalibration.load() !== null, eyes: eyeCalibration.load() !== null },
+  cameraSupported: typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia,
+});
+const mouseAim = ref(startPlan.mouseAim);
+/** Why the face control the player prefers did not start, told once; null when nothing is to be told. */
+const faceNotice = ref<"noCameraApi" | "notCalibrated" | "refused" | null>(startPlan.fallback);
 /** Controls, mouse aim and face control settings: out of the way until asked for. */
-const showDetails = useStorage("snake.hudDetails", false);
+const showDetails = computed({
+  get: () => preferences.preferences.value.hud.details,
+  set: (open: boolean) => preferences.update({ hud: { details: open } }),
+});
 /** The minimap: shown or not (storage key `snake.minimap`), and the M key. */
 const minimap = useMinimapSwitch();
 /** What the minimap is drawn from, read by it four times a second: nothing here follows the snapshots for it. */
@@ -171,14 +186,14 @@ const aim = useGazeControls({
   enabled: () => mouseAim.value && session.phase.value === "playing",
 });
 
-const faceMode = createFaceModePreference();
+const faceMode = faceModeOf(preferences);
 const eye = useEyeControl({
   source: createMediaPipeGazeSource(),
-  storage: createCalibrationStorage(),
-  headStorage: createCalibrationStorage(undefined, HEAD_CALIBRATION_KEY),
+  storage: eyeCalibration,
+  headStorage: headCalibration,
   modeStorage: faceMode,
   mode: faceMode.load() ?? "head",
-  cameraStorage: createCameraPreferenceStorage(),
+  cameraStorage: cameraOf(preferences),
   getRoom: visibleRoom,
   getHead: headOnScreen,
   onIntent: session.handleIntent,
@@ -191,15 +206,40 @@ watch(
   (active) => session.setAutoAbilities(active)
 );
 
-/** Mouse aim and eye control both steer, so only one of them can be on. */
+/** Mouse aim and eye control both steer, so only one of them can be on. What the player picks in the game is remembered as the preference. */
 function toggleMouseAim() {
   mouseAim.value = !mouseAim.value;
   if (mouseAim.value) eye.disable();
+  preferences.setSteering(mouseAim.value ? "mouse" : "keyboard");
 }
 
 function enableEyeControl() {
   mouseAim.value = false;
+  faceNotice.value = null;
   return eye.enable();
+}
+
+/** The player turned face control off: the preference goes back to the keyboard. */
+function disableEyeControl() {
+  eye.disable();
+  const steering = preferences.preferences.value.steering;
+  if (steering === "head" || steering === "eyes") preferences.setSteering("keyboard");
+}
+
+// Face control running (or being calibrated) is the way the player now plays: remember it.
+watch(
+  () => eye.phase.value,
+  (phase) => (phase === "active" || phase === "calibrating") && preferences.setSteering(eye.mode.value)
+);
+
+/**
+ * Starts the way the preferences ask for. The camera is asked for once; a refusal or a missing camera leaves the keyboard (and controller, touch) playing,
+ * and the panel and the notice say so. The preference itself is left as it is.
+ */
+async function startPreferredWay() {
+  if (!startPlan.face) return;
+  await eye.enable();
+  if (eye.phase.value === "error") faceNotice.value = "refused";
 }
 
 const accounts = useAccount();
@@ -232,6 +272,8 @@ onMounted(() => {
   scrollLock.value = true;
   void perkCatalog.load();
   void aim.start();
+  void preferences.sync();
+  void startPreferredWay();
   return start();
 });
 
@@ -339,11 +381,12 @@ onBeforeUnmount(() => {
       :active-camera-id="eye.activeCamera.value?.id ?? null"
       :virtual-camera-warning="eye.virtualCameraWarning.value"
       @enable="enableEyeControl"
-      @disable="eye.disable"
+      @disable="disableEyeControl"
       @recalibrate="eye.recalibrate"
       @select-camera="eye.selectCamera"
       @set-mode="eye.setMode"
     />
+    <FaceFallbackNotice v-if="faceNotice" :reason="faceNotice" @dismiss="faceNotice = null" />
     <CalibrationOverlay
       v-if="eye.phase.value === 'calibrating'"
       :target="eye.calibrationTarget.value"
@@ -351,7 +394,7 @@ onBeforeUnmount(() => {
       :failed="eye.calibrationFailed.value"
       :mode="eye.mode.value"
       :tracking="eye.tracking.value"
-      @cancel="eye.disable"
+      @cancel="disableEyeControl"
     />
     <SessionOverlay
       :data-perf="mark('render ends')"

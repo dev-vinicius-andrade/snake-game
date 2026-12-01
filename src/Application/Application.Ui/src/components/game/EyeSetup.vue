@@ -3,8 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useEyeControl } from "@/composables/useEyeControl";
 import { getText } from "@/helpers";
 import { HEAD_CALIBRATION_KEY, createCalibrationStorage } from "@/input/gaze/calibrationStorage";
-import { createFaceModePreference } from "@/input/gaze/faceModePreference";
-import { createCameraPreferenceStorage } from "@/input/gaze/cameraPreference";
+import { cameraOf, faceModeOf, useControlPreferences } from "@/composables/useControlPreferences";
 import { createMediaPipeGazeSource } from "@/input/gaze/mediapipeGazeSource";
 
 /**
@@ -13,14 +12,15 @@ import { createMediaPipeGazeSource } from "@/input/gaze/mediapipeGazeSource";
  */
 const storage = createCalibrationStorage();
 const headStorage = createCalibrationStorage(undefined, HEAD_CALIBRATION_KEY);
-const faceMode = createFaceModePreference();
+const preferences = useControlPreferences();
+const faceMode = faceModeOf(preferences);
 const eye = useEyeControl({
   source: createMediaPipeGazeSource(),
   storage,
   headStorage,
   modeStorage: faceMode,
   mode: faceMode.load() ?? "head",
-  cameraStorage: createCameraPreferenceStorage(),
+  cameraStorage: cameraOf(preferences),
   getRoom: () => null,
   onIntent: () => undefined,
 });

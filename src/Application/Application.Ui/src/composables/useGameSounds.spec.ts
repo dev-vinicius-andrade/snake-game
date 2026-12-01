@@ -130,4 +130,33 @@ describe("useGameSounds", () => {
     sounds.setVolume(0.3);
     expect(engine.take()).toEqual([]);
   });
+
+  it("starts from the player's preferences when it is given them, not from the old key, and tells every change", () => {
+    const told: { muted: boolean; volume: number }[] = [];
+    const storage = memoryStorage();
+    storage.setItem(SOUND_SETTINGS_KEY, JSON.stringify({ muted: false, volume: 0.9 }));
+    const sounds = effectScope().run(() =>
+      useGameSounds({
+        engine: new FakeSoundEngine(),
+        storage,
+        unlockTarget: new EventTarget(),
+        snapshot: shallowRef<GameSnapshot | null>(null),
+        damage: shallowRef<FloatingDamage[]>([]),
+        death: shallowRef(null),
+        selfGuid: () => "me",
+        initial: { muted: true, volume: 0.1 },
+        onChange: (settings) => told.push(settings),
+      })
+    )!;
+
+    expect(sounds.muted.value).toBe(true);
+    expect(sounds.volume.value).toBe(0.1);
+    sounds.toggleMute();
+    sounds.setVolume(0.6);
+
+    expect(told).toEqual([
+      { muted: false, volume: 0.1 },
+      { muted: false, volume: 0.6 },
+    ]);
+  });
 });

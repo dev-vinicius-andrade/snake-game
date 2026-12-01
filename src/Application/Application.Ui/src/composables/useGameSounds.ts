@@ -1,7 +1,7 @@
 import { getCurrentScope, onScopeDispose, ref, watch, type Ref } from "vue";
 import { SoundDirector } from "@/audio/soundDirector";
 import { WebAudioEngine, type SoundEngine } from "@/audio/soundEngine";
-import { browserStorage, clampVolume, loadSoundSettings, saveSoundSettings } from "@/audio/soundSettings";
+import { browserStorage, clampVolume, loadSoundSettings, saveSoundSettings, type SoundSettings } from "@/audio/soundSettings";
 import type { FloatingDamage, GameSnapshot } from "@/types/game";
 import { soundsToPlay, type EventLooks } from "@/game/customEvents";
 
@@ -17,6 +17,10 @@ export interface UseGameSoundsOptions {
   unlockTarget?: EventTarget | null;
   /** The looks of the custom events going on: the sound of each plays once, when its look arrives. */
   eventLooks?: Readonly<Ref<EventLooks>>;
+  /** The sound settings to start from, when the player's preferences have them (src/input/controlPreferences.ts); else the ones saved under `snake.sound`. */
+  initial?: SoundSettings;
+  /** Told after every change of the settings, so the player's preferences can keep them. */
+  onChange?: (settings: SoundSettings) => void;
 }
 
 /** Events that count as the player touching the page, which is what lets a browser start audio. */
@@ -25,7 +29,7 @@ const GESTURES = ["pointerdown", "keydown", "touchstart"];
 /** Sound for a game session: plays what the snapshots and notices say, and holds the mute and volume settings (saved). */
 export function useGameSounds(options: UseGameSoundsOptions) {
   const storage = options.storage === undefined ? browserStorage() : options.storage;
-  const saved = loadSoundSettings(storage);
+  const saved = options.initial ?? loadSoundSettings(storage);
   const muted = ref(saved.muted);
   const volume = ref(saved.volume);
   const engine = options.engine ?? new WebAudioEngine({ muted: saved.muted, volume: saved.volume });
@@ -57,7 +61,11 @@ export function useGameSounds(options: UseGameSoundsOptions) {
   GESTURES.forEach((name) => target?.addEventListener(name, onGesture, { passive: true }));
   if (getCurrentScope()) onScopeDispose(stopListening);
 
-  const persist = () => saveSoundSettings({ muted: muted.value, volume: volume.value }, storage);
+  const persist = () => {
+    const settings = { muted: muted.value, volume: volume.value };
+    saveSoundSettings(settings, storage);
+    options.onChange?.(settings);
+  };
 
   function toggleMute() {
     muted.value = !muted.value;

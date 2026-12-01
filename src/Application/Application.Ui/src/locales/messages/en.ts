@@ -120,6 +120,7 @@ export const messages = {
       skillsHint: "A point a level",
       players: "Players",
       playersHint: "Rankings",
+      controlsHint: "Keyboard, mouse, face",
     },
   },
   lobby: {
@@ -1077,6 +1078,55 @@ export const messages = {
         model: "Face tracking could not be loaded. Check your connection.",
         unknown: "The camera could not be started.",
       },
+    },
+  },
+  controls: {
+    link: "How you play",
+    back: "Back to the lobby",
+    title: "How you play",
+    hint: "Choose how you steer, what you hear and what the game shows. Every game starts the way you choose here. You can still change things inside a game, and the game remembers that too.",
+    openFromGame: "Choose how you play",
+    place: {
+      guest: "Kept on this device.",
+      device: "Kept on this device.",
+      account: "Kept on this device and on your account, so it follows you to other devices.",
+    },
+    steering: {
+      title: "How do you steer?",
+      hint: "Pick one.",
+      always:
+        "Keyboard, controller and touch always work, whichever you pick: a key or the stick takes the steering back for a second, and keys, mouse buttons and controller buttons shoot and boost. Mouse aim, head and face, and eyes each steer by themselves, so only one of them can be on at a time.",
+    },
+    ways: {
+      keyboard: { title: "Keyboard", hint: "Arrows or WASD to steer, Space to shoot, Shift to boost. A controller and the touch screen work the same way." },
+      mouse: { title: "Mouse aim", hint: "The snake turns toward the mouse. Left click shoots, right click boosts. The keyboard works as well." },
+      head: {
+        title: "Head and face",
+        hint: "Turn your head to steer, open your mouth to shoot, raise your eyebrows to boost. Needs the camera. The keys still shoot and boost too.",
+      },
+      eyes: {
+        title: "Eyes",
+        hint: "Look where you want to go, hold a long blink to shoot, look far to the side to boost. Needs the camera. The keys still shoot and boost too.",
+      },
+    },
+    face: {
+      title: "Camera and calibration",
+      hint: "Only for head and face, or eyes. Pick your camera and calibrate once on each device, while nothing is moving.",
+      hintOn: "Pick your camera and calibrate once on this device, while nothing is moving. Then every game starts with face control on.",
+      privacy: "Camera images stay in your browser and are never sent anywhere.",
+      device: "The camera you pick and the calibration stay on this device. They are never sent to your account.",
+      abilities: "While face control is on, perk powers (the ones with a cooldown) are used for you when they would help: there is no gesture for them.",
+      fallback: "If the camera is refused or missing, or this device is not calibrated yet, the game starts with the keyboard instead and tells you once.",
+    },
+    sound: { title: "Sound", on: "Sound on", volume: "Volume" },
+    hud: { title: "On the game screen", details: "Show the controls panel (controls, mouse aim, face control)", minimap: "Show the minimap" },
+    language: "The language is chosen at the bottom of the lobby page.",
+    fallback: {
+      noCameraApi: "This page cannot use the camera (it needs https or localhost). Playing with the keyboard.",
+      notCalibrated: "Face control is not calibrated on this device yet. Playing with the keyboard.",
+      refused: "Face control could not start (see the camera panel). Playing with the keyboard.",
+      open: "Open the controls page",
+      dismiss: "Got it",
     },
   },
   customEvent: {

@@ -169,6 +169,9 @@ const controls = computed(() => [
     <button type="button" class="hud-toggle" :aria-pressed="mouseAim" @click="emit('toggle-mouse-aim')">
       {{ getText({ key: mouseAim ? "game.mouseAimOn" : "game.mouseAimOff" }) }}
     </button>
+    <RouterLink class="hud-toggle hud-link" :to="{ name: 'controls' }" target="_blank" data-test="controls-link">
+      {{ getText({ key: "controls.openFromGame" }) }}
+    </RouterLink>
     <label class="hud-volume">
       {{ getText({ key: "game.sound.volume" }) }}
       <input
@@ -375,6 +378,10 @@ const controls = computed(() => [
   border: 2px solid var(--snake-line);
   cursor: pointer;
   pointer-events: auto;
+}
+.hud-link {
+  display: inline-block;
+  text-decoration: none;
 }
 .hud-name {
   font-weight: bold;
