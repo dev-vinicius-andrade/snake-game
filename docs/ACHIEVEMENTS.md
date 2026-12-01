@@ -17,13 +17,23 @@ game server and the manager**, from what the server saw: a client never says it 
 
 Counters (the manager adds): `games` (1 per life that began), `deaths`, `kills`, `foods` (foods actually eaten, not the credit), `prizes`, `bossKills`
 (turret brought down by the last shot), `lightningHits` and `meteorHits` (times the snake lost mass to a strike), `playSeconds`,
-`shotsFired` (every shot of a volley), `shotsHit` (shots that hit another snake, head or body), `damageDealt` (whole points of damage shots did to
-other snakes' bodies; a head hit kills and adds none), `segmentsBroken` (body segments its shots broke off) and `boostSeconds` (time spent boosting).
+`shotsFired` (every shot of a volley), `shotsHit` (shots that hit another snake, head or body), `damageDealt` (the mass its shots took off other
+snakes, head or body, all a snake had for a shot that killed it: a snake's mass is its life, [GAME_DESIGN.md](GAME_DESIGN.md) section 3),
+`segmentsBroken` (the segments that mass was worth: how much shorter its shots made the other snakes, counted by the mass a segment of each
+holds, `SnakeSizeRules.SegmentMass`, so a hit on a fat snake at full length, which loses width before length, still counts; the parts add up
+over the life) and `boostSeconds` (time spent boosting).
 Maxima (the manager keeps the highest): `bestScore` (peak mass of one life), `longestSnake` (peak number of segments), `bestKillsInLife`,
 `longestLife` (seconds of the longest life), `bestFoodsInLife` (foods eaten in one life), and the best of one life for the hard
 achievements: `bestKillsIn30s` (the most kills that fell within 30 seconds from the first to the last, a window that slides:
 `LifeStats.KillRun`), `bestBossKillsInLife` (turrets brought down), `bestPrizesInLife`, `bestBountiesInLife`, `bestSnakesEatenInLife`,
 `bestSegmentsBrokenInLife` and `bestShotsHitInLife`.
+
+**Since a snake's mass is its life** (2026-12-01) `damageDealt` is mass, not the hit points of segments: a hit between two snakes of 20
+takes 3, between two of 200 takes 16, where a body hit used to do 40 points. `segmentsBroken` counts every shot by the mass it took, where it
+used to count a segment only when a run of hits broke it: a hit between snakes of 20 is worth 3. So the achievements on damage
+(`wrecking-ball` 500, `demolition` 5000, `annihilator` 50000) take longer than they did, and the ones on segments (`chop-chop` 10,
+`butcher` 100, `shredder` 1000, `meat-grinder` 50 in one life) come sooner. Their thresholds are rows an administrator can change on the
+admin page; the keys did not change, so nothing stored had to.
 
 Reports from a game server that does not know a newer stat just leave it out, and a manager ignores a stat it does not know, so the two can be
 deployed in any order.

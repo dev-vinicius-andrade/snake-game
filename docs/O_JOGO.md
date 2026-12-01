@@ -10,9 +10,10 @@ Diferencial: dá para jogar com os olhos e o rosto, pela câmera.
 - **A massa é o recurso.** Acelerar e atirar gastam o que você comeu, então a cobra encolhe ao usar.
 - **Bater a cabeça no corpo de outra cobra mata.** Quem morre deixa sua massa no chão para os outros.
 - **Tiros têm alcance** (cerca de uma tela) e param na primeira parte da cobra que tocam: o corpo protege a cabeça.
-- **Cada segmento tem vida.** Segmentos feridos ficam vermelhos; comer cura, a cabeça primeiro. Um segmento que quebra corta a cobra
-  ali, e a cauda vira comida.
-- **Tiro na cabeça** mata uma cobra bem menor que o atirador; uma maior perde parte da massa e fica com a cabeça rachada.
+- **Sua massa é a sua vida.** Um tiro leva uma parte dela, e o que ele leva cai como comida onde acertou. Um tiro na cabeça leva cerca
+  de três vezes mais que um no corpo, e quem atira maior leva mais. Quando a massa acaba, a cobra morre. Comer é ganhar vida.
+- **Uma cobra grande não acaba com uma pequena num tiro só**, a não ser que ela tenha muito pouca massa: um tiro leva no máximo 20% da
+  massa no corpo e 60% na cabeça (e no mínimo 3 e 10).
 - **Controles:** teclado, mira com mouse, toque no celular, controle e olhos ou rosto pela câmera.
 
 ## Vantagens durante a partida (perks)

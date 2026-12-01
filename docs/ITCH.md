@@ -151,9 +151,9 @@ outplay up to 30 snakes at once.
 **Your mass is your ammo.** Eating makes you longer, then wider and tougher. Boosting and shooting spend that mass, so every shot is a
 choice. Hit another snake's body with your head and you are out, and everything you ate spills onto the floor for the others.
 
-**Shots have weight.** A shot stops at the first part of a snake it touches, so a long body shields the head. Every segment has hit
-points: damaged parts glow red, a broken one cuts the snake in two, and eating heals you. A clean head shot finishes a small snake;
-a big one only loses part of its mass.
+**Your mass is your life.** A shot takes a share of it, and that share spills onto the floor where it hit. A head shot takes about
+three times what a body shot does, and a bigger shooter takes more. Run out of mass and you are out; eating is getting life back. A
+shot stops at the first part of a snake it touches, so a long body shields the head.
 
 **Every round is different.** Pick up perks as you grow (double shot, shield, magnet, armor and more), and survive lightning storms,
 meteors, a shrinking safe zone, a turret boss, a vault in the open that everyone shoots at (the last shot takes the prize, every hit

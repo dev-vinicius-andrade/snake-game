@@ -23,15 +23,17 @@ so they are felt; the rest land anywhere in the room. After the last strike has 
 of seconds later (`minIntervalSeconds` to `maxIntervalSeconds`). A room without players has no events and forgets its schedule; a
 room that gets its first player starts a new interval.
 
-A strike, whether lightning or meteor, does this where it falls (`GameStateService.StrikeArea`, the same code for both):
+A strike, whether lightning or meteor, does this where it falls (`GameStateService.StrikeArea`, the same code for both). A snake's mass is
+its life ([GAME_DESIGN.md](GAME_DESIGN.md), section 3), so a strike takes mass:
 
-- A body segment inside the radius is destroyed. It breaks off like a segment broken by a shot: the snake loses one segment of mass
-  (`SnakeRules.MassPerSegment`) and that mass falls as a pellet where the segment was. Anyone can eat it.
-- A head inside the radius kills a snake that has no mass to lose (one at its starting length): its whole mass falls as pellets along
-  the body, as in any other death. A snake with mass loses a share of it instead, as to a shot on the head by a new snake
-  ([GAME_DESIGN.md](GAME_DESIGN.md), head hits): 30% for a snake of 24 segments, 19% for one of 60. It falls as food along the tail,
-  and a resistance perk lessens it.
-- A snake never loses body below its starting length to a strike (the same rule as for shots). Only a head hit can kill.
+- **On the body**: the snake loses the mass of its body segments inside the radius, one segment of mass each
+  (`SnakeSizeRules.SegmentMass`: `massPerSegment`, more for a snake at full length), never more than it has, and that mass falls as food
+  where those segments were. Anyone can eat it. Nothing breaks off: the snake gets shorter from its tail as it moves on. A strike on the
+  body never kills, even when it takes the last of the mass.
+- **On the head**: the snake loses what a shot of a new snake on its head would take ([GAME_DESIGN.md](GAME_DESIGN.md), section 4: 25%
+  times the root of 6 over its size, at least 10, at most 60%): 10 of a snake of 20, 19 of one of 1000 at full length. It falls as food
+  by the head. When that is the last of its mass, or it has none, the snake dies and all it has falls along its body, as in any death.
+- A resistance perk lessens both ([PERKS.md](PERKS.md#event-resistance)), so it can keep a snake alive through a strike on the head.
 - A snake with the **invulnerable** effect (see [PERK_SCRIPTS.md](PERK_SCRIPTS.md)) is not touched at all, and neither is a dead one.
 - A segment counts when the middle of its square is within the radius. The edge counts.
 - The world wraps, but a strike does not: a spot at the edge of the map reaches only that side.
@@ -58,7 +60,7 @@ still. The first volley comes 3 s after it appears, so players can see it and ge
 so the volleys sweep round it like a bullet-hell turret.
 
 - **Its shots** are slow (`shotSpeed` 0.5 of a snake shot, so 225 units a second and dodgeable) and fly to the edge of the room.
-  They hurt like a shot of a new snake: a head hit kills a snake with no mass and takes a share of the mass of any other, a body hit damages and may break a segment. They are drawn in red and never hurt the turret.
+  They hurt like a shot of a new snake ([GAME_DESIGN.md](GAME_DESIGN.md), section 4): they take a share of the mass, more on the head, and kill a snake whose last mass they take, or that has none. They are drawn in red and never hurt the turret.
 - **Snakes shoot it.** Every shot that touches its square takes one hit point (`hitPoints`, 20) and is spent; a piercing shot hits it
   once and goes on. The shooter sees the damage numbers.
 - **Bringing it down.** The snake that lands the last shot gets the reward: `rewardMass` (60) falls as food in a ring round the
@@ -147,7 +149,8 @@ form (tab **Gameplay**) and saves.
 
 While it closes (and holds, if it does), every `damageIntervalMilliseconds` (1000) **each snake whose head is outside it pays**: it loses
 `damageMass` (4) mass, which falls as food right where the snake is, so snakes inside can grab it. **A snake with no mass left that is
-outside dies** (its body is only the starting length, so there is nothing left to drop). A snake that has the invulnerable effect pays
+outside dies** at the next payment (its body is only the starting length, so there is nothing left to drop). The zone is no hit: a snake
+it takes the last mass of is not killed by that payment, it has until the next one to get back inside. A snake that has the invulnerable effect pays
 nothing, a dead one is left alone. While a zone is on, a snake that joins is born inside the circle it will end at, or else well inside its
 edge, never outside it ([GAME_DESIGN.md](GAME_DESIGN.md), 5a). A snake whose head is inside is never touched, whatever its tail does.
 
@@ -176,8 +179,8 @@ ignored then). They have no calm/wild room choice yet: a room switches them on o
 - **Mine field.** A field puts `minMines` to `maxMines` (6 to 14) mines at random spots. Each is shown at once and is **armed** after
   `armMilliseconds` (2000), then **stays until a snake's head comes within `triggerRadius` (20) of it**. The field itself is over at
   once but its mines are not, so fields add up, at most 40 on the map (`WorldEventRules.MaxActiveMines`). Going off is like a strike
-  with `radius` (60): every body segment of every snake in the blast breaks off and falls as a pellet (the head is never killed, and a
-  snake never loses body below its starting length), and the snakes that lost mass see `-N`. An invulnerable snake neither sets one off
+  on the body with `radius` (60): every snake in the blast loses the mass of its body segments in it, which falls as food where they were
+  (the head is never hit, and a mine never kills, even a snake it takes the last mass of), and the snakes that lost mass see `-N`. An invulnerable snake neither sets one off
   nor is hurt. Mines vanish when the event is switched off or the room empties.
 - **Sugar rush.** For `durationSeconds` (30) **boosting costs no mass** for every snake in the room, even one with none left
   (`IGameState.SugarRushEndsAt`, read by `GameStateService.MovePlayer`; `BoostRules.Step(free: true)`). Banner: "Sugar rush!".
@@ -305,9 +308,9 @@ and the timing are not scaled to the room: a storm on the map of a room for two 
   for lightning, burning orange for a meteor, with a bright blob where the segment was. Everyone in the room sees it, since it is drawn
   from what the snapshots say (the segments that were inside the strike in the snapshot before it fell), not from a message to the
   snake that was hit.
-- **Minus N at the head.** The snake that lost mass, to lightning, a meteor or the zone, is told how much, as a red `-N` that floats up
-  from its head (a `DamageDealt` event of kind `lost`, sent only to that snake; the shooter is an empty guid). For a strike it is the
-  mass of the segments that broke, for a head hit all of the mass, for the zone the mass it took.
+- **Minus N at the head.** The snake that lost mass, to lightning, a meteor, a mine or the zone, is told how much, as a red `-N` that
+  floats up from its head (a `DamageDealt` event of kind `lost`, sent only to that snake; the shooter is an empty guid). For a strike it is
+  the mass of the segments it reached, or what the hit on the head took (all of the mass when it killed), for the zone the mass it took.
 
 ## Rewards
 
@@ -319,7 +322,7 @@ in **Rewards it gives**, and **Save**. Only the snake that opens the vault gets 
 
 ## Resisting events
 
-Perks can spare mass lost to lightning, meteors, mines and the zone (`EventResistance`, with a target to limit it to one), and an extra life saves a snake from a lightning or meteor hit on the head or from the zone: see [PERKS.md](PERKS.md#event-resistance).
+Perks can spare mass lost to lightning, meteors, mines and the zone (`EventResistance`, with a target to limit it to one), which can keep a snake alive through a strike on the head that would have taken its last mass, and an extra life saves a snake from a lightning or meteor hit on the head or from the zone: see [PERKS.md](PERKS.md#event-resistance).
 
 ## Perks and tiers
 
@@ -517,7 +520,7 @@ makes it a storm. A config without `meteors`, `turret`, `zone` or `vault` gets t
 | `FruitShowerOptions`, `BountyOptions`, `MineFieldOptions`, `SugarRushOptions`, `IScheduledEvent` | `Domain.Game/Rules/ScheduledEventOptions.cs` | The settings of the four newer events; validated in `WorldEventRules` (`MaxActiveMines` is 40). |
 | `EventSchedule`, `EventWindow` | `Domain.Game/Rules/EventSchedule.cs` | Pure timing shared by them: wait, begin (for a duration, or at once), end. Clock and random numbers are passed in. |
 | `ScheduledEventRunner`, `FruitShowerRunner`, `BountyRunner`, `MineFieldRunner`, `SugarRushRunner` | `Domain.Game/Services` | Per room, from the game loop every frame: begin, tick, clear (also when the room empties or the event is switched off), and `Trigger`. They keep what the clients must see in `IGameState` (`Mines`, `Bounty`, `FruitShowerEndsAt`, `SugarRushEndsAt`). |
-| `GameStateService.ResolveMines`, `PayBounty`, free boost in `MovePlayer` | `Domain.Game/Services/GameStateService.cs` | What a mine does when touched, what killing the wanted snake pays (from `RegisterKill`), and boosting for free during a sugar rush. |
+| `GameStateService.ResolveMines`, `PayBounty`, free boost in `MovePlayer` | `Domain.Game/Services/GameStateService.cs` | What a mine does when touched (the mass of the segments in its blast, as a strike on the body), what killing the wanted snake pays (from `RegisterKill`), and boosting for free during a sugar rush. |
 | `MazeOptions`, `MazeGenerator`, `MazeLayout`, `MazeRunner` | `Domain.Game/Rules/ScheduledEventOptions.cs`, `MazeGenerator.cs`, `Domain.Game/Services/MazeRunner.cs` | The maze: its settings (validated in `WorldEventRules`), the pure seeded generator, and the runner (a `ScheduledEventRunner`) that finds a clear spot, raises the maze with its prize and fruit, and takes it down. |
 | `WorldMaze`, `IMazeWalls` | `Library.Commons.Game.Domain/Entities/WorldEffects.cs` | The maze in a room (`IGameState.Maze`): corner, size, seed, walls, the prize id, the wall cost; `BlocksPoint` and `BlocksSquare`. |
 | `GameStateService.HoldAtWalls`, `ShotHitsWall` | `Domain.Game/Services/GameStateService.cs` | Holds a head back from walls (sliding, the mass cost, never a death) in `MovePlayer`; removes a shot that reaches a wall in `MoveObstacles`. |

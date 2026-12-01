@@ -1,6 +1,7 @@
 # Game Design: Damage Model and Server Loop
 
-Status: proposal, nothing implemented. All numbers are starting values, expose them in `SnakeConfiguration` and tune by playtest.
+Status: built. Sections 6 to 8 keep the record of how the server loop was planned and built. All numbers are starting values, kept in one
+options class each and tuned by playtest.
 
 ## 1. Vocabulary
 
@@ -8,16 +9,16 @@ Status: proposal, nothing implemented. All numbers are starting values, expose t
 |------|---------|
 | mass `m` | Float. Fruits eaten and not yet spent. Source of truth for size, boost and shoot. |
 | length `L` | Body segment count = `S0 + floor(m / F)`. `S0` = initial size (5), `F` = mass per segment (1). |
-| segment | One body part. Has `hp` and derived `maxHp`. Index 0 is the head. |
+| segment | One body part. The head is the last of the path (tail first). A segment has no hit points of its own: the snake's mass is its life (section 3). |
 | shot | Projectile fired by a snake. Costs `c` mass. |
 
 ## 2. Economy (fruits)
 
-- Eat fruit of value `v`: `m += v`, then heal (section 4).
+- Eat fruit of value `v`: `m += v`. Mass is life, so eating is also how a snake heals (section 3).
 - Boost: while held and `L > S0`, spend `b` mass per second (start 2.0). Speed multiplier `x1.8`. Stops when `L == S0`.
 - Shoot: spend `c` mass per shot (start 1.0), cooldown 250 ms. Not allowed when `L == S0`.
 - Spent mass is not dropped (it is consumed). Boost may leave a small trail pellet worth 50% of spend (optional, tune later).
-- Death: all of `m` drops as pellets around the body, spread along its segments. Pellet count capped (for example 40): pellet value = `m / count`, so food entities stay bounded. Killer gets nothing automatically; they must collect.
+- Death (a hit that takes the last of `m`, or finds none, or the head running into a body): all of `m` drops as pellets around the body, spread along its segments. Pellet count capped (for example 40): pellet value = `m / count`, so food entities stay bounded. Killer gets nothing automatically; they must collect.
 
 ## 2a. Length, width and size
 
@@ -28,73 +29,73 @@ Status: proposal, nothing implemented. All numbers are starting values, expose t
   huge snake does not cover the screen.
 - It gets **wider** with the square root of its mass, up to `maxWidthScale` (6 times a new snake, at a mass of 2500), and a wider snake
   is easier to hit.
-- Its **size** is what the damage rules compare, the `L` of sections 3 and 4: its segments while it can still get longer, and from its
+- Its **size** is what the damage rules compare, the `Ls` and `Lt` of section 4: its segments while it can still get longer, and from its
   full length on the length its mass would give it with no limit (`SnakeSizeRules.SizeOf`). So a snake at full length goes on
-  getting tougher as it eats: more HP per segment, less damage from a shot, a smaller share of its mass lost to a hit on the head.
+  getting tougher as it eats: a smaller share of its mass lost to a hit (section 4).
 - A segment of a snake at full length **holds more mass**: its mass spread over its body segments (`SnakeSizeRules.SegmentMass`).
-  That is what it loses with each segment that is cut or broken off. It then grows back to its full length, thinner.
+  That is what a strike costs it for each segment it reaches, and what the stat of segments broken off counts a shot's mass by
+  ([ACHIEVEMENTS.md](ACHIEVEMENTS.md)). A snake at full length that loses mass gets thinner first, and shorter only once its mass is under
+  what its length needs.
 
-## 3. Segment HP
+## 3. Mass is life
 
-`H0 = 100` is the base segment HP. Bigger snakes get sturdier segments, so a big snake is slow to dismantle:
+A snake has one life: **its mass** (`IPlayer.Score`). There are no hit points per segment (there were until 2026-12-01, see the
+decisions in section 7). Everything that hurts a snake takes mass, everything that heals it gives mass, and a snake whose mass runs out
+by a hit is dead.
 
-```
-maxHp(L) = H0 * (1 + gamma * ln(max(L, S0) / S0))        gamma = 1.0
-```
-
-Each segment stores `hp` in `[0, maxHp]`. When `maxHp` rises because the snake grew, `hp` ratio is preserved (`hp = ratio * newMaxHp`) so growing does not silently heal nor hurt.
+- **Eating** is gaining life, and nothing else: a fruit of value `v` adds `v` to the mass.
+- **A hit** (a shot, a strike, a mine, the zone) takes mass, which falls as food where it hit (section 4).
+- **A shot that takes the last of the mass kills, by that shot.** So does any shot on a snake that has no mass left (a new snake, or one
+  that spent it all), and so does a strike of lightning or a meteor on the head. A strike on the body and a mine never kill; the zone
+  kills a snake left with no mass at its next payment ([WORLD_EVENTS.md](WORLD_EVENTS.md)). A snake born a moment ago cannot be hurt for 3 seconds (section 5a). An extra life saves a snake from a hit that
+  would kill it, once for each life, keeping half of the mass it had before that hit ([PERKS.md](PERKS.md#extra-lives)).
+- **A head that runs into another snake's body dies at once**, whatever its mass (section 5).
+- **Nothing is cut.** Losing mass makes the snake shorter from its tail, the way spending it on shots and boosting does; a snake at its
+  full length gets thinner first, and shorter only once its mass is under what its length needs (section 2a).
+- Nothing turns red and no head cracks: the size of a snake says how much life it has.
 
 ## 4. Shot damage
 
-Damage applied to the hit **body** segment:
+A shot takes a share of the mass of the snake it hits, **about three times as much on the head as on the body**, scaled by the size of the
+shooter against the size of the target (`MassDamageRules`, numbers in `MassDamageOptions`, both in `Domain.Game/Rules`, pure and tested):
 
 ```
-raw   = B * (Ls / Lt) ^ alpha          B = 40, alpha = 0.5
-dmg   = clamp(raw, dMin, capFrac * maxHp(Lt))      dMin = 5, capFrac = 0.5
+share = min(most, base * (Ls / Lt) ^ 0.5)
+lost  = min(mass, max(1, round(max(least, share * mass) * factor)))
 ```
 
-- `Ls` = shooter length at fire time, `Lt` = target length at hit time.
-- Cap guarantees **no single shot can break a segment** (needs at least `ceil(1/capFrac) = 2` hits on the same segment). Because the cap scales with `maxHp(Lt)` big targets are never one-shot.
-- Shots to break one segment (equal `hp = maxHp`):
+| Hit | `base`: share between snakes of the same size | `least`: at least | `most`: at most |
+| --- | --- | --- | --- |
+| Body | 8% | 3 mass | 20% |
+| Head | 25% | 10 mass | 60% |
 
-| Shooter L | Target L | dmg | maxHp | shots |
-|-----------|----------|-----|-------|-------|
-| 10 | 10 | 40 | 169 | 5 |
-| 40 | 40 | 40 | 308 | 8 |
-| 5 | 40 | 14 | 308 | 22 |
-| 20 | 80 | 20 | 377 | 19 |
-| 80 | 20 | 80 | 239 | 3 |
-| 40 | 5 | 50 (capped) | 100 | 2 |
+- `Ls` and `Lt` are the **sizes** of the shooter and the target (section 2a, `SnakeSizeRules.SizeOf`): their segments, and from full
+  length on what their mass would make of them, so a snake at full length that keeps eating keeps getting tougher. A new snake is 6, and
+  so is the turret, whose shots hit as a new snake's.
+- `factor` is what the target's perks spare it (`PerkEffects.DamageFactor`: armor, a script's `damageFactor`), for the body and the head
+  alike, never below a fifth. It lowers the least a hit takes too, so armor can keep a small snake alive through a hit that would have
+  taken its last mass.
+- The mass taken **falls as food where the shot hit**: on the stretch of body around the segment it hit (by the head for a hit on the head),
+  as many segments as the mass fills, in at most 40 pellets (`DeathDropRules`). Then the snake is shorter, or thinner (section 3).
+- A hit that takes all the mass left, or finds none, **kills**: the snake dies and all its mass falls along its body, as in any death.
+- The numbers are the starting values, one place to tune them (`MassDamageOptions`, validated: shares from above 0 to 1, the most never
+  under the base, minimums not negative). A `HeadMaxShare` of 1 lets a big enough shooter kill with one hit on the head.
 
-Small snakes can still harass big ones, but cannot realistically cut them down. Big snakes shred small ones fast, which is fair because small ones die anyway on head collisions.
+**Worked examples** (sizes in the full room: a snake of mass `m` that has grown into it is `6 + m`; the shots to kill count the target
+getting smaller as it is hit, the shooter as it is):
 
-### Breaking a segment
+| Shooter | Target | First hit on the body | Hits on the body to kill | First hit on the head | Hits on the head to kill |
+| --- | --- | --- | --- | --- | --- |
+| 20 | 20 | 3 (8% is 1.6, the least is 3) | 7 | 10 (25% is 5, the least is 10) | 2 |
+| 200 | 200 | 16 | 24 | 50 | 7 |
+| 2000 | 2000 | 160 | 34 | 500 | 10 |
+| a new snake (0) | 2000 | 9 (0.44%) | 381 | 27 (1.4%) | 120 |
+| 2000 | 20 | 4 (the most, 20%) | 7 | 12 (the most, 60%) | 2 |
 
-When `hp <= 0` the snake is **cut** there: the broken segment and everything behind it fall off and lie as food where they were
-(`BodyShotRules`, `ShotDamageOutcome.Fallen`), and the snake loses their mass, `massPerSegment` each. A snake never falls under its
-starting length: one too short to lose all of it loses what it can from the tail, and the broken segment stays, whole again. A break
-still takes several shots on the same segment (section 4), more the bigger the target, so a big snake is not cut by one shot.
+A new snake cannot shoot at all, having no mass to spend: the fourth row is what any very small snake does to a huge one.
 
-Lightning, meteors and mines do not cut: they break the segments within their reach, one by one, and the body closes up
-([WORLD_EVENTS.md](WORLD_EVENTS.md)).
+### Head hits, range, and what a shot reaches
 
-### Head hits
-
-- Shot overlaps a head: the target loses a share of its mass, `share = min(1, headShotMassShare * (Ls / Lt)^alpha)`, with the lengths
-  of the shooter and the target, the `alpha` of the body damage (0.5) and `headShotMassShare` 0.6 (`DamageModelOptions`,
-  `DamageCalculator.HeadShotShare`). The mass lost is `ceil(mass * share)`, at least 1, and falls as food along the tail.
-- The target **dies** (death rules in section 2) when it has no mass to lose (a snake at its starting length), or when the share is 1:
-  a shooter about 2.8 times its length or more.
-- So: equal lengths, 60% of the mass; a new snake (6) against one of 60, 19%; against one of 24, 30%. A big snake cannot be killed by
-  one shot of a small one, and a small one still is by a big one.
-- A shot of the turret counts as a shot of a new snake. A perk that lessens damage lessens the share.
-- Lightning and meteors on a head follow the same rule, as a hit by a new snake; a resistance perk lessens the mass lost.
-- A hit on the head that did not kill **leaves a mark**: the head has a health like any segment, and loses the share of it that the
-  snake lost of its mass. It changes no rule. Every player sees it: the head fades to the damage colour and has a crack down its
-  middle. Food heals the head before the body.
-- `headShotMassShare` of 1 or more makes a hit by a snake of the same length lethal again; a very large one, every hit.
-- A snake just born cannot be hurt for its first 3 seconds, unless it shoots (section 5a).
-- Friendly fire: a shot never hits its own shooter.
 - **Range.** A shot flies `shotRange` world units (900: two seconds of flight, the length of 60 segments) and is gone, from a snake
   or from the turret. The world wraps for it as for a snake: a shot that leaves on a side comes back on the other
   (`ShotRangeRules`, `SnakeRulesOptions`). Before it had a range a shot ended at the edge, so a snake by the edge could not shoot across it. What a snake has may add to the range of its
@@ -104,16 +105,31 @@ Lightning, meteors and mines do not cut: they break the segments within their re
   base 900 is under it), 528 in a room for two, 672 for eight ([ROOMS.md](ROOMS.md#the-map-of-a-room)). The turret's shots too.
 - **The body shields the head.** A shot is spent on the first part of a snake it reaches: of the segments it touches, the one nearest
   to where it was a tick before (`BodyShotRules.FindHit`, `cameFrom`); the head only wins a tie. So a snake coiled round its head
-  takes the shot on its body.
-- A **piercing** shot is not stopped: it hurts the body of a snake once, goes on, and can still hit its head, once.
+  takes the shot on its body, which costs it a third of what the head would.
+- A **piercing** shot is not stopped: it hits the body of a snake once, goes on, and can still hit its head, once.
+- Lightning and meteors on a head take what a shot of a new snake on the head would, less the snake's event resistance, and kill when that
+  is the last of its mass ([WORLD_EVENTS.md](WORLD_EVENTS.md)). On the body they cost the mass of the segments they reach.
+- A snake just born cannot be hurt for its first 3 seconds, unless it shoots (section 5a).
+- Friendly fire: a shot never hits its own shooter.
 
 ### Healing
 
-On eating a fruit of value `v`: heal pool `P = healPerFruit * v` (start 30 HP per fruit). Apply to the **head** first when it is hurt, then to the segment with the **lowest `hp / maxHp` ratio** (tie: nearest the tail), each up to its `maxHp`; leftover `P` flows to the next most damaged segment (`BodyHealer`). Regeneration and the heal pulse heal in the same order. Growth and healing both happen on the same fruit.
+Healing gives mass, never more than that: there is no most a snake can heal to.
 
-### Rendering contract
+- **Regeneration** (a perk, a power-up, a script's `regenPerSecond`) gives `points * 0.05` mass a second, the parts adding up until they
+  make a whole one (`MassDamageRules.RegenerationPerSecond`, `IPlayer.RegeneratedMass`). The built-in perk has 3 points: 0.15 a second,
+  9 a minute, far less than eating; tier III, 18 a minute.
+- **A heal pulse** (the cooldown perk, and a script's `heal` from `onEat` or `onKill`) gives at once what a hit on the body by a snake of
+  the same size would take, once for every 40 points (`MassDamageRules.HealMass`): the built-in 60 points give one and a half such hits,
+  at least 5 mass, 24 to a snake of 200, 240 to one of 2000, every 25 seconds.
+- **A mend** (a reward) gives at once what a hit on the head by a snake of the same size would take (`MassDamageRules.MendMass`): a
+  quarter of the mass, at least 10.
 
-Server sends per-segment `hp` quantized to 0..255 of `maxHp` (one byte). Client colors segment `lerp(snakeColor, red, 1 - ratio)`. Server never sends colors for damage.
+### On the wire
+
+The snapshot sends no health (`health` is gone from each snake). A client from before reads a server that sends none as a snake in full
+health; a client of now ignores the `health` a server from before still sends. A hit is told as `DamageDealt` with the mass it took
+(`hit`), or with all the snake had when it killed (`kill`); `broke` is no longer sent.
 
 ## 5. Collision rules (non-shot)
 
@@ -182,11 +198,11 @@ per sim step (room):
  4. move projectiles           -> advance, expire by range/lifetime
  5. rebuild spatial hash       -> cell size ~ 2 * HeadSize, rebuilt each step
  6. resolve collisions         -> collect events first, apply after (order independent):
-                                  a. projectile vs head       -> mark kill
-                                  b. projectile vs body       -> damage event (formula section 4)
+                                  a. projectile vs head       -> takes mass (section 4), kills at none
+                                  b. projectile vs body       -> takes mass (section 4), kills at none
                                   c. head vs body / head vs head -> mark kill
                                   d. head vs fruit            -> eat event
- 7. apply events               -> damage (break segments), eats (grow + heal), kills (drop pellets)
+ 7. apply events               -> damage (mass lost, as food), eats (grow), kills (drop pellets)
  8. spawn food                 -> top up to MaxFoods (fold in FoodGeneratorWorkerService)
  9. every 2nd step: build and broadcast snapshot
 ```
@@ -196,7 +212,7 @@ Why events-then-apply: with parallel or sequential in-place mutation, who dies i
 ### Network
 
 - Input messages: `{ angle | direction, boost, shoot, seq }`. Eye tracking client sends gaze angle (continuous), so add angle input next to the 8 discrete directions. Server clamps turn rate per step (`RotationSpeed` already in README config), which also smooths noisy gaze.
-- Snapshot: tick id, snakes (id, head pos, segment positions, per-segment hp byte, length), projectiles, fruits as add/remove deltas, leaderboard top 10 at 1 Hz. Binary (MessagePack, already supported by SignalR) over JSON.
+- Snapshot: tick id, snakes (id, head pos, segment positions, length; no health since mass is life), projectiles, fruits as add/remove deltas, leaderboard top 10 at 1 Hz. Binary (MessagePack, already supported by SignalR) over JSON.
 - Interest management: a public room is 5760x3240 (a private one for fewer people is smaller, [ROOMS.md](ROOMS.md#the-map-of-a-room)), several screens, so a player is sent the snakes, shots and foods of its own view
   (the screen it reported with `SetView`, plus a margin) and not of the whole room. Strikes, mines, the zone, the boss, the vault and the maze
   are few and are sent to everyone.
@@ -214,7 +230,7 @@ Why events-then-apply: with parallel or sequential in-place mutation, who dies i
 
 ### Proposed code shape (follows `/develop:dotnet8`: rules in Domain, recipe-style orchestrator)
 
-- `Domain.Game/Rules/DamageCalculator` and `SegmentHealth`: pure, static-free services, unit tested against the table in section 4.
+- `Domain.Game/Rules/DamageCalculator` and `SegmentHealth`: pure, static-free services, unit tested against the table in section 4 (since decision 7, `MassDamageRules` and `MassDamageOptions`).
 - `Domain.Game/Services/RoomSimulation.Step(dt)`: orchestrator, one level of nesting, calls steps 1-8 above.
 - `GameWorkerService`: only schedules timesteps and snapshot sends per room. No game logic.
 - Snapshots go to each player on its own through `LatestOnlySender`: one send in flight per connection, and only the newest snapshot waits behind it. A player on a slow link skips snapshots instead of queueing seconds of them (the ping, an invoke answered on the same connection, was 17 to 28 s for a 90+ point snake before), and it cannot hold the room's loop back. The size of a snapshot still grows with the snakes (about 5 KB for four snakes of 100 segments); the path of a snake is sent as the tail in tenths then one small step per segment (`pd`), which cuts a 100 segment snake from about 1.3 KB to under 1 KB. Culling by view buys little (a room is about two screens), so the next step, if the link is still the limit, is a binary protocol (MessagePack).
@@ -223,19 +239,26 @@ Why events-then-apply: with parallel or sequential in-place mutation, who dies i
 
 ## 7. Decisions (accepted defaults, 2026-10-17)
 
-1. Segment break: ~~remove that single segment, body closes up~~ since 2026-11-29 a shot that breaks a segment cuts the snake there (section 4, breaking a segment).
+1. Segment break: ~~remove that single segment, body closes up~~ ~~since 2026-11-29 a shot that breaks a segment cuts the snake there~~
+   since 2026-12-01 nothing breaks and nothing is cut: a snake's mass is its life (decision 7).
 2. Head vs own body: ignored.
 3. World edge: wrap-around.
 4. Head vs head: both die.
 5. Movement: free-angle simulation, pixel-art rendering on the client.
 6. Leaderboard score: current mass.
+7. **Mass is life** (2026-12-01). The owner's words, translated: "Your life depends on how many points you have. A shot on the head does more damage
+   and drops more food. But in general, for somebody to die its life has to reach 0. Or else, by hitting its head on the body of an
+   enemy." Of the two readings shown, the owner chose one life, the mass. It replaced the hit points per segment (`SegmentHealth`,
+   `BodyHealer`, `DamageCalculator`), the cut of a broken segment, the mark on a hurt head and the red of a hurt body. Why: one number to
+   read (the size of a snake is its life), a shot always pays the shooter back in food to fight over, and a big snake is worn down
+   instead of being cut in two by a lucky run of hits on one segment. The numbers (section 4) are a first guess to tune.
 
 ## 8. Suggested implementation order
 
-1. Test project + `DamageCalculator`/`SegmentHealth` (pure, quick, validates the formula). **Done**: `src/Domain/Domain.Game/Rules` (`DamageModelOptions`, `DamageCalculator`, `SegmentHealth`, `BodyHealer`), tests in `src/Tests/Domain.Game.Tests`, section 4 table asserted in tests.
+1. Test project + `DamageCalculator`/`SegmentHealth` (pure, quick, validates the formula; both gone since decision 7, the rule is now `MassDamageRules`). **Done**: `src/Domain/Domain.Game/Rules` (`DamageModelOptions`, `DamageCalculator`, `SegmentHealth`, `BodyHealer`), tests in `src/Tests/Domain.Game.Tests`, section 4 table asserted in tests.
 2. `RoomSimulation` with fixed timestep, moving existing behaviors over and fixing findings 1-4, 7. **Done**: `Domain.Game/Simulation` (`FixedTimestepClock`, `RoomSimulation`), `GameWorkerService` now only schedules. Sim step = `ITickRateService.TickRate` (60 Hz today, movement math depends on it), snapshot every 2nd tick (30 Hz), max 5 catch-up steps. Dead players are reported by the step, notified, then removed by the worker. **Input queue done**: `GameHub` direction, shoot, join, rejoin and leave enqueue `IPlayerCommand`s into `IRoomInputQueue`; `RoomSimulation` drains at the start of each step (FIFO, cap 256 per drain). Join, rejoin and leave hub calls await the command result (3 s timeout). Rooms with only pending input are still processed so a first join works. Server polish since then: `OnDisconnectedAsync` now queues a `LeaveCommand` (not tied to the aborted connection token) and tells the room; direction and boost commands implement `ICoalescableCommand`, so several of them from one connection in the same drain collapse into the last; `GameHub` is no longer registered as a singleton (SignalR must create one per call, a shared instance mixed up `Context` between concurrent calls). Still open: hub reads in `GetConnectionData` still touch shared state from the hub thread.
 3. Mass/length model, body collision, death drops. **Done**: mass is `IPlayer.Score` (pellets carry `IFood.Value`); length = `Path.Count` = initial + floor(mass / `MassPerSegment`), grows one segment per step and shrinks at once. `SnakeCollisionRules` kills a head touching any segment of another snake (head-on kills both, own body ignored, evaluated on a frozen picture after everyone moved). `DeathDropRules` drops `min(mass, 40)` pellets spread along the body with total value equal to the mass; the old 'shooter steals victim score' rule is gone and a shot that kills is consumed. (The tick-per-segment gap noted here is fixed in step 4.)
-4. Shoot-vs-body damage, healing, boost. **Done**. Segment model: `IPlayer.Path` is now the real body, one point per segment ordered tail to head, spacing `HeadSize`. The head moves each tick and `SnakeBodyRules` pulls every follower along like a rope (only when farther than the spacing, distances measured the short way around the wrapping world). New segments appear stacked on the tail, one per tick, until length matches mass. `IPlayer.SegmentHealth` holds one HP ratio (0..1) per segment, aligned with `Path`; max HP comes from `DamageCalculator.MaxSegmentHp(length)`. A shot on the head kills; on the body it takes `ShotDamage(shooterLength, targetLength)` HP from the nearest-to-head segment it overlaps and is consumed. A segment at 0 HP breaks (removed, body closes up, one `MassPerSegment` of mass lost and dropped as a pellet) only while the snake is longer than its initial length; initial segments just stay at 0 HP (fully red) until healed. Eating a pellet heals `HealPerFruit * value` HP, most damaged segment first. Boost (`BoostRequest { Active }` on the hub, held) multiplies speed by 1.8 and burns 1 mass per 30 ticks (2/s at 60 Hz); it stops when mass is 0. Shot cooldown is done: 250 ms counted in ticks (`ShotCooldownRules`, 15 ticks at 60 Hz), ticked down in `MovePlayer`. Not done: `HeadSize` edge cases for collisions across the world wrap, and client rendering of the HP gradient (send `segmentHealth` ratios as `lerp(snakeColor, red, 1 - ratio)`).
+4. Shoot-vs-body damage, healing, boost. **Done** (its hit points per segment, breaking and healing were replaced by decision 7: a snake's mass is its life). Segment model: `IPlayer.Path` is now the real body, one point per segment ordered tail to head, spacing `HeadSize`. The head moves each tick and `SnakeBodyRules` pulls every follower along like a rope (only when farther than the spacing, distances measured the short way around the wrapping world). New segments appear stacked on the tail, one per tick, until length matches mass. `IPlayer.SegmentHealth` holds one HP ratio (0..1) per segment, aligned with `Path`; max HP comes from `DamageCalculator.MaxSegmentHp(length)`. A shot on the head kills; on the body it takes `ShotDamage(shooterLength, targetLength)` HP from the nearest-to-head segment it overlaps and is consumed. A segment at 0 HP breaks (removed, body closes up, one `MassPerSegment` of mass lost and dropped as a pellet) only while the snake is longer than its initial length; initial segments just stay at 0 HP (fully red) until healed. Eating a pellet heals `HealPerFruit * value` HP, most damaged segment first. Boost (`BoostRequest { Active }` on the hub, held) multiplies speed by 1.8 and burns 1 mass per 30 ticks (2/s at 60 Hz); it stops when mass is 0. Shot cooldown is done: 250 ms counted in ticks (`ShotCooldownRules`, 15 ticks at 60 Hz), ticked down in `MovePlayer`. Not done: `HeadSize` edge cases for collisions across the world wrap, and client rendering of the HP gradient (send `segmentHealth` ratios as `lerp(snakeColor, red, 1 - ratio)`).
 5. Angle input, then client rendering of hp gradient, then eye tracking.
 
    **Angle steering (server) done**: `IPlayer.Heading` / `TargetHeading` in radians (0 = right, positive = clockwise on screen, up = -PI/2). Hub call `Steer { angle }` (coalescable per connection) sets the target and marks the direction `angular`; `MovePlayer` turns the heading toward it by at most `TurnRateDegreesPerSecond` (default 360, so 6 degrees per tick at 60 Hz) the short way round, and rebuilds `Direction.Axis` as the unit vector. Keyboard `ChangeDirection` still snaps instantly and sets heading and target together. Spawn now sets `CurrentDirection` and the heading from the spawn axis (before, `CurrentDirection` stayed at its default, so pressing that default direction was ignored). `ChangeDirection` with `angular` is rejected without side effects. Shots fly along the snake axis, so they can go at any angle; their end point is now the ray/room border intersection (`ShotRangeRules`) for every direction. The old up/down end check was inverted, so upward shots never expired. Snapshot JSON gains `heading` and `targetHeading` (pinned by `SnapshotContractTests`).

@@ -25,8 +25,8 @@ Each perk has `Id`, `Name`, `FoodsRequired` (at least 1), `Effect` and `Amount` 
 | `ShotSpeed` | Added to the shot speed factor (0.5 makes shots half as fast again). |
 | `AutoFire` | Holding the shoot control keeps shooting. |
 | `PiercingShot` | Shots pass through snakes and hit each body once. |
-| `Armor` | Share (0..1) less damage from body shots. Never below a fifth. |
-| `Regeneration` | HP per second healed on the most damaged segment. |
+| `Armor` | Share (0..1) less mass lost to a shot, on the body and on the head alike. A snake's mass is its life ([GAME_DESIGN.md](GAME_DESIGN.md), section 3). Never below a fifth of what the shot takes. |
+| `Regeneration` | Points of regeneration: each gives 0.05 mass a second (3 a minute), the parts adding up until they make a whole one. Far less than eating: the built-in 3 points give 9 a minute. |
 | `Magnet` | World units around the head from which food is pulled in. The prize is never pulled. |
 | `Precision` | Share (0..1) taken off the angle between the shots of a volley (`ShotSpreadDegrees`), so they fly closer together. Several precisions multiply; the fan never closes below a tenth. |
 | `ExtraLife` | Lives (a whole number, at most 5): see [Extra lives](#extra-lives). |
@@ -34,7 +34,7 @@ Each perk has `Id`, `Name`, `FoodsRequired` (at least 1), `Effect` and `Amount` 
 | `Plunder` | Share (0..1) of the mass of a snake you kill that you take at once, on top of the food it drops. The snake that kills it by shooting or by being run into both count. |
 | `ShieldBurst` | A **cooldown ability**: for the perk's `DurationSeconds` nothing can hurt the snake. `Amount` only needs to be above 0. |
 | `Dash` | A cooldown ability: for the duration the snake is `Amount` faster (1 is twice as fast), without spending mass. |
-| `HealPulse` | A cooldown ability: heals `Amount` HP at once, spread over the most damaged segments. Instant, so it needs no duration. |
+| `HealPulse` | A cooldown ability: gives mass at once, what a hit on the body by a snake of its own size takes for every 40 points of `Amount` (the built-in 60: one and a half such hits, at least 5 mass, 24 to a snake of 200). Instant, so it needs no duration. |
 | `VacuumBurst` | A cooldown ability: for the duration food within `Amount` world units is pulled to the head (like a magnet, but only while it is on). |
 
 Perks of the same effect add up. The snake's earned perk ids are sent in the snapshot (`perks`, `foodsEaten`) and shown on the HUD.
@@ -94,11 +94,11 @@ The tooltip of a perk whose next tier is reward-only says so instead of asking f
 
 ## Extra lives
 
-`ExtraLife` perks and rewards (see below) give a snake lives. When something would kill it (a shot on the head, running into a body, a
-lightning or meteor hit on the head, the zone with no mass left) a life is used instead:
+`ExtraLife` perks and rewards (see below) give a snake lives. When something would kill it (a shot, on the head or the body, that takes the
+last of its mass or finds none; running into a body; a lightning or meteor hit on the head that does the same; the zone with no mass left) a
+life is used instead:
 
-- it keeps `ExtraLifeKeepShare` of its mass (default 0.5); the rest falls as food where it was;
-- its whole body is healed;
+- it keeps `ExtraLifeKeepShare` (default 0.5) of the mass it had before what would have killed it; the rest falls as food where it was;
 - nothing can hurt it for `ExtraLifeProtectSeconds` (default 3), and it blinks with a ring while that lasts;
 - the attacker gets no kill, no kill credit and no bounty: the snake did not die;
 - the owner sees a green **1UP** float up from the head (a `DamageDealt` of kind `saved`, `damage` is the lives left) and hears a rising jingle; the HUD shows a heart with the lives left next to the perks.
@@ -108,11 +108,12 @@ Lives come from the perk (`ExtraLife` amount, scaled and rounded by tier, at mos
 ## Event resistance
 
 `EventResistance` takes mass losses from world events down by its share (shares of several perks multiply, as armor does, and never reach
-95 %). It spares **mass**, so:
+95 %). It spares **mass**, a snake's life, so:
 
 - the zone takes less each time (never less than 1 while there is something to take);
-- lightning, meteors and mines break fewer body segments: the share of the broken segments that is spared is not broken at all (rounded to the nearest, the nearest to the impact break first);
-- a lightning or meteor hit **on the head still kills**. Resistance does not make a snake immune; an extra life does.
+- lightning, meteors and mines take less of the mass of the segments they reach (never less than 1 while there is something to take);
+- a lightning or meteor hit **on the head** takes less too, so a snake can live through one that would have taken the last of its mass.
+  One with no mass left still dies of it: resistance does not make a snake immune; an extra life does.
 
 ## Cooldown perks
 
@@ -124,7 +125,7 @@ perk (admin: the perk's panel): `CooldownSeconds` (at least 1; the time from use
 How it is used (`UseAbility` on the game hub):
 
 - **keyboard** `E` or `Q`, **controller** `X` or `Y`, **touch** the `POWER` button (shown only while the snake has an ability). One press uses every ability that is ready; holding does not repeat.
-- **eyes and face**: the eye and face controls have no spare gesture (blink or far gaze is shoot and boost, mouth and eyebrows the same). While eye control is on the client tells the server (`SetAutoAbilities`) to use the abilities **by itself when they would help**: a shield burst when an enemy shot is within 120 units, a dash while boosting, a heal pulse when a segment is under half health, a vacuum burst when three or more foods are in its reach. Nothing else changes for them.
+- **eyes and face**: the eye and face controls have no spare gesture (blink or far gaze is shoot and boost, mouth and eyebrows the same). While eye control is on the client tells the server (`SetAutoAbilities`) to use the abilities **by itself when they would help**: a shield burst when an enemy shot is within 120 units, a dash while boosting, a heal pulse as soon as it is ready (it always gives mass, more the more the snake has, so waiting would only put the next one off), a vacuum burst when three or more foods are in its reach. Nothing else changes for them.
 
 Cues: the HUD shows each ability as a perk icon. **Ready** has a white border, **on** is cyan, **recharging** is grey with the seconds left; the tooltip says it in words. The server sends `ab` for each snake (`id`, `r` ms to ready, `a` ms to the end of the effect). A snake under a shield burst or a saved life is drawn with a blinking cyan ring (`prot` in the snapshot, milliseconds left), so everyone sees it. A shield burst is the same protection as a life saved: shots and other snakes pass it by, it still hits them.
 
@@ -139,7 +140,7 @@ Beyond foods and mass, a prize, the turret, a bounty, the vault or the maze priz
 | `TierSurgeMin`, `TierSurgeMax` | A tier surge of between the two tiers (0 to 10; `Max` below `Min` counts as `Min`). 0 and 0: none. |
 | `TierSurgePerk` | The perk to lift. Empty: a random perk the snake has that can still go up. If it is named and cannot go up (not owned, or at its last tier), nothing happens. |
 | `BonusMass` | Mass given at once, 0 to 10000. |
-| `Mend` | Heals the whole body. |
+| `Mend` | Gives mass at once: what a hit on the head by a snake of its own size takes, a quarter of its mass, at least 10 (it healed the whole body while segments had hit points). |
 | `PowerUpEffect`, `PowerUpAmount`, `PowerUpSeconds` | A **power-up**: the effect for that many seconds (1 to 120), then it wears off. Empty effect: none. See [Power-ups](#power-ups). |
 
 The catalog is `Rewards` in the gameplay config (`{ "id": "life", "name": "Extra life", "reward": { "extraLives": 1 } }`); a prize kind, the turret, the bounty, the vault and the maze list the ids they give in `RewardIds`. Saving is refused when an id is missing, repeated or a reward is out of range. On the admin page the catalog is the **Rewards** tab of **Gameplay** (make, name, delete; deleting a reward takes it out of everything that picked it), and each prize, the turret, the bounty, the vault and the maze have a **Rewards it gives** picker.
@@ -157,8 +158,8 @@ how a boss kill, a bounty or a prize can feel strong for a moment without making
 
 | `PowerUpEffect` | What `PowerUpAmount` does |
 | --- | --- |
-| `ShotSpeed`, `BoostSpeed`, `ExtraShots`, `Regeneration`, `Magnet` | Added, as the perk of that effect adds (above 0; at most 10 for the speeds and the shots, 1000 for regeneration and the magnet). |
-| `FasterReload`, `Armor`, `Precision` | A share (above 0, below 1) of what is left, as the perk of that effect takes. The floors of the perks hold: the cooldown and the damage never go below a fifth, the fan never closes below a tenth. |
+| `ShotSpeed`, `BoostSpeed`, `ExtraShots`, `Regeneration`, `Magnet` | Added, as the perk of that effect adds (above 0; at most 10 for the speeds and the shots, 1000 for regeneration, 50 mass a second, and the magnet). |
+| `FasterReload`, `Armor`, `Precision` | A share (above 0, below 1) of what is left, as the perk of that effect takes. The floors of the perks hold: the cooldown and the mass a shot takes never go below a fifth, the fan never closes below a tenth. |
 | `AutoFire`, `PiercingShot` | Switched on. The amount is not read. |
 | `Invulnerable` | Nothing can hurt the snake, as under a shield burst, and it blinks with the same ring (`prot`). The amount is not read. |
 
@@ -182,9 +183,9 @@ where the tier the foods give is the highest **eatable** tier whose foods the sn
 
 - **Precision** tightens a fan, so a twin or triple shot can be aimed from a distance. It is the answer to the fan being a weakness of the big shot perks.
 - **Extra life** and **event resistance** are the defence against being thrown out of a good run by something the snake cannot shoot back at.
-- **Cooldown abilities** give a choice of *when*, which a passive perk cannot. Shield burst (survive), dash (escape or close in), heal pulse (recover mid-fight), vacuum burst (a harvest burst).
+- **Cooldown abilities** give a choice of *when*, which a passive perk cannot. Shield burst (survive), dash (escape or close in), heal pulse (mass back mid-fight), vacuum burst (a harvest burst).
 - **Plunder** rewards kills with mass, a "lucky drop" without a random number: the winner of a big fight gets a share of the prize as well as the food.
-- **Bonus mass** and **mend** as reward kinds are the smallest rewards that are still worth a trip: a mass dividend from the maze, a full heal from the turret.
+- **Bonus mass** and **mend** as reward kinds are the smallest rewards that are still worth a trip: a mass dividend from the maze, a quarter of the snake's mass back from the turret (a mend grows with the snake, bonus mass does not).
 - Not done, on purpose: revive at a body segment (a life already keeps half the mass; a second respawn rule would be a second rule to teach), damage reflect (needs the shooter's body in a shot hit; the armor and the shield already answer the same need).
 
 ## Icons

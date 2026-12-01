@@ -65,8 +65,8 @@ for each room where the perk works, with or without snakes that have it (an empt
 | `length` | body segments |
 | `mass` | the score (what boosting and shooting spend) |
 | `foodsEaten` | foods eaten in this life |
-| `health` | average segment health, 0 to 1 |
-| `lowestHealth` | health of the most damaged segment, 0 to 1 |
+| `health` | 0 to 1: its mass against the most it had in this life, a snake's mass being its life; 1 for a snake that never had any. It was the average health of the segments while they had hit points |
+| `lowestHealth` | **deprecated**: the same as `health` (it was the health of the most damaged segment). A script that reads it keeps working |
 | `boosting` | true while the boost control is held |
 | `perks` | ids of the perks the snake has |
 | `now` | the server clock in milliseconds (the same for everyone) |
@@ -115,8 +115,8 @@ perk's effects and the snake's other perks give, except the factors, which are *
 | `boostLengthFactor` (multiplied) | 1 to 4 | EfficientBoost |
 | `reloadFactor` (multiplied; below 1 is faster) | 0.2 to 1 | FasterReload |
 | `shotSpeedFactor` (multiplied) | 1 to 4 | ShotSpeed |
-| `damageFactor` (multiplied; below 1 is tougher) | 0.2 to 1 | Armor |
-| `regenPerSecond` | 0 to 50 | Regeneration |
+| `damageFactor` (multiplied; below 1 is tougher: the share of the mass a shot takes, body or head) | 0.2 to 1 | Armor |
+| `regenPerSecond` (points: 0.05 mass a second each, 50 points give 2.5) | 0 to 50 | Regeneration |
 | `magnetRadius` | 0 to 300 | Magnet |
 | `autoFire` | true or false | AutoFire |
 | `piercing` | true or false | PiercingShot |
@@ -128,7 +128,7 @@ perk's effects and the snake's other perks give, except the factors, which are *
 | Field | Range | Meaning |
 | --- | --- | --- |
 | `mass` | 0 to 50 | extra mass for the snake |
-| `heal` | 0 to 500 | HP spread over the most damaged segments |
+| `heal` | 0 to 500 | points, given as mass as a heal pulse of as many points is: every 40 give back what a hit on the body by a snake of its size takes (it was hit points spread over the most damaged segments). A stored script keeps working; its heal is now mass |
 
 ### What `onTick` may return
 

@@ -42,12 +42,11 @@ A cosmetic is `{ id, kind, price, colors, step, enabled, style, unlockedBy }` an
 
 Nothing gives an advantage, and nothing costs the game anything:
 
-- A skin only replaces the colour the server picked. A damaged segment still fades to red, the head is still told from the body.
+- A skin only replaces the colour the server picked. Every other segment is still a little darker, the head is still told from the body.
 - A glow is drawn first, under foods, shots, mines and snakes, one pixel out from the body. It hides nothing.
 - A trail and a burst are drawn with the glow, under everything. A trail is on the line the tail just left, where nothing can be hit. A
   burst is single pixels, under the food the snake drops.
-- Eyes are always inside the head block, so no eyes make a head look larger or elsewhere than it is, and the crack of a hurt head is
-  still there. Eyes too close in lightness to the head they are on are drawn in the colour the game would use: the eyes say which way a
+- Eyes are always inside the head block, so no eyes make a head look larger or elsewhere than it is. Eyes too close in lightness to the head they are on are drawn in the colour the game would use: the eyes say which way a
   snake goes.
 - Nothing has a hat or anything else over the head: that place is the crown of the snake with a price on it.
 - The server does no work for any of it: it carries ids, told once per snake like its name. The client draws at most 6 blocks of trail per

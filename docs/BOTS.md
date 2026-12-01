@@ -102,10 +102,13 @@ have no account.
 
 `BotBrain` (pure, no state, no randomness) is asked a few times a second, per bot:
 
-1. Where it wants to go: the middle of the safe zone when it is near its edge or outside; else the food worth most for the way (value over distance, so a prize or what a dead snake left wins over a crumb); else it wanders.
+1. Where it wants to go: the middle of the safe zone when it is near its edge or outside; else, for a bot that likes a fight and has the mass to shoot, the nearest head of another snake in range and within 30 degrees of its way that no body covers (a shot would reach it first); else the food worth most for the way (value over distance, so a prize or what a dead snake left wins over a crumb); else it wanders.
 2. It looks at eleven ways around its heading and drops the ones with something in them as far as it sees: bodies of other snakes and where their heads are going, shots and their line, mines, pending strikes, the boss. A blocked way is taken only when every way is blocked.
 3. It boosts to a rich food when it has mass to spare and likes a chase.
-4. It shoots, sometimes, when another snake is straight ahead in range and it has mass to spend (`ShotChance`, scaled by its aggression).
+4. It shoots, sometimes, when another snake is straight ahead in range and it has mass to spend (`ShotChance`, scaled by its aggression),
+   and three times as readily (`HeadShotEagerness`, never past certain) when what its shot would reach first is a head: a snake's mass is
+   its life, and a hit on the head takes three times what one on the body does ([GAME_DESIGN.md](GAME_DESIGN.md), section 4). Where a head
+   is going is not a body, so it does not cover it. Nothing a bot does reasons about the health of segments: they have none.
 
 Distances are the short way round the world, which wraps. Maze walls are not avoided: they cost mass, they do not kill. The vault is
 neither a target nor a hazard: a bot shoots only at snakes, as it never shoots at the turret, and the vault does no harm. A stray shot of a
@@ -143,6 +146,7 @@ Section `BotConfiguration` of the game server's `appsettings.json` (env vars: `B
   "LingerSeconds": 60,         // how long bots stay after the last person left or died
   "MinScoreToShoot": 6,        // mass a bot keeps before it spends any on shots
   "ShotChance": 0.1,           // 0 to 1: how eager bots are to shoot; 0 = never
+  "HeadShotEagerness": 3,      // how many times as eager when a head is lined up, not a body (the chance never passes 1)
   "MinScoreToBoost": 15,       // mass a bot keeps before it spends any on boosting
   "Names": []                  // names bots play under; empty = the built-in list
 }
