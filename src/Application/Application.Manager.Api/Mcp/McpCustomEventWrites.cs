@@ -46,7 +46,7 @@ public sealed class McpCustomEventWrites(IGameplayConfigStore store, McpConfirmT
         CancellationToken cancellationToken = default)
     {
         if (caller is not { IsAdmin: true }) return McpResults.Error(McpResults.NeedsAdmin);
-        var fingerprint = McpConfirmTokens.Fingerprint(caller.KeyId, tool, JsonSerializer.Serialize(arguments, McpResults.Json));
+        var fingerprint = McpConfirmTokens.Fingerprint(caller.Identity, tool, JsonSerializer.Serialize(arguments, McpResults.Json));
         return string.IsNullOrWhiteSpace(confirm) ? Propose(tool, fingerprint, plan) : await ApplyAsync(caller, tool, fingerprint, confirm, cancellationToken);
     }
 

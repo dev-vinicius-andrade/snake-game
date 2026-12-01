@@ -7,8 +7,9 @@ using ModelContextProtocol.Protocol;
 namespace Application.Manager.Api.Mcp;
 
 /// <summary>
-/// Wires the MCP server of the manager (docs/MCP.md): off unless an MCP key is configured, and then served at <see cref="Path"/> (on the site,
-/// <c>/api/mcp</c>), streamable HTTP, stateless, behind <see cref="McpAuthMiddleware"/>. With no key nothing of it is registered and the path answers 404.
+/// Wires the MCP server of the manager (docs/MCP.md), served at <see cref="Path"/> (on the site, <c>/api/mcp</c>), streamable HTTP, stateless, behind
+/// <see cref="McpAuthMiddleware"/>. It is always mapped, and answers 404 while no key works (none in the settings, none made on the admin page): the first key
+/// made on the page switches it on and revoking the last switches it off, with no restart.
 /// </summary>
 public static class McpServiceCollectionExtensions
 {
@@ -18,16 +19,19 @@ public static class McpServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
-        var (keys, notes) = McpKeyRing.Load(configuration);
-        // For the admin page's MCP tab, on or off: what it says about the keys, and the stored history of changes.
-        services.TryAddSingleton(McpOverview.Of(keys, notes));
+        var (ring, notes) = McpKeyRing.Load(configuration);
+        // For the admin page's MCP tab: what it says about the keys of the settings, and the stored history of changes.
+        services.TryAddSingleton(McpOverview.Of(ring, notes));
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(provider => new McpChangeLog(provider.GetService<IDbContextFactory<SnakeDbContext>>(), provider.GetRequiredService<TimeProvider>(),
             provider.GetService<ILogger<McpChangeLog>>()));
-        if (keys.IsEmpty) return services;
-        services.AddSingleton(keys);
+        // The keys: the ring of the settings (not a service of its own) and the ones made on the admin page.
+        services.TryAddSingleton(provider => new McpKeyStore(provider.GetService<IDbContextFactory<SnakeDbContext>>(), provider.GetService<ILogger<McpKeyStore>>()));
+        services.TryAddSingleton(provider => new McpKeys(ring, provider.GetRequiredService<McpKeyStore>(), provider.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton<McpKeyAdmin>(provider => new McpKeyAdmin(provider.GetRequiredService<McpKeyStore>(), provider.GetRequiredService<McpKeys>(),
+            provider.GetRequiredService<McpChangeLog>(), provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Library.Commons.Api.Entities.Configurations.AuthConfiguration>>(),
+            provider.GetRequiredService<TimeProvider>(), provider.GetService<ILogger<McpKeyAdmin>>()));
         services.AddHttpContextAccessor();
-        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<McpFailureThrottle>();
         services.AddSingleton<McpConfirmTokens>();
         services.AddSingleton<McpGameplayWrites>();
@@ -50,7 +54,7 @@ public static class McpServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Puts the key check in front of <see cref="Path"/>, and logs why configured MCP keys were left out. Does nothing more when MCP is off.</summary>
+    /// <summary>Puts the key check in front of <see cref="Path"/>, and logs why configured MCP keys were left out.</summary>
     public static IApplicationBuilder UseSnakeMcp(this IApplicationBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -58,20 +62,19 @@ public static class McpServiceCollectionExtensions
         var configuration = app.ApplicationServices.GetService<IConfiguration>();
         if (configuration is not null)
             foreach (var note in McpKeyRing.Load(configuration).Notes) logger?.LogWarning("{Note}", note);
-        if (app.ApplicationServices.GetService<McpKeyRing>() is null)
-        {
-            logger?.LogInformation("The MCP server is off: no MCP key is configured");
-            return app;
-        }
-        logger?.LogInformation("The MCP server is on at {Path}", Path);
+        if (app.ApplicationServices.GetService<McpKeys>() is not { } keys) return app;
+        if (keys.Settings.IsEmpty)
+            logger?.LogInformation("The MCP server at {Path} has no key in the settings: it answers 404 until a key is made on the admin page", Path);
+        else
+            logger?.LogInformation("The MCP server is on at {Path}", Path);
         return app.UseWhen(http => http.Request.Path.StartsWithSegments(Path), branch => branch.UseMiddleware<McpAuthMiddleware>());
     }
 
-    /// <summary>Maps <see cref="Path"/> when MCP is on.</summary>
+    /// <summary>Maps <see cref="Path"/>, always: the key check in front of it answers 404 while no key works.</summary>
     public static IEndpointRouteBuilder MapSnakeMcp(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
-        if (endpoints.ServiceProvider.GetService<McpKeyRing>() is not null) endpoints.MapMcp(Path);
+        if (endpoints.ServiceProvider.GetService<McpKeys>() is not null) endpoints.MapMcp(Path);
         return endpoints;
     }
 }

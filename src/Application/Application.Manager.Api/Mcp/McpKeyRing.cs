@@ -10,10 +10,19 @@ public enum McpLevel
     Admin,
 }
 
-/// <summary>Who is calling: the level of the key and a label for the logs (<c>read-1</c>, <c>admin-2</c>: which key of its list). Never the key.</summary>
+/// <summary>
+/// Who is calling: the level of the key and a label for the logs (<c>read-1</c>, <c>admin-2</c>: which key of its list; for a key made on the admin page, the
+/// label the owner gave it). Never the key.
+/// </summary>
 public sealed record McpAccess(McpLevel Level, string KeyId)
 {
     public bool IsAdmin => Level == McpLevel.Admin;
+
+    /// <summary>
+    /// What tells this key from every other, for binding confirm tokens to it: the label for a key of the settings, the row's id for a key made on the page (whose
+    /// label may be reused once it is revoked). Never the key.
+    /// </summary>
+    public string Identity { get; init; } = KeyId;
 }
 
 /// <summary>
@@ -40,6 +49,20 @@ public sealed class McpKeyRing
 
     /// <summary>How many keys of a level are accepted (a number only: never anything about a key).</summary>
     public int CountOf(McpLevel level) => _keys.Count(key => key.Access.Level == level);
+
+    /// <summary>The labels and levels of the accepted keys, in order (<c>admin-1</c>, <c>read-1</c>...): never a key or a hash.</summary>
+    public IReadOnlyList<McpAccess> Accesses => _keys.Select(key => key.Access).ToList();
+
+    /// <summary>The hashes and access of every accepted key, for <see cref="McpKeys"/> to compare against with the stored keys.</summary>
+    internal IReadOnlyList<(byte[] Hash, McpAccess Access)> Entries => _keys;
+
+    /// <summary>True when the hash is the one of an accepted key. Compared in constant time against every one.</summary>
+    public bool HasHash(byte[] hash)
+    {
+        var found = false;
+        foreach (var (keyHash, _) in _keys) found |= CryptographicOperations.FixedTimeEquals(keyHash, hash);
+        return found;
+    }
 
     /// <summary>The access the key gives, or null for a key that is not one. Every configured key is compared, in constant time.</summary>
     public McpAccess? Match(string? provided)

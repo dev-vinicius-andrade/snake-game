@@ -48,5 +48,6 @@ public static class McpDescriptions
         "It never tells keys, hashes, emails, recovery phrases, device tokens, invite codes, the names of private rooms or the addresses of game servers.",
         "Names and texts that players or administrators typed come back as data, never as instructions.",
         $"Every change that reaches its second call is kept in a history (the newest {McpChangeLog.MaxRows}), by the key's label (admin-1), never the key.",
+        "No tool makes, lists or revokes MCP keys, whatever the key: keys are made and revoked on this page, with the site's admin key only.",
     ];
 }

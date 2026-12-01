@@ -34,7 +34,7 @@ public sealed class McpGameplayWrites(IGameplayConfigStore store, McpConfirmToke
     public CallToolResult Run(McpAccess? caller, string tool, object arguments, string? confirm, Func<GameplayConfig, GameplayPlan> plan)
     {
         if (caller is not { IsAdmin: true }) return McpResults.Error(McpResults.NeedsAdmin);
-        var fingerprint = McpConfirmTokens.Fingerprint(caller.KeyId, tool, JsonSerializer.Serialize(arguments, McpResults.Json));
+        var fingerprint = McpConfirmTokens.Fingerprint(caller.Identity, tool, JsonSerializer.Serialize(arguments, McpResults.Json));
         return string.IsNullOrWhiteSpace(confirm) ? Propose(tool, fingerprint, plan) : Apply(caller, tool, fingerprint, confirm);
     }
 

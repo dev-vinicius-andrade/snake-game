@@ -35,13 +35,19 @@ public static class McpCaller
 }
 
 /// <summary>
-/// Lets a request to <c>/mcp</c> through only with an MCP key as a bearer token (docs/MCP.md). A wrong or missing key gets a bare 401, with nothing about
+/// Lets a request to <c>/mcp</c> through only with an MCP key as a bearer token (docs/MCP.md). While no key works at all (none in the settings, none made on
+/// the admin page that is not revoked or expired) the path answers a bare 404, as if it did not exist. A wrong or missing key gets a bare 401, with nothing about
 /// why; too many from one address get a 429 for a while, and while it lasts no key is even looked at.
 /// </summary>
-public sealed class McpAuthMiddleware(RequestDelegate next, McpKeyRing keys, McpFailureThrottle throttle)
+public sealed class McpAuthMiddleware(RequestDelegate next, McpKeys keys, McpFailureThrottle throttle)
 {
     public async Task InvokeAsync(HttpContext http)
     {
+        if (!keys.IsOn)
+        {
+            http.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
         var address = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         if (throttle.RetryAfter(address) is { } wait)
         {

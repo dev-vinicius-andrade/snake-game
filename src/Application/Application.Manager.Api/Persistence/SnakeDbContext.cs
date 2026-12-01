@@ -102,6 +102,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
 
     public DbSet<AchievementConditionRow> AchievementConditions => Set<AchievementConditionRow>();
 
+    public DbSet<McpKeyRow> McpKeys => Set<McpKeyRow>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration)
         => configuration.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
 
@@ -277,6 +279,7 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
         GameplayModel.Configure(model);
         CustomEventModel.Configure(model);
         McpChangeModel.Configure(model);
+        McpKeyModel.Configure(model);
         UseSnakeCaseNames(model);
     }
 

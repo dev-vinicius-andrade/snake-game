@@ -18,15 +18,17 @@ namespace Application.Manager.Api.Mcp.Tools;
 /// </summary>
 [McpServerToolType]
 public sealed class LiveTools(IGameplayConfigStore gameplay, RoomRegistry registry, PerfReportStore perf, IConfiguration configuration, TimeProvider time,
-    IHttpContextAccessor http, SimulatedRooms? simulated = null)
+    IHttpContextAccessor http, SimulatedRooms? simulated = null, McpKeys? keys = null)
 {
     private static readonly DateTimeOffset StartedAt = DateTimeOffset.UtcNow;
 
     [McpServerTool(Name = "server_health", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description("The manager's health and version: whether it answers, how long it has run, how many game servers report rooms, the gameplay config revision, "
-                 + "whether accounts are kept in a database, and the level of the key calling (read or admin).")]
+                 + "whether accounts are kept in a database, the level of the key calling (read or admin), and how many keys of each level work now (numbers only).")]
     public CallToolResult ServerHealth()
     {
+        var read = keys?.CountOf(McpLevel.Read);
+        var admin = keys?.CountOf(McpLevel.Admin);
         var rooms = registry.List();
         var version = typeof(LiveTools).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
                       ?? typeof(LiveTools).Assembly.GetName().Version?.ToString() ?? "unknown";
@@ -40,6 +42,7 @@ public sealed class LiveTools(IGameplayConfigStore gameplay, RoomRegistry regist
             gameplayRevision = gameplay.Current.Revision,
             database = configuration.HasDatabase(),
             keyLevel = McpCaller.Of(http.HttpContext?.RequestServices)?.Level.ToString().ToLowerInvariant(),
+            activeKeys = new { read = read is { } r ? r.FromSettings + r.Stored : 0, admin = admin is { } a ? a.FromSettings + a.Stored : 0 },
         });
     }
 

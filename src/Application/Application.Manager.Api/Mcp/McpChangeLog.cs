@@ -34,6 +34,15 @@ public sealed class McpChangeLog(IDbContextFactory<SnakeDbContext>? factory, Tim
 
     /// <summary>Records one change that reached its second call. Never throws.</summary>
     public void Record(McpAccess caller, string tool, IReadOnlyList<string> lines, bool applied, string? reason, string? revisionBefore, string? revisionAfter)
+        => Write(caller.Level.ToString().ToLowerInvariant(), caller.KeyId, tool, lines, applied, reason, revisionBefore, revisionAfter);
+
+    /// <summary>
+    /// Records a change to the MCP server made on the admin page (a key made or revoked): <paramref name="who"/> is both the level and the label (<c>owner</c>),
+    /// <paramref name="action"/> names what was done. Never a key or a hash: the lines carry the label, the level and the list prefix only. Never throws.
+    /// </summary>
+    public void RecordAdminPage(string who, string action, IReadOnlyList<string> lines) => Write(who, who, action, lines, true, null, null, null);
+
+    private void Write(string level, string label, string tool, IReadOnlyList<string> lines, bool applied, string? reason, string? revisionBefore, string? revisionAfter)
     {
         try
         {
@@ -46,8 +55,8 @@ public sealed class McpChangeLog(IDbContextFactory<SnakeDbContext>? factory, Tim
             context.McpChanges.Add(new McpChangeRow
             {
                 At = time.GetUtcNow(),
-                KeyLevel = Cut(caller.Level.ToString().ToLowerInvariant(), 16),
-                KeyLabel = Cut(caller.KeyId, 32),
+                KeyLevel = Cut(level, 16),
+                KeyLabel = Cut(label, 32),
                 Tool = Cut(tool, 64),
                 Summary = Cut(string.Join("\n", lines), MaxSummary),
                 Outcome = applied ? Applied : Refused,
@@ -65,8 +74,14 @@ public sealed class McpChangeLog(IDbContextFactory<SnakeDbContext>? factory, Tim
         }
     }
 
-    /// <summary>The newest changes first. <paramref name="take"/> is at most <see cref="MaxPage"/>.</summary>
-    public McpChangePage Page(int skip, int take)
+    /// <summary>What the tool of a change made on the admin page starts with (a key made or revoked: <see cref="RecordAdminPage"/>).</summary>
+    public const string AdminPagePrefix = "admin_page.";
+
+    /// <summary>
+    /// The newest changes first. <paramref name="take"/> is at most <see cref="MaxPage"/>. Without <paramref name="withAdminPage"/> the changes made on the admin
+    /// page (keys made or revoked) are left out: the MCP tool reads it so, as no MCP tool tells anything about the keys.
+    /// </summary>
+    public McpChangePage Page(int skip, int take, bool withAdminPage = true)
     {
         skip = Math.Max(0, skip);
         take = Math.Clamp(take, 1, MaxPage);
@@ -74,8 +89,9 @@ public sealed class McpChangeLog(IDbContextFactory<SnakeDbContext>? factory, Tim
         try
         {
             using var context = factory.CreateDbContext();
-            var total = context.McpChanges.Count();
-            var items = context.McpChanges.AsNoTracking().OrderByDescending(row => row.Id).Skip(skip).Take(take).ToList()
+            var rows = withAdminPage ? context.McpChanges : context.McpChanges.Where(row => !row.Tool.StartsWith(AdminPagePrefix));
+            var total = rows.Count();
+            var items = rows.AsNoTracking().OrderByDescending(row => row.Id).Skip(skip).Take(take).ToList()
                 .Select(row => new McpChangeEntry(row.Id, row.At, row.KeyLevel, row.KeyLabel, row.Tool, row.Summary, row.Outcome, row.Reason, row.RevisionBefore, row.RevisionAfter))
                 .ToList();
             return new McpChangePage(true, total, skip, take, items, null);

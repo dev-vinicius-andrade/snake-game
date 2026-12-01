@@ -15,5 +15,5 @@ public sealed class McpHistoryTools(McpChangeLog history)
     public CallToolResult McpChanges(
         [Description("How many of the newest changes to skip. Default 0.")] int skip = 0,
         [Description("How many changes to give, 1 to 100. Default 25.")] int take = McpChangeLog.DefaultPage)
-        => McpResults.Ok(history.Page(skip, take));
+        => McpResults.Ok(history.Page(skip, take, withAdminPage: false));
 }

@@ -11,19 +11,31 @@ namespace Application.Manager.Api.Controllers;
 [Route("admin/mcp")]
 [ApiController]
 [AdminAuth]
-public class AdminMcpController(McpOverview overview, McpChangeLog history) : Controller
+public class AdminMcpController(McpOverview overview, McpChangeLog history, McpKeys keys) : Controller
 {
     /// <summary>The public path of the server on the site (the site passes <c>/api</c> on to the manager without it).</summary>
     public const string PublicPath = "/api" + McpServiceCollectionExtensions.Path;
 
     [HttpGet]
     public IActionResult Get([FromQuery] int skip = 0, [FromQuery] int take = McpChangeLog.DefaultPage)
-        => Json(new
+    {
+        var read = keys.CountOf(McpLevel.Read);
+        var admin = keys.CountOf(McpLevel.Admin);
+        return Json(new
         {
-            status = new { on = overview.On, keys = new { read = overview.ReadKeys, admin = overview.AdminKeys }, notes = overview.Notes },
+            // keys: every key that works now; fromSettings and stored: the same split by where the key comes from (numbers only).
+            status = new
+            {
+                on = keys.IsOn,
+                keys = new { read = read.FromSettings + read.Stored, admin = admin.FromSettings + admin.Stored },
+                fromSettings = new { read = overview.ReadKeys, admin = overview.AdminKeys },
+                stored = new { read = read.Stored, admin = admin.Stored },
+                notes = overview.Notes,
+            },
             address = PublicPath,
             tools = McpToolCatalog.Tools,
             guarantees = McpDescriptions.Guarantees,
             history = history.Page(skip, take),
         });
+    }
 }
