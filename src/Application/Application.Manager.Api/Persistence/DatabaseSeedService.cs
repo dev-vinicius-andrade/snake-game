@@ -19,6 +19,7 @@ public sealed class DatabaseSeedService(IDbContextFactory<SnakeDbContext> factor
         Step("achievements", () => AchievementCatalog.Sync(factory, Library.Commons.Game.Domain.Entities.Achievements.Defaults, Library.Commons.Game.Domain.Entities.Achievements.Reworks));
         Step("cosmetics", () => CosmeticCatalogSeed.Sync(factory, Cosmetics.Defaults));
         Step("gameplay config", () => _ = services.GetService<IGameplayConfigStore>()?.Current);
+        Step("default rewards", () => { if (services.GetService<IGameplayConfigStore>() is { } store) DefaultRewardsSeed.Run(store, logger); });
         Step("files", () => DatabaseImporter.Import(factory, achievements.Definitions, configuration[AccountsServiceCollectionExtensions.StorePathKey],
             configuration[AccountsServiceCollectionExtensions.StatsPathKey], logger));
         return Task.CompletedTask;

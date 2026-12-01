@@ -146,10 +146,10 @@ public sealed class EfGameplayConfigStoreTests : IDisposable
     [Fact]
     public void Update_ThePowerUpOfAReward_IsInItsColumns_AndComesBack()
     {
-        var config = GameplayConfig.Defaults with
+        var config = DefaultRewards.Without(GameplayConfig.Defaults) with
         {
             Rewards = [new RewardDefinition { Id = "rush", Name = "Rush", Reward = new PerkReward { PowerUpEffect = "Magnet", PowerUpAmount = 250, PowerUpSeconds = 40 } }],
-            WorldEvents = GameplayConfig.Defaults.WorldEvents with { Turret = new TurretOptions { RewardIds = ["rush"] } },
+            WorldEvents = DefaultRewards.Without(GameplayConfig.Defaults).WorldEvents with { Turret = new TurretOptions { RewardIds = ["rush"] } },
         };
 
         Store().Update(config);
@@ -164,7 +164,7 @@ public sealed class EfGameplayConfigStoreTests : IDisposable
     [Fact]
     public void Update_ARewardWithoutAPowerUp_LeavesItsColumnsEmpty()
     {
-        Store().Update(GameplayConfig.Defaults with { Rewards = [new RewardDefinition { Id = "life", Name = "Life", Reward = new PerkReward { ExtraLives = 1 } }] });
+        Store().Update(DefaultRewards.Without(GameplayConfig.Defaults) with { Rewards = [new RewardDefinition { Id = "life", Name = "Life", Reward = new PerkReward { ExtraLives = 1 } }] });
 
         using var context = _host.Factory.CreateDbContext();
         var row = context.Rewards.Single();
@@ -175,7 +175,7 @@ public sealed class EfGameplayConfigStoreTests : IDisposable
     [Fact]
     public void Update_ARewardLeftOff_IsStoredAsNothing_AndReadsBackAsNothing()
     {
-        Store().Update(GameplayConfig.Defaults);
+        Store().Update(DefaultRewards.Without(GameplayConfig.Defaults));
 
         var back = Store().Current.Config;
 
@@ -189,7 +189,7 @@ public sealed class EfGameplayConfigStoreTests : IDisposable
     [Fact]
     public void Update_APrizeAndTheEventsThatPickSeveralRewards_KeepThemInOrder_AndGiveThemAll()
     {
-        var config = GameplayConfig.Defaults with
+        var config = DefaultRewards.Without(GameplayConfig.Defaults) with
         {
             Rewards =
             [
@@ -198,7 +198,7 @@ public sealed class EfGameplayConfigStoreTests : IDisposable
                 new RewardDefinition { Id = "spare", Name = "Spare", Reward = new PerkReward { Mend = true } },
             ],
             Prize = new PrizeOptions { Prizes = [new PrizeDefinition { Id = "gift", Name = "Gift", RewardIds = ["mass", "life"] }] },
-            WorldEvents = GameplayConfig.Defaults.WorldEvents with
+            WorldEvents = DefaultRewards.Without(GameplayConfig.Defaults).WorldEvents with
             {
                 Turret = new TurretOptions { RewardIds = ["life", "mass"] }, Bounty = new BountyOptions { RewardIds = ["spare"] }, Maze = new MazeOptions { RewardIds = ["mass", "spare", "life"] }
             },
@@ -223,9 +223,9 @@ public sealed class EfGameplayConfigStoreTests : IDisposable
     public void Update_ARewardTakenOutOfTheCatalog_LeavesNoRowsBehind()
     {
         var store = Store();
-        store.Update(GameplayConfig.Defaults with { Rewards = [new RewardDefinition { Id = "life", Name = "Life", Reward = new PerkReward { ExtraLives = 1 } }] });
+        store.Update(DefaultRewards.Without(GameplayConfig.Defaults) with { Rewards = [new RewardDefinition { Id = "life", Name = "Life", Reward = new PerkReward { ExtraLives = 1 } }] });
 
-        store.Update(GameplayConfig.Defaults);
+        store.Update(DefaultRewards.Without(GameplayConfig.Defaults));
 
         using var context = _host.Factory.CreateDbContext();
         Assert.Empty(context.Rewards);

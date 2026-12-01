@@ -665,6 +665,41 @@ public sealed partial class GameStateServiceTests
         Assert.Equal([new ActivePowerUp("ShotSpeed", 1, _clock.GetUtcNow().AddSeconds(30))], shooter.PowerUps);
     }
 
+    [Fact]
+    public void Reward_TheTurret_OfTheDefaultConfig_GivesAPowerUp()
+    {
+        var boss = AddBoss(hp: 1);
+        var shooter = AddFed("s", 100, 100);
+        _state.Boss = new WorldBoss
+        {
+            Id = boss.Id, X = boss.X, Y = boss.Y, Size = boss.Size, Hp = 1, MaxHp = 1, Arms = 4, ShotSpeed = 0.5, RewardMass = 0,
+            Reward = Domain.Game.Rules.GameplayConfig.Defaults.WorldEvents.Turret.RewardFor(null)
+        };
+        var shot = new Obstacle(Guid.NewGuid(), HeadSize, _room, shooter)
+        {
+            InitialPosition = At(boss.X, boss.Y), CurrentPosition = At(boss.X - 7, boss.Y - 7), EndPosition = At(5000, 5000),
+            Direction = new MovementDirection(Direction.Right, At(1, 0))
+        };
+        _state.Obstacles.Add(shot.Guid, shot);
+
+        _service.ResolveBossHits(_state).GetAwaiter().GetResult();
+
+        Assert.Equal([PowerUpKind.Invulnerable], shooter.PowerUps.Select(powerUp => powerUp.Effect));
+    }
+
+    [Fact]
+    public async Task Reward_TheBounty_OfTheDefaultConfig_GivesAPowerUpToTheKiller()
+    {
+        var killer = AddFed("k", 100, 900);
+        var target = AddPlayer("t", 500, 500, score: 5);
+        _state.Bounty = new WorldBounty(target.Guid, _clock.GetUtcNow().AddMinutes(1), 10, 0, Domain.Game.Rules.GameplayConfig.Defaults.WorldEvents.Bounty.RewardFor(null));
+        AddShot(killer, target.CurrentPosition.X, target.CurrentPosition.Y);
+
+        await _service.CheckObstacleCollision(_state, target);
+
+        Assert.Equal(["BoostSpeed"], killer.PowerUps.Select(powerUp => powerUp.Effect));
+    }
+
     // Cooldown abilities.
 
     private Player AbilityUser(PerkDefinition perk, long score = 5)

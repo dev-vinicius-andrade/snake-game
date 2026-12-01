@@ -20,7 +20,7 @@ public sealed class RewardCatalogTests
         return room;
     }
 
-    private static GameplayConfig Config(params RewardDefinition[] catalog) => GameplayConfig.Defaults with { Rewards = catalog.ToList() };
+    private static GameplayConfig Config(params RewardDefinition[] catalog) => DefaultRewards.Without(GameplayConfig.Defaults) with { Rewards = catalog.ToList() };
 
     private static GameplayConfig WithPrize(GameplayConfig config, params string[] rewardIds)
         => config with { Prize = new PrizeOptions { Prizes = [new PrizeDefinition { Id = "gift", Name = "Gift", RewardIds = rewardIds.ToList() }] } };
@@ -38,10 +38,10 @@ public sealed class RewardCatalogTests
     [Fact]
     public void Normalized_AnEmbeddedRewardWithNoPick_MovesIntoTheCatalog_SoNothingIsLost()
     {
-        var config = (GameplayConfig.Defaults with
+        var config = (DefaultRewards.Without(GameplayConfig.Defaults) with
         {
             Prize = new PrizeOptions { Prizes = [new PrizeDefinition { Id = "gift", Name = "Gift", Reward = new PerkReward { Mend = true, ExtraLives = 2 } }] },
-            WorldEvents = GameplayConfig.Defaults.WorldEvents with { Bounty = new BountyOptions { Reward = new PerkReward { BonusMass = 9 } } }
+            WorldEvents = DefaultRewards.Without(GameplayConfig.Defaults).WorldEvents with { Bounty = new BountyOptions { Reward = new PerkReward { BonusMass = 9 } } }
         }).Normalized();
 
         var prize = config.Prize.Prizes.Single();
@@ -53,12 +53,12 @@ public sealed class RewardCatalogTests
 
     [Fact]
     public void Normalized_AnEmptyEmbeddedReward_AddsNothingToTheCatalog()
-        => Assert.Empty(GameplayConfig.Defaults.Normalized().Rewards);
+        => Assert.Empty(DefaultRewards.Without(GameplayConfig.Defaults).Normalized().Rewards);
 
     [Fact]
     public void Normalized_IsStable_AskingTwiceChangesNothing()
     {
-        var config = GameplayConfig.Defaults with { Prize = new PrizeOptions { Prizes = [new PrizeDefinition { Id = "gift", Name = "Gift", Reward = new PerkReward { Mend = true } }] } };
+        var config = DefaultRewards.Without(GameplayConfig.Defaults) with { Prize = new PrizeOptions { Prizes = [new PrizeDefinition { Id = "gift", Name = "Gift", Reward = new PerkReward { Mend = true } }] } };
 
         var first = config.Normalized();
         var second = first.Normalized();
@@ -102,9 +102,9 @@ public sealed class RewardCatalogTests
     [Fact]
     public void Normalized_AVaultRewardWrittenInsideIt_MovesIntoTheCatalog()
     {
-        var config = (GameplayConfig.Defaults with
+        var config = (DefaultRewards.Without(GameplayConfig.Defaults) with
         {
-            WorldEvents = GameplayConfig.Defaults.WorldEvents with { Vault = new VaultOptions { Reward = new PerkReward { Mend = true } } }
+            WorldEvents = DefaultRewards.Without(GameplayConfig.Defaults).WorldEvents with { Vault = new VaultOptions { Reward = new PerkReward { Mend = true } } }
         }).Normalized();
 
         Assert.Equal("vault-reward", Assert.Single(config.WorldEvents.Vault.RewardIds));

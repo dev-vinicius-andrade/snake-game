@@ -20,7 +20,7 @@ public sealed class GameplayControllerTests
     public void Toggles_ListsWhatARoomCanSwitch_ByNameAndNothingElse()
     {
         var store = new GameplayConfigStore();
-        store.Update(GameplayConfig.Defaults with
+        store.Update(Domain.Game.Rules.DefaultRewards.Without(GameplayConfig.Defaults) with
         {
             Perks = new PerkOptions { Perks = [new PerkDefinition { Id = "m", Name = "Magnet", FoodsRequired = 3, Effect = PerkEffect.Magnet, Amount = 10, Script = "function onTick(){}", Rooms = ["secret-room"] }] },
             Prize = new PrizeOptions { Prizes = [new PrizeDefinition { Id = "gold", Name = "Gold", Color = "#112233" }] },

@@ -76,6 +76,18 @@ public sealed partial class GameStateServiceTests
     }
 
     [Fact]
+    public async Task ResolveVaultHits_TheVaultOfTheDefaultConfig_GivesItsOpenerAPowerUp()
+    {
+        AddVault(hp: 1, reward: GameplayConfig.Defaults.WorldEvents.Vault.RewardFor(null));
+        var opener = AddPlayer("opener", 100, 100);
+        AddShot(opener, 810, 410);
+
+        await _service.ResolveVaultHits(_state);
+
+        Assert.Equal(["FasterReload"], opener.PowerUps.Select(powerUp => powerUp.Effect));
+    }
+
+    [Fact]
     public async Task ResolveVaultHits_TheLastShot_OpensIt_AndItsSnakeGetsThePrize()
     {
         AddVault(hp: 1, pot: 40, perk: "twin", credit: 6, reward: new PerkReward { BonusMass = 7 });
