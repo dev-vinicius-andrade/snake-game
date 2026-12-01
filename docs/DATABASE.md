@@ -35,6 +35,7 @@ not running. A store never answers "no such account" for a database it could not
 | `account_roles` | which role an account has; only grants are stored, `user` is implied | account + role |
 | `achievements` | the catalog: id, icon, stat, threshold, sort order, `enabled`. Filled from the code when the manager starts (only the ones that are not there yet), then **changed from the admin page** (docs/ACHIEVEMENTS.md) | id |
 | `achievement_texts` | the name and description an administrator wrote, by language. A built-in achievement has none: the site has its words | achievement + language |
+| `achievement_conditions` | the extra conditions of an achievement that asks for more than one stat, or for all of them in one life: `scope` (`lifetime` or `oneLife`) and `also` (JSON text of the conditions after the first; the first stays in `achievements.stat` and `threshold`). One row per such achievement, removed with it. Made by the migration `AchievementConditions` | achievement |
 | `unlocked_achievements` | which achievement, and when; points at `achievements` | account + achievement |
 | `scores` | the score boards of the lobby (docs/ACHIEVEMENTS.md): the best score under one key in one period. `period` is `all` or a UTC day (`2026-11-29`); `key` is `a:` and an account id, or `n:` and the lowered name of a snake without an account | period + key |
 
@@ -229,6 +230,17 @@ statements of a session only, because Npgsql resets the role whenever the migrat
 
 A test (`DatabaseWiringTests`) fails when the model has changes no migration covers, so a forgotten migration does not get through.
 The history table is `migrations_history`.
+
+### `AchievementConditions` (made, **not applied**)
+
+Creates only the table `achievement_conditions` (`achievement_id` primary key and foreign key to `achievements` with cascade, `scope` varchar(16), `also`
+varchar(1024)). It touches no existing table or column. A separate table, not a column, so a database without it still reads every achievement.
+
+**The manager works without it.** It checks once whether the table exists (and again every minute while it does not): without it every achievement is read
+and unlocked as before, and the combined defaults are left out of the sync until the table is there (they are put in at the start after it). Saving a
+combined or one-life achievement is refused with `409 needsMigration`; saving a one-stat one works. Apply it by hand like the others (above), and give the
+owner rights on the new table if another user applies it. **Order:** apply the migration, then deploy the new manager: an older manager still running after it
+would read a combined achievement as its first condition only.
 
 ## Tests
 

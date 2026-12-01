@@ -73,7 +73,7 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `rooms` | read | rooms and players in all, the public rooms (as the lobby lists them) and the private ones (no name, no code), each with its `id`, its `mode` (`normal` or `survival`), what it does differently and `skillsCount` (how much skills count there) |
 | `rankings` | read | `all_time` and `today` (the lobby's top scores) or `players` (every player by best score, paged, with a name search) |
 | `player_profile` | read | a player's public profile and unlocked achievements, by name (several matches: a list with keys) or by key |
-| `achievements` | read | the achievement catalog: stat, threshold, tier, title, how many players hold each, out of how many; paged |
+| `achievements` | read | the achievement catalog: every condition (stat and threshold), the scope (`lifetime` or `oneLife`), tier, title, how many players hold each, out of how many; paged |
 | `gameplay_config` | read | one part of the config: `overview`, `perks`, `perk` (one), `perk_options`, `rewards` (with what gives each), `prizes`, `world_events` (all or one), `rooms` (private room lifetimes, map size) |
 | `perf_reports` | read | the newest frame-meter reports of pages ([PERFORMANCE.md](PERFORMANCE.md)), numbers, switches and short texts only |
 | `skill_tree` | read | the skill tree ([PROGRESSION.md](PROGRESSION.md)) and how much skills count: in full by default and in open rooms, the choices a private room's host has |
@@ -98,6 +98,7 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `save_custom_event` | write | makes a custom event or replaces the one with its id; the summary says what it is (name, where, how long, each effect) or each changed field from old to new |
 | `set_custom_event_status` | write | `off` or `trial`, or take one off Live; `live` is refused (the owner's) |
 | `delete_custom_event` | write | delete an event for good |
+| `save_achievement` | write | makes or changes an achievement: 1 to 4 conditions (all must hold), `lifetime` or `oneLife` scope, icon, tier, on or off, names and descriptions; goes through the same service and validation as the admin page, and the summary says each changed field from old to new. Without the `AchievementConditions` migration a combined or one-life entry is refused (`needsMigration`) |
 | `start_custom_event` | write | start an event now in one room, to try it; the room is the `id` the `rooms` tool gives (or a public room's name) |
 
 The change tools take `changes`: setting name to new value, by the names `gameplay_config` shows (camel case, as the gameplay config is
@@ -206,7 +207,7 @@ A client that cannot send a fixed header (one that only does OAuth) cannot use t
 
 - Survival mode has read tools only (step 1 has nothing to administer); its write tools come with its settings.
 - Putting a custom event Live: the owner's, on the admin page.
-- Rooms (close one, change a room's gameplay), roles, accounts, achievements and cosmetics editing: not offered.
+- Rooms (close one, change a room's gameplay), roles, accounts and cosmetics editing: not offered. Achievements: `save_achievement` makes or changes one (no delete: an unlocked one cannot go anyway).
 - Cluster operations (pods, deploys) and playing the game: not wanted.
 - Perk scripts are edited on the admin page only.
 

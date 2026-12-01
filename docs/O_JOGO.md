@@ -51,7 +51,7 @@ Ganhas comendo, dentro de cada vida, com níveis que as fortalecem:
 Dá para jogar como convidado. Com conta, tudo abaixo passa a contar.
 
 - **Estatísticas** de todas as suas vidas: abates, comida, maior pontuação, tempo vivo, tiros certeiros e mais.
-- **Conquistas:** 88, em faixas de dificuldade: comum, incomum, rara, épica e lendária. Acima delas, as **únicas**, que só um jogador
+- **Conquistas:** 92, em faixas de dificuldade: comum, incomum, rara, épica e lendária. Acima delas, as **únicas**, que só um jogador
   detém por vez.
   - Exemplos difíceis: 10 abates em 30 segundos, 10 torretas em uma vida, ficar vivo por 1 hora.
 - **Insígnia:** a conquista mais valiosa que você tem aparece ao lado do seu nome, na cor da faixa dela.

@@ -47,6 +47,38 @@ default needs its id in `src/game/achievementIds.json`, its texts in `src/game/a
 `src/game/gameIconNames.json` (or `src/game/extraIconNames.json` for a Pixelarticons or Phosphor icon) followed by `npm run icons` ([PERKS.md](PERKS.md#icons)); a new stat also needs its key in `STAT_KEYS` (`src/game/achievements.ts`) and
 its label in both languages (`profile.stats`).
 
+### Combined achievements
+
+An achievement may ask for **1 to 4 conditions** (`{ stat, threshold }`), **all** of which must hold. The first is also the `stat` and `threshold` every
+client already reads. Two scopes (`AchievementScopes`):
+
+- `lifetime` (the default): each condition is checked against the account's totals, as for a single stat. The conditions need not be met by the same life.
+- `oneLife`: every condition must hold in the **same life**, checked when that life's report arrives (`AccountStats.With`, on the report's own
+  counters and maxima, not on the totals). Two lives that each did half never unlock it. A one-life achievement is checked from the next report on:
+  nothing is looked up in the past, so adding one unlocks nothing retroactively.
+
+Every stat has a value per life (a report holds what the life added and the best of that one life), except `games` (always 1) and `deaths` (0 or 1):
+those two are refused in a one-life achievement (`notPerLife`). No per-life counter was added. Only "at least" conditions exist: "no boost" cannot be said.
+A unique (title) achievement stays a single condition over all lives (`combinedUnique`). Bots: a combined achievement counts all conditions against the
+bot limits (nothing for time played in any condition, tier cap rare); the new ones are epic or legendary, so bots never unlock them.
+
+Validation errors (all `400` with `{ error, message }`, the message in plain words): `invalidScope`, `tooManyConditions`, `duplicateStat`, `notPerLife`,
+`combinedUnique`, plus the old ones; `409 needsMigration` without the table ([DATABASE.md](DATABASE.md)).
+
+Wire: `GET /achievements` and `GET /badges` add `scope` and `conditions` **only** for a combined or one-life achievement (single ones keep their shape).
+`GET /admin/achievements` always has them, plus `perLifeStats`, `scopes` and `maxConditions`; `PUT /admin/achievements/{id}` takes `scope` and `conditions`
+(when given they replace `stat` and `threshold`). The UI never shows a stat key: conditions read as words ("Kills 5 or more"). Progress is shown per
+condition over all lives; for one life it only says all must be met in one life, since the best single life is not kept.
+
+New defaults, all `oneLife`:
+
+| Id | Conditions | Tier | Why |
+|---|---|---|---|
+| `storm-warrior` | 5 kills, 600 s life, 3 lightning hits | epic | the owner's example; 5 kills in one life is rare, 10 minutes sits between survivor (5) and ghost-snake (15), three strikes need luck |
+| `alpha-wolf` | 6 kills, 200 foods, 2 snakes eaten | epic | a hunter that also feeds |
+| `triple-threat` | 1 turret, 1 bounty, 1 vault in one life | legendary | three different feats in one life |
+| `reign-of-terror` | 10 kills, 1200 s life, score 2500 | legendary | dominance sustained for 20 minutes |
+
 ## HTTP
 
 | Call | Auth | Body | Answer |
@@ -361,7 +393,7 @@ With a database (docs/DATABASE.md) the achievements are **rows**, not only code,
 |---|---|
 | id | lower case letters, digits and dashes, 2 to 40 (`big-eater`). Fixed once made |
 | icon | an icon of one of the three sets the client ships (`game-icons:trophy`, `pixelarticons:trophy`, `ph:trophy-fill`) or a Material Design icon (`mdi-trophy`); the admin picks it with the icon picker, and an assistant reads the names with the `icons` MCP tool. The server accepts the shape of the name (`IconNames`), not only the ones that ship; one that does not ship is drawn as a star ([PERKS.md](PERKS.md#icons)) |
-| stat + threshold | unlocked when the stat is at least the number. The stats are the ones the game keeps (`games`, `kills`, `foods`, `bestScore`...), 1 to 1,000,000,000 |
+| conditions + scope | 1 to 4 of stat + threshold, all must hold, over all lives or all in one life (above). Unlocked when the stat is at least the number. The stats are the ones the game keeps (`games`, `kills`, `foods`, `bestScore`...), 1 to 1,000,000,000 |
 | on | off: nobody can unlock it and it is not listed. What was unlocked stays |
 | name, description | by language (`en`, `pt`). Left empty, the site's own words are shown, if it has any |
 
