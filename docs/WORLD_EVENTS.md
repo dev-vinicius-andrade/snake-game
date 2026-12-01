@@ -1,14 +1,16 @@
 # World events
 
-Things that happen to a whole room now and then, apart from what the snakes do. There are nine:
+Things that happen to a whole room now and then, apart from what the snakes do. There are ten:
 
 - **Lightning storm**: a burst of small strikes over a few seconds.
 - **Meteor rain**: a shower of big, slow meteors over a few seconds. Lightning and meteors share one engine.
 - **Turret boss**: a mini boss that sits in the room firing volleys until snakes shoot it down. It has its own state and runner.
 - **Shrinking safe zone**: a circle that closes in on the room; snakes outside it lose mass and die. It has its own state and runner.
 - **Fruit shower**, **bounty**, **mine field** and **sugar rush**: see [below](#fruit-shower-bounty-mine-field-and-sugar-rush).
-
-- **Maze**: a procedurally generated maze rises in a clear part of the room, with a big prize at the far end. See [Maze](#maze).
+- **Vault**: a safe that appears in the open and that every snake can shoot; the last shot opens it and wins the prize, and the damage
+  each snake did shares out a pot of mass. It has its own state and runner. See [Vault](#vault).
+- **Maze**: a procedurally generated maze rises in a clear part of the room, with a big prize at the far end. **Off by default**: the vault
+  took its place. See [Maze](#maze).
 
 The next ones (earthquakes that open fissures) are to be added beside them; see [Adding the next event](#adding-the-next-event).
 
@@ -70,6 +72,59 @@ so the volleys sweep round it like a bullet-hell turret.
 
 The client shows the body with a glowing core, its barrels turning with it, a hit point bar above it that goes from green to
 amber to red, and a banner with an arrow to it, its hit points and the distance.
+
+## Vault
+
+Every few minutes (`minIntervalSeconds` to `maxIntervalSeconds`, 3 to 7 by default) a room with at least `minPlayers` players (2) gets a
+**vault**: a safe, a square of `size` world units (60), that appears **in the open** at a random spot and sits still for `lifetimeSeconds`
+(90). It does not move and does not fire. It is the event that took the place of the maze: a contest in the open, where everyone can see who
+is already there before going in, instead of a corridor that punishes whoever follows.
+
+- **Where.** Its middle is a whole `size` from every edge of the room, so its square is whole (the world wraps) with half its size of floor
+  round it. A room under twice its size cannot hold one and never gets one ([Events in a small room](#events-in-a-small-room)).
+- **Snakes shoot it.** Every shot of a snake that touches its square takes one hit point (`hitPoints`, 40) and is spent; a **piercing**
+  shot hits it once and goes on, as on the turret. Each hit is counted for the snake that fired it. The turret's shots pass it by (they
+  never hurt the turret either). The shooter sees the damage numbers.
+- **Touching it** is like touching the turret: safe, nothing happens, a snake passes over it.
+- **Opening it.** The shot that takes the last hit point opens it:
+  - the snake that fired it gets **the prize**: every catalog reward the vault picked (`rewardIds`, see [Rewards](#rewards): a random perk,
+    lives, a tier surge, mass, a mend, a [power-up](PERKS.md#power-ups)), the perk `grantsPerk` names for the rest of its life (if one is
+    set), and `foodsCredit` (15) foods toward its perks. It counts the feat of the stat `mazePrizes` ([ACHIEVEMENTS.md](ACHIEVEMENTS.md#feats-of-events)).
+  - **everyone who damaged it** gets a share of the pot, `potMass` (160), in proportion to the hit points each took off it, the opener
+    included (below). The mass is given at once.
+  - Then the next vault is scheduled from that moment.
+- **Leaving.** A vault nobody opens goes after `lifetimeSeconds` and **nothing is given**: no prize, no pot. The next is scheduled from then.
+  A room that loses all its players loses its vault.
+- An administrator can start one at once (`vault`; the number of players is ignored), like the other events.
+
+**The pot.** The split is `VaultPot.Split` (`Domain.Game/Rules/VaultPot.cs`), pure and tested. Each snake gets `pot * its hits / all hits`
+rounded down; the few units of mass the rounding leaves (fewer than there are snakes) go one each to the shares that lost most to the
+rounding, then to the snake with more hits, then to the one that hit first. The shares always add up to the whole pot: the rounding makes
+and loses nothing. A share whose snake has left the room or is dead falls as food in a ring where the vault stood, so the pot is never lost.
+A last shot fired by a snake that died while it flew opens the vault, but its prize is not given (its share falls as food).
+
+| Pot 160, 40 hit points | Hits | Share |
+| --- | --- | --- |
+| Ana | 25 | 100 |
+| Bo | 10 | 40 |
+| Cy, who lands the last shot | 5 | 20, and the prize |
+
+With a pot of 100 and three snakes that hit it once each, the shares are 34, 33 and 33: the one unit the rounding left goes to the first.
+
+**Why these numbers** (the turret's are the starting point). Size 60 and lifetime 90 s are the turret's: big enough to see and hit, long
+enough to cross the room to it. 40 hit points is the turret's number in production: a shot costs the shooter 1 mass per volley, so one snake
+alone pays about 40 mass to open it, and two or three contesting it open it in a few seconds. The pot, 160, is 4 mass per hit point, so every
+shot that lands pays back about four times what it cost, and contesting is never for nothing. 15 foods credit is the turret's. 2 players,
+because a contest needs two. 3 to 7 minutes between vaults, between the turret (2 to 5) and the maze (7 to 15): it is a draw for the whole
+room, and too often it would become routine.
+
+**Bots** shoot at snakes only: `BotBrain` lines a shot up with another snake (`ShotLinedUp`) and never with the turret, which `BotRunner` only
+keeps out of the way of (it is a hazard, its square and its shots). By the same reasoning bots ignore the vault: they do not aim at it, and
+since it does no harm it is not a hazard either. A bot's stray shot can still hit it and earn a share, as anyone's can.
+
+The client draws a steel safe with a gold dial, a handle and hinges, the hit point bar of the turret above it (green, amber, red), and a
+banner with an arrow to it, what is left of it, the distance and the seconds left ("Vault 75% · 120 · 42s: shoot it open"). A hit on it
+sounds like a hit on the turret (`turretHit`); the snake that opens it hears `vaultOpen` ([SOUND.md](SOUND.md)).
 
 ## Shrinking safe zone
 
@@ -154,6 +209,11 @@ armed; a mine that disappears from the newest snapshot was set off, which the cl
 
 ## Maze
 
+**Off by default** (`enabled` false in the code, in the game server's `appsettings.json`, on the admin page, and in the stored config since the
+migration `Vault`, see [DATABASE.md](DATABASE.md)). This is a competitive game: nobody follows a snake into a maze it has just entered, it
+is too risky, so the maze punished whoever came second and nobody went in. The [vault](#vault) took its place, a contest in the open. The
+maze still works when an administrator or a room switches it on (`event:maze` to `on`).
+
 Every `minIntervalSeconds` to `maxIntervalSeconds` (7 to 15 minutes by default) a room with at least `minPlayers` players (2) gets a
 **maze**: a region of `columns` x `rows` cells (12 x 8) that stands for `durationSeconds` (240) in a part of the room, with one big
 prize at its far end. Snakes race through it. It is an event inside a room, not a game mode, but the pieces (the generator and the wall
@@ -192,7 +252,7 @@ rewrite the vector with `MAZE_VECTOR_WRITE=1 dotnet test --filter MazeGeneratorT
 block per check (`WorldMaze.BlocksSquare` looks at the at most four blocks a head overlaps).
 
 ```jsonc
-"maze": { "enabled": true, "minIntervalSeconds": 420, "maxIntervalSeconds": 900,
+"maze": { "enabled": false, "minIntervalSeconds": 420, "maxIntervalSeconds": 900,
           "durationSeconds": 240,               // 10 to 3600
           "columns": 12, "rows": 8,             // cells, 3 to 30 each
           "corridorHeads": 4,                   // corridor width in head sizes, 3 to 12
@@ -207,7 +267,7 @@ block per check (`WorldMaze.BlocksSquare` looks at the at most four blocks a hea
           "rooms": [], "excludedRooms": [] }
 ```
 
-A saved config from before the maze has no `maze` section and gets its defaults, switched on. In the database it is the table
+A saved config from before the maze has no `maze` section and gets its defaults, switched off since the vault. In the database it is the table
 `world_event_maze` (one row, see [DATABASE.md](DATABASE.md)); the migration `WorldEventMaze` writes the default row, and a config read
 from a database with no such row gets the defaults too. On the wire, in the snapshot (left out while there is none): `maze: { x, y, c,
 r, k, v, s, u, t }` (corner, cells across and down, blocks across a corridor, twistiness, seed, world units per block, milliseconds left).
@@ -216,7 +276,7 @@ r, k, v, s, u, t }` (corner, cells across and down, blocks across a corridor, tw
 
 A private room for few people has a smaller map ([ROOMS.md](ROOMS.md#the-map-of-a-room)), down to 2280 x 1320 for a room for two. Every
 event already takes the size of its own room: strikes and mines land inside it, the zone starts at half its diagonal, the turret stands half
-its size from the edges, the maze gets smaller to fit or does not rise. On top of that, **an event whose area does not fit the room is not
+its size from the edges, the vault a whole size from them, the maze gets smaller to fit or does not rise. On top of that, **an event whose area does not fit the room is not
 started there** (`RoomSizeRules.Holds`: the area may be no wider than the smaller side of the room), and an administrator's start answers
 "not now" (409).
 
@@ -226,10 +286,11 @@ started there** (`RoomSizeRules.Holds`: the area may be no wider than the smalle
 | Turret | its square, `size`, standing half its size from each edge | a size over 660 (the settings stop at 300: never) |
 | Shrinking zone | the safe circle at the end, `finalRadius` (a calm room: 1.3 times it) | a final radius over 660 |
 | Mine field | the blast of a mine, `radius` | a radius over 660 |
+| Vault | its square, `size`, its middle a whole size from each edge | a size over 660 (the settings stop at 300: never) |
 | Maze | its own rule, above: smaller, down to 3 x 3 cells, else none | (12 x 8 cells of 4 heads is 915 x 615: it fits) |
 | Fruit shower, bounty, sugar rush | no area | never |
 
-With the default settings (lightning 90, meteors 130, turret 60, zone 160, mines 60) **no event is skipped in any room**, from two people
+With the default settings (lightning 90, meteors 130, turret 60, zone 160, mines 60, vault 60) **no event is skipped in any room**, from two people
 to thirty: only an administrator's numbers past those limits keep an event out of the smaller rooms. The number of strikes, mines and fruits
 and the timing are not scaled to the room: a storm on the map of a room for two is felt more.
 
@@ -245,7 +306,11 @@ and the timing are not scaled to the room: a storm on the map of a room for two 
 
 ## Rewards
 
-The turret, the bounty and the maze prize can give a **reward** besides mass and foods (a random perk, extra lives, a tier surge, bonus mass, a mend, a power-up for some seconds), picked from the reward catalog: `rewardIds` on the turret, the bounty and the maze, and a **Rewards it gives** picker on the admin page (the rewards themselves are made in the **Rewards** tab). None picked by default, and several can be picked, all of them given; see [PERKS.md](PERKS.md#rewards) for the fields, the catalog and the tier surge rule. The turret gives it to the snake that lands the last shot, the bounty to the killer of the wanted snake (a snake saved by an extra life is not killed, so the bounty stays), the maze to the snake that takes the prize.
+The turret, the bounty, the vault and the maze prize can give a **reward** besides mass and foods (a random perk, extra lives, a tier surge, bonus mass, a mend, a power-up for some seconds), picked from the reward catalog: `rewardIds` on the turret, the bounty, the vault and the maze, and a **Rewards it gives** picker on the admin page (the rewards themselves are made in the **Rewards** tab). None picked by default, and several can be picked, all of them given; see [PERKS.md](PERKS.md#rewards) for the fields, the catalog and the tier surge rule. The turret gives it to the snake that lands the last shot, the vault too (the snake whose shot opens it), the bounty to the killer of the wanted snake (a snake saved by an extra life is not killed, so the bounty stays), the maze to the snake that takes the prize.
+
+**To make the vault give a power-up (admin page):** tab **Gameplay**, then **Rewards**, **Add a reward**, give it a **Name**, and in its
+**Power-up** box pick the **Effect**, type the **Amount** and the **Seconds**; then tab **World events**, card **Vault**, add that reward
+in **Rewards it gives**, and **Save**. Only the snake that opens the vault gets it; the others get their share of the pot.
 
 ## Resisting events
 
@@ -254,7 +319,7 @@ Perks can spare mass lost to lightning, meteors, mines and the zone (`EventResis
 ## Perks and tiers
 
 Kills and bosses count toward perks too, see [PERKS.md](PERKS.md): killing a snake counts for `killFoodsCredit` foods (3), and
-bringing the turret down for its own `foodsCredit` (15). Foods are what perks and their tiers are earned with.
+bringing the turret down for its own `foodsCredit` (15), and opening the vault for its own (15). Foods are what perks and their tiers are earned with.
 
 ## Gameplay per room
 
@@ -272,13 +337,14 @@ Each feature has a choice:
 | Calm | On, the administrator's numbers made gentler: it comes half as often, with fewer, smaller strikes and more warning. |
 | Wild | On, the administrator's numbers made harsher: twice as often, more and bigger strikes, less warning. |
 
-Perks and prizes only know default, off and on. Lightning, meteors, turret and zone know all five. A preset is a way of changing the
+Perks and prizes only know default, off and on. Lightning, meteors, turret, zone and vault know all five. A calm vault comes half as
+often and takes 0.6 times the shots for the same pot; a wild one comes twice as often, takes 1.5 times the shots and holds 1.5 times the pot. A preset is a way of changing the
 numbers of the administrator, never a set of numbers of its own, so changing the default changes the calm and wild rooms with it. What
 each preset does to the numbers is in `WorldEventPresets`; the results are always kept inside what the settings accept (a wild storm
 never has more than 40 strikes).
 
-**On or off, one thing at a time.** Besides the six features above, a room switches each **world event** (`lightning`, `meteors`, `turret`,
-`zone`, `fruit_shower`, `bounty`, `mine_field`, `sugar_rush`, `maze`), and each single **perk**, **prize** and **reward**, on or off for itself:
+**On or off, one thing at a time.** Besides the seven features above, a room switches each **world event** (`lightning`, `meteors`, `turret`,
+`zone`, `fruit_shower`, `bounty`, `mine_field`, `sugar_rush`, `maze`, `vault`), and each single **perk**, **prize** and **reward**, on or off for itself:
 `event:maze`, `perk:magnet`, `prize:gold`, `reward:life` to `on` or `off` (a thing that is not in the map follows the default). The admin page and the
 create dialog show these as *Default / On / Off* rows with the strength of the storms and the boss beside them. A thing the administrator disabled
 stays off for these toggles (the older *On* of lightning, meteors, turret and zone above still switches the event on, as it always did), and the master switch of world events stays global. In the game server, `RoomNames.Allows` is the one place that reads the toggle,
@@ -292,10 +358,10 @@ asks for. The manager keeps what a room chose with the room (it comes back in th
 the game server, which applies them at once.
 
 ```
-POST /rooms                          { id, name?, maxPlayers, gameplay?: { turret: "off", lightning: "wild", "perk:magnet": "off", "event:maze": "on", ... } }   (host)
+POST /rooms                          { id, name?, maxPlayers, gameplay?: { turret: "off", lightning: "wild", vault: "calm", "perk:magnet": "off", "event:maze": "on", ... } }   (host)
 PUT  /admin/rooms/{id}/gameplay      { turret: "off", "reward:life": "off", ... }          (admin key; only what differs from the default)
 GET  /gameplay/toggles               what a room can switch: perks, prizes, rewards, events, with whether each is on by default (public)
-POST /admin/rooms/{id}/events/{kind}  kind: lightning | meteors | turret | zone | fruitshower | bounty | mines | sugarrush | maze         (admin key; 204, 409 not now, 404, 502)
+POST /admin/rooms/{id}/events/{kind}  kind: lightning | meteors | turret | zone | fruitshower | bounty | mines | sugarrush | maze | vault         (admin key; 204, 409 not now, 404, 502)
 ```
 
 ## Settings
@@ -357,6 +423,29 @@ The turret has its own section, with the same room switches:
 }
 ```
 
+The vault has its own section:
+
+```jsonc
+"vault": {
+  "enabled": true,
+  "minIntervalSeconds": 180,         // wait between vaults
+  "maxIntervalSeconds": 420,
+  "lifetimeSeconds": 90,             // how long it stays when nobody opens it, 10 to 3600
+  "hitPoints": 40,                   // shots to open it, 1 to 10000
+  "size": 60,                        // side of its square in world units, 20 to 300
+  "minPlayers": 2,                   // players needed in the room before it appears
+  "potMass": 160,                    // mass shared by the damage done when it opens, 0 to 10000
+  "foodsCredit": 15,                 // foods the snake that opens it gets toward its perks, 0 to 1000
+  "grantsPerk": "magnet",            // optional: a perk of the list given to the snake that opens it
+  "rewardIds": ["life"],             // catalog rewards the snake that opens it gets, see PERKS.md
+  "rooms": [], "excludedRooms": []
+}
+```
+
+A saved config from before the vault has no `vault` section and gets its defaults, switched on. In the database it is the table
+`world_event_vault` (one row, see [DATABASE.md](DATABASE.md)), its rooms and rewards in `world_event_rooms` and `world_event_rewards` under
+`vault`; a config read from a database with no such row gets the defaults too.
+
 The safe zone has its own section too:
 
 ```jsonc
@@ -384,7 +473,7 @@ at most 40. So snapshots stay small.
 
 **Configs from before storms still load.** A lightning section without `minStrikes`, `maxStrikes` and `stormSeconds` is a storm of
 one strike, as it was. The editor fills in the storm defaults (5 to 12 over 6 s, aimed 0.25) so they can be changed, and saving
-makes it a storm. A config without `meteors`, `turret` or `zone` gets their defaults, switched on.
+makes it a storm. A config without `meteors`, `turret`, `zone` or `vault` gets their defaults, switched on.
 
 ## How it is built
 
@@ -405,6 +494,13 @@ makes it a storm. A config without `meteors`, `turret` or `zone` gets their defa
 | `GameStateService.ApplyZoneDamage` | `Domain.Game/Services/GameStateService.cs` | Takes mass from every snake outside (as food where it is), kills the one with none, skips the invulnerable. |
 | `WorldBoss` | `Library.Commons.Game.Domain/Entities/WorldBoss.cs` | The boss standing in a room (`IGameState.Boss`): where, size, hit points, the reward, the last snake to hit it. |
 | `TurretRunner` | `Domain.Game/Services/TurretRunner.cs` | Per room, from the game loop each frame, next to `WorldEventRunner`: spawns and removes the turret, calls `FireTurret` for each volley, and notices that snakes brought it down. |
+| `VaultOptions`, `VaultState`, `WorldEventRules.VaultStep`, `VaultOpened`, `VaultIsHit` | `Domain.Game/Rules` | The vault: pure scheduling, where it appears, expiry, and whether a shot touches it (the turret's square test). |
+| `VaultPot` | `Domain.Game/Rules/VaultPot.cs` | Pure: shares the pot by the hits each snake landed, in whole mass, the rounding accounted for. |
+| `WorldVault` | `Library.Commons.Game.Domain/Entities/WorldVault.cs` | The vault in a room (`IGameState.Vault`): where, size, hit points, when it goes, the pot, the prize, and the hits of each snake. |
+| `VaultRunner` | `Domain.Game/Services/VaultRunner.cs` | Per room, from the game loop each frame: spawns and removes the vault, and notices that snakes opened it. |
+| `GameStateService.ResolveVaultHits` | `Domain.Game/Services/GameStateService.cs` | Lets snakes' shots hurt the vault; the simulation calls it every step, right after `ResolveBossHits`. Shares the pot and gives the prize there. |
+| `vaultCompass`, `vaultSprite` | `Application.Ui/src/render/vault.ts` | The arrow to the vault, what is left and for how long, and the pixels of the safe at any size. |
+| `VaultHint.vue` | `components/game` | The banner for the vault: an arrow to it, its hit points, the distance and the seconds left. |
 | `GameStateService.FireTurret`, `ResolveBossHits` | `Domain.Game/Services/GameStateService.cs` | Creates the shots (owned by the boss) and lets snakes' shots hurt it; the simulation calls `ResolveBossHits` every step, after the shots move. The reward is given there. |
 | `StrikeTracker`, `strikeWarning` | `Application.Ui/src/render/strikes.ts` | Client side: counts every warning down between snapshots, notices the strike, tells the HUD. |
 | Renderer | `render/pixelRenderer.ts` | Draws the lightning rim, ring and flash, and the meteor shadow, fall and impact. |
@@ -443,6 +539,11 @@ kind. The client counts `t` down with its own clock from the moment the snapshot
 `SnapshotEvent.boss` is left out while there is no boss. It is `{ "guid", "x", "y", "s", "hp", "a", "n" }`: the id (its shots have it
 as their `owner`, which is how the client draws them red), the middle in whole world units, the size, the hit points left in whole
 percents (at least 1), the angle of the first arm in whole degrees and the number of arms.
+
+`SnapshotEvent.vault` is left out while there is no vault (an older client ignores it; a client with the vault reads a server that sends none
+as none). It is `{ "guid", "x", "y", "s", "hp", "t" }`: the id (the damage notices of shots on it have it as their target, which is how the
+client tells a hit on the vault), the middle in whole world units, the size, the hit points left in whole percents (at least 1) and the
+milliseconds until it goes. Who damaged it and what is in its pot stay on the server.
 
 `SnapshotEvent.zone` is left out while there is no zone. It is `{ "x", "y", "r", "f", "p", "t" }`: the middle in whole world units, how far
 the zone reaches now (`r`) and at the end (`f`), the phase (`0` warning, `1` closing, `2` holding) and the milliseconds left in the phase.

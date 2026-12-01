@@ -24,7 +24,8 @@ The `♪` button at the top centre of the game HUD mutes and unmutes. The volume
 | `eat`, `prize`, `mazePrize` | own `foodsEaten` goes up; `prize` when a prize vanished next to the head; `mazePrize` when a maze stands |
 | `shoot`, `boost` | a new shot of the own snake appears; own snake starts boosting |
 | `hurt`, `broke` | `DamageDealt` against the own snake (`hit` or `lost`, or `broke`) |
-| `hit`, `kill`, `turretHit` | own shot lands, kills, or lands on the boss (turret) |
+| `hit`, `kill`, `turretHit` | own shot lands, kills, or lands on the boss (turret) or the vault |
+| `vaultOpen` | own shot opens the vault: a `DamageDealt` of kind `kill` whose target is the vault (the last vault seen, so a notice that comes after the snapshot without it still counts) |
 | `die` | `PlayerDied` |
 | `lightning`, `meteor` | a strike warning is gone from the newest snapshot |
 | `mine` | a mine is gone from the newest snapshot |

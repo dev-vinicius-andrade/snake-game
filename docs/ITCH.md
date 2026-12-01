@@ -156,7 +156,8 @@ points: damaged parts glow red, a broken one cuts the snake in two, and eating h
 a big one only loses part of its mass.
 
 **Every round is different.** Pick up perks as you grow (double shot, shield, magnet, armor and more), and survive lightning storms,
-meteors, a shrinking safe zone, a turret boss, a maze with a prize at its heart, and bounties on marked snakes.
+meteors, a shrinking safe zone, a turret boss, a vault in the open that everyone shoots at (the last shot takes the prize, every hit
+earns a share of the loot), and bounties on marked snakes.
 
 **Play your way, even hands-free.** Face and eye control run entirely in your browser through the webcam: turn your head or look where
 you want to go. The camera images never leave your device.

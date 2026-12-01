@@ -11,7 +11,7 @@ server counts nothing new and a client never says what it earned.
 
 | For | Coins (`CoinRules`) |
 |---|---|
-| A life | a mix of what it did: its best score / 10, plus 2 per kill, plus 5 per feat of an event (a bounty claimed, a maze prize taken, a zone survived, a turret brought down), plus 1 per 20 foods eaten, plus 1 per 30 seconds alive; at most 60 for one life. A life that dies at once with nothing done gives 0 |
+| A life | a mix of what it did: its best score / 10, plus 2 per kill, plus 5 per feat of an event (a bounty claimed, a vault opened or a maze prize taken, a zone survived, a turret brought down), plus 1 per 20 foods eaten, plus 1 per 30 seconds alive; at most 60 for one life. A life that dies at once with nothing done gives 0 |
 | An achievement the life unlocked | 25 each |
 | The first life of a UTC day that gave coins by what it did | 20 (a life that gave 0 does not use the day up) |
 

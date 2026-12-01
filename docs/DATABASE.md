@@ -92,7 +92,7 @@ With a database, the config the game servers run on (perks, prizes, world events
 | `prizes` | the kinds of prize: timing, value, foods credit, colour, **the perk it gives** (a link to `perks`) |
 | `prize_rooms` | the same old room list for prizes |
 | `prize_rewards` | the rewards a prize gives, in order (`prize_id`, `position`, `reward_id`, a link to `rewards`) |
-| `world_event_rewards` | the rewards the boss (`event = turret`), the `bounty` and the `maze` prize give, in order (a link to `rewards`) |
+| `world_event_rewards` | the rewards the boss (`event = turret`), the `bounty`, the `maze` prize and the `vault` give, in order (a link to `rewards`) |
 | `world_event_lightning` | the lightning storms (one row) |
 | `world_event_meteors` | the meteor rain (one row) |
 | `world_event_zone` | the shrinking zone (one row) |
@@ -101,15 +101,35 @@ With a database, the config the game servers run on (perks, prizes, world events
 | `world_event_mine_field` | the mine field: mine count, blast and trigger radius, arming time (one row) |
 | `world_event_sugar_rush` | the sugar rush, free boost for a while (one row) |
 | `world_event_maze` | the maze: size in cells, corridor width, twistiness, wall mass loss, fruit share and the prize (mass, foods credit, colour, **the perk it gives**, a link to `perks`) (one row) |
+| `world_event_vault` | the vault: timing, lifetime, hit points, size, players needed, the pot of mass, foods credit and **the perk it gives** (checked when the config is saved, **no foreign key**, see the migration `Vault`) (one row) |
 | `bosses` | the boss: today the turret (`id = turret`), with its hit points, volleys, reward and **the perk it gives** (a link to `perks`). A new kind of boss is a new row |
-| `world_event_rooms` | the **old room list** of an event or the boss: rooms it is for, or not for (`event` is `lightning`, `meteors`, `zone`, `fruit_shower`, `bounty`, `mine_field`, `sugar_rush`, `maze` or `turret`; no foreign key, so a new event needs no schema change) |
+| `world_event_rooms` | the **old room list** of an event or the boss: rooms it is for, or not for (`event` is `lightning`, `meteors`, `zone`, `fruit_shower`, `bounty`, `mine_field`, `sugar_rush`, `maze`, `vault` or `turret`; no foreign key, so a new event needs no schema change) |
 
 - A save replaces every row in **one transaction**, so the tables always hold one whole config. `gameplay_settings.revision` changes with each
   save: game servers apply a revision they have not seen. The manager looks at the revision again every 5 seconds, so a change made on
   another manager, or by hand in the tables with a new revision, reaches it soon.
-- A prize, the boss or the maze prize can only give a perk that is in `perks` (the database refuses anything else).
+- A prize, the boss or the maze prize can only give a perk that is in `perks` (the database refuses anything else). The vault's perk is checked
+  only when a config is saved (below).
 - The first time the manager runs on an **empty** database it fills the tables from the old `gameplay.json` when that file is there, else from the defaults.
 - The built-in perks, which an empty list stands for, are written out as rows, so they can be edited like any other.
+- The migration `Vault` creates `world_event_vault` (`id`, `enabled`, `min_interval_seconds`, `max_interval_seconds`, `lifetime_seconds`,
+  `hit_points`, `size`, `min_players`, `pot_mass` bigint, `foods_credit`, `grants_perk` text up to 64 and null) and writes its default row
+  (on, 180 to 420 s, 90 s, 40 hit points, size 60, 2 players, a pot of 160, 15 foods, no perk), so a database with a saved config has the
+  vault until an admin saves; its rooms and rewards are rows of `world_event_rooms` and `world_event_rewards` under `vault` (none by default).
+  In the same migration it **switches the maze off** in the stored config, in one statement that is a no-op on a database without the maze
+  row or with the maze already off, and that gives the config a new revision when it did switch it off, so the managers and game servers
+  that run take it within seconds:
+  `WITH maze AS (UPDATE world_event_maze SET enabled = false WHERE id = 1 AND enabled RETURNING id) UPDATE gameplay_settings SET revision = md5(random()::text || clock_timestamp()::text) WHERE id = 1 AND EXISTS (SELECT 1 FROM maze);`.
+  `Down` deletes the vault's rows of `world_event_rooms` and `world_event_rewards` and drops the table; it does **not** switch the maze
+  back on (nothing says it was on before, and an administrator may have chosen since).
+  **Safe for the manager that is live now**: it does not know the table and leaves it be, and it reads the maze and the settings as it always
+  did. On purpose `grants_perk` has **no foreign key** to `perks`: that manager empties `perks` whenever it saves, and a key would make its
+  saves fail once the vault names a perk. One thing it does not keep: a save by it empties `world_event_rewards` and writes back only the
+  rewards it knows of, so the vault's picks are lost if it saves after a new manager set them (the vault then gives no catalog reward until it is set again).
+  A manager that has the vault in its code reads `world_event_vault`, so this migration goes **before** that manager goes live. Ready,
+  **not applied**: run `dotnet dotnet-ef database update --project src/Application/Application.Manager.Api` as the user that owns the tables,
+  and let the user the manager runs as read and write the new table (`GRANT SELECT, INSERT, UPDATE, DELETE ON world_event_vault TO <write user>;`
+  unless default privileges already do, see below).
 - The migration `RewardPowerUps` adds the power-up of a reward to `rewards`: `power_up_effect` (text up to 32, null), `power_up_amount` (double, default 0) and `power_up_seconds` (integer, default 0). It only adds columns with defaults: every reward already saved gives no power-up and behaves as before, and the manager that is live now keeps working on the new schema (its saves leave the three at their defaults). A manager that has power-ups in its code reads the columns, so this one goes **before** that manager goes live. Ready, **not applied**: run `dotnet dotnet-ef database update --project src/Application/Application.Manager.Api` as the user that owns the tables; new columns need no new grants.
 - The migration `RewardsCatalog` makes rewards a catalog: it creates `rewards`, `prize_rewards` and `world_event_rewards`, **copies every reward that was embedded** in a prize, the boss, the bounty or the maze into the catalog (only those that give something; ids `prize-<id>-reward`, `turret-reward`, `bounty-reward`, `maze-reward`, names like `Gold reward`) and links the owner to it, and then drops the `reward_*` columns the migration below added. Nothing is lost and no default changes: the copy runs before the drop, in the same migration. `Down` adds the columns back and copies the first reward of each owner into them. It is a hand-edited migration (the generated one only created tables and dropped columns): the SQL between is the data copy. Ready, **not applied**: run `dotnet dotnet-ef database update --project src/Application/Application.Manager.Api` before a manager that has this change goes live (an old manager reads the dropped columns). The room lists stay in their tables: rooms are runtime objects, so the lists keep working as they did and are only forgotten on request (the admin page has a button). The only `AddColumn<bool>` calls are in `Down` and carry `defaultValue: false`; in `Up`, `rewards.mend` and `rewards.grants_random_perk` are plain `boolean` columns of a new table, filled by the copy.
 - The migration `PerkRewards` added the **reward columns** to `prizes`, `bosses`, `world_event_bounty` and `world_event_maze` (the migration above moved them to `rewards`)

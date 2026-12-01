@@ -44,7 +44,7 @@ Built-in set: magnet (6 foods), swift (8), quick-shot (12), twin-shot (15), dash
 ### A perk that only a reward gives
 
 A perk with `FoodsRequired` 0 is never earned by eating. A snake has it only when something gives it, for that life: a prize, the
-turret or the prize of a maze that names it (`GrantsPerk`), or a reward that gives a random perk the snake lacks. The piercing shot is
+turret, the vault or the prize of a maze that names it (`GrantsPerk`), or a reward that gives a random perk the snake lacks. The piercing shot is
 one: a shot stops at the first snake it hits, and one that goes on through is rare on purpose. Nothing gives it as shipped, so name it
 in a prize or in the turret (admin page) for it to be in the game at all.
 
@@ -62,7 +62,7 @@ the one before and multiplies everything the perk does by its `multiplier`, coun
 - A snake is at the highest tier whose foods it has reached. A perk it was given (by a prize or the turret) with few foods is at tier I.
 - **Foods are not only food.** What a snake has done counts as foods toward perks and so toward tiers: eating, a prize's `foodsCredit`,
   **killing another snake** (`killFoodsCredit` on the perks, 3 by default), **bringing the turret down** (`foodsCredit` on the turret,
-  15 by default) and **killing the wanted snake of a bounty** (`foodsCredit` on the bounty, 10 by default, on top of the kill credit). A kill or a boss can therefore lift a perk to the next tier.
+  15 by default), **opening the vault** (`foodsCredit` on the vault, 15 by default) and **killing the wanted snake of a bounty** (`foodsCredit` on the bounty, 10 by default, on top of the kill credit). A kill or a boss can therefore lift a perk to the next tier.
 - Everything with an amount scales: radius, speed, regeneration, shots (rounded to whole shots). Switches (auto fire, piercing) have
   no strength, so tiers do not change them. A share (armor, quick reload, deep lungs) never goes past 95 % however high the tier.
 - Scripted perks are not scaled; they decide for themselves.
@@ -130,7 +130,7 @@ Cues: the HUD shows each ability as a perk icon. **Ready** has a white border, *
 
 ## Rewards
 
-Beyond foods and mass, a prize, the turret, a bounty or the maze prize can give **rewards**. Rewards are a **catalog**: an administrator makes them once, each with a name, and then every prize kind, the turret, the bounty and the maze **pick** the ones they give. A thing can pick several, and every one picked is given. The perk they name (`GrantsPerk` / `PrizeGrantsPerk`) stays as it was. A reward is all optional and off by default:
+Beyond foods and mass, a prize, the turret, a bounty, the vault or the maze prize can give **rewards**. Rewards are a **catalog**: an administrator makes them once, each with a name, and then every prize kind, the turret, the bounty, the vault and the maze **pick** the ones they give. A thing can pick several, and every one picked is given. The perk they name (`GrantsPerk` / `PrizeGrantsPerk`) stays as it was. A reward is all optional and off by default:
 
 | Field | What it does |
 | --- | --- |
@@ -142,7 +142,7 @@ Beyond foods and mass, a prize, the turret, a bounty or the maze prize can give 
 | `Mend` | Heals the whole body. |
 | `PowerUpEffect`, `PowerUpAmount`, `PowerUpSeconds` | A **power-up**: the effect for that many seconds (1 to 120), then it wears off. Empty effect: none. See [Power-ups](#power-ups). |
 
-The catalog is `Rewards` in the gameplay config (`{ "id": "life", "name": "Extra life", "reward": { "extraLives": 1 } }`); a prize kind, the turret, the bounty and the maze list the ids they give in `RewardIds`. Saving is refused when an id is missing, repeated or a reward is out of range. On the admin page the catalog is the **Rewards** tab of **Gameplay** (make, name, delete; deleting a reward takes it out of everything that picked it), and each prize, the turret, the bounty and the maze have a **Rewards it gives** picker.
+The catalog is `Rewards` in the gameplay config (`{ "id": "life", "name": "Extra life", "reward": { "extraLives": 1 } }`); a prize kind, the turret, the bounty, the vault and the maze list the ids they give in `RewardIds`. Saving is refused when an id is missing, repeated or a reward is out of range. On the admin page the catalog is the **Rewards** tab of **Gameplay** (make, name, delete; deleting a reward takes it out of everything that picked it), and each prize, the turret, the bounty, the vault and the maze have a **Rewards it gives** picker.
 
 Several rewards are given together: lives and mass add up (lives still stop at 5), the random perk and the mend join, and two tier surges or two power-ups are both given (the second as a reward of its own, `PerkReward.Alongside`). The order of giving: the named perk, mass, lives, mend, the random perk, the tier surge (so a surge can lift the perk that was just given), then the power-up.
 
@@ -168,7 +168,7 @@ how a boss kill, a bounty or a prize can feel strong for a moment without making
 - Bots get them like anyone.
 - The rule is `PowerUpRules` (`Domain/Domain.Game/Rules/PowerUpRules.cs`): which are on at a moment and what they add to the perks. The game server keeps each snake's power-ups with the moment they end (`IPlayer.PowerUps`, never sent as such).
 - On the wire each snake carries `pu`, a list of `{ e: effect, t: milliseconds left }`, left out while it has none (an older client ignores it, a newer client reads a server that sends none as none). The HUD shows each power-up of the own snake next to its perks, with the icon of its effect (a shield for invulnerable), in the colour of an ability that is on, and the seconds left.
-- **To make the turret give one (admin page):** tab **Gameplay**, then **Rewards**, **Add a reward**, give it a **Name**, and in its **Power-up** box pick the **Effect**, type the **Amount** and the **Seconds**; then tab **World events**, card **Turret boss**, add that reward in **Rewards it gives**, and **Save**. The same reward can be picked by a prize, the bounty or the maze.
+- **To make the turret give one (admin page):** tab **Gameplay**, then **Rewards**, **Add a reward**, give it a **Name**, and in its **Power-up** box pick the **Effect**, type the **Amount** and the **Seconds**; then tab **World events**, card **Turret boss**, add that reward in **Rewards it gives**, and **Save**. The same reward can be picked by a prize, the bounty, the vault (card **Vault**: only the snake whose shot opens it gets it) or the maze.
 
 ### Tier surges
 
@@ -200,9 +200,9 @@ that does not ship, is shown as a star. The server checks the shape of the name 
 
 The administrator **creates** things (perks, rewards, prizes, world events) and the defaults (the Gameplay tab); a room only **toggles** them. A perk, a prize, a reward or a world event is on in a room by default as the administrator set it (`Enabled`), and every room can switch single ones **on or off for itself**. A perk with a script is the one thing that starts **off** in every room: it works in a room only once that room switches it on. A thing the administrator disabled stays off everywhere: a room cannot bring it back. The master switches (perks, prizes, world events) stay global too.
 
-- **Rooms tab, the Configure button of a room (admin):** one dialog with the perks, prizes, rewards and world events the administrator made. Each is *Default*, *On* or *Off* for that room, with a note of what default means there; the storms and the turret also have a strength (calm, on, wild), and there are master choices for all perks and all prizes. The same dialog can start an event in the room right now.
+- **Rooms tab, the Configure button of a room (admin):** one dialog with the perks, prizes, rewards and world events the administrator made. Each is *Default*, *On* or *Off* for that room, with a note of what default means there; the storms, the turret and the vault also have a strength (calm, on, wild), and there are master choices for all perks and all prizes. The same dialog can start an event in the room right now.
 - **Create private room (anyone):** the same panel. A host only chooses among what exists (`GET /gameplay/toggles`, public, no scripts, no room names); the manager takes at most 64 single choices, and a choice for something that does not exist does nothing.
-- On the wire a room's choices are one map: the features (`perks`, `prizes`, `lightning`, `meteors`, `turret`, `zone`: `inherit`, `off`, `calm`, `normal`, `wild`) and the single things as `kind:id` to `on` or `off` (`perk:magnet`, `prize:gold`, `reward:life`, `event:maze`; the events are `lightning`, `meteors`, `turret`, `zone`, `fruit_shower`, `bounty`, `mine_field`, `sugar_rush`, `maze`). See [WORLD_EVENTS.md](WORLD_EVENTS.md#gameplay-per-room).
+- On the wire a room's choices are one map: the features (`perks`, `prizes`, `lightning`, `meteors`, `turret`, `zone`, `vault`: `inherit`, `off`, `calm`, `normal`, `wild`) and the single things as `kind:id` to `on` or `off` (`perk:magnet`, `prize:gold`, `reward:life`, `event:maze`; the events are `lightning`, `meteors`, `turret`, `zone`, `fruit_shower`, `bounty`, `mine_field`, `sugar_rush`, `maze`, `vault`). See [WORLD_EVENTS.md](WORLD_EVENTS.md#gameplay-per-room).
 - Rooms are forgotten when the game server restarts, and so are their choices: a room is configured for as long as it lives.
 
 **The old room lists.** Perks, prizes and events used to carry *Only in these rooms* / *Not in these rooms* lists (`Rooms`, `ExcludedRooms`; a room is named by its invite code, its name or its id). The editors do not show them any more, but **they are still obeyed** for a room that made no choice about that thing, so nothing runs somewhere else than it did: the room's own toggle beats the lists, the lists beat the default. A thing that still has a list shows an *old room list* note on the Gameplay tab and in the room dialog (where the default already follows the list), and a button to forget the lists once rooms have been configured. A list that names a room that no longer exists does nothing.

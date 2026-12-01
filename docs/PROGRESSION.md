@@ -11,7 +11,7 @@ the same way as coins ([COSMETICS.md](COSMETICS.md)). The game server counts not
 
 | For | Experience (`XpRules`) |
 |---|---|
-| A life | 1 for every 2 foods eaten, 15 per kill, 30 per feat of an event (a bounty claimed, a maze prize taken, a zone survived, a turret brought down), 1 for every 12 seconds played (5 a minute); at most 400 for one life |
+| A life | 1 for every 2 foods eaten, 15 per kill, 30 per feat of an event (a bounty claimed, a vault opened or a maze prize taken, a zone survived, a turret brought down), 1 for every 12 seconds played (5 a minute); at most 400 for one life |
 | An achievement the life unlocked | 100 each |
 | The first life reported in a UTC day | 100 |
 

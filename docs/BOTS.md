@@ -104,7 +104,9 @@ have no account.
 3. It boosts to a rich food when it has mass to spare and likes a chase.
 4. It shoots, sometimes, when another snake is straight ahead in range and it has mass to spend (`ShotChance`, scaled by its aggression).
 
-Distances are the short way round the world, which wraps. Maze walls are not avoided: they cost mass, they do not kill.
+Distances are the short way round the world, which wraps. Maze walls are not avoided: they cost mass, they do not kill. The vault is
+neither a target nor a hazard: a bot shoots only at snakes, as it never shoots at the turret, and the vault does no harm. A stray shot of a
+bot can still hit it and earn a share of its pot, like anyone's ([WORLD_EVENTS.md](WORLD_EVENTS.md#vault)).
 
 ## Code
 

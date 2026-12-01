@@ -43,7 +43,7 @@ What follows the map of the room instead of the configured one:
   ([GAME_DESIGN.md](GAME_DESIGN.md#head-hits), Range).
 - **The bots** that fill a room by themselves: in proportion to its capacity ([BOTS.md](BOTS.md)).
 - **World events**: one whose area does not fit the room is not started there ([WORLD_EVENTS.md](WORLD_EVENTS.md#events-in-a-small-room)).
-- Spawning, wrapping, strikes, mines, the zone, the turret and the maze already took the room's own width and height.
+- Spawning, wrapping, strikes, mines, the zone, the turret, the vault and the maze already took the room's own width and height.
 
 The client reads the size from each snapshot (`room.width`, `room.height`), as it always did: the floor, the wrap, the compass and the
 hints follow it, and the camera never shows more than the room (`viewLayout` with `world`). The create dialog says under the max players that
@@ -59,7 +59,7 @@ with no account and on no score board. They travel with the other choices of the
 ## Gameplay of a room
 
 The dialog also has a **Gameplay** panel: the perks, prizes, rewards and world events **the administrator made**, each *Default*, *On* or *Off* for
-this room, the storms and the turret boss with a strength (calm, on, wild), and all perks or all prizes at once. The host only
+this room, the storms, the turret boss and the vault with a strength (calm, on, wild), and all perks or all prizes at once. The host only
 switches what exists; creating or editing a perk, a prize, a reward or an event is for administrators (the Gameplay tab). It is sent
 with the room and kept with it. An administrator can change it later from **Configure** in the rooms list: one dialog for the whole
 room, which can also start an event in it. See [WORLD_EVENTS.md](WORLD_EVENTS.md#gameplay-per-room) and

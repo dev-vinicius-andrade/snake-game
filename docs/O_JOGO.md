@@ -33,7 +33,8 @@ Ganhas comendo, dentro de cada vida, com níveis que as fortalecem:
 - **Tempestade de raios e meteoros:** áreas marcadas no chão um instante antes do impacto.
 - **Torreta:** um chefe fixo que atira em várias direções; quem dá o último tiro leva a recompensa.
 - **Zona segura que encolhe:** fique dentro até o fim.
-- **Labirinto:** aparece no mapa com um prêmio no centro.
+- **Cofre:** aparece em campo aberto e todos podem atirar nele. Quem dá o último tiro leva o prêmio, e cada cobra que ajudou a abrir
+  leva uma parte de um pote de massa, conforme o dano que causou.
 - **Recompensa por cabeça:** uma cobra fica marcada; quem a mata recebe o prêmio.
 - **Chuva de frutas, campo minado e sugar rush** (impulso grátis por um tempo).
 - **Prêmios no mapa:** dão vantagens e recompensas a quem pegar.

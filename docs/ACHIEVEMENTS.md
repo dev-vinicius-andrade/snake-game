@@ -78,11 +78,12 @@ other stat (`LifeStats`), so an administrator can make more achievements on them
 | Stat | Counted when |
 |---|---|
 | `bounties` | the snake kills the wanted snake while the bounty is on it |
-| `mazePrizes` | the snake takes the prize of the maze |
+| `mazePrizes` | the snake **opens a vault** with the last shot (`LifeStats.OpenedVault`), or takes the prize of the maze when an administrator switched the maze on. The key kept its name when the vault took the maze's place, so the achievements, the experience and the coins that read it did not change |
 | `zonesSurvived` | a shrinking zone runs its course and the snake is alive (`ZoneRunner`) |
 | `snakesEaten` | the snake eats **every** pellet a dead snake left, alone; a snake that left fewer than 3 pellets does not count |
 
-Built in: `bounty-hunter` / `headhunter` (1 / 25 bounties), `maze-runner` / `labyrinth-lord` (1 / 20 maze prizes), `eye-of-the-storm` /
+Built in: `bounty-hunter` / `headhunter` (1 / 25 bounties), `maze-runner` / `labyrinth-lord` (1 / 20 vaults opened: players see them as
+*Safecracker* and *Vault Lord*, the ids are from the maze), `eye-of-the-storm` /
 `last-one-standing` (1 / 25 zones), `cannibal` / `devourer` (1 / 25 snakes eaten whole). With the turret (`bossKills`), lightning and
 meteors, every world event but the mine field, the fruit shower and the sugar rush has its own.
 
