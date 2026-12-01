@@ -5,30 +5,100 @@ gameplay config, the way an administrator does on the admin page. It lives insid
 `https://<PUBLIC_HOST>/api/mcp`, since the site passes `/api` on to the manager without it), speaks streamable HTTP, and keeps no session
 (each request stands alone).
 
-It is **off by default**: with no MCP key configured nothing of it is registered and `/mcp` answers 404.
+It is **off until a key works**: `/mcp` is always mapped, but while no key works (none in the deploy settings, none made on the admin page that is
+not revoked or expired) it answers a bare `404`, as if it did not exist. The first key made on the admin page switches it on and revoking the
+last switches it off, with no deploy and no restart (see "Keys made on the admin page").
 
 Built with the official C# SDK, `ModelContextProtocol.AspNetCore` 2.4.0 (its .NET 8 build). Code: `src/Application/Application.Manager.Api/Mcp/`,
 tests: `src/Tests/Application.Manager.Api.Tests/Mcp/`.
 
 ## Keys and levels
 
-Every request needs an MCP key as a bearer token: `Authorization: Bearer <key>`.
+Every request needs an MCP key as a bearer token: `Authorization: Bearer <key>`. A key comes from one of two places: **made on the admin
+page** (the usual way, below), or **from the deploy settings** (the fallback, as before):
 
 | Setting | Level | Can |
 |---|---|---|
 | `AuthConfiguration:McpReadKeys` | read | call the read tools only; the write tools are not even listed |
 | `AuthConfiguration:McpAdminKeys` | admin | call every tool, the writes with two calls each |
 
+A key made on the page has the same two levels and the same rules. Both kinds work side by side.
+
 - They are their own keys, next to the site's admin keys (`AuthConfiguration:AdminApiKeys`) and read the same way, so one can be revoked
   without the other. **The site's admin key is not accepted here**, and an MCP key equal to it is left out (with a warning in the log).
 - On the roles of [ROLES.md](ROLES.md): the admin level is the `admin` role for the gameplay config (and for custom events, never as the owner; the one room action is starting a custom event to try it: no other room
   change, no roles, no accounts); the read level is less than `user`: it plays nothing and only reads what the site shows anyone. No account or role is made
-  for a key: the key is the identity, logged as `read-1`, `admin-1` (which key of its list), never the key.
-- A key shorter than 32 characters is not accepted. Make one with `openssl rand -hex 32`.
-- Keys are compared in constant time, against hashes kept in memory.
+  for a key: the key is the identity, logged as `read-1`, `admin-1` (which key of its list) for a key of the settings and by its label for a key made on the
+  page, never the key.
+- A key of the settings shorter than 32 characters is not accepted. Make one with `openssl rand -hex 32`.
+- Keys are compared in constant time, against hashes kept in memory: the hash of the key sent is compared with every key of the settings and every stored key
+  that works, whatever matched before.
 - A wrong or missing key gets a bare `401` and nothing about why. After 10 wrong keys from one address, that address waits (2 seconds, then
   doubling, at most 15 minutes) and gets `429` with `Retry-After`; while it waits no key is looked at. Behind the site's proxy every caller has
   the proxy's address, so a flood of wrong keys slows the owner down too, for a while.
+
+## Keys made on the admin page
+
+The **Keys** section of the MCP tab makes, lists and revokes keys. A change works at once: no `.env`, no deploy, no restart. Code: `Mcp/McpKeyFormat.cs`,
+`McpKeyStore.cs`, `McpKeys.cs`, `McpKeyAdmin.cs`, `Controllers/AdminMcpKeysController.cs`; tests `McpKeyFormatTests`, `McpKeyAdminTests`, `AdminMcpKeysEndpointTests`.
+
+**Who may do what.** Only the **owner** (a request with the site admin key, `X-Admin-Key`) makes and revokes keys, any key. A signed-in administrator
+(without the site admin key) sees the list (labels, levels, how each key starts, dates, state: nothing secret) and is answered `403 ownerOnly` on a make or a
+revoke; the page tells them keys are made with the site admin key. The check is the one of custom events: the request is the owner's when `AdminAuth` let it in
+by the key, not by an account's role. An MCP key never gets in: `/admin/mcp/keys` has the admin auth of every `/admin/...` endpoint, which knows nothing of MCP
+keys (a bearer MCP key or an MCP key in `X-Admin-Key` is a `401`). And no MCP tool makes, lists or revokes keys (below).
+
+**The key.** The server makes it: `snk_read_` or `snk_admin_` followed by 32 bytes of the cryptographic random source as base64url without padding (43
+characters, 256 bits; the same as a device token, `DeviceTokens`). The marker tells people and secret scanners what it is. It is in the answer to the create
+request **only** (`Cache-Control: no-store`), shown once on the page with a copy button and the ready `claude mcp add` command, and never again: the
+manager keeps its **SHA-256** (lowercase hex, as device tokens are kept) and its **prefix**: the marker and the first 6 random characters
+(`snk_admin_AbCdEf`), so the owner can tell keys apart. Those 6 characters are 36 of the 256 bits: 220 stay unknown. A fast hash is right here: a slow
+password hash (PBKDF2, as the recovery phrase has) is for secrets people choose, which can be guessed; 256 random bits cannot be. A new key that would equal a
+key of the settings or the site admin key is refused (it cannot happen, being random; the check is cheap). The page keeps the key in memory only while its
+dialog is open: never in local or session storage, the URL, the console or a log, and it is dropped when the dialog closes.
+
+**Limits.** At most **20** keys working at once (expired and revoked ones do not count). A label is needed: 1 to 32 characters, letters, digits, spaces and
+`- _ . : ' ( ) # @ / +` (trimmed, runs of spaces made one; no control characters), not like `read-1`, `admin-1` or `owner` (so the history cannot be read wrong),
+and not the label of another working key (any case). An expiry from a short list: never, 30 days, 90 days, 1 year.
+
+**The label in logs and history.** A change made with a key of the page is logged and kept in the history under the key's label (`Claude laptop`), where a
+key of the settings shows `admin-1`. A confirm token is bound to the key itself (its row), not to its label, so a label used again after a revoke cannot use
+a token of the old key.
+
+**Revoking and expiry, and how long it takes.** Revoking sets `revoked_at`; a row is never deleted. Each manager instance keeps the stored keys in memory for
+at most **5 seconds** (`McpKeys.MaxAge`), and the instance that made or revoked a key reads them again on its next request. So a key revoked stops at once on
+the instance that revoked it and **within 5 seconds on every other instance** (the worst case: a request let in just before that limit runs to its end). A new
+key works at once on the instance that made it and within 5 seconds elsewhere. Expiry is checked on every request against the clock, never cached: a key stops
+at its expiry to the second. When the stored keys cannot be read (no table, the database down), none of them works (never the other way round) and the keys of
+the settings work as before; such a read is tried again after 30 seconds.
+
+**Last used** is written at most once a minute per key and instance, never on every request.
+
+**Rotation.** Make the new key, put it in the client, check it works (the list shows it used), then revoke the old one. For a key of the settings: set the new
+value in `.env`, deploy, change the client.
+
+**Without the table or a database.** The migration `McpKeys` ([DATABASE.md](DATABASE.md)) is not applied by the build. Without the table, or without a
+database, everything works exactly as before with the keys of the settings: `/mcp` answers as it did, nothing is a `500`. The list shows the keys of the
+settings and says why keys cannot be made here (`available: false` and a `note`); a make or revoke is `409 unavailable` with the same reason. The log says it
+once, not on every request.
+
+### The api
+
+| Call | Who | Answer |
+|---|---|---|
+| `GET /admin/mcp/keys` | any admin | `200 { canManage, available, note, limits: { maxActive, maxLabel, expiries }, keys: [...] }`. A key: `id` (null for a key of the settings), `label`, `level`, `source` (`settings` or `page`), `prefix`, `createdAt`, `createdBy` (`owner`), `lastUsedAt`, `expiresAt`, `revokedAt`, `state` (`active`, `expired`, `revoked`). Every key of the settings, every key of the page not revoked, and the 20 last revoked. |
+| `POST /admin/mcp/keys` `{ label, level, expiry }` | owner | `201 { key, entry }`, the key once; `400 invalidLabel`, `invalidLevel`, `invalidExpiry`; `403 ownerOnly`; `409 labelTaken`, `tooManyKeys`, `unavailable`, `clash`. Errors are `{ error, message }`, the message in plain words |
+| `DELETE /admin/mcp/keys/{id}` | owner | `204`; `403 ownerOnly`; `404 notFound`; `409 alreadyRevoked` or `unavailable` |
+
+A key of the settings is listed (as "from the deploy settings") but cannot be revoked here: the page says to take `MCP_READ_KEY` or `MCP_ADMIN_KEY` out of
+the Secret and restart the manager (see "Switching it on in the home lab").
+
+### No MCP tool for keys (an exception to the project's rule)
+
+Every feature gets its MCP tools (CLAUDE.md), but key management **deliberately has none**, read or write: an MCP key must never make, see or revoke MCP keys,
+or a leaked read key could mint an admin key, and a leaked admin key could lock the owner out or hide itself. `server_health` says how many keys of each level
+work (`activeKeys`, numbers only) and nothing more; `mcp_changes` leaves out the history rows of keys made or revoked (the tab shows them). A test pins it:
+no tool name holds "key" and no description or input offers to make, list or revoke keys (`NoMcpTool_MakesListsOrRevokesKeys_ByNameOrDescription`).
 
 ## Writes take two calls
 
@@ -63,13 +133,15 @@ A first call changes nothing and is not kept; a second call with a token that is
 - Small: text is cut (summary 1000 characters, reason 500) and only the **newest 2000 rows** are kept (older ones are deleted on insert).
 - It needs the migration `McpChanges` (**not applied** by the build; see DATABASE.md). Without the table, or without a database, an MCP write works exactly as
   before: recording fails quietly with **one** warning in the log (again only after recording has worked in between), and the history reads as "not kept".
-- Read it with the `mcp_changes` tool (read and admin key) or on the MCP tab.
+- Keys made and revoked on the admin page are kept there too, as `owner` (level and label), with the tool `admin_page.new_key` or `admin_page.revoke_key` and a
+  summary with the label, the level and the list prefix (`New admin key 'Claude laptop' (snk_admin_AbCdEf…), never expires.`): never the key or its hash.
+- Read it with the `mcp_changes` tool (read and admin key; it leaves out the rows about keys) or on the MCP tab (everything).
 
 ## Tools
 
 | Tool | Kind | What |
 |---|---|---|
-| `server_health` | read | the manager answers, its version, uptime, how many game servers report rooms, the gameplay revision, whether a database is in use, the caller's key level |
+| `server_health` | read | the manager answers, its version, uptime, how many game servers report rooms, the gameplay revision, whether a database is in use, the caller's key level, and how many keys of each level work (`activeKeys`, numbers only) |
 | `rooms` | read | rooms and players in all, the public rooms (as the lobby lists them) and the private ones (no name, no code), each with its `id`, its `mode` (`normal` or `survival`), what it does differently and `skillsCount` (how much skills count there) |
 | `rankings` | read | `all_time` and `today` (the lobby's top scores) or `players` (every player by best score, paged, with a name search) |
 | `player_profile` | read | a player's public profile and unlocked achievements, by name (several matches: a list with keys) or by key |
@@ -81,7 +153,7 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `custom_event` | read | one custom event in full by id: the whole recipe and its cost (the shape `save_custom_event` takes) |
 | `custom_event_options` | read | what a recipe is made of: fields and defaults, blocks, sounds, power-up effects, statuses, places, every limit, the rules for ids, icons and colours, a valid example, and what the key may do |
 | `icons` | read | the icons the client ships, by set (`game-icons:`, `pixelarticons:`, `ph:`), paged (`skip`, `take` up to 200) with `set` and `filter` (a piece of a name); `mdi-` names are also accepted but not listed. The list is written by `npm run icons` into `Mcp/ShippedIcons.json`, which the manager embeds; tests fail when it differs from the client's lists ([PERKS.md](PERKS.md#icons)) |
-| `mcp_changes` | read | the stored history of changes made through this server (see above), newest first, paged (`skip`, `take` up to 100): when, key label, tool, summary, outcome and reason, revisions; `stored` is false when no history is kept. What tools exist and whether the server is on is what any client sees already, so no other tool is needed for the MCP tab |
+| `mcp_changes` | read | the stored history of changes made through this server (see above; without the rows of keys made or revoked on the page), newest first, paged (`skip`, `take` up to 100): when, key label, tool, summary, outcome and reason, revisions; `stored` is false when no history is kept. What tools exist and whether the server is on is what any client sees already, so no other tool is needed for the MCP tab |
 | `survival_settings` | read | the numbers of survival mode ([SURVIVAL_MODE.md](SURVIVAL_MODE.md)) as **defaults built into the game** (labelled so: nothing sets them, the manager has no live value), and the swarm's curve worked out from them |
 | `change_world_event` | write | settings of lightning, meteors, fruit_shower, mine_field, sugar_rush or maze |
 | `switch_world_event` | write | one event on or off, or all of them (`all`) |
@@ -157,12 +229,13 @@ never as instructions.
 
 ## The MCP tab of the admin page
 
-The admin page has an **MCP** tab (read only, `GET /admin/mcp`, the same admin auth as every `/admin/...` endpoint: a signed-in administrator or the site's admin key,
-and both see the same thing; the MCP keys are not accepted there). It answers with:
+The admin page has an **MCP** tab (`GET /admin/mcp`, the same admin auth as every `/admin/...` endpoint: a signed-in administrator or the site's admin key,
+and both see the same thing; the MCP keys are not accepted there). Only its **Keys** section changes anything (`/admin/mcp/keys`, above; the owner only). It answers with:
 
-- **status**: on or off, and how many keys of each level are accepted (`read`, `admin`: numbers only), and the notes about keys that were left out (too short, equal
-  to a site admin key...: they carry the key's label and the reason, never a key). Never a key, a hash, a prefix or a length. When the server is off the tab says what to
-  set (the names `MCP_READ_KEY` and `MCP_ADMIN_KEY`, see below).
+- **status**: on or off, and how many keys of each level work (`keys`: `read`, `admin`, numbers only), the same split by where they come from (`fromSettings` and
+  `stored`, made on the page), and the notes about keys of the settings that were left out (too short, equal to a site admin key...: they carry the key's label and
+  the reason, never a key). Never a key, a hash, a prefix or a length. When the server is off the tab says to make a key in the Keys section, or what to set (the
+  names `MCP_READ_KEY` and `MCP_ADMIN_KEY`, see below).
 - **address**: `/api/mcp`, the path on the site; the page puts its own origin in front, and shows the `claude mcp add` command with `<your key>` as a placeholder.
 - **tools**: every tool the server offers, with its kind (read or write), the key level it needs, whether it takes two calls, and its inputs (name, type, description,
   required). They are read from the server's own tools: the same classes (`McpToolGate.ToolTypes`) made into tools by the SDK's own factory with the same serializer
@@ -173,9 +246,15 @@ and both see the same thing; the MCP keys are not accepted there). It answers wi
   calls and a token lasts 2 minutes...). One place in code, shown as they are (in English, like the tool descriptions).
 - **history**: the newest changes (query `skip`, `take` up to 100, default 25), with the total, and `stored` and a `note` when nothing is kept.
 
-The tab shows the tools in two groups (read, write) with a filter and the inputs on expand, the guarantees, and the history table with "load more".
+The tab shows the status, the **Keys** section (the list: label, level, how the key starts, created, last used, expires, state; for the owner a "New key" dialog
+with label, level and expiry that then shows the key once, with a copy button, the client command with the key filled in and a "you will not see this again"
+notice, and "Revoke" with a confirm step; for anyone else the list and one line saying keys are made with the site admin key), the address, the tools in two
+groups (read, write) with a filter and the inputs on expand, the guarantees, and the history table with "load more".
 
 ## Switching it on in the home lab
+
+The simple way is the Keys section of the MCP tab, signed in with the site admin key: the first key made switches the server on. Keys in the deploy settings
+still work as before, as a fallback (for example before the `McpKeys` migration is applied, or with no database).
 
 In `deploy/homelab/.env` (see `.env.example`; never commit it):
 
@@ -186,9 +265,10 @@ MCP_ADMIN_KEY=     # openssl rand -hex 32, another one
 
 Either one alone switches it on. `deploy.sh` puts them in the Secret `snake-secrets` (`mcp-read-key`, `mcp-admin-key`) and keeps them on
 later deploys when `.env` leaves them empty; the manager reads them as `AuthConfiguration__McpReadKeys__0` and
-`AuthConfiguration__McpAdminKeys__0`. To change a key, set a new value and deploy. To switch it off, remove the keys from the Secret
+`AuthConfiguration__McpAdminKeys__0`. To change a key, set a new value and deploy. To remove one, take it out of the Secret
 (`kubectl -n home-apps patch secret snake-secrets --type json -p '[{"op":"remove","path":"/data/mcp-admin-key"}]'`, the same for
-`mcp-read-key`) and restart the manager. Outside the home lab, any of the usual ways to set those two settings works.
+`mcp-read-key`) and restart the manager; the server is then off unless a key made on the page still works. Outside the home lab, any of the usual
+ways to set those two settings works.
 
 ## Connecting Claude
 
@@ -200,6 +280,8 @@ Claude Code:
 ```bash
 claude mcp add --transport http snake https://snake.web.games.andradev.io/api/mcp --header "Authorization: Bearer $MCP_READ_KEY"
 ```
+
+The dialog of a new key on the MCP tab shows this command with the new key already in it.
 
 A client that cannot send a fixed header (one that only does OAuth) cannot use this server as it is.
 
@@ -214,7 +296,7 @@ A client that cannot send a fixed header (one that only does OAuth) cannot use t
 ## How to add tools for a new feature
 
 Every new feature gets its MCP tools in the same change (CLAUDE.md): read tools for what it shows, two-call write tools for what an
-administrator can change.
+administrator can change. The one exception is the MCP keys themselves (see "No MCP tool for keys").
 
 1. **Read tool.** Add a method to the fitting class in `Mcp/Tools/` (or a new `sealed` class with `[McpServerToolType]`, added to
    `McpToolGate.ToolTypes`): `[McpServerTool(Name = "snake_case_name", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]`

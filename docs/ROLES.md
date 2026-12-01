@@ -50,6 +50,12 @@ After that the player opens the admin page signed in, with no key.
 
 An admin cannot take the admin role from themself, so the game is not left without one by accident (the admin key can still).
 
+## What only the admin key can do
+
+A request with the admin key is the **owner**; a signed-in admin is not. Only the owner may put a custom event Live or change a Live one
+([CUSTOM_EVENTS.md](CUSTOM_EVENTS.md)), and make or revoke MCP keys ([MCP.md](MCP.md#keys-made-on-the-admin-page)); a signed-in admin sees
+those keys' list (nothing secret) and gets `403 ownerOnly` on a make or a revoke.
+
 ## Tables
 
 `roles` (`user`, `admin`, made by the migration) and `account_roles` (account, role; both linked, so an account that is deleted loses its roles).
