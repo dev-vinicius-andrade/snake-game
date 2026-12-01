@@ -1,11 +1,12 @@
-# Custom events (design, not built)
+# Custom events (step 1 built; the rest designed)
 
 **The need:** "We need a way to be able to create new events for the game."
 
 Today every world event is hard-coded ([WORLD_EVENTS.md](WORLD_EVENTS.md)): an admin can tune the numbers of the lightning storm, the
 meteors, the turret, the zone, the vault, the bounty, the fruit shower, the mine field, the sugar rush and the maze, and switch them on or
 off, but **a new event needs a programmer and a deploy**. This document designs a way for an admin to make new events from the admin
-page, with no deploy. Nothing here is built; no code or migration changed.
+page, with no deploy. **Step 1 of the [build plan](#9-build-plan) is built**: see [What is built](#what-is-built-step-1) below. The rest
+of the document is the design the next steps follow.
 
 **Two readings of the request**, one design:
 
@@ -15,6 +16,120 @@ page, with no deploy. Nothing here is built; no code or migration changed.
 **What they share:** the event model (the recipe), the one runner, the safety limits, the wire format, the admin editor and the room
 switches. **What only the second adds:** a date window on the recipe, a lobby banner, and rewards or badges that exist only while it runs.
 Build the first and the second is a small step on top.
+
+---
+
+## What is built (step 1)
+
+Recipes of **three blocks** (marked strikes, food rain, area effect), the **Events** tab, **Off / Trial / Live**, **Start now**, and the generic
+client pieces. Not built yet (later steps): the other blocks (mines, free boost, paying area, targets, marks, hold the area), date windows
+and the lobby banner, stats and achievements, rewards of an event, scripts, the dry run, "Copy from a built-in", and "switched off by the
+server" shown in the manager's list (a game server only logs it).
+
+### A recipe as built (`CustomEventDefinition`, `Domain.Game/Rules`)
+
+| Part | Fields | Limits (`CustomEventLimits`, checked by `CustomEventRules` on every save and when a game server takes a revision) |
+| --- | --- | --- |
+| Id, status | `id`, `status` (`Off`, `Trial`, `Live`), `version` (1) | id `[a-z0-9-]`, 2 to 40, not a built-in name (`lightning`, `meteors`, `turret`, `zone`, `fruit-shower`, `bounty`, `mine-field`, `mines`, `sugar-rush`, `maze`, `vault`, `custom`, ...); ids unique; at most 50 recipes |
+| Look | `nameEn` (required), `namePt`, `textEn`, `textPt` (banner line, placeholders `{n}` name, `{s}` seconds, `{d}` distance), `icon` (`game-icons:name` or `mdi-name`), `colour` `#rrggbb`, `sound` (one of the client's sound ids), `tintColour`, `tintAlpha`, `compass` | name at most 40, text at most 140 characters; no control characters, no `<` or `>`, no other placeholder; tint at most 0.6. The client shows them as text, never markup |
+| When | `minIntervalSeconds`, `maxIntervalSeconds`, `minPlayers`, `durationSeconds`, `warningSeconds` | at least 60 s apart (up to a day); 5 s to 10 min; warning 0 to 60 s; 1 to 100 players (counted as for the built-ins: every snake) |
+| Where | `place` (`Map`; `Circle` at a random spot whole inside the room; `AroundSnake`, around a random living head when it begins), `radius` | radius 50 to 2000; a room that cannot hold the circle or a strike (`RoomSizeRules.Holds`) never gets the event |
+| What happens | `effects`: 1 to 6, each a `block` with `fromSecond`, `toSecond` (inside the event) | see the blocks below |
+
+| Block | Fields | What it does, reusing what exists |
+| --- | --- | --- |
+| `Strikes` | `count`, `strikeRadius`, `warningMilliseconds`, `aimedShare`, `look` (`Lightning`, `Meteor`), `headsToo` (off) | Strikes marked inside the area over the effect's time, each in `IGameState.Strikes` (the snapshot's `strikes`, with `e`), falling through `IGameStateService.StrikeArea`: the damage of lightning or a meteor. With `headsToo` off a strike takes only the body segments it reaches and never kills. Radius 10 to 300; 1 to 40 strikes, at most 40 for all strike blocks of a recipe; past the room's cap of 40 marked at once a strike is dropped, never shown |
+| `FoodRain` | `perSecond`, `valueFactor` | Food of that value falls at random inside the area through the food field (`IGameStateService.RainFood`), as the fruit shower's does. 0.5 to 15 a second (all rains of a recipe together), value 1 to 10; at most 300 foods an event, and none while the room holds 1.5 times its normal food count; a stall pours at most a second of food |
+| `AreaEffect` | `effect`, `amount` | Every living snake whose head is inside has that power-up (`PerkReward.PowerUpKinds`, in the ranges of the rewards' power-ups) for 600 ms, given again every 250 ms (`PowerUpRules.Refresh`, `IGameStateService.RefreshPowerUp`): leaving ends it soon after, and a longer power-up from a reward is never cut short |
+
+No field is a damage number. A strike takes what lightning or a meteor takes ([GAME_DESIGN.md](GAME_DESIGN.md), sections 3 and 4).
+
+**Mass made from nothing.** The caps (500 an event, 5000 a room in an hour) are in `CustomEventLimits`, and `EventMassLedger` is the one
+counted path for them, tested. No block of step 1 pays mass (food is food, with its own caps above), so nothing pays through it yet; the
+blocks of steps 3 and 4 (hold pay, a pot) must. The caps are constants for now, not yet settings the owner edits on the page.
+
+### Running (`CustomEventRunner`, `CustomEventCatalog`, `Domain.Game/Services`)
+
+- Called by the game loop every frame, next to the other runners; the snakes its strikes kill are told and removed with the others.
+- Each recipe on its own schedule (`EventSchedule`): a warning (`p` 0: the circle and the banner, nothing happens), then on (`p` 1) for its duration.
+- **At most 2 custom events at once** in a room, and a **quiet gap of 30 s** after one ends. Built-ins are not held by it.
+- **Off** never runs. **Live** runs in every room where world events run, unless the room switched it off (`event:<id>` off). **Trial** runs
+  only in a room where it was switched on (`event:<id>` on, from **Configure** in the admin rooms list). The master switch of world events
+  (with what a room chose) applies as to the built-ins. A switch turned off while it runs ends it at once.
+- **Fails safe**: a frame of an event runs inside its own `try` and is timed; an exception, or more than 1 ms a tick for 30 ticks in a row,
+  ends that event and clears what it marked (food that fell stays, as any food); the room goes on. **Three failures in a row** of a recipe,
+  across the rooms of the server, switch it off on that server **until the config revision changes**; it is logged ("Custom event ... was ended").
+- **Start now**: `POST /admin/rooms/{id}/events/custom:<id>` (the built-ins' route) or `POST /admin/custom-events/{id}/start/{roomId}`. It
+  starts at the next frame, whatever the players it asks for and inside the quiet gap; it answers 409 "not now" when the event is off in the
+  room (an Off one, a Trial one not switched on there, a Live one switched off), nobody is in the room, it is going already, or two are.
+
+### Owner and admins
+
+[ROLES.md](ROLES.md) has no owner role: **the owner is a request with the admin key** (`X-Admin-Key`). Any admin (signed in with the `admin`
+role) makes, edits, checks, tries (Trial), deletes and starts events, and may take one off Live; putting one Live or changing a Live one answers
+**403 `ownerOnly`** without the key, on the Events endpoints and on the gameplay save alike (`CustomEventRules.LiveChanges`).
+
+### Storage and transport
+
+`GameplayConfig.CustomEvents`, saved and checked with the rest of the config, in the table `custom_events` (migration **`CustomEvents`**, ready,
+**not applied**: [DATABASE.md](DATABASE.md)), reaching game servers with the config revision (`GameplayApplier` puts the recipes on the
+`CustomEventCatalog`). A save of the Gameplay tab (or an older page) without a `customEvents` key keeps the stored ones. Without the table the
+manager reads no custom events and saves the rest as before; a game server of an older build ignores the field.
+
+### Admin api (under the admin auth; one service, `CustomEventsAdmin`, behind every call)
+
+| Call | Answers |
+| --- | --- |
+| `GET /admin/custom-events` | the recipes with their cost, `isOwner`, and the editor's options (sounds, power-up effects, limits, ...) |
+| `GET /admin/custom-events/{id}` | the recipe; 404 |
+| `PUT /admin/custom-events/{id}` | creates or replaces it: 200 the recipe; 400 `{ error, problems }` in plain words; 403 `ownerOnly` |
+| `PUT /admin/custom-events/{id}/status` | `{ status }`: 200; 403 `ownerOnly`; 404 |
+| `DELETE /admin/custom-events/{id}` | 204; 404 |
+| `POST /admin/custom-events/check` | `{ problems, cost }`, nothing saved |
+| `POST /admin/custom-events/{id}/start/{roomId}` | 204; 404; 409 `notNow`; 502 |
+| `GET /gameplay/toggles` (public) | `events` gains the **Live** custom events (`custom: true`, name, icon, colour), so hosts can switch them; Off and Trial ones never appear |
+
+### On the wire
+
+- `EventBegin` `{ i, n: {en, pt?}, ic, col, snd, tx?: {en, pt?}, tint?: {c, a}, cmp }`, sent to a player once: when the event begins, or when
+  the player is first sent a snapshot while it runs. `EventEnd` `{ i }` when it is over. An older client ignores both.
+- Snapshot `ev: [{ i, p, t, a?: {x, y, r} }]`, **left out while no custom event runs**: a snapshot without custom events is byte for byte what
+  it was (a test pins it). A strike of a custom event carries `e` (the `i`), left out for the built-ins.
+- Client: `EventHint.vue` (icon, text with the placeholders filled, countdown, arrow to the circle; up to 2), `render/customEvents.ts` (the
+  circle: dashed rim and light fill in the event's colour, and the tint while on; fill and tint drop under `?perf`), strikes with `e` in the
+  event's colour, the sound once when the look arrives.
+
+### Bots
+
+Bots meet a custom event as a built-in one: its strikes are in the room's strikes, which they already flee, and its rich food is in the room's
+food, which they already weigh by value (`CustomEventBotsTests`). Nothing tells a bot it is a custom event, and nothing in a recipe counts people
+apart from snakes: there is no "people only" condition. An area effect is given to every snake inside. A bot does not yet steer into a helpful
+area (an area goal is step 4).
+
+### How to make the gold rush on the admin page
+
+1. Admin page, tab **Events**: press **Start from the gold rush example** (or **Add event** and fill it in): name *Gold rush* (Portuguese
+   *Corrida do ouro*, optional), an icon, colour `#ffd23f`, sound `shower`, text `{n}: gold falls on the circle, {s}s`.
+2. **When**: every 300 to 600 s, 1 player, lasts 40 s, warning 5 s. **Where**: Circle, radius 400.
+3. **What happens**: **Add block** Food rain, 12 a second, value 4; **Add block** Strikes, 8, radius 90, warning 1500 ms, aimed 0.25, look
+   lightning, heads off.
+4. **Check**: problems, if any, are listed in plain words; the cost panel shows strikes alive, bytes and danger. **Save** as **Trial**.
+5. Tab **Rooms**: **Configure** a private room (or make one), switch *Gold rush* **On**, save; then **Start** it there (in the dialog, or
+   **Start now** on the event's row with that room picked). Play it, change the recipe, repeat.
+6. To put it **Live**, open the page with the **admin key** (the owner) and set the status **Live**.
+
+### Measured cost
+
+`CustomEventCostTests` (Application.Game.Server.Tests) runs the gold rush above on the real game state, in a public room (5760 x 3240) of 30
+snakes, 60 ticks a second for its whole 46 s, and writes what it measured (development machine, December 2026):
+
+| | Estimate (section 8) | Measured |
+| --- | --- | --- |
+| Server time per tick | well under 0.1 ms | **about 0.02 ms** on average (one tick of about 7 ms once, the first strike's JIT; the 1 ms budget needs 30 slow ticks in a row) |
+| Bytes per snapshot | about 380 B naive, about 100 B cut to the view | **about 80 B** on average (the `ev` entry and the strikes marked at that moment, at most 2 at once; strikes are not cut to the view) |
+| Food | 12 a second | 300 foods, the cap of an event, reached in 25 s of its 40 |
+
+Phones (`draw avg` under `?perf`) are not measured: no device was available.
 
 ---
 

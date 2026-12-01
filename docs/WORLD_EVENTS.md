@@ -14,6 +14,14 @@ Things that happen to a whole room now and then, apart from what the snakes do. 
 
 The next ones (earthquakes that open fissures) are to be added beside them; see [Adding the next event](#adding-the-next-event).
 
+## Custom events
+
+Besides these ten, an administrator can make **new events on the admin page, with no deploy**: tab **Events**, a recipe of building blocks
+(marked strikes, food rain, an area effect), Off / Trial / Live, and **Start now** in a room to try one. A custom event's strikes go through
+the same strike code as lightning and meteors (`StrikeArea`), its food into the same food field, its area effect is a power-up; it runs in the
+room loop next to these (`CustomEventRunner`), at most 2 at once, and a room switches it like any event (`event:<id>`). See
+[CUSTOM_EVENTS.md](CUSTOM_EVENTS.md).
+
 ## What a storm does
 
 Each room, at a random moment, starts a storm: a random number of strikes (from the fewest to the most), whose moments are drawn
