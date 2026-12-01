@@ -129,19 +129,23 @@ sounds like a hit on the turret (`turretHit`); the snake that opens it hears `va
 ## Shrinking safe zone
 
 Every 5 to 10 minutes (`minIntervalSeconds` to `maxIntervalSeconds`) a room with at least `minPlayers` players gets a safe zone, in
-three phases:
+two phases, and a third only when it is set to hold:
 
 1. **Warning** (`warningSeconds`, 8). The safe spot is marked on the map with a dashed circle of the final radius, a banner counts
    down, and nobody is harmed. The zone itself covers the whole room.
 2. **Closing** (`shrinkSeconds`, 25). The edge of the zone closes in evenly on the safe spot, from covering the whole room to
    `finalRadius` (160). The ground just outside the edge is tinted red in dots, the edge is a bright ring, and the spot where it will
    end up stays marked.
-3. **Holding** (`holdSeconds`, 10). It stays at its smallest. Then it goes, and the next is scheduled from that moment.
+3. **Holding** (`holdSeconds`, **0**). None by default: **once it has closed it goes**, in the same frame, and the next is scheduled from
+   that moment. Set to more than 0, it stays at its smallest that long first, and snakes outside go on paying.
 
-All of it takes 43 seconds with these numbers. It was 105 (15, 60 and 30), which players found too long: most of it was spent
-waiting on the spot. The numbers of a game that is running are the ones of its database, set on the admin page.
+All of it takes 33 seconds with these numbers. It was 105 (15, 60 and 30), then 43 (8, 25 and 10), which players still found too long:
+once it had closed there was nothing left to do but wait on the spot. Closed, done. The snakes alive when it goes have lived through it
+(the stat `zonesSurvived`), held or not. The numbers of a game that is running are the ones of its database, set on the admin page: a
+database saved with a hold of 10 keeps it until the administrator sets **Seconds it holds when closed** to 0 in the card **Shrinking safe zone** of the **World events**
+form (tab **Gameplay**) and saves.
 
-While it closes and holds, every `damageIntervalMilliseconds` (1000) **each snake whose head is outside it pays**: it loses
+While it closes (and holds, if it does), every `damageIntervalMilliseconds` (1000) **each snake whose head is outside it pays**: it loses
 `damageMass` (4) mass, which falls as food right where the snake is, so snakes inside can grab it. **A snake with no mass left that is
 outside dies** (its body is only the starting length, so there is nothing left to drop). A snake that has the invulnerable effect pays
 nothing, a dead one is left alone. A snake whose head is inside is never touched, whatever its tail does.
@@ -455,7 +459,7 @@ The safe zone has its own section too:
   "maxIntervalSeconds": 600,
   "warningSeconds": 8,               // safe spot shown, nobody harmed, 1 to 600
   "shrinkSeconds": 25,               // time to close, 5 to 3600
-  "holdSeconds": 10,                 // time it holds when closed, 0 to 3600
+  "holdSeconds": 0,                  // time it holds when closed, 0 to 3600; 0: it goes once closed
   "finalRadius": 160,                // world units that stay safe, 30 to 2000
   "damageIntervalMilliseconds": 1000, // how often a snake outside pays, 200 to 10000
   "damageMass": 4,                   // mass lost each time, 1 to 1000

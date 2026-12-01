@@ -228,6 +228,32 @@ public sealed class ZoneRulesTests
     }
 
     [Fact]
+    public void ZoneOptions_ByDefault_HaveNoHold_TheZoneGoesOnceItHasClosed()
+    {
+        var zone = new ZoneOptions();
+
+        Assert.Equal(0, zone.HoldSeconds);
+        Assert.Equal(33, zone.WarningSeconds + zone.ShrinkSeconds + zone.HoldSeconds);
+        new WorldEventRules(new WorldEventOptions());
+    }
+
+    [Fact]
+    public void ZoneStep_WithNoHold_EndsTheMomentItHasClosed()
+    {
+        var rules = Rules(Zone(zone => zone with { HoldSeconds = 0 }));
+        var begun = Step(rules, Waiting(), 100).State;
+
+        Assert.Equal(begun.ClosedAt, begun.EndsAt);
+        Assert.Equal(ZonePhase.Closing, rules.PhaseOf(begun, Start.AddSeconds(169.9)));
+        Assert.Equal(ZoneAction.Damage, Step(rules, begun with { NextDamageAt = Start.AddSeconds(169.9) }, 169.9).Action);
+
+        var end = Step(rules, begun, 170);
+
+        Assert.Equal(ZoneAction.End, end.Action);
+        Assert.False(end.State.IsActive);
+    }
+
+    [Fact]
     public void Constructor_ABlankRoom_IsRefused()
     {
         Assert.Throws<ArgumentException>(() => new WorldEventRules(new WorldEventOptions { Zone = Zone(zone => zone with { Rooms = [" "] }) }));

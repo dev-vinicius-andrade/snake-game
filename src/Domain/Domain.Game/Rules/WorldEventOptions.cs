@@ -297,7 +297,7 @@ public sealed record VaultOptions
 
 /// <summary>
 /// The shrinking safe zone: a circle on the map, shown first and then closing in. A snake whose head is outside it loses mass
-/// every moment, and dies when it has none left. It stays at its smallest for a while and then goes.
+/// every moment, and dies when it has none left. Once it has closed it goes, unless it is set to hold at its smallest for a while.
 /// </summary>
 public sealed record ZoneOptions
 {
@@ -315,8 +315,8 @@ public sealed record ZoneOptions
     /// <summary>Seconds it takes to close from covering the whole room to its smallest.</summary>
     public int ShrinkSeconds { get; init; } = 25;
 
-    /// <summary>Seconds it stays at its smallest before it goes.</summary>
-    public int HoldSeconds { get; init; } = 10;
+    /// <summary>Seconds it stays at its smallest before it goes. 0, the default: it goes the moment it has closed.</summary>
+    public int HoldSeconds { get; init; }
 
     /// <summary>World units around the safe spot that stay safe at the end.</summary>
     public int FinalRadius { get; init; } = 160;

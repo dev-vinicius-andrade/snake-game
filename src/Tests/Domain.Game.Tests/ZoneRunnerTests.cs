@@ -261,6 +261,27 @@ public sealed class ZoneRunnerTests
     }
 
     [Fact]
+    public void Update_WithNoHold_TheZoneGoesTheFrameItHasClosed_NeverHolding_AndTheSnakesAliveLivedThroughIt()
+    {
+        var runner = Begun(Options(zone => zone with { HoldSeconds = 0 }));
+        var phases = new List<WorldZonePhase>();
+
+        for (var frame = 0; frame < 80 * 60 && _state.Zone is not null; frame++)
+        {
+            phases.Add(_state.Zone.Phase);
+            _time.Now = _time.Now.AddMilliseconds(1000 / 60.0);
+            runner.Update(_state);
+        }
+
+        Assert.Null(_state.Zone);
+        Assert.DoesNotContain(WorldZonePhase.Holding, phases);
+        Assert.Equal(WorldZonePhase.Closing, phases[^1]);
+        _gameStates.Received(1).CountZoneSurvived(_state);
+        var damages = _gameStates.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IGameStateService.ApplyZoneDamage));
+        Assert.InRange(damages, 59, 61);
+    }
+
+    [Fact]
     public void Update_ARoomWithoutPlayers_LosesItsZone()
     {
         var runner = Begun();
