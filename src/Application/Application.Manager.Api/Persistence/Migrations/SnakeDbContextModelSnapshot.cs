@@ -98,6 +98,31 @@ namespace Application.Manager.Api.Persistence.Migrations
                     b.ToTable("accounts", (string)null);
                 });
 
+            modelBuilder.Entity("Application.Manager.Api.Persistence.AchievementConditionRow", b =>
+                {
+                    b.Property<string>("AchievementId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("achievement_id");
+
+                    b.Property<string>("Also")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("also");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("scope");
+
+                    b.HasKey("AchievementId")
+                        .HasName("pk_achievement_conditions");
+
+                    b.ToTable("achievement_conditions", (string)null);
+                });
+
             modelBuilder.Entity("Application.Manager.Api.Persistence.AchievementRow", b =>
                 {
                     b.Property<string>("Id")
@@ -1790,6 +1815,16 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_account_roles_roles");
+                });
+
+            modelBuilder.Entity("Application.Manager.Api.Persistence.AchievementConditionRow", b =>
+                {
+                    b.HasOne("Application.Manager.Api.Persistence.AchievementRow", null)
+                        .WithOne()
+                        .HasForeignKey("Application.Manager.Api.Persistence.AchievementConditionRow", "AchievementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_achievement_conditions_achievements");
                 });
 
             modelBuilder.Entity("Application.Manager.Api.Persistence.AchievementTextRow", b =>

@@ -100,6 +100,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
 
     public DbSet<McpChangeRow> McpChanges => Set<McpChangeRow>();
 
+    public DbSet<AchievementConditionRow> AchievementConditions => Set<AchievementConditionRow>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration)
         => configuration.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
 
@@ -178,6 +180,15 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
             text.Property(row => row.Name).HasMaxLength(AchievementRules.MaxName * 2).IsRequired();
             text.Property(row => row.Description).HasMaxLength(AchievementRules.MaxDescription * 2).IsRequired();
             text.HasOne<AchievementRow>().WithMany().HasForeignKey(row => row.AchievementId).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<AchievementConditionRow>(condition =>
+        {
+            condition.ToTable("achievement_conditions");
+            condition.HasKey(row => row.AchievementId);
+            condition.Property(row => row.AchievementId).HasMaxLength(MaxName);
+            condition.Property(row => row.Scope).HasMaxLength(16).IsRequired();
+            condition.Property(row => row.Also).HasMaxLength(1024).IsRequired();
+            condition.HasOne<AchievementRow>().WithOne().HasForeignKey<AchievementConditionRow>(row => row.AchievementId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<UnlockedAchievementRow>(unlocked =>
         {

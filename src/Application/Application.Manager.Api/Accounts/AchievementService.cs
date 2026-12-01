@@ -187,7 +187,7 @@ public sealed class AchievementService
     /// </remarks>
     private IReadOnlyList<AchievementDefinition> EarnedByBots()
         => Definitions
-            .Where(definition => !NotEarnedByBots.Contains(definition.Stat) && AchievementTiers.Rank(definition.Tier) <= AchievementTiers.Rank(HighestTierOfBots))
+            .Where(definition => !definition.Conditions.Any(condition => NotEarnedByBots.Contains(condition.Stat)) && AchievementTiers.Rank(definition.Tier) <= AchievementTiers.Rank(HighestTierOfBots))
             .ToList();
 
     /// <summary>The hardest tier a bot snake unlocks.</summary>

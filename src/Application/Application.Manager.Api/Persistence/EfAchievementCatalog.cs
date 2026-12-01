@@ -1,4 +1,5 @@
 using Application.Manager.Api.Accounts;
+using Library.Commons.Game.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Application.Manager.Api.Persistence;
@@ -16,7 +17,27 @@ public sealed class EfAchievementCatalog(IDbContextFactory<SnakeDbContext> facto
     private IReadOnlyList<AchievementEntry>? _cached;
     private DateTimeOffset _readAt;
 
+    /// <summary>How long a table found missing is believed missing: the migration that makes it is applied by hand, so it is asked for now and then, not at every read.</summary>
+    public static readonly TimeSpan RecheckEvery = TimeSpan.FromMinutes(1);
+
+    private bool _conditionsThere;
+    private DateTimeOffset _conditionsCheckedAt = DateTimeOffset.MinValue;
+
     public bool IsWritable => true;
+
+    /// <summary>
+    /// Whether <c>achievement_conditions</c> is there (the migration AchievementConditions). Without it everything but a combined achievement works as before. A table
+    /// once found stays found; a missing one is asked for again every <see cref="RecheckEvery"/>. Called with the lock held, and outside any transaction.
+    /// </summary>
+    private bool ConditionsTableThere()
+    {
+        if (_conditionsThere) return true;
+        if (time.GetUtcNow() - _conditionsCheckedAt < RecheckEvery) return false;
+        using var context = factory.CreateDbContext();
+        _conditionsThere = AchievementConditions.TableExists(context);
+        _conditionsCheckedAt = time.GetUtcNow();
+        return _conditionsThere;
+    }
 
     public IReadOnlyList<AchievementEntry> All()
     {
@@ -33,6 +54,8 @@ public sealed class EfAchievementCatalog(IDbContextFactory<SnakeDbContext> facto
         ArgumentNullException.ThrowIfNull(entry);
         lock (_lock)
         {
+            var conditionsThere = ConditionsTableThere();
+            if (entry.NeedsConditionsTable && !conditionsThere) return AchievementChange.NeedsMigration;
             using var context = factory.CreateDbContext();
             using var transaction = context.Database.BeginTransaction();
             var row = context.Achievements.SingleOrDefault(existing => existing.Id == entry.Id);
@@ -49,6 +72,11 @@ public sealed class EfAchievementCatalog(IDbContextFactory<SnakeDbContext> facto
             row.Tier = entry.Tier;
             row.Title = entry.Title;
             context.SaveChanges();
+            if (conditionsThere)
+            {
+                AchievementConditions.Write(context, entry.Id, entry.Scope, entry.Also);
+                context.SaveChanges();
+            }
             ReplaceTexts(context, entry);
             context.SaveChanges();
             transaction.Commit();
@@ -82,9 +110,12 @@ public sealed class EfAchievementCatalog(IDbContextFactory<SnakeDbContext> facto
     {
         using var context = factory.CreateDbContext();
         var texts = context.AchievementTexts.AsNoTracking().ToLookup(row => row.AchievementId);
+        var conditions = ConditionsTableThere() ? AchievementConditions.Read(context) : new();
         _cached = context.Achievements.AsNoTracking().OrderBy(row => row.SortOrder).ToList()
             .Select(row => new AchievementEntry(row.Id, row.Icon, row.Stat, row.Threshold, row.Enabled,
-                texts[row.Id].ToDictionary(text => text.Locale, text => new AchievementText(text.Name, text.Description)), row.Tier, row.Title))
+                texts[row.Id].ToDictionary(text => text.Locale, text => new AchievementText(text.Name, text.Description)), row.Tier, row.Title,
+                conditions.TryGetValue(row.Id, out var more) ? more.Scope : AchievementScopes.Lifetime,
+                conditions.TryGetValue(row.Id, out var extra) ? extra.Also : null))
             .ToList()
             .AsReadOnly();
         _readAt = time.GetUtcNow();

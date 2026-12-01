@@ -11,8 +11,23 @@ public sealed class AchievementTextRequest
     public string? Description { get; set; }
 }
 
+public sealed class AchievementConditionRequest
+{
+    public string? Stat { get; set; }
+    public long Threshold { get; set; }
+}
+
 public sealed class AchievementRequest
 {
+    /// <summary>
+    /// Everything it asks for, all of which must hold, at most 4. When given, it replaces <see cref="Stat"/> and <see cref="Threshold"/>: the first of them is the
+    /// achievement's own stat and threshold (what every older client reads). Left out, the achievement asks for <see cref="Stat"/> at <see cref="Threshold"/> alone.
+    /// </summary>
+    public List<AchievementConditionRequest>? Conditions { get; set; }
+
+    /// <summary><c>lifetime</c> (the totals of the account; the default) or <c>oneLife</c> (every condition in one single life).</summary>
+    public string? Scope { get; set; }
+
     /// <summary>A game-icons.net name such as <c>game-icons:snake</c>.</summary>
     public string? Icon { get; set; }
 
@@ -52,12 +67,17 @@ public sealed class AdminAchievementsController(IAchievementCatalog catalog) : C
             icon = entry.Icon,
             stat = entry.Stat,
             threshold = entry.Threshold,
+            scope = entry.Scope,
+            conditions = entry.Conditions.Select(condition => new { stat = condition.Stat, threshold = condition.Threshold }),
             enabled = entry.Enabled,
             tier = entry.EffectiveTier,
             title = entry.Title,
             texts = (entry.Texts ?? new Dictionary<string, AchievementText>()).ToDictionary(text => text.Key, text => new { name = text.Value.Name, description = text.Value.Description }),
         }),
         stats = StatKeys.Counters.Concat(StatKeys.Maxima),
+        perLifeStats = StatKeys.PerLife,
+        scopes = AchievementScopes.All,
+        maxConditions = AchievementDefinition.MaxConditions,
         tiers = AchievementTiers.All,
         titleStats = StatKeys.Maxima,
         writable = catalog.IsWritable,
@@ -67,23 +87,21 @@ public sealed class AdminAchievementsController(IAchievementCatalog catalog) : C
     [HttpPut("{id}")]
     public IActionResult Put(string id, [FromBody] AchievementRequest request)
     {
-        var entry = new AchievementEntry(
-            id,
-            request.Icon ?? "",
-            request.Stat ?? "",
-            request.Threshold,
-            request.Enabled,
-            request.Texts?.ToDictionary(text => text.Key, text => new AchievementText((text.Value?.Name ?? "").Trim(), (text.Value?.Description ?? "").Trim())),
-            string.IsNullOrWhiteSpace(request.Tier) ? null : request.Tier.Trim(),
-            request.Title);
-        if (AchievementRules.Validate(entry) is { } invalid)
-            return StatusCode(StatusCodes.Status400BadRequest, new { error = invalid });
-        return catalog.Save(entry) switch
+        var entry = AchievementAdmin.ToEntry(new AchievementEdit(id, request.Icon, request.Stat, request.Threshold, request.Enabled,
+            request.Texts?.ToDictionary(text => text.Key, text => new AchievementText(text.Value?.Name ?? "", text.Value?.Description ?? "")),
+            request.Tier, request.Title, request.Scope,
+            request.Conditions?.Select(condition => new AchievementCondition(condition?.Stat ?? "", condition?.Threshold ?? 0)).ToList()));
+        var saved = AchievementAdmin.Save(catalog, entry);
+        return saved.Error switch
         {
-            AchievementChange.ReadOnly => StatusCode(StatusCodes.Status409Conflict, new { error = AchievementErrors.ReadOnly }),
-            _ => Ok(new { id = entry.Id }),
+            null => Ok(new { id = entry.Id }),
+            AchievementErrors.ReadOnly or AchievementErrors.NeedsMigration => StatusCode(StatusCodes.Status409Conflict, Refusal(saved.Error)),
+            _ => StatusCode(StatusCodes.Status400BadRequest, Refusal(saved.Error)),
         };
     }
+
+    /// <summary>The code of what was refused and the same in plain words, for the page to show.</summary>
+    private static object Refusal(string error) => new { error, message = AchievementRules.Explain(error) };
 
     /// <summary>Removes it. One that somebody unlocked cannot be removed (switch it off instead).</summary>
     [HttpDelete("{id}")]

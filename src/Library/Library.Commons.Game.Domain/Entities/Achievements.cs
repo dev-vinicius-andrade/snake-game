@@ -52,6 +52,15 @@ public static class StatKeys
         BestBountiesInLife, BestSnakesEatenInLife, BestSegmentsBrokenInLife, BestShotsHitInLife,
     ];
 
+    /// <summary>
+    /// The stats a life reports for itself, so that a condition of a one-life achievement (<see cref="AchievementScopes.OneLife"/>) can be checked against that life
+    /// alone: every counter but <see cref="Games"/> (always 1) and <see cref="Deaths"/> (0 or 1, whether it ended in a death), and every maximum (a report carries the best
+    /// of the one life it tells). Nothing is added to a life for this: they are the numbers a life already counts.
+    /// </summary>
+    public static IReadOnlyList<string> PerLife { get; } = Counters.Where(key => key != Games && key != Deaths).Concat(Maxima).ToList();
+
+    public static bool IsPerLife(string key) => PerLife.Contains(key);
+
     public static bool IsCounter(string key) => Counters.Contains(key);
 
     public static bool IsMaximum(string key) => Maxima.Contains(key);
@@ -79,17 +88,66 @@ public static class AchievementTiers
     public static int Rank(string? tier) => Math.Max(0, tier is null ? 0 : All.ToList().IndexOf(tier));
 }
 
+/// <summary>One thing an achievement asks for: a stat that reaches a threshold.</summary>
+public sealed record AchievementCondition(string Stat, long Threshold);
+
 /// <summary>
-/// An achievement: unlocked once a stat reaches a threshold. Texts are in the client, by id (en and pt). One of the
-/// <see cref="AchievementTiers.Unique"/> tier has a single holder: the first player whose stat reaches the threshold keeps it for good,
+/// Where the conditions of an achievement are checked (docs/ACHIEVEMENTS.md, Combined achievements): <see cref="Lifetime"/> against the totals of the account,
+/// <see cref="OneLife"/> against the numbers of one life, all of them in that same life.
+/// </summary>
+public static class AchievementScopes
+{
+    public const string Lifetime = "lifetime";
+    public const string OneLife = "oneLife";
+
+    public static IReadOnlyList<string> All { get; } = [Lifetime, OneLife];
+
+    public static bool IsKnown(string? scope) => scope is not null && All.Contains(scope);
+}
+
+/// <summary>
+/// An achievement: unlocked once a stat reaches a threshold, or, when it is a combined one, once every condition holds. Texts are in the client, by id (en and pt).
+/// One of the <see cref="AchievementTiers.Unique"/> tier has a single holder: the first player whose stat reaches the threshold keeps it for good,
 /// or, when it is a <paramref name="Title"/>, it belongs to whoever has the highest value of the stat and passes on when that is beaten.
 /// </summary>
 /// <param name="Icon">A game-icons.net name such as game-icons:snake (see docs/PERKS.md, Icons).</param>
 /// <param name="Tier">One of <see cref="AchievementTiers"/>.</param>
 /// <param name="Title">Only for the unique tier, on a maximum: held by the record holder, not by the first to get there.</param>
-public sealed record AchievementDefinition(string Id, string Icon, string Stat, long Threshold, string Tier = AchievementTiers.Common, bool Title = false)
+/// <param name="Scope">One of <see cref="AchievementScopes"/>: the totals of the account, or one single life.</param>
+/// <param name="Also">The conditions after the first one (<paramref name="Stat"/> at <paramref name="Threshold"/>), which all must hold too; none for an ordinary achievement.</param>
+public sealed record AchievementDefinition(string Id, string Icon, string Stat, long Threshold, string Tier = AchievementTiers.Common, bool Title = false,
+    string Scope = AchievementScopes.Lifetime, IReadOnlyList<AchievementCondition>? Also = null)
 {
     public bool IsUnique => Tier == AchievementTiers.Unique;
+
+    /// <summary>Two definitions are the same when every part is, the other conditions compared one by one (not by the list they happen to be in).</summary>
+    public bool Equals(AchievementDefinition? other)
+        => other is not null && Id == other.Id && Icon == other.Icon && Stat == other.Stat && Threshold == other.Threshold && Tier == other.Tier
+           && Title == other.Title && Scope == other.Scope && (Also ?? []).SequenceEqual(other.Also ?? []);
+
+    public override int GetHashCode() => HashCode.Combine(Id, Icon, Stat, Threshold, Tier, Title, Scope, (Also ?? []).Count);
+
+    /// <summary>The most conditions an achievement has.</summary>
+    public const int MaxConditions = 4;
+
+    /// <summary>Every condition, the first one first. All of them must hold.</summary>
+    public IReadOnlyList<AchievementCondition> Conditions
+        => Also is { Count: > 0 } ? [new AchievementCondition(Stat, Threshold), .. Also] : [new AchievementCondition(Stat, Threshold)];
+
+    /// <summary>More than one thing is asked for.</summary>
+    public bool IsCombined => Also is { Count: > 0 };
+
+    public bool IsOneLife => Scope == AchievementScopes.OneLife;
+
+    /// <summary>
+    /// Whether the conditions hold. A one-life achievement is checked against <paramref name="inThisLife"/> alone, the numbers of the life that just ended; any other
+    /// against <paramref name="inTotal"/>, what the account has over all its lives.
+    /// </summary>
+    public bool IsReached(Func<string, long> inTotal, Func<string, long> inThisLife)
+    {
+        var value = IsOneLife ? inThisLife : inTotal;
+        return Conditions.All(condition => value(condition.Stat) >= condition.Threshold);
+    }
 }
 
 /// <summary>An achievement of the game as it <paramref name="Was"/> and as it <paramref name="Is"/> now, under the same id.</summary>
@@ -182,6 +240,15 @@ public static class Achievements
         new("meat-grinder", "game-icons:meat-cleaver", StatKeys.BestSegmentsBrokenInLife, 50, AchievementTiers.Rare),
         new("gunslinger", "game-icons:crossed-pistols", StatKeys.BestShotsHitInLife, 200, AchievementTiers.Epic),
         new("deathless", "game-icons:crenulated-shield", StatKeys.LongestLife, 3600, AchievementTiers.Legendary),
+        // The combined ones: several things at once, all in the same single life (docs/ACHIEVEMENTS.md, Combined achievements).
+        new("storm-warrior", "game-icons:thunder-blade", StatKeys.Kills, 5, AchievementTiers.Epic, Scope: AchievementScopes.OneLife,
+            Also: [new(StatKeys.LongestLife, 600), new(StatKeys.LightningHits, 3)]),
+        new("alpha-wolf", "game-icons:wolf-head", StatKeys.Kills, 6, AchievementTiers.Epic, Scope: AchievementScopes.OneLife,
+            Also: [new(StatKeys.Foods, 200), new(StatKeys.SnakesEaten, 2)]),
+        new("triple-threat", "game-icons:open-treasure-chest", StatKeys.BossKills, 1, AchievementTiers.Legendary, Scope: AchievementScopes.OneLife,
+            Also: [new(StatKeys.Bounties, 1), new(StatKeys.MazePrizes, 1)]),
+        new("reign-of-terror", "game-icons:crowned-skull", StatKeys.Kills, 10, AchievementTiers.Legendary, Scope: AchievementScopes.OneLife,
+            Also: [new(StatKeys.LongestLife, 1200), new(StatKeys.BestScore, 2500)]),
         // The unique ones: a single holder each. All of them are titles, held by whoever has the record and lost to whoever beats it,
         // so none is out of reach once somebody has it. The first three were "first ever to get there" and kept their ids (Reworks).
         new("pioneer", "mdi-flag-checkered", StatKeys.BestFoodsInLife, 300, AchievementTiers.Unique, Title: true),

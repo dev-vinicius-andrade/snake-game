@@ -28,6 +28,7 @@ public sealed class AchievementDifficultyTests
         ["labyrinth-lord"] = E, ["last-one-standing"] = R, ["devourer"] = E, ["blitz"] = R, ["killing-spree"] = E,
         ["one-snake-army"] = L, ["exterminator"] = L, ["siege-breaker"] = E, ["turret-crusher"] = L, ["lucky-streak"] = U,
         ["manhunt"] = L, ["feast"] = E, ["meat-grinder"] = R, ["gunslinger"] = E, ["deathless"] = L,
+        ["storm-warrior"] = E, ["alpha-wolf"] = E, ["triple-threat"] = L, ["reign-of-terror"] = L,
         ["pioneer"] = Q, ["first-reaper"] = Q, ["first-siege"] = Q, ["score-king"] = Q, ["apex-killer"] = Q, ["eternal"] = Q,
     };
 

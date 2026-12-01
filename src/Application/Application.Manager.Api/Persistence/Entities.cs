@@ -118,6 +118,22 @@ public sealed class AchievementRow
     public bool Title { get; set; }
 }
 
+/// <summary>
+/// What an achievement asks for beyond the one stat and threshold of its row (docs/ACHIEVEMENTS.md, Combined achievements): where the conditions are checked
+/// (<see cref="Scope"/>) and the other conditions (<see cref="Also"/>, a JSON list of <c>{ "stat", "threshold" }</c>). Only an achievement that needs it has a row
+/// here; every other one is one stat and one threshold, over all lives, as before. Its own table so that a database without it still reads every achievement.
+/// </summary>
+public sealed class AchievementConditionRow
+{
+    public string AchievementId { get; set; } = "";
+
+    /// <summary>One of <see cref="Library.Commons.Game.Domain.Entities.AchievementScopes"/>.</summary>
+    public string Scope { get; set; } = Library.Commons.Game.Domain.Entities.AchievementScopes.Lifetime;
+
+    /// <summary>The conditions after the one in the achievement's row, as JSON; <c>[]</c> when there are none.</summary>
+    public string Also { get; set; } = "[]";
+}
+
 /// <summary>The name and description of an achievement in one language (<c>en</c>, <c>pt</c>), as an administrator wrote them.</summary>
 public sealed class AchievementTextRow
 {

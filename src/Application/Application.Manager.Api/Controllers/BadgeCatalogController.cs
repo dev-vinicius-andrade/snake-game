@@ -28,6 +28,14 @@ public sealed class BadgeResponse
     /// <summary>For a unique one: true when it belongs to whoever has the record and passes on.</summary>
     public bool Title { get; set; }
 
+    /// <summary><c>oneLife</c> when every condition must be met in one single life; left out for an achievement over all lives.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Scope { get; set; }
+
+    /// <summary>Everything it asks for, all of which must hold, the first one first (which is also <see cref="Stat"/> and <see cref="Threshold"/>); left out when it is that one thing alone.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<AchievementConditionResponse>? Conditions { get; set; }
+
     /// <summary>How many players hold it.</summary>
     public int Holders { get; set; }
 
@@ -44,6 +52,8 @@ public sealed class BadgeResponse
             Icon = achievement.Icon,
             Stat = achievement.Stat,
             Threshold = achievement.Threshold,
+            Scope = achievement.Scope,
+            Conditions = achievement.Conditions,
             Texts = achievement.Texts,
             Tier = achievement.Tier,
             Title = achievement.Title,

@@ -53,7 +53,7 @@ public sealed record AccountStats
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(definitions);
         var counted = new AccountStats(Summed(Counters, report.Counters), Highest(Maxima, report.Maxima), Remembered(AppliedReports, report.Id), Unlocked);
-        var unlocked = counted.NewlyReached(definitions);
+        var unlocked = counted.NewlyReached(definitions, report);
         return new StatsChange(counted with { Unlocked = WithUnlocks(Unlocked, unlocked, now) }, unlocked);
     }
 
@@ -65,9 +65,13 @@ public sealed record AccountStats
     public AccountStats WithoutUnlock(string id)
         => Unlocked.ContainsKey(id) ? this with { Unlocked = Unlocked.Where(unlock => unlock.Key != id).ToDictionary(StringComparer.Ordinal).AsReadOnly() } : this;
 
-    private IReadOnlyList<string> NewlyReached(IReadOnlyList<AchievementDefinition> definitions)
+    /// <summary>
+    /// The definitions this account now reaches. Every condition must hold (docs/ACHIEVEMENTS.md, Combined achievements): against the totals of the account, or, for a
+    /// one-life achievement, against the numbers of the life of <paramref name="report"/> alone, so two lives that each meet part of it never unlock it.
+    /// </summary>
+    private IReadOnlyList<string> NewlyReached(IReadOnlyList<AchievementDefinition> definitions, StatsReport report)
         => definitions
-            .Where(definition => !Unlocked.ContainsKey(definition.Id) && ValueOf(definition.Stat) >= definition.Threshold)
+            .Where(definition => !Unlocked.ContainsKey(definition.Id) && definition.IsReached(ValueOf, report.ValueOf))
             .Select(definition => definition.Id)
             .Distinct(StringComparer.Ordinal)
             .ToList()
@@ -126,6 +130,9 @@ public sealed record StatsReport
     public IReadOnlyDictionary<string, long> Counters { get; }
 
     public IReadOnlyDictionary<string, long> Maxima { get; }
+
+    /// <summary>What this one life says of a stat; 0 when it did not say.</summary>
+    public long ValueOf(string stat) => Counters.TryGetValue(stat, out var counted) ? counted : Maxima.GetValueOrDefault(stat);
 
     /// <summary>
     /// The report, or null when it must be refused as a whole: an empty id, a known counter outside 0 to <see cref="MaxCounter"/>, or a known

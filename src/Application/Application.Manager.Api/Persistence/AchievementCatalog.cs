@@ -21,11 +21,20 @@ public static class AchievementCatalog
         foreach (var rework in reworks ?? []) Apply(context, rework);
         var known = context.Achievements.Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
         var next = context.Achievements.Any() ? context.Achievements.Max(row => row.SortOrder) + 1 : 0;
-        foreach (var definition in definitions.Where(definition => !known.Contains(definition.Id)))
+        // A combined achievement (or one of a single life) is put in only where the table of its conditions is: without it, its row alone would be one stat over
+        // all lives, an easier achievement than the game made. It is put in by a later start, once the migration AchievementConditions is applied.
+        var conditionsThere = definitions.Any(definition => NeedsConditions(definition) && !known.Contains(definition.Id)) && AchievementConditions.TableExists(context);
+        foreach (var definition in definitions.Where(definition => !known.Contains(definition.Id) && (conditionsThere || !NeedsConditions(definition))))
+        {
             context.Achievements.Add(ToRow(definition, next++));
+            // In the same save as the row, so no manager ever reads the row as an easier achievement than it is.
+            if (NeedsConditions(definition)) AchievementConditions.Write(context, definition.Id, definition.Scope, definition.Also);
+        }
         if (context.ChangeTracker.HasChanges())
             Save(context);
     }
+
+    private static bool NeedsConditions(AchievementDefinition definition) => definition.IsCombined || definition.Scope != AchievementScopes.Lifetime;
 
     private static void Apply(SnakeDbContext context, AchievementRework rework)
     {

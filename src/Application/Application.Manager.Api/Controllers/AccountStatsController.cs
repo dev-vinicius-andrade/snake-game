@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Net.Http.Headers;
 using Application.Manager.Api.Accounts;
 using Library.Commons.Api.Attributes.Filters;
@@ -123,6 +124,18 @@ public sealed class AchievementTextResponse
     public string Description { get; set; } = null!;
 }
 
+/// <summary>One thing an achievement asks for: a stat that reaches a threshold.</summary>
+public sealed class AchievementConditionResponse
+{
+    public string Stat { get; set; } = null!;
+    public long Threshold { get; set; }
+
+    public static implicit operator AchievementConditionResponse(AchievementCondition condition) => new() { Stat = condition.Stat, Threshold = condition.Threshold };
+
+    /// <summary>Every condition of the entry, the first first; the one every client already reads as <c>stat</c> and <c>threshold</c> is the first.</summary>
+    public static List<AchievementConditionResponse> Of(AchievementEntry entry) => entry.Conditions.Select(condition => (AchievementConditionResponse)condition).ToList();
+}
+
 public sealed class AchievementResponse
 {
     public string Id { get; set; } = null!;
@@ -141,9 +154,25 @@ public sealed class AchievementResponse
     /// <summary>For a unique one: true when it belongs to whoever has the record and passes on, false when the first to get there keeps it.</summary>
     public bool Title { get; set; }
 
+    /// <summary>
+    /// Where the conditions are checked: <c>oneLife</c> (all of them in one single life). Left out for an achievement over all lives, which is every one that is not
+    /// of one life: a client that does not know the field reads them as it always did.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Scope { get; set; }
+
+    /// <summary>
+    /// Everything it asks for, all of which must hold, the first one first (which is also <see cref="Stat"/> and <see cref="Threshold"/>). Left out when it asks
+    /// for that one thing alone over all lives.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<AchievementConditionResponse>? Conditions { get; set; }
+
     public static implicit operator AchievementResponse(AchievementEntry entry) => new()
     {
         Tier = entry.EffectiveTier,
+        Scope = entry.NeedsConditionsTable ? entry.Scope : null,
+        Conditions = entry.NeedsConditionsTable ? AchievementConditionResponse.Of(entry) : null,
         Title = entry.Title && entry.IsUnique,
         Id = entry.Id,
         Icon = entry.Icon,

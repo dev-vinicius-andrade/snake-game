@@ -206,7 +206,11 @@ public sealed class AccountStatsControllerTests
 
         Assert.Equal(StatusCodes.Status200OK, status);
         var listed = body.EnumerateArray().ToList();
-        Assert.All(listed, achievement => Assert.Equal(new[] { "id", "icon", "stat", "threshold", "texts", "tier", "title" }, Names(achievement)));
+        // A combined achievement or one of a single life says so after the fields every client already reads; the others keep exactly the shape they had.
+        Assert.All(listed.Where(achievement => !achievement.TryGetProperty("scope", out _)),
+            achievement => Assert.Equal(new[] { "id", "icon", "stat", "threshold", "texts", "tier", "title" }, Names(achievement)));
+        Assert.All(listed.Where(achievement => achievement.TryGetProperty("scope", out _)),
+            achievement => Assert.Equal(new[] { "id", "icon", "stat", "threshold", "texts", "tier", "title", "scope", "conditions" }, Names(achievement)));
         Assert.Equal(
             Achievements.Defaults,
             listed.Select(achievement => new AchievementDefinition(
@@ -215,7 +219,11 @@ public sealed class AccountStatsControllerTests
                 achievement.GetProperty("stat").GetString()!,
                 achievement.GetProperty("threshold").GetInt64(),
                 achievement.GetProperty("tier").GetString()!,
-                achievement.GetProperty("title").GetBoolean())));
+                achievement.GetProperty("title").GetBoolean(),
+                achievement.TryGetProperty("scope", out var scope) ? scope.GetString()! : AchievementScopes.Lifetime,
+                achievement.TryGetProperty("conditions", out var conditions)
+                    ? conditions.EnumerateArray().Skip(1).Select(condition => new AchievementCondition(condition.GetProperty("stat").GetString()!, condition.GetProperty("threshold").GetInt64())).ToList()
+                    : null)));
     }
 
     [Fact]
