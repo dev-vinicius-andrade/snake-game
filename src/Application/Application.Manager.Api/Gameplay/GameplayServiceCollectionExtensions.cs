@@ -25,6 +25,8 @@ public static class GameplayServiceCollectionExtensions
                 () => SeedFromFile(configuration[StorePathKey], provider.GetService<ILoggerFactory>()),
                 provider.GetService<ILoggerFactory>()?.CreateLogger<EfGameplayConfigStore>())
             : new GameplayConfigStore(configuration[StorePathKey], provider.GetService<ILoggerFactory>()?.CreateLogger<GameplayConfigStore>()));
+        services.AddSingleton<CustomEventsAdmin>(provider => new CustomEventsAdmin(
+            provider.GetRequiredService<IGameplayConfigStore>(), provider.GetService<Rooms.RoomAdminService>()));
         return services;
     }
 

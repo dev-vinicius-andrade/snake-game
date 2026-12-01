@@ -54,6 +54,9 @@ public class GameplayController(IGameplayConfigStore store) : Controller
             ("fruit_shower", events.FruitShower.Enabled, false), ("bounty", events.Bounty.Enabled, false), ("mine_field", events.Mines.Enabled, false),
             ("sugar_rush", events.SugarRush.Enabled, false), ("maze", events.Maze.Enabled, false), ("vault", events.Vault.Enabled, true),
         };
+        // Custom events (docs/CUSTOM_EVENTS.md): only the Live ones are offered; Off and Trial ones are never named here.
+        var custom = config.CustomEvents.Where(definition => definition.Status == CustomEventStatus.Live)
+            .Select(definition => new { id = definition.Id, onByDefault = true, intensity = false, custom = true, name = definition.NameEn, namePt = definition.NamePt, icon = definition.Icon, colour = definition.Colour });
         return Json(new
         {
             revision = current.Revision,
@@ -61,7 +64,7 @@ public class GameplayController(IGameplayConfigStore store) : Controller
             prizesEnabled = config.Prize.Enabled,
             worldEventsEnabled = events.Enabled,
             perks, prizes, rewards,
-            events = kinds.Select(kind => new { id = kind.Id, onByDefault = kind.On, intensity = kind.Intensity }),
+            events = kinds.Select(kind => (object)new { id = kind.Id, onByDefault = kind.On, intensity = kind.Intensity }).Concat(custom),
             bots = new { difficulties = BotDifficulties.Names, defaultDifficulty = "normal", max = Library.Commons.Game.Domain.Entities.RoomGameplay.MaxBots },
             skills = new { caps = SkillCaps, defaultCap = 1 },
         });
@@ -77,7 +80,7 @@ public class GameplayController(IGameplayConfigStore store) : Controller
 [Route("admin/gameplay")]
 [ApiController]
 [AdminAuth]
-public class AdminGameplayController(IGameplayConfigStore store) : Controller
+public class AdminGameplayController(IGameplayConfigStore store, CustomEventsAdmin? customEvents = null) : Controller
 {
     /// <summary>The current config, the defaults to go back to, and the effects a perk can have.</summary>
     [HttpGet]
@@ -101,15 +104,23 @@ public class AdminGameplayController(IGameplayConfigStore store) : Controller
     public async Task<IActionResult> Put(CancellationToken cancellationToken = default)
     {
         GameplayConfig? config;
+        bool hasCustomEvents;
         try
         {
-            config = await JsonSerializer.DeserializeAsync<GameplayConfig>(Request.Body, GameplayConfig.Json, cancellationToken);
+            using var body = await JsonDocument.ParseAsync(Request.Body, cancellationToken: cancellationToken);
+            config = body.RootElement.ValueKind == JsonValueKind.Object ? body.RootElement.Deserialize<GameplayConfig>(GameplayConfig.Json) : null;
+            hasCustomEvents = body.RootElement.ValueKind == JsonValueKind.Object
+                              && body.RootElement.EnumerateObject().Any(property => string.Equals(property.Name, "customEvents", StringComparison.OrdinalIgnoreCase));
         }
         catch (JsonException)
         {
             return BadRequest(new { error = "That is not a valid gameplay config." });
         }
         if (config is null) return BadRequest(new { error = "The gameplay config is missing." });
+        // A save that says nothing of the custom events (the Gameplay tab, an older page) keeps them; they are edited on the Events tab.
+        if (!hasCustomEvents) config = config with { CustomEvents = store.Current.Config.CustomEvents };
+        else if (customEvents is not null && !customEvents.MaySave(config.CustomEvents, new CustomEventActor(!HttpContext.Items.ContainsKey(AdminAuth.AccountItem))))
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = "ownerOnly", message = "Only the owner (with the admin key) can put an event Live or change a Live one." });
         try
         {
             return Json(store.Update(config));

@@ -55,8 +55,12 @@ public sealed class EfGameplayConfigStore(IDbContextFactory<SnakeDbContext> fact
         if (revision is null)
             _current = SeedAndRead();
         else if (_current is null || _current.Revision != revision)
-            _current = GameplayConfigMapper.Read(context) ?? SeedAndRead();
+            _current = WithCustomEvents(context, GameplayConfigMapper.Read(context)) ?? SeedAndRead();
     }
+
+    /// <summary>The custom events are in a table of their own, which a database the migration <c>CustomEvents</c> has not reached lacks: then none.</summary>
+    private static GameplayDocument? WithCustomEvents(SnakeDbContext context, GameplayDocument? document)
+        => document is null ? null : document with { Config = document.Config with { CustomEvents = CustomEventMapper.Read(context) } };
 
     private GameplayDocument SeedAndRead()
     {
@@ -72,16 +76,20 @@ public sealed class EfGameplayConfigStore(IDbContextFactory<SnakeDbContext> fact
         {
             // Another manager filled them first: use what it saved.
             using var context = factory.CreateDbContext();
-            return GameplayConfigMapper.Read(context) ?? throw new InvalidOperationException("The gameplay config could not be saved or read.");
+            return WithCustomEvents(context, GameplayConfigMapper.Read(context)) ?? throw new InvalidOperationException("The gameplay config could not be saved or read.");
         }
     }
 
     private void Save(GameplayDocument document)
     {
         using var context = factory.CreateDbContext();
+        var customEvents = CustomEventMapper.TableExists(context);
+        if (!customEvents && document.Config.CustomEvents is { Count: > 0 })
+            throw new ArgumentException("Custom events cannot be saved yet: the database needs the migration CustomEvents first.");
         using var transaction = context.Database.BeginTransaction();
         GameplayConfigMapper.Clear(context);
         GameplayConfigMapper.Add(context, document.Config, document.Revision, time.GetUtcNow());
+        if (customEvents) CustomEventMapper.Replace(context, document.Config.CustomEvents ?? [], time.GetUtcNow());
         context.SaveChanges();
         transaction.Commit();
     }

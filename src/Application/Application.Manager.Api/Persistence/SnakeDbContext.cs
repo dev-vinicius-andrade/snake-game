@@ -96,6 +96,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
 
     public DbSet<CosmeticClaimRow> CosmeticClaims => Set<CosmeticClaimRow>();
 
+    public DbSet<CustomEventRow> CustomEvents => Set<CustomEventRow>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration)
         => configuration.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
 
@@ -260,6 +262,7 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
             granted.HasOne<RoleRow>().WithMany().HasForeignKey(row => row.Role).OnDelete(DeleteBehavior.Restrict);
         });
         GameplayModel.Configure(model);
+        CustomEventModel.Configure(model);
         UseSnakeCaseNames(model);
     }
 
