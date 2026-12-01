@@ -33,7 +33,7 @@ internal static class CustomEventMapper
     {
         try
         {
-            _ = context.CustomEvents.AsNoTracking().Take(0).ToList();
+            _ = context.CustomEvents.AsNoTracking().OrderBy(row => row.Id).Take(0).ToList();
             return true;
         }
         catch (Exception exception) when (exception is DbUpdateException or InvalidOperationException or System.Data.Common.DbException)
