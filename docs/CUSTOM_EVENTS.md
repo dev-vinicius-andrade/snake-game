@@ -261,7 +261,7 @@ A new tab **Events** next to the existing admin tabs. The **Gameplay** tab keeps
 How to try one: save as **Trial**; open the rooms list, **Configure** a private room (or make one with the admin's own host flow); switch
 the event **On**; press **Start now** (the call that starts built-in events, `POST /admin/rooms/{id}/events/{kind}`, with the kind
 `custom:<id>`, answers 204, 409 "not now", 404). Play it, change the recipe, repeat. Then set **Live**. Going Live is a deliberate second
-step and, recommended, **owner only** ([open question 1](#10-open-questions-for-the-owner)).
+step and, recommended, **owner only** ([decided](#10-decided)).
 
 Per room, the existing switches work: private-room hosts and admins already choose events as `event:<id>` toggles (`GET
 /gameplay/toggles` lists them), so the toggles list gains the **Live** custom events with no change to the dialog. In v1 a custom event is
@@ -429,18 +429,19 @@ Each step ends in something usable and can be shipped alone.
 
 ---
 
-## 10. Open questions for the owner
+## 10. Decided
 
-| # | Question | Recommended answer |
-| --- | --- | --- |
-| 1 | Who may make events, who may put one **Live**? | Any admin who may edit gameplay makes and tries them (Trial). **Only the owner role** sets Live: it is the step where the whole community sees it |
-| 2 | May an event **make mass** from nothing (the hold pay, a pot)? | Yes, within the cap: 500 mass an event, 5000 a room an hour, both raisable. Without it the king of the hill and a boss pot would not be possible |
-| 3 | Do the built-in events become recipes? | No for now: "Copy as recipe" only. Revisit when a built-in needs a code change anyway |
-| 4 | Do scripts ship at all? | Yes, as step 5, only after blocks have run Live for a while, off by default per recipe and gated by the owner |
-| 5 | Languages of the texts? | English required, Portuguese optional (falls back to English), the way achievements work |
-| 6 | Do windowed events show on the lobby for everyone, including not-signed-in visitors? | Yes: it is public, read-only and carries no room or config; Trial and Off never show |
+The owner accepted every recommendation of the open questions (December 2026):
 
----
+1. **Who makes and who puts Live.** Any admin makes and tries events (Off and Trial). **Only the owner** sets one Live or changes a Live one.
+   [ROLES.md](ROLES.md) has two roles, `user` and `admin`, and no owner role; "the owner" is mapped to **a request that carries an admin
+   key** (`X-Admin-Key`, `AuthConfiguration:AdminApiKeys`), the key the owner holds and the admin page can send. A signed-in admin without
+   the key may still take an event off Live (Live to Trial or Off), never the other way.
+2. **Mass from nothing.** Yes, within the caps: 500 mass an event, 5000 a room an hour, both settings the owner can raise.
+3. **Built-in events.** Stay hard-coded. "Copy as recipe" comes in a later step.
+4. **Scripts.** A later step (step 5), off by default per recipe.
+5. **Languages.** English required, Portuguese optional (falls back to English).
+6. **Lobby.** Scheduled (windowed) events show on the lobby for everyone, Trial and Off never; a later step (step 2).
 
 ## 11. Risks
 
