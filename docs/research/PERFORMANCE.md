@@ -222,7 +222,7 @@ anew. Nothing is searched beyond what the bots read before (the cells of the foo
   about as often as before (once per reaction time on average, now never on a fixed beat). The p99 of a tick of the bots moves with the
   runs (120 to 540 us, before and now), so no claim is made on it.
 - Tests: `Domain.Game.Tests`, `Application.Game.Server.Tests` and `Application.Manager.Api.Tests` pass (counts in the commits); the
-  domain suite still runs in about a second, the duels of `BotPlayTests` (96 of a minute each, side by side) take about 2 s.
+  domain suite still runs in about a second, the duels of `BotPlayTests` (144 of a minute each, side by side) take about 3 s.
 
 ## How it was measured
 

@@ -204,8 +204,9 @@ the vault and the turret (their banners), the zone (its circles, its phase and t
 or cooldowns.
 
 **Trials.** `BotRunner.AddAsync` brings one bot of a given difficulty into a room, for duels: in `BotPlayTests` two bots alone in a room,
-each from 20 mass, play until one dies or for a minute (then the bigger wins); over 96 duels a hard bot wins most of them against an easy
-one.
+each from 20 mass, play until one dies or for a minute (then the bigger wins); over 144 duels a hard bot wins most of them (about two in three) against an easy
+one. Against a normal bot it wins about three in five, which is not asserted: a normal bot is drawn anywhere in the
+bands, so it is often as good as a hard one, and a test would need far more duels to tell that from an even draw.
 
 ## Code
 

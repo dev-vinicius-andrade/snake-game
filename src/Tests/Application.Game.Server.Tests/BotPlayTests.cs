@@ -96,13 +96,13 @@ public sealed class BotPlayTests(ITestOutputHelper output)
 
     /// <summary>
     /// Duels: a hard bot and one of another difficulty alone in a room, each from 20 mass, for up to a minute. The first to die loses; when
-    /// neither does, the one with less mass. Over 96 duels the hard one wins most: loose on purpose, as where they are born, the food and what
+    /// neither does, the one with less mass. Over 144 duels the hard one wins most: loose on purpose, as where they are born, the food and what
     /// each is like are drawn anew each time. The duels run side by side, each in a room and with a clock of its own.
     /// </summary>
     [Fact]
     public async Task Duels_AnEasyBot_LosesMostOfThemAgainstAHardOne()
     {
-        const int duels = 96;
+        const int duels = 144;
 
         var winners = await Task.WhenAll(Enumerable.Range(0, duels).Select(_ => Task.Run(() => DuelAsync(BotDifficulty.Hard, BotDifficulty.Easy))));
 
