@@ -10,8 +10,10 @@ import { useAccount } from "@/composables/useAccount";
 import AchievementsEditor from "@/components/admin/AchievementsEditor.vue";
 import CosmeticsEditor from "@/components/admin/CosmeticsEditor.vue";
 import CustomEventsEditor from "@/components/admin/events/CustomEventsEditor.vue";
+import McpTab from "@/components/admin/mcp/McpTab.vue";
 import { useAdminCosmetics } from "@/composables/useAdminCosmetics";
 import { useAdminCustomEvents } from "@/composables/useAdminCustomEvents";
+import { useAdminMcp } from "@/composables/useAdminMcp";
 import { useAdminAchievements } from "@/composables/useAdminAchievements";
 import { useAdminGameplay } from "@/composables/useAdminGameplay";
 import { useAdminRooms, type AdminRoom } from "@/composables/useAdminRooms";
@@ -25,9 +27,10 @@ const gameplay = useAdminGameplay();
 const achievements = useAdminAchievements();
 const cosmetics = useAdminCosmetics();
 const customEvents = useAdminCustomEvents();
+const mcp = useAdminMcp();
 const configOf = ref<AdminRoom | null>(null);
 const keyInput = ref("");
-const tab = ref<"rooms" | "gameplay" | "achievements" | "cosmetics" | "events">("rooms");
+const tab = ref<"rooms" | "gameplay" | "achievements" | "cosmetics" | "events" | "mcp">("rooms");
 
 /** A custom event changed: the configuration of a room lists the Trial and Live ones, so the gameplay is read again unless it has edits. */
 async function customEventsChanged() {
@@ -123,6 +126,7 @@ onMounted(async () => {
             <VTab value="achievements" data-test="tab-achievements">{{ getText({ key: "admin.tabAchievements" }) }}</VTab>
             <VTab value="cosmetics" data-test="tab-cosmetics">{{ getText({ key: "admin.tabCosmetics" }) }}</VTab>
             <VTab value="events" data-test="tab-events">{{ getText({ key: "admin.tabEvents" }) }}</VTab>
+            <VTab value="mcp" data-test="tab-mcp">{{ getText({ key: "admin.tabMcp" }) }}</VTab>
           </VTabs>
 
           <VCardText v-if="signedIn && tab === 'gameplay'">
@@ -137,6 +141,10 @@ onMounted(async () => {
           </VCardText>
           <VCardText v-else-if="signedIn && tab === 'events'">
             <CustomEventsEditor :events="customEvents" :rooms="admin.rooms.value" @changed="customEventsChanged" />
+          </VCardText>
+
+          <VCardText v-else-if="signedIn && tab === 'mcp'">
+            <McpTab :mcp="mcp" />
           </VCardText>
 
           <VCardText v-else-if="signedIn">
