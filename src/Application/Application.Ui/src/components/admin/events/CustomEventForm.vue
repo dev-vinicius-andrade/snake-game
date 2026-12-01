@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import GameIcon from "@/components/game/GameIcon.vue";
 import { isCheck, type CustomEventOutcome, type useAdminCustomEvents } from "@/composables/useAdminCustomEvents";
 import { estimateCost, idProblem, isDangerous, newEffect, type CustomEventBlock, type CustomEventCost, type CustomEventEffect, type CustomEventPlace, type CustomEventRecipe, type CustomEventStatus } from "@/game/customEventForm";
-import { PERK_ICON_CHOICES } from "@/game/perkInfo";
 import { getText } from "@/helpers";
+import IconPicker from "../IconPicker.vue";
 import CustomEffectEditor from "./CustomEffectEditor.vue";
 import CustomEventStatusMenu from "./CustomEventStatusMenu.vue";
 
@@ -128,12 +127,7 @@ const canSave = computed(() => !busy.value && !idError.value);
           <code v-for="placeholder in options.placeholders" :key="placeholder" class="mr-1">{{ placeholder }}</code>
         </p>
         <div class="field-grid">
-          <VCombobox v-model="draft.icon" :items="PERK_ICON_CHOICES" density="compact" hide-details :label="getText({ key: 'adminEvents.icon' })">
-            <template #prepend-inner><GameIcon :name="draft.icon" :size="20" :style="{ color: draft.colour }" /></template>
-            <template #item="{ props: item }">
-              <VListItem v-bind="item"><template #prepend><GameIcon :name="item.title" :size="22" class="mr-3" /></template></VListItem>
-            </template>
-          </VCombobox>
+          <IconPicker v-model="draft.icon" :label="getText({ key: 'adminEvents.icon' })" :color="draft.colour" />
           <VTextField v-model="draft.colour" type="color" density="compact" hide-details :label="getText({ key: 'adminEvents.colour' })" />
           <VSelect v-model="draft.sound" :items="options.sounds" density="compact" hide-details :label="getText({ key: 'adminEvents.sound' })" />
           <VSwitch v-model="draft.compass" color="primary" density="compact" hide-details :label="getText({ key: 'adminEvents.compass' })" />

@@ -3,8 +3,9 @@ import { computed, defineAsyncComponent, onMounted, reactive, ref } from "vue";
 import type { ScriptCheck, useAdminGameplay } from "@/composables/useAdminGameplay";
 import GameIcon from "@/components/game/GameIcon.vue";
 import { getText } from "@/helpers";
-import { LASTING_ABILITY_EFFECTS, PERK_EFFECTS, PERK_ICON_CHOICES, RESISTANCE_TARGETS, perkIconOf, tierLabel } from "@/game/perkInfo";
+import { LASTING_ABILITY_EFFECTS, PERK_EFFECTS, RESISTANCE_TARGETS, perkIconOf, tierLabel } from "@/game/perkInfo";
 import { SCRIPT_TEMPLATES } from "@/game/scriptTemplates";
+import IconPicker from "./IconPicker.vue";
 import LegacyRooms from "./LegacyRooms.vue";
 import RewardPicker from "./RewardPicker.vue";
 import RewardsEditor from "./RewardsEditor.vue";
@@ -209,23 +210,7 @@ onMounted(() => {
           <LegacyRooms :item="perk" @clear="gameplay.clearRoomLists(perk)" />
 
           <div class="field-grid">
-            <VCombobox
-              v-model="perk.icon"
-              :items="PERK_ICON_CHOICES"
-              density="compact"
-              hide-details
-              clearable
-              :label="getText({ key: 'admin.gameplay.perkIcon' })"
-            >
-              <template #prepend-inner>
-                <GameIcon :name="perkIconOf(perk)" :size="20" />
-              </template>
-              <template #item="{ props: item }">
-                <VListItem v-bind="item">
-                  <template #prepend><GameIcon :name="item.title" :size="22" class="mr-3" /></template>
-                </VListItem>
-              </template>
-            </VCombobox>
+            <IconPicker v-model="perk.icon" :preview="perkIconOf(perk)" clearable :label="getText({ key: 'admin.gameplay.perkIcon' })" />
             <VTextField
               v-model="perk.description"
               density="compact"

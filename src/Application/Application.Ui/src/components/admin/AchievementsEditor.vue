@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import GameIcon from "@/components/game/GameIcon.vue";
+import IconPicker from "./IconPicker.vue";
 import type { AdminAchievement, useAdminAchievements } from "@/composables/useAdminAchievements";
 import { useLocale } from "@/composables/useLocale";
 import { achievementText, mergeAchievementTexts, parseTier, type AchievementTier } from "@/game/achievements";
 import { BADGE_RARITY_COLORS } from "@/game/badges";
 import { ACHIEVEMENT_TEXTS } from "@/game/achievementTexts";
-import { PERK_ICON_CHOICES } from "@/game/perkInfo";
 import { getText } from "@/helpers";
 
 /**
@@ -135,12 +135,7 @@ onMounted(() => void props.achievements.load());
       <VCard v-if="editing" :title="getText({ key: isNew ? 'admin.achievements.addTitle' : 'admin.achievements.editTitle' })" data-test="achievement-form">
         <VCardText>
           <VTextField v-model="editing.id" :disabled="!isNew" :label="getText({ key: 'admin.achievements.id' })" :hint="getText({ key: 'admin.achievements.idHint' })" persistent-hint density="compact" class="mb-3" data-test="achievement-id" />
-          <VCombobox v-model="editing.icon" :items="PERK_ICON_CHOICES" :label="getText({ key: 'admin.achievements.icon' })" :hint="getText({ key: 'admin.achievements.iconHint' })" persistent-hint density="compact" class="mb-3">
-            <template #prepend-inner><GameIcon :name="editing.icon" :size="20" /></template>
-            <template #item="{ props: item }">
-              <VListItem v-bind="item"><template #prepend><GameIcon :name="item.title" :size="22" class="mr-3" /></template></VListItem>
-            </template>
-          </VCombobox>
+          <IconPicker v-model="editing.icon" :label="getText({ key: 'admin.achievements.icon' })" :hint="getText({ key: 'admin.achievements.iconHint' })" class="mb-3" />
           <div class="rule mb-3">
             <VSelect v-model="editing.stat" :items="achievements.stats.value.map((stat) => ({ title: statLabel(stat), value: stat }))" :label="getText({ key: 'admin.achievements.stat' })" density="compact" hide-details data-test="achievement-stat" />
             <VTextField v-model.number="editing.threshold" type="number" min="1" :label="getText({ key: 'admin.achievements.threshold' })" density="compact" hide-details data-test="achievement-threshold" />
