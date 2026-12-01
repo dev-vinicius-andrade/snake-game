@@ -76,6 +76,16 @@ public sealed record BotOptions
     /// </summary>
     public double SlipChance { get; init; } = 0.06;
 
+    /// <summary>
+    /// How long a bot keeps a goal (feeding on a pile, wandering) before it looks again at what to do, in seconds, on average: a hunt lasts
+    /// half as long again, a prize four times, the vault six. It drops a goal sooner when it is done, hopeless, or something more urgent
+    /// comes up. 1 to 60.
+    /// </summary>
+    public double GoalSeconds { get; init; } = 6;
+
+    /// <summary>Mass a bot keeps before it goes for the vault or the turret: shooting them costs mass, and a snake's mass is its life.</summary>
+    public long MinScoreForObjectives { get; init; } = 25;
+
     /// <summary>The names bots play under. Left empty, the built-in ones are used.</summary>
     public List<string> Names { get; init; } = [];
 
@@ -86,6 +96,8 @@ public sealed record BotOptions
         EnsureWithin(MaxAimErrorDegrees, 0, 45, nameof(MaxAimErrorDegrees));
         EnsureWithin(SteeringNoiseDegrees, 0, 30, nameof(SteeringNoiseDegrees));
         EnsureWithin(SlipChance, 0, 1, nameof(SlipChance));
+        EnsureWithin(GoalSeconds, 1, 60, nameof(GoalSeconds));
+        EnsureWithin(MinScoreForObjectives, 0, 100000, nameof(MinScoreForObjectives));
     }
 
     private static void EnsureWithin(double value, double least, double most, string name)

@@ -36,13 +36,17 @@ public sealed class BotBrainTests
 
     private static BotFood Food(double x, double y, long value = 1) => new(new Point(x, y), value);
 
-    private BotThought Think(BotView view, BotSkill skill, double wander = 0, ulong seed = 1, BotBrain? brain = null)
+    private BotThought Think(BotView view, BotSkill skill, double wander = 0, ulong seed = 1, BotBrain? brain = null, BotGoal? goal = null)
     {
         var dice = new BotDice(seed);
-        return (brain ?? _brain).Think(view, skill, BotMemory.Fresh(wander), ref dice);
+        return (brain ?? _brain).Think(view, skill, BotMemory.Fresh(wander) with { Goal = goal ?? default }, ref dice);
     }
 
-    private BotDecision Decide(BotView view, BotSkill skill, double wander = 0, ulong seed = 1) => Think(view, skill, wander, seed).Decision;
+    private BotDecision Decide(BotView view, BotSkill skill, double wander = 0, ulong seed = 1, BotGoal? goal = null)
+        => Think(view, skill, wander, seed, goal: goal).Decision;
+
+    /// <summary>A bot set on the pile of food at a point, for long.</summary>
+    private static BotGoal Feed(double x, double y) => new(BotGoalKind.Feed, new Point(x, y), Now.AddHours(1));
 
     /// <summary>Whether going this way from the head runs into the point within the distance.</summary>
     private static bool Leads(double angle, double fromX, double fromY, double toX, double toY, double within = 250, double reach = 30)
@@ -58,7 +62,7 @@ public sealed class BotBrainTests
     [Fact]
     public void Decide_FoodStraightAhead_KeepsItsHeading()
     {
-        var decision = Decide(View(foods: [Food(700, 500)]), Sharp);
+        var decision = Decide(View(foods: [Food(700, 500)]), Sharp, goal: Feed(700, 500));
 
         Assert.Equal(0, decision.Angle, 9);
     }
@@ -66,7 +70,7 @@ public sealed class BotBrainTests
     [Fact]
     public void Decide_FoodToOneSide_TurnsTowardIt()
     {
-        var decision = Decide(View(foods: [Food(500, 700)]), Sharp);
+        var decision = Decide(View(foods: [Food(500, 700)]), Sharp, goal: Feed(500, 700));
 
         Assert.True(Math.Sin(decision.Angle) > 0.5);
     }
@@ -74,7 +78,9 @@ public sealed class BotBrainTests
     [Fact]
     public void Decide_FoodAtAnOddAngle_SteersStraightAtIt_NotToTheNearestOfSomeFixedTurns()
     {
-        var decision = Decide(View(foods: [Food(500 + 300 * Math.Cos(Math.PI * 37 / 180), 500 + 300 * Math.Sin(Math.PI * 37 / 180))]), Sharp);
+        var (x, y) = (500 + 300 * Math.Cos(Math.PI * 37 / 180), 500 + 300 * Math.Sin(Math.PI * 37 / 180));
+
+        var decision = Decide(View(foods: [Food(x, y)]), Sharp, goal: Feed(x, y));
 
         Assert.Equal(37, Degrees(decision.Angle), 6);
     }
@@ -106,11 +112,85 @@ public sealed class BotBrainTests
     }
 
     [Fact]
-    public void Decide_ARichFoodFarther_IsPreferredToAPlainOneNear()
+    public void Decide_FeedingOnAPile_GoesForTheFoodWorthMostInIt_NotForAnyFoodItSees()
     {
-        var decision = Decide(View(foods: [Food(500, 400), Food(500, 900, value: 10)]), Sharp);
+        var decision = Decide(View(foods: [Food(500, 400, value: 3), Food(500, 900), Food(560, 880, value: 2)]), Sharp, goal: Feed(520, 900));
 
-        Assert.True(Math.Sin(decision.Angle) > 0);
+        Assert.True(Math.Sin(decision.Angle) > 0.9);
+    }
+
+    [Fact]
+    public void Decide_Wandering_ItEatsWhatIsCloseOnItsWay_ButGoesNoFurtherForFood()
+    {
+        var wander = new BotGoal(BotGoalKind.Wander, new Point(500, 500), Now.AddHours(1));
+
+        Assert.True(Math.Sin(Decide(View(foods: [Food(500, 600)]), Sharp, wander: -0.4, goal: wander).Angle) > 0.9);
+        Assert.True(Decide(View(foods: [Food(500, 700)]), Sharp, wander: -0.4, goal: wander).Angle < 0);
+    }
+
+    [Fact]
+    public void Decide_FleeingASnake_GoesAwayFromIt()
+    {
+        var flee = new BotGoal(BotGoalKind.Flee, new Point(800, 500), Now.AddHours(1), new Guid(1, 0, 0, new byte[8]), Bias: 0.3);
+
+        var decision = Decide(View(heads: [(800, 500)]), Sharp, goal: flee);
+
+        Assert.Equal(Math.PI + 0.3 - 2 * Math.PI, decision.Angle, 6);
+    }
+
+    [Fact]
+    public void Decide_HuntingASnake_ItGoesAfterItWhereverItIs_LeadingIt()
+    {
+        var hunt = new BotGoal(BotGoalKind.Hunt, new Point(500, 900), Now.AddHours(1), new Guid(1, 0, 0, new byte[8]));
+
+        var decision = Decide(View(heads: [(500, 900)], rivalHeading: 0), Sharp, goal: hunt);
+
+        // 400 below it, going right at 225 a second: 200 further on when a shot gets there.
+        Assert.Equal(Math.Atan2(400, 200), decision.Angle, 3);
+    }
+
+    [Fact]
+    public void Decide_HuntingASnakeThatIsTooClose_ItBreaksOffToOneSide_RatherThanRunIntoIt()
+    {
+        var hunt = new BotGoal(BotGoalKind.Hunt, new Point(500, 650), Now.AddHours(1), new Guid(1, 0, 0, new byte[8]), Bias: 1);
+
+        var decision = Decide(View(heads: [(500, 650)], rivalHeading: 0), Sharp, goal: hunt);
+
+        Assert.Equal(-0.9 * Math.PI, decision.Angle, 6);
+    }
+
+    [Fact]
+    public void Decide_SetOnTheVault_ItGoesToIt_ThenCirclesItWithinTheReachOfItsShots()
+    {
+        var vault = new BotGoal(BotGoalKind.Vault, new Point(1200, 500), Now.AddHours(1), Bias: 1);
+        var near = vault with { Target = new Point(750, 500) };
+
+        Assert.Equal(0, Decide(View() with { Vault = new BotTarget(vault.Target, 60) }, Sharp, goal: vault).Angle, 6);
+        Assert.Equal(Math.PI / 2, Decide(View() with { Vault = new BotTarget(near.Target, 60) }, Sharp, goal: near).Angle, 6);
+    }
+
+    [Fact]
+    public void Decide_SetOnAPrize_ItGoesToIt()
+    {
+        var prize = new BotGoal(BotGoalKind.Prize, new Point(500, 1200), Now.AddHours(1));
+
+        var decision = Decide(View() with { Prize = new Point(500, 1200) }, Sharp, goal: prize);
+
+        Assert.Equal(Math.PI / 2, decision.Angle, 6);
+    }
+
+    [Fact]
+    public void Think_LosingMassToAHit_ItFeelsHurt_SpendingALittleItDoesNot()
+    {
+        var memory = BotMemory.Fresh(0) with { LastScore = 30 };
+        var dice = new BotDice(1);
+
+        var hit = _brain.Think(View(score: 26), Sharp, memory, ref dice);
+        var spent = _brain.Think(View(score: 28), Sharp, memory, ref dice);
+
+        Assert.Equal(Now, hit.Memory.HurtAt);
+        Assert.Equal(default, spent.Memory.HurtAt);
+        Assert.Equal(28, spent.Memory.LastScore);
     }
 
     [Fact]
@@ -124,7 +204,7 @@ public sealed class BotBrainTests
     [Fact]
     public void Decide_FoodBehindAnotherSnake_IsNotWorthDying()
     {
-        var decision = Decide(View(foods: [Food(700, 500)], snakes: [(600, 470), (600, 500), (600, 530)]), Sharp);
+        var decision = Decide(View(foods: [Food(700, 500)], snakes: [(600, 470), (600, 500), (600, 530)]), Sharp, goal: Feed(700, 500));
 
         Assert.DoesNotContain(new[] { 470.0, 500, 530 }, y => Leads(decision.Angle, 500, 500, 600, y));
     }
@@ -142,7 +222,7 @@ public sealed class BotBrainTests
     [Fact]
     public void Decide_ASnakeAcrossTheEdgeOfTheWorld_IsSeenTheShortWayRound()
     {
-        var decision = Decide(View(headX: 1950, foods: [Food(150, 500)], snakes: [(50, 500)]), Sharp);
+        var decision = Decide(View(headX: 1950, foods: [Food(150, 500)], snakes: [(50, 500)]), Sharp, goal: Feed(150, 500));
 
         Assert.NotEqual(0, decision.Angle, 3);
     }
@@ -150,7 +230,7 @@ public sealed class BotBrainTests
     [Fact]
     public void Decide_ASnakeFartherThanItLooksAhead_IsNoReasonToTurn()
     {
-        var decision = Decide(View(foods: [Food(1000, 500)], snakes: [(900, 500)]), Sharp);
+        var decision = Decide(View(foods: [Food(1000, 500)], snakes: [(900, 500)]), Sharp, goal: Feed(1000, 500));
 
         Assert.Equal(0, decision.Angle, 9);
     }
@@ -160,7 +240,7 @@ public sealed class BotBrainTests
     {
         var clumsy = Sharp with { Lookahead = 80 };
 
-        var decision = Decide(View(foods: [Food(1000, 500)], snakes: [(650, 500)]), clumsy);
+        var decision = Decide(View(foods: [Food(1000, 500)], snakes: [(650, 500)]), clumsy, goal: Feed(1000, 500));
 
         Assert.Equal(0, decision.Angle, 9);
     }
@@ -188,7 +268,7 @@ public sealed class BotBrainTests
     {
         var zone = new BotZone(new Point(500, 500), 800);
 
-        var decision = Decide(View(foods: [Food(500, 300)], zone: zone), Sharp);
+        var decision = Decide(View(foods: [Food(500, 300)], zone: zone), Sharp, goal: Feed(500, 300));
 
         Assert.True(Math.Sin(decision.Angle) < -0.5);
     }
@@ -272,7 +352,7 @@ public sealed class BotBrainTests
     {
         var view = View(score: score, foods: [Food(1000, 500)], heads: [(500 + 380 * Math.Cos(0.44), 500 + 380 * Math.Sin(0.44))], shielded: shielded);
 
-        var decision = Decide(view, Sharp with { Aggression = aggression });
+        var decision = Decide(view, Sharp with { Aggression = aggression }, goal: Feed(1000, 500));
 
         Assert.Equal(0, decision.Angle, 9);
     }
@@ -283,7 +363,7 @@ public sealed class BotBrainTests
         var head = (X: 500 + 380 * Math.Cos(0.44), Y: 500 + 380 * Math.Sin(0.44));
         var body = (X: 500 + 300 * Math.Cos(0.44), Y: 500 + 300 * Math.Sin(0.44));
 
-        var decision = Decide(View(foods: [Food(1000, 500)], heads: [head], snakes: [body]), Sharp);
+        var decision = Decide(View(foods: [Food(1000, 500)], heads: [head], snakes: [body]), Sharp, goal: Feed(1000, 500));
 
         Assert.Equal(0, decision.Angle, 9);
     }
@@ -320,16 +400,30 @@ public sealed class BotBrainTests
         var brain = new BotBrain(new BotOptions { ShotChance = 0.2, HeadShotEagerness = 3, SlipChance = 0, MaxAimErrorDegrees = 0 });
         var calm = Sharp with { Aggression = 0.5 };
 
-        double ShareShot(BotView view) => Enumerable.Range(1, 2000).Count(seed => Think(view, calm, seed: (ulong)seed, brain: brain).Decision.Shoot) / 2000.0;
+        var wandering = new BotGoal(BotGoalKind.Wander, new Point(500, 500), Now.AddHours(1));
+        double ShareShot(BotView view)
+            => Enumerable.Range(1, 2000).Count(seed => Think(view, calm, seed: (ulong)seed, brain: brain, goal: wandering).Decision.Shoot) / 2000.0;
 
         Assert.InRange(ShareShot(View(snakes: [(850, 500)])), 0.07, 0.13);
         Assert.InRange(ShareShot(View(heads: [(850, 500)])), 0.25, 0.35);
     }
 
     [Fact]
+    public void Think_TheSnakeItHunts_ItFiresAtTwiceAsReadily_ItCameForThat()
+    {
+        var brain = new BotBrain(new BotOptions { ShotChance = 0.2, HeadShotEagerness = 3, SlipChance = 0, MaxAimErrorDegrees = 0 });
+        var calm = Sharp with { Aggression = 0.5 };
+        var hunt = new BotGoal(BotGoalKind.Hunt, new Point(850, 500), Now.AddHours(1), new Guid(1, 0, 0, new byte[8]));
+
+        var share = Enumerable.Range(1, 2000).Count(seed => Think(View(heads: [(850, 500)]), calm, seed: (ulong)seed, brain: brain, goal: hunt).Decision.Shoot) / 2000.0;
+
+        Assert.InRange(share, 0.55, 0.65);
+    }
+
+    [Fact]
     public void Decide_ARichFoodAndMassToSpare_BoostsToIt()
     {
-        var decision = Decide(View(foods: [Food(800, 500, value: 10)]), Sharp);
+        var decision = Decide(View(foods: [Food(800, 500, value: 10)]), Sharp, goal: Feed(800, 500));
 
         Assert.True(decision.Boost);
     }
@@ -337,7 +431,7 @@ public sealed class BotBrainTests
     [Fact]
     public void Decide_PlainFood_IsNotWorthBoosting()
     {
-        var decision = Decide(View(foods: [Food(800, 500)]), Sharp);
+        var decision = Decide(View(foods: [Food(800, 500)]), Sharp, goal: Feed(800, 500));
 
         Assert.False(decision.Boost);
     }
@@ -345,7 +439,7 @@ public sealed class BotBrainTests
     [Fact]
     public void Decide_TooLittleMass_DoesNotBoost()
     {
-        var decision = Decide(View(score: 14, foods: [Food(800, 500, value: 10)]), Sharp);
+        var decision = Decide(View(score: 14, foods: [Food(800, 500, value: 10)]), Sharp, goal: Feed(800, 500));
 
         Assert.False(decision.Boost);
     }
@@ -353,7 +447,7 @@ public sealed class BotBrainTests
     [Fact]
     public void Decide_ACalmBot_DoesNotBoost()
     {
-        var decision = Decide(View(foods: [Food(800, 500, value: 10)]), Sharp with { Aggression = 0.3 });
+        var decision = Decide(View(foods: [Food(800, 500, value: 10)]), Sharp with { Aggression = 0.3 }, goal: Feed(800, 500));
 
         Assert.False(decision.Boost);
     }
@@ -399,18 +493,18 @@ public sealed class BotBrainTests
         // 250 ahead of it, and 15 for the size of the body: a bot that sees 200 ahead notices it only when it reacts slowly enough.
         var view = View(foods: [Food(1000, 500)], snakes: [(765, 500)]);
 
-        Assert.Equal(0, Decide(view, Sharp with { Lookahead = 200, ReactionMilliseconds = 100 }).Angle, 9);
-        Assert.NotEqual(0, Decide(view, Sharp with { Lookahead = 200, ReactionMilliseconds = 300 }).Angle, 3);
+        Assert.Equal(0, Decide(view, Sharp with { Lookahead = 200, ReactionMilliseconds = 100 }, goal: Feed(1000, 500)).Angle, 9);
+        Assert.NotEqual(0, Decide(view, Sharp with { Lookahead = 200, ReactionMilliseconds = 300 }, goal: Feed(1000, 500)).Angle, 3);
     }
 
     [Fact]
     public void Decide_ABoostingBot_LooksFartherAhead_ForItGoesFarther()
     {
-        var view = View(foods: [Food(1000, 500)], snakes: [(750, 500)]);
+        var view = View(foods: [Food(1000, 500)], snakes: [(790, 500)]);
         var skill = Sharp with { Lookahead = 200, ReactionMilliseconds = 100 };
 
-        Assert.Equal(0, Decide(view, skill).Angle, 9);
-        Assert.NotEqual(0, Decide(view with { Boosting = true }, skill).Angle, 3);
+        Assert.Equal(0, Decide(view, skill, goal: Feed(1000, 500)).Angle, 9);
+        Assert.NotEqual(0, Decide(view with { Boosting = true }, skill, goal: Feed(1000, 500)).Angle, 3);
     }
 
     [Fact]
@@ -429,7 +523,8 @@ public sealed class BotBrainTests
         var brain = new BotBrain(new BotOptions { SlipChance = 0 });
         var view = View(foods: [Food(800, 500)]);
 
-        double[] Angles(BotSkill skill) => Enumerable.Range(1, 100).Select(seed => Think(view, skill, seed: (ulong)seed, brain: brain).Decision.Angle).ToArray();
+        double[] Angles(BotSkill skill)
+            => Enumerable.Range(1, 100).Select(seed => Think(view, skill, seed: (ulong)seed, brain: brain, goal: Feed(800, 500)).Decision.Angle).ToArray();
 
         Assert.All(Angles(Sharp), angle => Assert.Equal(0, angle, 9));
         var shaken = Angles(Sharp with { Composure = 0 });
@@ -447,7 +542,7 @@ public sealed class BotBrainTests
 
         (int Overshot, int Late) Slips(BotSkill skill)
         {
-            var thoughts = Enumerable.Range(1, 1000).Select(seed => Think(view, skill, seed: (ulong)seed, brain: brain)).ToArray();
+            var thoughts = Enumerable.Range(1, 1000).Select(seed => Think(view, skill, seed: (ulong)seed, brain: brain, goal: Feed(500, 800))).ToArray();
             return (thoughts.Count(thought => Degrees(thought.Decision.Angle) > 90 + 14), thoughts.Count(thought => thought.ReactAfter.TotalMilliseconds > 100));
         }
 
@@ -471,9 +566,11 @@ public sealed class BotBrainTests
         var snake = (X: 500 + 120 * Math.Cos(Math.PI * 118 / 180), Y: 500 + 120 * Math.Sin(Math.PI * 118 / 180));
         var view = View(foods: [Food(500, 800)], snakes: [snake]);
 
-        var angles = Enumerable.Range(1, 200).Select(seed => Think(view, Sharp with { Composure = 0 }, seed: (ulong)seed, brain: brain).Decision.Angle).ToArray();
+        var angles = Enumerable.Range(1, 200)
+            .Select(seed => Think(view, Sharp with { Composure = 0 }, seed: (ulong)seed, brain: brain, goal: Feed(500, 800)).Decision.Angle).ToArray();
 
-        Assert.All(angles, angle => Assert.Equal(90, Degrees(angle), 6));
+        Assert.DoesNotContain(angles, angle => Leads(angle, 500, 500, snake.X, snake.Y, reach: 20));
+        Assert.True(angles.Count(angle => Math.Abs(Degrees(angle) - 90) < 1e-6) >= 190);
     }
 
     [Fact]

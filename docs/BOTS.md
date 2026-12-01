@@ -126,16 +126,36 @@ snake was, and a slow bot is easier to trap. Measured from the moment something 
 average: about 0.2 s for the quickest hard bot, half a second for the slowest easy one. While something is in the way it goes it is
 startled, as a person is: it acts, and looks again, in 0.6 of the time.
 
+**Its goals** (`BotGoals`). A bot does not decide from nothing at every thought: it keeps a goal for some seconds, and drops it when it is
+done, when it is hopeless, when its time is up, or when something more urgent comes up. Staying alive comes first: the zone, then a snake
+to flee, are looked at every thought and win over anything else. Otherwise, when its goal ends, it draws a new one among the ones it could
+take, each the likelier the better it suits its personality and what it sees, so two bots in the same spot do not do the same; and at any
+thought, one time in about sixteen (6%), it looks again at what else it could do, the goal it has counting twice.
+
+| Goal | It can take it when | How likely | What it does | It drops it when |
+| --- | --- | --- | --- | --- |
+| Zone (first) | a zone is announced and it is outside the circle marked, or one is closing and it is past 85% of its radius | always | heads for the middle | it is 70% of the way in |
+| Flee (next) | a snake bigger than it, by 1.2 to 2.5 times its mass and 10 more (the bolder, the bigger), comes at it within 260; or one points at it while it is being hurt (it lost 3 mass or more between two thoughts, in the last 1.5 s) | always | away from it, off straight by up to a third of a right angle either way | after 1.5 to 3 s (a timid bot up to half as long again), or the snake is out of sight |
+| Feed | it senses food | (0.4 + greed) times (0.3 + what the pile is worth / 6, at most 1.5) | goes for the food worth most for the way within 200 of the middle of the pile: what a dead snake left, a shower, a thick patch | the pile is eaten |
+| Hunt | it has twice the mass to shoot, and senses a snake with no ring, of 10 mass or more (a newcomer drops nothing; any mass for the wanted one), at most 1.2 to 1.8 times its own (the bolder, the bigger) | aggression times 1.5 times what it is worth: its mass over the bot's (at most 1), less the farther, twice for the wanted one | goes after it wherever it is, leading it, and fires when its aim is on the head, twice as readily as at a snake it happens on; closer than 160 to 300 (the more composed, the farther) it breaks off to one side rather than run into it | it is out of sight, ringed, grown past 1.5 + aggression times the bot's mass, or the bot has no mass to shoot |
+| Prize | there is a prize (every compass points at it) | (0.3 + greed) times 1.4, less the farther | goes to it | it is taken |
+| Vault | there is a vault and it has `MinScoreForObjectives` (25) | (0.3 + half its greed and aggression) times 1.2, less the farther | goes to it, then circles it within the reach of its shots | it is gone, or its mass falls under half of that |
+| Turret | the same, and it has aggression 0.4 or more | its aggression, less the farther | the same | the same |
+| Wander | always | 0.15 | goes along a way that drifts a little at each thought, and eats what is within 120 on it | its time is up |
+
+A goal lasts `GoalSeconds` (6) give or take 40%: a hunt half as long again, a prize four times, the vault six, the turret four, wandering
+half. Nothing outside the circle of a zone is taken as a goal, and a goal there is dropped.
+
 **Each thought:**
 
-1. Where it wants to go: the middle of the safe zone when it is near its edge or outside; else, for a bot that likes a fight (aggression 0.5
-   or more) and has the mass to shoot, the nearest head of another snake in range and within 30 degrees of its way that no body covers
-   (a shot would reach it first) and that no protection rings; else the food worth most for the way (value over distance, so a prize or what
-   a dead snake left wins over a crumb); else it wanders, along a way that drifts a little at each thought.
+1. Where it wants to go: where its goal takes it. Feeding, wandering or racing to a prize, a bot that likes a fight (aggression 0.5 or
+   more) and has the mass to shoot turns to the nearest head of another snake in range and within 30 degrees of its way that no body covers
+   (a shot would reach it first) and that no protection rings.
 2. It steers straight that way when nothing is in it, at any angle. Else it looks at eleven ways around its heading and takes the clear one
    nearest to the one it wants; a blocked way is taken only when every way is blocked. In the way are the bodies of other snakes and where
-   their heads are going, shots and their line, mines, pending strikes, the boss. It looks as far ahead as it sees, and as far again as it
-   goes before it can react (1.8 times that while it boosts): a person who knows it is slow keeps its distance.
+   their heads are going, shots and their line, mines, pending strikes; not the turret, which is safe to touch (its shots are not). It
+   looks as far ahead as it sees, and as far again as it goes before it can react (1.8 times that while it boosts), up to twice that the
+   more composed it is: a person who knows it is slow keeps its distance, and a careful one keeps more.
 3. Its hand: the heading shakes by up to `SteeringNoiseDegrees` (4) either way for the least composed bot, not at all for the steadiest.
    Now and then it slips (`SlipChance`, 6% of the thoughts of the least composed bot, 0.15 of that for the most composed): it overshoots a
    turn by 15 to 40 degrees, never into more danger than the turn it meant, or it acts a beat late (half a reaction time to more than a
@@ -155,16 +175,19 @@ startled, as a person is: it acts, and looks again, in 0.6 of the time.
    going is not a body, so it does not cover it.
 7. It boosts to a rich food when it has mass to spare and likes a chase.
 
-Distances are the short way round the world, which wraps. Maze walls are not avoided: they cost mass, they do not kill. The vault is
-neither a target nor a hazard: a bot shoots only at snakes, as it never shoots at the turret, and the vault does no harm. A stray shot of a
-bot can still hit it and earn a share of its pot, like anyone's ([WORLD_EVENTS.md](WORLD_EVENTS.md#vault)).
+Distances are the short way round the world, which wraps. Maze walls are not avoided: they cost mass, they do not kill. A bot set on the
+vault or the turret goes to it and circles it, but aims only at snakes: a shot of it that hits the vault earns a share of its pot, like
+anyone's ([WORLD_EVENTS.md](WORLD_EVENTS.md#vault)).
 
 **What it may know.** Only what a person in its place sees: the bodies, shots and hazards near it (460 units), the heads of the snakes
-within what it senses with how big each is, where it goes, whether it boosts and whether a protection rings it (all on everyone's screen),
-and its own mass. Never another snake's perks or cooldowns, and nothing beyond its sight.
+within what it senses with how big each is, where it goes, whether it boosts, whether a protection rings it and whether a bounty marks it
+(all on everyone's screen), and its own mass. Of what is farther, only what every player is pointed to: the nearest prize (the compass),
+the vault and the turret (their banners), the zone (its circles, its phase and the seconds the banner counts). Never another snake's perks
+or cooldowns.
 
 **Trials.** `BotRunner.AddAsync` brings one bot of a given difficulty into a room, for duels: in `BotPlayTests` two bots alone in a room,
-each from 20 mass, play until one dies or for a while; a hard bot wins most of them against an easy one.
+each from 20 mass, play until one dies or for a minute (then the bigger wins); over 96 duels a hard bot wins most of them against an easy
+one.
 
 ## Code
 
@@ -173,6 +196,7 @@ each from 20 mass, play until one dies or for a while; a hard bot wins most of t
 | Settings, names, telling a bot from a person (`BotIdentity`) | `src/Domain/Domain.Game/Rules/BotOptions.cs` |
 | The random numbers of a bot | `src/Domain/Domain.Game/Rules/BotDice.cs` |
 | How a bot aims | `src/Domain/Domain.Game/Rules/BotAim.cs` |
+| What a bot sets out to do, and for how long | `src/Domain/Domain.Game/Rules/BotGoals.cs` |
 | The bots a host asks for: their names, how many, who may not be named so | `src/Domain/Domain.Game/Rules/OpenBots.cs` |
 | What easy, normal and hard make of a bot | `src/Domain/Domain.Game/Rules/BotDifficulties.cs` |
 | The decision, the personality (`BotSkill`), what a bot sees and keeps in mind | `src/Domain/Domain.Game/Rules/BotBrain.cs` |
@@ -182,7 +206,7 @@ each from 20 mass, play until one dies or for a while; a hard bot wins most of t
 
 A bot is a player whose id (the connection id of a person) starts with `bot:`. `BotRunner` runs in the loop of the room, like the world event runners, because it reads and changes the room: a separate worker would race the simulation.
 
-Tests: `BotBrainTests`, `BotAimTests`, `BotDiceTests`, `BotRunnerTests`, `OpenBotsTests`, `BotDifficultiesTests` (Domain.Game.Tests), and `BotPlayTests` (Application.Game.Server.Tests), which steps a real room with one person for two minutes and checks that the bots come, eat and mostly stay alive, a private room for four whose host asked for three hard bots, and duels of a hard bot against an easy one.
+Tests: `BotBrainTests`, `BotAimTests`, `BotGoalsTests`, `BotDiceTests`, `BotRunnerTests`, `OpenBotsTests`, `BotDifficultiesTests` (Domain.Game.Tests), and `BotPlayTests` (Application.Game.Server.Tests), which steps a real room with one person for two minutes and checks that the bots come, eat and mostly stay alive, a private room for four whose host asked for three hard bots, and duels of a hard bot against an easy one.
 
 ## Settings
 
@@ -206,6 +230,8 @@ Section `BotConfiguration` of the game server's `appsettings.json` (env vars: `B
   "MaxAimErrorDegrees": 8,     // 0 to 45: how far off the clumsiest aim is at half the range of a shot (the sharpest: 0.15 of it)
   "SteeringNoiseDegrees": 4,   // 0 to 30: how much the least composed hand shakes when it steers (the steadiest: none)
   "SlipChance": 0.06,          // 0 to 1: how often the least composed bot slips (the most composed: 0.15 of it)
+  "GoalSeconds": 6,            // 1 to 60: how long a bot keeps a goal, on average (a hunt 1.5 times, a prize 4, the vault 6)
+  "MinScoreForObjectives": 25, // mass a bot keeps before it goes for the vault or the turret
   "Names": []                  // names bots play under; empty = the built-in list
 }
 ```

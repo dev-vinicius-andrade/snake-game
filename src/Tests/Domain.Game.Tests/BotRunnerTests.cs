@@ -2,6 +2,7 @@ using Domain.Game.Entities;
 using Domain.Game.Rules;
 using Domain.Game.Services;
 using Library.Commons.Game.Domain.Entities;
+using Library.Commons.Game.Domain.Enums;
 using Library.Commons.Game.Domain.Entities.Configurations;
 using Library.Commons.Game.Domain.Interfaces.Entities;
 using Library.Commons.Game.Domain.Interfaces.Services;
@@ -46,12 +47,26 @@ public sealed class BotRunnerTests
         return change?.Invoke(options) ?? options;
     }
 
-    private BotRunner Runner(BotOptions? options = null)
+    private BotRunner Runner(BotOptions? options = null, Func<double>? random = null)
     {
         var inForce = options ?? Options();
         return new BotRunner(inForce, new BotBrain(inForce), _gameStates, _playerRooms, Microsoft.Extensions.Options.Options.Create(new SnakeConfiguration { HeadSize = 15 }),
-            _time, () => _roll, _reserved, _accounts);
+            _time, random ?? (() => _roll), _reserved, _accounts);
     }
+
+    /// <summary>Numbers that go round [0, 1) in sevenths: each bot gets a seed of its own, so the bots of a room differ.</summary>
+    private static Func<double> Turning()
+    {
+        var turn = 0;
+        return () => (turn++ % 7 + 0.5) / 7;
+    }
+
+    /// <summary>The heading each bot steered to last.</summary>
+    private Dictionary<string, double> LastSteers()
+        => _gameStates.ReceivedCalls()
+            .Where(call => call.GetMethodInfo().Name == nameof(IGameStateService.SteerByPlayerId))
+            .GroupBy(call => (string)call.GetArguments()[0]!)
+            .ToDictionary(calls => calls.Key, calls => (double)calls.Last().GetArguments()[1]!);
 
     private Player AddSnake(string id, string name, double x, double y, long score = 0)
     {
@@ -806,6 +821,37 @@ public sealed class BotRunnerTests
         int Steers(IPlayer bot) => _gameStates.ReceivedCalls().Count(call =>
             call.GetMethodInfo().Name == nameof(IGameStateService.SteerByPlayerId) && (string)call.GetArguments()[0]! == bot.Id);
         Assert.True(Steers(hard) > Steers(easy) * 1.3, $"hard {Steers(hard)}, easy {Steers(easy)}");
+    }
+
+    [Fact]
+    public async Task Update_AZoneAnnounced_EveryBotOutsideTheCircleMarked_HeadsIntoIt()
+    {
+        HostAskedFor(4);
+        AddPerson();
+        var runner = Runner(Options(options => options with { FillAtOnce = true }), Turning());
+        _state.Zone = new WorldZone(400, 1500, 3000, 200, WorldZonePhase.Warning, _time.Now.AddSeconds(8));
+
+        foreach (var _ in Enumerable.Range(0, 150)) await PassAsync(runner, 0.01);
+
+        var steers = LastSteers();
+        Assert.Equal(4, Bots().Length);
+        var inward = Math.Atan2(1000, -100);
+        Assert.All(Bots(), bot => Assert.InRange(steers[bot.Id], inward - 0.3, inward + 0.3));
+    }
+
+    [Fact]
+    public async Task Update_APrizeAcrossTheRoom_MostBotsGoForIt_AsEveryCompassPointsThere()
+    {
+        HostAskedFor(6);
+        AddPerson();
+        _state.Foods.Add(Guid.NewGuid(), new Food(Guid.NewGuid()) { Position = new PointAxis { X = 400, Y = 1300 }, Kind = FoodKind.Prize, Value = 20 });
+        var runner = Runner(Options(options => options with { FillAtOnce = true }), Turning());
+
+        foreach (var _ in Enumerable.Range(0, 150)) await PassAsync(runner, 0.01);
+
+        var steers = LastSteers();
+        var going = Bots().Count(bot => Math.Abs(steers[bot.Id] - Math.Atan2(800, -100)) < 0.3);
+        Assert.True(going >= 3, $"{going} of {Bots().Length} bots went for the prize");
     }
 
     [Fact]

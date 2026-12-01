@@ -35,8 +35,19 @@ public readonly record struct BotThreat(Point At, double Radius, BotSnakePart Pa
 
 public readonly record struct BotFood(Point At, long Value);
 
-/// <summary>A circle a bot had better stay in.</summary>
-public readonly record struct BotZone(Point Middle, double Radius);
+/// <summary>A circle a bot had better stay in, as every player is shown it.</summary>
+/// <param name="Radius">How far it reaches now: the whole room while it is only announced.</param>
+/// <param name="FinalRadius">How far it will reach once closed: the circle marked on the map; 0 when not told, and then the radius now.</param>
+/// <param name="Announced">Whether it is only announced yet (the warning): nobody pays, and the circle it will close to is marked.</param>
+/// <param name="SecondsLeft">Seconds until the phase it is in ends, as the banner counts them down.</param>
+public readonly record struct BotZone(Point Middle, double Radius, double FinalRadius = 0, bool Announced = false, double SecondsLeft = 0)
+{
+    /// <summary>How far it will reach once closed.</summary>
+    public double Final => FinalRadius > 0 ? FinalRadius : Radius;
+}
+
+/// <summary>Something that stands still on the map and that every player is pointed to: the vault, the turret.</summary>
+public readonly record struct BotTarget(Point At, double Size);
 
 /// <summary>
 /// Another snake as a bot sees it: what a person sees of it on the screen, and no more (no perks, no cooldowns).
@@ -44,11 +55,13 @@ public readonly record struct BotZone(Point Middle, double Radius);
 /// <param name="Id">Which snake it is, so a bot can follow it from one thought to the next.</param>
 /// <param name="Boosting">Whether it is going fast: a person sees it.</param>
 /// <param name="Shielded">Whether nothing can hurt it now: a person sees the blinking ring.</param>
-public readonly record struct BotRival(Guid Id, Point Head, double Heading, long Score, double Width, bool Boosting = false, bool Shielded = false);
+/// <param name="Wanted">Whether a bounty is on it: everyone sees the mark over its head.</param>
+public readonly record struct BotRival(
+    Guid Id, Point Head, double Heading, long Score, double Width, bool Boosting = false, bool Shielded = false, bool Wanted = false);
 
 /// <summary>What a bot sees when it decides.</summary>
 /// <param name="Snakes">The segments of the other snakes, their heads marked, and where their heads are going: in the way, and what a shot is aimed at.</param>
-/// <param name="Hazards">Mines, shots, strikes, the boss: in the way only.</param>
+/// <param name="Hazards">Mines, shots, strikes: in the way only.</param>
 public sealed record BotView(
     Point Head, double Heading, long Score, double Width, double RoomWidth, double RoomHeight,
     IReadOnlyList<BotFood> Foods, IReadOnlyList<BotThreat> Snakes, IReadOnlyList<BotThreat> Hazards, BotZone? Zone = null)
@@ -70,6 +83,15 @@ public sealed record BotView(
 
     /// <summary>Whether it is boosting itself, and so going 1.8 times as fast.</summary>
     public bool Boosting { get; init; }
+
+    /// <summary>The nearest prize, wherever it is: every player's compass points at it.</summary>
+    public Point? Prize { get; init; }
+
+    /// <summary>The vault, wherever it is: every player's banner points at it.</summary>
+    public BotTarget? Vault { get; init; }
+
+    /// <summary>The turret, wherever it is: every player's banner points at it. Touching it is safe; its shots are not.</summary>
+    public BotTarget? Turret { get; init; }
 }
 
 /// <summary>What a bot does until it decides again.</summary>
@@ -87,7 +109,12 @@ public readonly record struct BotDecision(double Angle, bool Boost, bool ShotLin
 /// <param name="Aimed">The snake it aimed at last, if any.</param>
 /// <param name="AimedHeading">Where that snake was going then, to tell how fast it turns.</param>
 /// <param name="AimedAt">When it aimed at it.</param>
-public readonly record struct BotMemory(double Wander, Guid Aimed = default, double AimedHeading = 0, DateTimeOffset AimedAt = default)
+/// <param name="Goal">What it is set on doing for a while (<see cref="BotGoals"/>).</param>
+/// <param name="LastScore">Its mass at its last thought, to tell that it is being hurt.</param>
+/// <param name="HurtAt">When it last lost mass to a hit, as it felt it.</param>
+public readonly record struct BotMemory(
+    double Wander, Guid Aimed = default, double AimedHeading = 0, DateTimeOffset AimedAt = default,
+    BotGoal Goal = default, long LastScore = 0, DateTimeOffset HurtAt = default)
 {
     /// <summary>The mind of a bot just born, heading where it was born heading.</summary>
     public static BotMemory Fresh(double heading) => new(heading);
@@ -116,7 +143,6 @@ public sealed class BotBrain
     /// <summary>How much wider than itself the bot wants its way: it turns in a curve, and cuts the corner.</summary>
     private const double WidthMargin = 1.5;
     private const double TurnCostPerRadian = 0.05;
-    private const double ZoneEdgeShare = 0.85;
     private const double FoodDistanceBias = 30;
     /// <summary>The farthest a bot shoots from when its shots fly farther: a person does not fire at what is half a screen away.</summary>
     private const double ShotDistance = 420;
@@ -140,8 +166,28 @@ public sealed class BotBrain
     private static readonly double OvershootLeast = Radians(15);
     private static readonly double OvershootMost = Radians(40);
 
+    /// <summary>How much mass a bot must lose between two thoughts to feel hurt: more than boosting and a shot spend, at least what a hit takes.</summary>
+    private const long HurtMass = 3;
+    /// <summary>How close a food must be for a wandering bot to eat it on its way.</summary>
+    private const double NibbleReach = 120;
+    /// <summary>How close to the middle of the pile it feeds on a food must be to be part of it.</summary>
+    private const double PileReach = 200;
+    /// <summary>The farthest from an objective a bot circles it.</summary>
+    private const double StandoffMost = 320;
+    /// <summary>
+    /// How close the least composed bot comes to the head of a snake it hunts before it breaks off, and how much farther off the most
+    /// composed one breaks off: nearer, aiming at it would run it into its head or the body behind, as a careful person does not.
+    /// </summary>
+    private const double BreakOffLeast = 160;
+    private const double BreakOffMore = 140;
+    /// <summary>How far a bot turns away when it breaks off.</summary>
+    private const double BreakOffTurn = Math.PI * 0.6;
+    /// <summary>How many times as readily a bot fires at the snake it hunts, its aim on it: it came for that.</summary>
+    private const double HuntFocus = 2;
+
     private readonly BotOptions _options;
     private readonly BotAim _aim;
+    private readonly BotGoals _goals;
 
     public BotBrain(BotOptions options)
     {
@@ -149,6 +195,7 @@ public sealed class BotBrain
         options.EnsureValid();
         _options = options;
         _aim = new BotAim(options);
+        _goals = new BotGoals(options);
     }
 
     public BotThought Think(BotView view, BotSkill skill, BotMemory memory, ref BotDice dice)
@@ -156,19 +203,27 @@ public sealed class BotBrain
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(skill);
 
+        var felt = memory with { HurtAt = memory.LastScore - view.Score >= HurtMass ? view.Now : memory.HurtAt };
+        var goal = _goals.Next(view, skill, felt, ref dice);
         var wander = Normalize(memory.Wander + dice.Between(-WanderTurn, WanderTurn));
-        var food = BestFood(view, skill);
-        var aimed = RivalToAim(view, skill);
+        var food = FoodFor(view, skill, goal);
+        var aimed = RivalFor(view, skill, goal);
         double? aim = aimed is { } rival ? _aim.AngleAt(view, rival, TurnRateOf(view, rival, memory), skill, ref dice) : null;
-        var steered = Steer(view, skill, WantedAngle(view, food, aim, wander));
+        var steered = Steer(view, skill, WantedAngle(view, skill, goal, food, aim, wander));
         var (angle, late) = Unsteady(view, skill, steered, ref dice);
         var boost = IsWorthBoosting(view, skill, food) && Danger(view, skill, angle) == 0;
-        var (linedUp, head) = aimed is { } target && IsAimedAt(view, target, aim!.Value) ? (true, true) : LinedUp(view, skill, ref dice);
-        var shoot = linedUp && dice.Chance(ShotChanceOf(skill, head));
+        var (linedUp, head) = aimed is { } target && IsAimedAt(view, target, aim!.Value) && CanShoot(view, skill)
+            ? (true, true)
+            : LinedUp(view, skill, ref dice);
+        var shoot = linedUp && dice.Chance(ShotChanceOf(skill, head) * (goal.Kind == BotGoalKind.Hunt && aimed is not null ? HuntFocus : 1));
         var alarm = Danger(view, skill, view.Heading) > 0 ? AlarmShare : 1;
         var react = alarm * Spread(skill, ref dice) + (late ? skill.ReactionMilliseconds * dice.Between(0.5, 1.2) : 0);
         var again = alarm * Spread(skill, ref dice);
-        var kept = aimed is { } seen ? new BotMemory(wander, seen.Id, seen.Heading, view.Now) : new BotMemory(wander);
+        var kept = felt with
+        {
+            Wander = wander, Goal = goal, LastScore = view.Score,
+            Aimed = aimed?.Id ?? default, AimedHeading = aimed?.Heading ?? 0, AimedAt = aimed is null ? default : view.Now
+        };
         return new BotThought(
             new BotDecision(Normalize(angle), boost, linedUp, head, shoot), kept, TimeSpan.FromMilliseconds(react), TimeSpan.FromMilliseconds(again));
     }
@@ -223,14 +278,66 @@ public sealed class BotBrain
            - DangerWeight * Danger(view, skill, candidate)
            - TurnCostPerRadian * Math.Abs(Normalize(candidate - view.Heading));
 
-    /// <summary>The zone first when the bot is near its edge or out, then a head to shoot, then food, then wherever it was wandering.</summary>
-    private static double WantedAngle(BotView view, BotFood? food, double? aim, double wander)
+    /// <summary>
+    /// Where its goal takes it: into the zone; away from the snake it flees (off straight by the bias of the flight); at the snake it hunts,
+    /// leading it, and off to one side once it is too close (it would run into it); to the prize; round the vault or the turret once near enough to shoot it, and to it until then; to the pile it feeds on.
+    /// Feeding or wandering, it turns to a head it can hit near its way, and a wandering bot eats what is close on its way.
+    /// </summary>
+    private static double WantedAngle(BotView view, BotSkill skill, BotGoal goal, BotFood? food, double? aim, double wander)
     {
-        if (view.Zone is { } zone && Distance(view, zone.Middle) > zone.Radius * ZoneEdgeShare)
-            return AngleTo(view, zone.Middle);
-        if (aim is { } toHead) return toHead;
-        return food is { } target ? AngleTo(view, target.At) : wander;
+        switch (goal.Kind)
+        {
+            case BotGoalKind.Zone:
+            case BotGoalKind.Prize when aim is null:
+                return AngleTo(view, goal.Target);
+            case BotGoalKind.Flee:
+                return AngleTo(view, goal.Target) + Math.PI + goal.Bias;
+            case BotGoalKind.Hunt when Distance(view, goal.Target) < BreakOffLeast + BreakOffMore * Math.Clamp(skill.Composure, 0, 1):
+                return AngleTo(view, goal.Target) + (goal.Bias < 0 ? -1 : 1) * BreakOffTurn;
+            case BotGoalKind.Hunt:
+                return aim ?? AngleTo(view, goal.Target);
+            case BotGoalKind.Vault:
+            case BotGoalKind.Turret:
+                var toward = AngleTo(view, goal.Target);
+                return Distance(view, goal.Target) > Standoff(view) ? toward : toward + goal.Bias * Math.PI / 2;
+            case BotGoalKind.Feed:
+                return aim ?? (food is { } bite ? AngleTo(view, bite.At) : AngleTo(view, goal.Target));
+            default:
+                return aim ?? (food is { } nibble ? AngleTo(view, nibble.At) : wander);
+        }
     }
+
+    /// <summary>How near an objective a bot comes before it circles it: within the reach of its shots, not on top of it.</summary>
+    private static double Standoff(BotView view) => Math.Min(Reach(view) * 0.8, StandoffMost);
+
+    /// <summary>
+    /// The food it goes for: the one worth most for the way in the pile it feeds on; when wandering, one close on its way; none for any other
+    /// goal.
+    /// </summary>
+    private static BotFood? FoodFor(BotView view, BotSkill skill, BotGoal goal) => goal.Kind switch
+    {
+        BotGoalKind.Feed => BestFood(view, skill.SenseRadius, goal.Target, PileReach),
+        BotGoalKind.Wander => BestFood(view, NibbleReach, view.Head, NibbleReach),
+        _ => null
+    };
+
+    /// <summary>The snake it aims at: the one it hunts, wherever it is; feeding, wandering or racing to a prize, a head it can hit near its way; else none.</summary>
+    private BotRival? RivalFor(BotView view, BotSkill skill, BotGoal goal) => goal.Kind switch
+    {
+        BotGoalKind.Hunt => Find(view, goal.Rival),
+        BotGoalKind.Feed or BotGoalKind.Wander or BotGoalKind.Prize => RivalToAim(view, skill),
+        _ => null
+    };
+
+    private static BotRival? Find(BotView view, Guid id)
+    {
+        for (var index = 0; index < view.Rivals.Count; index++)
+            if (view.Rivals[index].Id == id) return view.Rivals[index];
+        return null;
+    }
+
+    /// <summary>Whether it would shoot at all: it is not peaceful, and it has the mass to spend.</summary>
+    private bool CanShoot(BotView view, BotSkill skill) => skill.Aggression > 0 && view.Score >= _options.MinScoreToShoot;
 
     /// <summary>The farthest the bot shoots from: <see cref="ShotDistance"/>, or less where shots do not fly so far.</summary>
     private static double Reach(BotView view) => Math.Min(ShotDistance, view.ShotRange);
@@ -259,9 +366,12 @@ public sealed class BotBrain
         return nearest;
     }
 
-    /// <summary>Whether its heading is as near to where it aims as the width of the head it aims at, from where it is, allows.</summary>
+    /// <summary>Whether the head it aims at is in range, and its heading as near to where it aims as the width of that head, from where it is, allows.</summary>
     private static bool IsAimedAt(BotView view, BotRival target, double aim)
-        => Math.Abs(Normalize(view.Heading - aim)) <= Math.Atan2(target.Width * AimTolerance, Math.Max(1, Distance(view, target.Head)));
+    {
+        var distance = Distance(view, target.Head);
+        return distance <= Reach(view) && Math.Abs(Normalize(view.Heading - aim)) <= Math.Atan2(target.Width * AimTolerance, Math.Max(1, distance));
+    }
 
     /// <summary>
     /// Whether, as far as the bot can tell, a shot straight ahead would reach another snake in range, and whether a head first. It judges
@@ -269,7 +379,7 @@ public sealed class BotBrain
     /// </summary>
     private (bool LinedUp, bool Head) LinedUp(BotView view, BotSkill skill, ref BotDice dice)
     {
-        if (skill.Aggression <= 0 || view.Score < _options.MinScoreToShoot) return (false, false);
+        if (!CanShoot(view, skill)) return (false, false);
         var perceived = _aim.Perceived(view, skill, ref dice);
         var reach = Reach(view);
         if (!AnyAhead(view, perceived, reach)) return (false, false);
@@ -315,7 +425,8 @@ public sealed class BotBrain
         return false;
     }
 
-    private static BotFood? BestFood(BotView view, BotSkill skill)
+    /// <summary>The food worth most for the way among the ones it senses within <paramref name="reach"/> of a point.</summary>
+    private static BotFood? BestFood(BotView view, double sense, Point near, double reach)
     {
         BotFood? best = null;
         var bestWorth = double.NegativeInfinity;
@@ -324,7 +435,7 @@ public sealed class BotBrain
         {
             var food = view.Foods[index];
             var distance = Distance(view, food.At);
-            if (distance > skill.SenseRadius) continue;
+            if (distance > sense || Length(Delta(food.At, near, view.RoomWidth, view.RoomHeight)) > reach) continue;
             var worth = food.Value / (distance + FoodDistanceBias);
             if (best is not null && !(worth > bestWorth)) continue;
             best = food;
@@ -335,13 +446,14 @@ public sealed class BotBrain
 
     /// <summary>
     /// 0 when the way is clear as far as the bot looks; else from <see cref="DangerAtSight"/> to 1 the closer the nearest thing in it is. It
-    /// looks as far ahead as it sees, and as far again as it goes before it can react (farther when it boosts): a person who knows it is
-    /// slow keeps its distance.
+    /// looks as far ahead as it sees, and as far again as it goes before it can react (farther when it boosts), up to twice that the more
+    /// composed it is: a person who knows it is slow keeps its distance, and a careful one keeps more.
     /// </summary>
     private static double Danger(BotView view, BotSkill skill, double angle)
     {
         var danger = 0.0;
-        var lookahead = skill.Lookahead + view.Speed * (view.Boosting ? BoostFactor : 1) * skill.ReactionMilliseconds / 1000;
+        var lookahead = skill.Lookahead
+                        + view.Speed * (view.Boosting ? BoostFactor : 1) * skill.ReactionMilliseconds / 1000 * (1 + Math.Clamp(skill.Composure, 0, 1));
         for (var index = 0; index < view.Snakes.Count; index++) danger = Math.Max(danger, Closeness(view, view.Snakes[index], angle, lookahead));
         for (var index = 0; index < view.Hazards.Count; index++) danger = Math.Max(danger, Closeness(view, view.Hazards[index], angle, lookahead));
         return danger;

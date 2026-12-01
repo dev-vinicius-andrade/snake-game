@@ -26,13 +26,13 @@ public sealed class BotPlayTests(ITestOutputHelper output)
 
     private readonly IScoreReporter _scores = Substitute.For<IScoreReporter>();
 
-    private ServiceProvider Provider(BotOptions? bots = null)
+    private ServiceProvider Provider(BotOptions? bots = null, FakeTime? time = null)
     {
         var services = new ServiceCollection();
-        services.AddSingleton(_scores);
+        services.AddSingleton(time is null ? _scores : Substitute.For<IScoreReporter>());
         services.AddLogging();
         services.AddOptions();
-        services.AddSingleton<TimeProvider>(_time);
+        services.AddSingleton<TimeProvider>(time ?? _time);
         services.AddGameServices(
             worldEventOptions: new WorldEventOptions { Enabled = false },
             botOptions: bots ?? new BotOptions { TargetSnakes = 6, MaxBotsPerRoom = 6, SpawnIntervalSeconds = 1 });
@@ -95,18 +95,18 @@ public sealed class BotPlayTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Duels: a hard bot and one of another difficulty alone in a room, each from 20 mass, for up to 40 seconds. The first to die loses;
-    /// when neither does, the one with less mass. Over twenty duels the hard one wins most: loose on purpose, as where they are born and
-    /// what each is like are drawn anew each time.
+    /// Duels: a hard bot and one of another difficulty alone in a room, each from 20 mass, for up to a minute. The first to die loses; when
+    /// neither does, the one with less mass. Over 96 duels the hard one wins most: loose on purpose, as where they are born, the food and what
+    /// each is like are drawn anew each time. The duels run side by side, each in a room and with a clock of its own.
     /// </summary>
     [Fact]
     public async Task Duels_AnEasyBot_LosesMostOfThemAgainstAHardOne()
     {
-        var (hardWins, duels) = (0, 20);
+        const int duels = 96;
 
-        for (var duel = 0; duel < duels; duel++)
-            if (await DuelAsync(BotDifficulty.Hard, BotDifficulty.Easy) == BotDifficulty.Hard) hardWins++;
+        var winners = await Task.WhenAll(Enumerable.Range(0, duels).Select(_ => Task.Run(() => DuelAsync(BotDifficulty.Hard, BotDifficulty.Easy))));
 
+        var hardWins = winners.Count(winner => winner == BotDifficulty.Hard);
         output.WriteLine($"the hard bot won {hardWins} of {duels} duels against an easy one");
         Assert.True(hardWins > duels / 2, $"The hard bot won {hardWins} of {duels} duels against an easy one.");
     }
@@ -114,7 +114,8 @@ public sealed class BotPlayTests(ITestOutputHelper output)
     /// <summary>The difficulty of the bot that won a duel; null for a draw (both died at once, or the same mass at the end).</summary>
     private async Task<BotDifficulty?> DuelAsync(BotDifficulty first, BotDifficulty second)
     {
-        using var provider = Provider(new BotOptions { TargetSnakes = 2, MaxBotsPerRoom = 2, LingerSeconds = 3600 });
+        var time = new FakeTime();
+        using var provider = Provider(new BotOptions { TargetSnakes = 2, MaxBotsPerRoom = 2, LingerSeconds = 3600 }, time);
         var games = provider.GetRequiredService<IGameStateService>();
         var bots = provider.GetRequiredService<BotRunner>();
         var simulation = provider.GetRequiredService<RoomSimulation>();
@@ -125,10 +126,10 @@ public sealed class BotPlayTests(ITestOutputHelper output)
         var (one, other) = ((await bots.AddAsync(state, first))!, (await bots.AddAsync(state, second))!);
         (one.Score, other.Score) = (20, 20);
 
-        var ticks = (int)(TimeSpan.FromSeconds(40) / tick);
+        var ticks = (int)(TimeSpan.FromSeconds(60) / tick);
         for (var step = 0; step < ticks; step++)
         {
-            _time.Now += tick;
+            time.Now += tick;
             if (step % 12 == 0 && games.CanGenerateFood(state)) games.GenerateFood(room);
             await bots.UpdateAsync(state);
             var died = (await simulation.StepAsync(state)).DiedPlayers;

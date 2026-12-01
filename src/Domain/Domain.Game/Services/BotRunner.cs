@@ -338,15 +338,48 @@ public sealed class BotRunner
             FoodsNear(gameState, head, skill.SenseRadius),
             SnakesNear(gameState, bot, head),
             HazardsNear(gameState, bot, head),
-            gameState.Zone is { } zone ? new BotZone(new Point(zone.X, zone.Y), zone.Radius) : null)
+            ZoneOf(gameState, now))
         {
             Now = now,
             Rivals = RivalsNear(gameState, bot, head, skill.SenseRadius, now),
             ShotRange = Math.Min(_rules.ShotRange, RoomSizeRules.ShotRangeLimit(room.Width, room.Height)),
             Speed = speed,
             ShotSpeed = 2 * speed,
-            Boosting = bot.IsBoosting
+            Boosting = bot.IsBoosting,
+            Prize = NearestPrize(gameState, head),
+            Vault = gameState.Vault is { } vault ? new BotTarget(new Point(vault.X, vault.Y), vault.Size) : null,
+            Turret = gameState.Boss is { } turret ? new BotTarget(new Point(turret.X, turret.Y), turret.Size) : null
         };
+    }
+
+    /// <summary>The zone as every player is shown it: where, how far it reaches now and once closed, whether it is only announced, and for how long.</summary>
+    private static BotZone? ZoneOf(IGameState gameState, DateTimeOffset now)
+        => gameState.Zone is { } zone
+            ? new BotZone(new Point(zone.X, zone.Y), zone.Radius, zone.FinalRadius, zone.Phase == WorldZonePhase.Warning,
+                Math.Max(0, (zone.PhaseEndsAt - now).TotalSeconds))
+            : null;
+
+    [ThreadStatic] private static List<IFood>? _prizes;
+
+    /// <summary>The prize nearest to the head, wherever it is: the compass of every player points at it.</summary>
+    private static Point? NearestPrize(IGameState gameState, Point head)
+    {
+        if (gameState.Foods is not Entities.FoodField field) return null;
+        var prizes = _prizes ??= new List<IFood>(4);
+        prizes.Clear();
+        field.Prizes(prizes);
+        Point? nearest = null;
+        var nearestDistance = double.MaxValue;
+        var room = gameState.Room;
+        foreach (var prize in prizes)
+        {
+            var (x, y) = (Gap(prize.Position.X - head.X, room.Width), Gap(prize.Position.Y - head.Y, room.Height));
+            var distance = x * x + y * y;
+            if (distance >= nearestDistance) continue;
+            nearest = ToPoint(prize.Position);
+            nearestDistance = distance;
+        }
+        return nearest;
     }
 
     private double WidthOf(IPlayer player) => _snake.Value.HeadSize * Math.Max(1, player.WidthScale);
@@ -434,7 +467,8 @@ public sealed class BotRunner
 
     /// <summary>
     /// The heads of the other snakes within what the bot senses, with what a person sees of each on the screen: where it goes, how big it
-    /// is, whether it boosts, whether the ring of a protection blinks round it. Nothing of its perks or cooldowns.
+    /// is, whether it boosts, whether the ring of a protection blinks round it, whether the mark of a bounty is over it. Nothing of its perks
+    /// or cooldowns.
     /// </summary>
     private List<BotRival> RivalsNear(IGameState gameState, IPlayer bot, Point head, double radius, DateTimeOffset now)
     {
@@ -446,7 +480,8 @@ public sealed class BotRunner
             if (!other.IsAlive || other.Guid == bot.Guid) continue;
             var at = ToPoint(other.CurrentPosition);
             if (Gap(at.X - head.X, room.Width) > radius || Gap(at.Y - head.Y, room.Height) > radius) continue;
-            near.Add(new BotRival(other.Guid, at, other.Heading, other.Score, WidthOf(other), other.IsBoosting, other.ProtectedUntil > now));
+            near.Add(new BotRival(other.Guid, at, other.Heading, other.Score, WidthOf(other), other.IsBoosting, other.ProtectedUntil > now,
+                gameState.Bounty?.Target == other.Guid));
         }
         return near;
     }
@@ -487,7 +522,6 @@ public sealed class BotRunner
             if (shot.CreatedyBy.Guid != bot.Guid) AddWayOf(room, head, shot, near);
         foreach (var (_, mine) in gameState.Mines) AddIfNear(room, head, new BotThreat(new Point(mine.X, mine.Y), mine.TriggerRadius), near);
         foreach (var (_, strike) in gameState.Strikes) AddIfNear(room, head, new BotThreat(new Point(strike.X, strike.Y), strike.Radius), near);
-        if (gameState.Boss is { } turret) AddIfNear(room, head, new BotThreat(new Point(turret.X, turret.Y), turret.Size), near);
         return near;
     }
 
