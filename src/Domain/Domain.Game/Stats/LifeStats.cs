@@ -87,7 +87,7 @@ public sealed class LifeStats
 
     /// <summary>
     /// One of its shots hit another snake and took <paramref name="massTaken"/> off it, worth <paramref name="segmentsTaken"/> of its
-    /// segments (by the mass a segment of that snake holds): the stats of damage dealt and segments broken off add them up.
+    /// segments (by the mass a segment of that snake holds): the stats of damage dealt and of segments broken off add them up.
     /// </summary>
     public void ShotHit(double massTaken, double segmentsTaken)
     {

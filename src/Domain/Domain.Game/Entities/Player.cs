@@ -30,7 +30,6 @@ internal record Player(Guid Guid, string Name) : IPlayer
     public IList<IPointAxis> Trail { get; set; } = new List<IPointAxis>();
     public bool IsAlive { get; set; } = true;
     public long Score { get; set; }
-    public IList<double> SegmentHealth { get; set; } = new List<double>();
     public int FoodsEaten { get; set; }
     public IList<string> Perks { get; set; } = new List<string>();
     public IList<int> PerkTiers { get; set; } = new List<int>();

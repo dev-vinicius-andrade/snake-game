@@ -2,16 +2,7 @@ namespace Domain.Game.Rules;
 
 public readonly record struct ShotHit(int SegmentIndex, bool IsHead);
 
-/// <summary>
-/// What a shot did to a body. <paramref name="Fallen"/>: the segments a break cut off, from the tail to the one that broke; empty when
-/// nothing broke.
-/// </summary>
-public sealed record ShotDamageOutcome(BodyState Body, Point? BrokenAt, IReadOnlyList<Point> Fallen)
-{
-    public bool SegmentBroken => BrokenAt.HasValue;
-}
-
-/// <summary>Where a shot lands on a snake and what the damage does to a body segment.</summary>
+/// <summary>Where a shot lands on a snake: on its head or on one of its body segments.</summary>
 public sealed class BodyShotRules
 {
     /// <summary>
@@ -52,36 +43,4 @@ public sealed class BodyShotRules
         }
         return reached < 0 ? null : new ShotHit(reached, reached == headIndex);
     }
-
-    /// <summary>
-    /// Subtracts damage (in HP) from a body segment. A segment that reaches 0 HP breaks when <paramref name="canBreak"/> is true,
-    /// otherwise it stays at 0 HP. A break cuts the snake there: the broken segment and everything behind it fall off, but the snake
-    /// keeps at least <paramref name="keep"/> segments (then the broken one stays, whole again). The head is never damaged this way.
-    /// </summary>
-    public ShotDamageOutcome ApplyDamage(BodyState body, int segmentIndex, double damage, double maxHp, bool canBreak, int keep = 1)
-    {
-        ArgumentNullException.ThrowIfNull(body);
-        if (segmentIndex < 0 || segmentIndex >= body.Segments.Count - 1)
-            throw new ArgumentOutOfRangeException(nameof(segmentIndex), segmentIndex, "Must be a body segment, not the head.");
-        if (damage < 0) throw new ArgumentOutOfRangeException(nameof(damage), damage, "Must not be negative.");
-
-        var hurt = SegmentHealth.Of(body.Health[segmentIndex] * maxHp, maxHp).TakeDamage(damage);
-        return hurt.IsBroken && canBreak
-            ? Cut(body, segmentIndex, Math.Max(keep, 1))
-            : new ShotDamageOutcome(body with { Health = Replace(body.Health, segmentIndex, hurt.Ratio) }, null, []);
-    }
-
-    private static ShotDamageOutcome Cut(BodyState body, int segmentIndex, int keep)
-    {
-        var fallen = Math.Clamp(body.Segments.Count - keep, 1, segmentIndex + 1);
-        var health = body.Health.Skip(fallen).ToArray();
-        if (fallen <= segmentIndex) health[segmentIndex - fallen] = 1;
-        return new ShotDamageOutcome(
-            body with { Segments = body.Segments.Skip(fallen).ToArray(), Health = health },
-            body.Segments[segmentIndex],
-            body.Segments.Take(fallen).ToArray());
-    }
-
-    private static double[] Replace(IReadOnlyList<double> items, int index, double value)
-        => items.Select((item, position) => position == index ? value : item).ToArray();
 }

@@ -319,19 +319,12 @@ public static class SnapshotBuilder
         Abilities = ToAbilities(player, now),
         PowerUps = ToPowerUps(player, now),
         Path = PathInSteps(player.Path),
-        Health = HealthPercents(player.SegmentHealth),
     };
 
     private static int? WidthPercent(double scale)
     {
         var percent = (int)Math.Round(scale * 100);
         return percent > 100 ? percent : null;
-    }
-
-    private static List<int>? HealthPercents(IList<double> ratios)
-    {
-        var percents = ratios.Select(ratio => (int)Math.Clamp(Math.Round(ratio * 100), 0, 100)).ToList();
-        return percents.All(percent => percent == 100) ? null : percents;
     }
 
     private static SnapshotFood ToFood(IFood food) => ToFood(food, food.Position.X, food.Position.Y);

@@ -90,7 +90,7 @@ public sealed record BountyOptions : IScheduledEvent
 
 /// <summary>
 /// Mine field: mines appear on the map, shown from the start and armed after a moment, and stay until a snake touches one. A touch
-/// blows it up like a strike: the body segments near it break off.
+/// blows it up like a strike on the body: the snakes near it lose the mass of their segments in its blast.
 /// </summary>
 public sealed record MineFieldOptions : IScheduledEvent
 {

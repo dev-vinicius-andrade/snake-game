@@ -56,9 +56,7 @@ public sealed class SnapshotBuilderTests
         player.CurrentDirection.Returns(Direction.Right);
         player.Perks.Returns(new List<string>());
         var points = path.Select(p => Point(p.X, p.Y)).ToList();
-        var health = path.Select(_ => 1.0).ToList();
         player.Path.Returns(points);
-        player.SegmentHealth.Returns(health);
         _players[player.Guid] = player;
         return player;
     }
@@ -286,14 +284,14 @@ public sealed class SnapshotBuilderTests
     }
 
     [Fact]
-    public void Build_HealthIsWholePercentsAndOnlySentWhenSomethingIsHurt()
+    public void Build_ASnakeCarriesNoHealth_ItsMassIsItsLife()
     {
-        var player = AddPlayer("ana", (1, 2), (3, 4), (5, 6));
-        player.SegmentHealth.Returns(new List<double> { 0.504, 1.0, 0.0 });
+        AddPlayer("ana", (1, 2), (3, 4), (5, 6)).Score.Returns(40);
 
         var snake = Json().GetProperty("snakes")[0];
 
-        Assert.Equal(new[] { 50, 100, 0 }, snake.GetProperty("health").EnumerateArray().Select(n => n.GetInt32()));
+        Assert.False(snake.TryGetProperty("health", out _));
+        Assert.Equal(40, snake.GetProperty("score").GetInt64());
     }
 
     [Fact]

@@ -9,7 +9,7 @@ public sealed class SnakeBodyRulesTests
     private readonly SnakeBodyRules _rules = new();
 
     private static BodyState Body(params (double X, double Y)[] tailToHead)
-        => new(tailToHead.Select(p => new Point(p.X, p.Y)).ToArray(), tailToHead.Select(_ => 1.0).ToArray());
+        => new(tailToHead.Select(p => new Point(p.X, p.Y)).ToArray());
 
     private static double Distance(Point a, Point b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
 
@@ -69,15 +69,12 @@ public sealed class SnakeBodyRulesTests
     }
 
     [Fact]
-    public void Move_TargetLonger_AddsOneFullHpSegmentAtTheTail()
+    public void Move_TargetLonger_AddsOneSegmentStackedOnTheTail()
     {
-        var body = Body((0, 0), (10, 0)) with { Health = new[] { 0.5, 0.8 } };
-
-        var moved = _rules.Move(body, new Point(14, 0), 10, Spacing, World);
+        var moved = _rules.Move(Body((0, 0), (10, 0)), new Point(14, 0), 10, Spacing, World);
 
         Assert.Equal(3, moved.Segments.Count);
         Assert.Equal(moved.Segments[1], moved.Segments[0]);
-        Assert.Equal(new[] { 1.0, 0.5, 0.8 }, moved.Health);
     }
 
     [Fact]
@@ -85,33 +82,21 @@ public sealed class SnakeBodyRulesTests
         => Assert.Equal(3, _rules.Move(Body((0, 0), (10, 0), (20, 0)), new Point(21, 0), 3, Spacing, World).Segments.Count);
 
     [Fact]
-    public void Move_TargetShorter_TrimsTailSegmentsAndTheirHealth()
+    public void Move_TargetShorter_TrimsTheTailAtOnce()
     {
-        var body = Body((0, 0), (10, 0), (20, 0), (30, 0)) with { Health = new[] { 0.1, 0.2, 0.3, 0.4 } };
-
-        var moved = _rules.Move(body, new Point(31, 0), 2, Spacing, World);
+        var moved = _rules.Move(Body((0, 0), (10, 0), (20, 0), (30, 0)), new Point(31, 0), 2, Spacing, World);
 
         Assert.Equal(2, moved.Segments.Count);
-        Assert.Equal(new[] { 0.3, 0.4 }, moved.Health);
-    }
-
-    [Fact]
-    public void Move_HealthOutOfSync_IsRepairedToMatchSegments()
-    {
-        var body = Body((0, 0), (10, 0), (20, 0)) with { Health = new[] { 0.5 } };
-
-        var moved = _rules.Move(body, new Point(21, 0), 3, Spacing, World);
-
-        Assert.Equal(new[] { 1.0, 1.0, 0.5 }, moved.Health);
+        Assert.Equal(new Point(31, 0), moved.Segments[^1]);
+        Assert.Equal(21, moved.Segments[0].X, 6);
     }
 
     [Fact]
     public void Move_EmptyBody_BecomesJustTheHead()
     {
-        var moved = _rules.Move(new BodyState(Array.Empty<Point>(), Array.Empty<double>()), new Point(5, 5), 1, Spacing, World);
+        var moved = _rules.Move(new BodyState(Array.Empty<Point>()), new Point(5, 5), 1, Spacing, World);
 
         Assert.Equal(new[] { new Point(5, 5) }, moved.Segments);
-        Assert.Equal(new[] { 1.0 }, moved.Health);
     }
 
     [Fact]
@@ -138,7 +123,7 @@ public sealed class SnakeBodyRulesTests
     {
         var angleStep = stepLength / radius;
         var straight = Enumerable.Range(0, length).Select(i => new Point(500 + radius, 500 + (length - 1 - i) * spacing)).ToArray();
-        var body = new BodyState(straight, straight.Select(_ => 1.0).ToArray());
+        var body = new BodyState(straight);
         var angle = 0.0;
         for (var tick = 0; tick < ticks; tick++)
         {

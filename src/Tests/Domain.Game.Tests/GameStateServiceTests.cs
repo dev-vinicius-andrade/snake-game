@@ -132,7 +132,6 @@ public sealed partial class GameStateServiceTests
             Direction = new MovementDirection(Direction.Right, At(1, 0)),
             BackgroundColor = new Color("#ff0000", "#ff0000"),
             Path = path,
-            SegmentHealth = path.Select(_ => 1.0).ToList(),
             Score = score
         };
         _state.Players.Add(player.Guid, player);
@@ -198,7 +197,6 @@ public sealed partial class GameStateServiceTests
         await _service.MovePlayer(_state, player);
         await _service.MovePlayer(_state, player);
         Assert.Equal(InitialLength + 2, player.Path.Count);
-        Assert.Equal(player.Path.Count, player.SegmentHealth.Count);
     }
 
     [Fact]
@@ -209,7 +207,6 @@ public sealed partial class GameStateServiceTests
         await _service.MovePlayer(_state, player);
 
         Assert.Equal(InitialLength, player.Path.Count);
-        Assert.Equal(InitialLength, player.SegmentHealth.Count);
     }
 
     [Fact]

@@ -354,10 +354,6 @@ public record SnapshotSnake
     /// </summary>
     [JsonPropertyName("pd")]
     public List<int> Path { get; set; } = new();
-
-    /// <summary>HP per segment in whole percents, aligned with the path. Left out while nothing is hurt.</summary>
-    [JsonPropertyName("health")]
-    public List<int>? Health { get; set; }
 }
 
 /// <summary>A cooldown perk: its perk id, the milliseconds until it can be used again (0 when ready) and until its effect ends (0 when off).</summary>

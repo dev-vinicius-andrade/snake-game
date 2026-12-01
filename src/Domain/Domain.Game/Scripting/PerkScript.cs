@@ -6,7 +6,10 @@ using JsonSerializer = System.Text.Json.JsonSerializer;
 
 namespace Domain.Game.Scripting;
 
-/// <summary>A snake as a script sees it: plain numbers and text, nothing of the server.</summary>
+/// <summary>
+/// A snake as a script sees it: plain numbers and text, nothing of the server. <c>Health</c> is its mass against the most it had in this
+/// life, its mass being its life (0 to 1); <c>LowestHealth</c> is the same, from when each segment had hit points of its own.
+/// </summary>
 public sealed record ScriptSnake(
     string Name, int Length, long Mass, int FoodsEaten, double Health, double LowestHealth, bool Boosting, IReadOnlyList<string> Perks,
     long Now = 0, long AgeMs = 0, int Kills = 0);
@@ -63,7 +66,7 @@ public sealed record ScriptEffects
     public bool? FreeShots { get; init; }
 }
 
-/// <summary>What <c>onEat</c> returned, in range.</summary>
+/// <summary>What <c>onEat</c> returned, in range. <c>Heal</c> is points that give mass as a heal pulse of as many does.</summary>
 public sealed record ScriptRewards(long Mass, double Heal);
 
 public sealed class ScriptException(string message) : Exception(message);

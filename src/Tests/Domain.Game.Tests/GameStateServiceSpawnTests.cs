@@ -38,8 +38,7 @@ public sealed partial class GameStateServiceTests
                 BackgroundColor = call.ArgAt<IColor>(2),
                 Direction = call.ArgAt<IMovementDirection>(3),
                 CurrentPosition = call.ArgAt<IPointAxis>(4),
-                Path = path,
-                SegmentHealth = path.Select(_ => 1.0).ToList()
+                Path = path
             };
         });
     }

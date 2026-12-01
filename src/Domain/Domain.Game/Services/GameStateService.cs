@@ -1202,7 +1202,6 @@ public class GameStateService : IGameStateService
         // The points as the rules worked them out, not a position object for each: see PointPath.
         player.Path = new PointPath(body.Segments as Point[] ?? body.Segments.ToArray());
         player.Trail = new PointPath(body.Trail as Point[] ?? body.Trail.ToArray());
-        player.SegmentHealth = body.Health as double[] ?? body.Health.ToArray();
     }
 
     private IPointAxis ToAxis(IPointAxis template, Point point)
@@ -1214,7 +1213,7 @@ public class GameStateService : IGameStateService
     }
 
     private static BodyState ToBodyState(IPlayer player)
-        => new(ToPoints(player.Path), player.SegmentHealth as IReadOnlyList<double> ?? player.SegmentHealth.ToArray(), ToPoints(player.Trail));
+        => new(ToPoints(player.Path), ToPoints(player.Trail));
 
     private static Point ToPoint(IPointAxis axis) => new(axis.X, axis.Y);
 

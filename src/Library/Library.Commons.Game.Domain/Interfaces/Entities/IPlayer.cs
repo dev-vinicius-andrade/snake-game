@@ -43,8 +43,6 @@ public interface IPlayer : IId, ITrackableId
     /// <summary>Mass regeneration has given that does not make a whole one yet (0 to 1); it goes to the score once it does. Never sent to clients.</summary>
     [JsonIgnore]
     double RegeneratedMass { get; set; }
-    /// <summary>HP ratio (0..1) of each body segment, aligned with <see cref="Path"/> (tail to head).</summary>
-    IList<double> SegmentHealth { get; set; }
     /// <summary>True while the player holds the boost control.</summary>
     /// <summary>Foods eaten in this life. Perks are earned from it.</summary>
     int FoodsEaten { get; set; }

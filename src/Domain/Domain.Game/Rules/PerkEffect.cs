@@ -19,9 +19,9 @@ public enum PerkEffect
     AutoFire,
     /// <summary>Shots pass through snakes, hitting each body once. Amount only needs to be above zero.</summary>
     PiercingShot,
-    /// <summary>Amount (0..1) less damage from shots on the body.</summary>
+    /// <summary>Amount (0..1) less mass lost to a shot, on the body or on the head.</summary>
     Armor,
-    /// <summary>Amount HP per second healed on the most damaged segment.</summary>
+    /// <summary>Amount points of regeneration: a little mass every second (0.05 a second for each point, <see cref="MassDamageRules.RegenerationPerSecond"/>).</summary>
     Regeneration,
     /// <summary>Amount world units around the head from which food is pulled in.</summary>
     Magnet,
@@ -37,7 +37,10 @@ public enum PerkEffect
     ShieldBurst,
     /// <summary>A cooldown ability: for the perk's duration the snake is Amount faster, for free.</summary>
     Dash,
-    /// <summary>A cooldown ability: heals Amount HP at once, spread over the most damaged segments.</summary>
+    /// <summary>
+    /// A cooldown ability: gives mass at once, what a hit on the body by a snake of its own size takes for every 40 points of Amount
+    /// (<see cref="MassDamageRules.HealMass"/>).
+    /// </summary>
     HealPulse,
     /// <summary>A cooldown ability: for the perk's duration food within Amount world units is pulled to the head.</summary>
     VacuumBurst

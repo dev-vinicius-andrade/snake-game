@@ -22,8 +22,9 @@ public readonly record struct PerkEffects
     public double ShotRangeFactor { get; init; } = 1.0;
     public bool AutoFire { get; init; }
     public bool Piercing { get; init; }
-    /// <summary>Share of shot damage taken, 1 without perks.</summary>
+    /// <summary>Share of the mass a shot takes that the snake loses, body or head, 1 without perks.</summary>
     public double DamageFactor { get; init; } = 1.0;
+    /// <summary>Points of regeneration: a little mass every second (<see cref="MassDamageRules.RegenerationPerSecond"/>).</summary>
     public double RegenPerSecond { get; init; }
     public double MagnetRadius { get; init; }
     /// <summary>True while nothing can hurt the snake: shots and other snakes pass it by.</summary>

@@ -35,7 +35,6 @@ public static class DependencyInjection
         services.AddSingleton<ITickRateService, TickRateService>();
         services.AddSingleton<IObstacleService, ObstacleService>();
         services.AddSingleton(new SnakeRulesOptions());
-        services.AddSingleton(new DamageModelOptions());
         services.AddSingleton(new MassDamageOptions());
         services.AddSingleton(perkOptions ?? new PerkOptions());
         services.AddSingleton(prizeOptions ?? new PrizeOptions());
@@ -65,10 +64,7 @@ public static class DependencyInjection
             provider.GetRequiredService<IPlayerRoomService>(),
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Library.Commons.Game.Domain.Entities.Configurations.SnakeConfiguration>>(),
             provider.GetService<TimeProvider>() ?? TimeProvider.System, reserved: provider.GetRequiredService<ReservedNames>(), accounts: provider.GetRequiredService<BotAccounts>()));
-        services.AddSingleton<DamageCalculator>();
         services.AddSingleton<MassDamageRules>();
-        services.AddSingleton<BodyHealer>();
-        services.AddSingleton<BodyHealthRules>();
         services.AddSingleton<SnakeBodyRules>();
         services.AddSingleton<BodyShotRules>();
         services.AddSingleton<BoostRules>();

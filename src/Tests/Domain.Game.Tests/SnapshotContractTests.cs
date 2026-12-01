@@ -47,7 +47,6 @@ public sealed class SnapshotContractTests(ITestOutputHelper output)
             BackgroundColor = new Color("#ff0000", "#aa0000"),
             Path = path,
             Trail = new List<IPointAxis> { Point(470, 500), Point(485, 500), Point(500, 500) },
-            SegmentHealth = new List<double> { 0.5, 1.0 },
             Score = 7,
             FoodsEaten = 9,
             AutoFire = true,
@@ -106,7 +105,7 @@ public sealed class SnapshotContractTests(ITestOutputHelper output)
         Assert.Equal(7, player.GetProperty("score").GetInt64());
         Assert.Equal(2, player.GetProperty("path").GetArrayLength());
         Assert.Equal(500, player.GetProperty("path")[1].GetProperty("x").GetDouble());
-        Assert.Equal(0.5, player.GetProperty("segmentHealth")[0].GetDouble());
+        Assert.False(player.TryGetProperty("segmentHealth", out _));
         Assert.Equal("#ff0000", player.GetProperty("backgroundColor").GetProperty("fillColor").GetString());
         Assert.Equal("right", player.GetProperty("currentDirection").GetString());
         Assert.Equal(0.5, player.GetProperty("heading").GetDouble());

@@ -17,8 +17,8 @@ public sealed class SnakeBodyRules
         var trail = Trail.Extended(body, newHead, world);
         var count = Math.Max(body.Segments.Count, 1);
         var placed = PlaceAlongTrail(trail, count, spacing, world);
-        var (segments, health) = Resize(placed, body.Health, targetLength);
-        return new BodyState(segments, health, Trim(trail, Math.Max(count, targetLength) + 1, spacing, world));
+        var segments = Resize(placed, targetLength);
+        return new BodyState(segments, Trim(trail, Math.Max(count, targetLength) + 1, spacing, world));
     }
 
     /// <summary>
@@ -117,23 +117,18 @@ public sealed class SnakeBodyRules
         => (value % size + size) % size;
 
     /// <summary>
-    /// The body at its new length, with a health for each segment. A body shorter than it should be grows by one segment, stacked on the
-    /// tail and in full health; a longer one loses its tail. The health is matched from the head: a missing one is full health, an
-    /// extra one at the tail is dropped.
+    /// The body at its new length. A body shorter than it should be grows by one segment, stacked on the tail; a longer one loses its
+    /// tail at once.
     /// </summary>
-    private static (IReadOnlyList<Point> Segments, IReadOnlyList<double> Health) Resize(Point[] placed, IReadOnlyList<double> health, int targetLength)
+    private static Point[] Resize(Point[] placed, int targetLength)
     {
         var length = placed.Length < targetLength ? placed.Length + 1 : targetLength;
         // How far a segment moves down the list: one when the body grows, less than nothing when it loses its tail.
         var shift = length - placed.Length;
-        var healthShift = length - health.Count;
-        var segments = shift == 0 ? placed : new Point[length];
-        if (shift != 0)
-            for (var index = 0; index < length; index++) segments[index] = placed[Math.Max(index - shift, 0)];
-        if (healthShift == 0) return (segments, health);
-        var aligned = new double[length];
-        for (var index = 0; index < length; index++) aligned[index] = index - healthShift < 0 ? 1.0 : health[index - healthShift];
-        return (segments, aligned);
+        if (shift == 0) return placed;
+        var segments = new Point[length];
+        for (var index = 0; index < length; index++) segments[index] = placed[Math.Max(index - shift, 0)];
+        return segments;
     }
 
     private static void EnsurePositive(double value, string name)
