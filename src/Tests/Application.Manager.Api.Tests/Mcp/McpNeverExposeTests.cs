@@ -88,6 +88,7 @@ public sealed class McpNeverExposeTests
             ("achievements", new()),
             ("perf_reports", new()),
             ("skill_tree", new()),
+            ("control_preferences_summary", new()),
             ("survival_settings", new()),
             ("custom_events", new()),
             ("custom_event", new() { ["id"] = "gold-rush" }),

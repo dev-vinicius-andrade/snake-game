@@ -86,6 +86,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
 
     public DbSet<SkillAllocationRow> SkillAllocations => Set<SkillAllocationRow>();
 
+    public DbSet<AccountPreferencesRow> AccountPreferences => Set<AccountPreferencesRow>();
+
     public DbSet<CosmeticRow> Cosmetics => Set<CosmeticRow>();
 
     public DbSet<CosmeticTextRow> CosmeticTexts => Set<CosmeticTextRow>();
@@ -219,6 +221,14 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
             skills.HasKey(row => row.AccountId);
             skills.Property(row => row.Ranks).HasMaxLength(Domain.Game.Rules.SkillRanks.MaxLength).IsRequired();
             skills.Property(row => row.Version).IsConcurrencyToken();
+        });
+        model.Entity<AccountPreferencesRow>(preferences =>
+        {
+            preferences.ToTable("account_preferences");
+            preferences.HasKey(row => row.AccountId);
+            preferences.Property(row => row.Document).HasMaxLength(1024).IsRequired();
+            preferences.Property(row => row.Steering).HasMaxLength(16).IsRequired();
+            preferences.Property(row => row.Version).IsConcurrencyToken();
         });
         model.Entity<CosmeticRow>(cosmetic =>
         {

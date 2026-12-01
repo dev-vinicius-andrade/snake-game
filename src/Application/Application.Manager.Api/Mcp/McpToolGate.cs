@@ -21,6 +21,7 @@ public static class McpToolGate
         typeof(SurvivalReadTools),
         typeof(McpHistoryTools),
         typeof(IconReadTools),
+        typeof(ControlPreferenceReadTools),
         typeof(WorldEventWriteTools),
         typeof(PerkWriteTools),
         typeof(RewardWriteTools),

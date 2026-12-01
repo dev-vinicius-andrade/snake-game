@@ -205,6 +205,24 @@ public sealed class SkillAllocationRow
     public int Version { get; set; }
 }
 
+/// <summary>
+/// The control preferences of an account (docs/ACCOUNTS.md): one small JSON document. <see cref="Steering"/> and <see cref="UpdatedAt"/> are copies of two of its
+/// fields, so the summary counts without reading every document. <see cref="Version"/> is bumped by every change and is a concurrency token.
+/// </summary>
+public sealed class AccountPreferencesRow
+{
+    public Guid AccountId { get; set; }
+
+    public string Document { get; set; } = "";
+
+    public string Steering { get; set; } = "";
+
+    /// <summary>When the player changed it, in milliseconds since 1970 (UTC), by the clock of the device.</summary>
+    public long UpdatedAt { get; set; }
+
+    public int Version { get; set; }
+}
+
 /// <summary>A cosmetic of the game: its kind, price and colours (<c>#rrggbb</c>, separated by commas). Changed from the admin page.</summary>
 public sealed class CosmeticRow
 {

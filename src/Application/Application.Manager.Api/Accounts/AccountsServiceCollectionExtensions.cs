@@ -84,6 +84,12 @@ public static class AccountsServiceCollectionExtensions
         else
             services.AddSingleton<ISkillStore, MemorySkillStore>();
         services.AddSingleton(provider => new SkillService(provider.GetRequiredService<ISkillStore>(), provider.GetRequiredService<ProgressionService>()));
+        if (configuration.HasDatabase())
+            services.AddSingleton<IControlPreferenceStore, EfControlPreferenceStore>();
+        else
+            services.AddSingleton<IControlPreferenceStore, MemoryControlPreferenceStore>();
+        services.AddSingleton(provider => new ControlPreferenceService(provider.GetRequiredService<IControlPreferenceStore>(), provider.GetRequiredService<IAccountStore>(),
+            provider.GetRequiredService<TimeProvider>(), provider.GetService<ILogger<ControlPreferenceService>>()));
         services.AddSingleton(provider => new CosmeticsService(
             provider.GetRequiredService<IWalletStore>(), provider.GetRequiredService<ICosmeticCatalog>(), provider.GetRequiredService<TimeProvider>(),
             stats: provider.GetRequiredService<IStatsStore>(), offerPercent: CoinRules.OfferPercent));
