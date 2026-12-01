@@ -909,6 +909,8 @@ export const messages = {
     abilityActive: "on, {seconds} s",
     powerUpLeft: "Power-up, {seconds} s left",
     powerUpInvulnerable: "Invulnerable",
+    powerUpGained: "Power-up!",
+    powerUpGainedLine: "{name}, {seconds} s",
     details: "Controls and settings",
     sound: { mute: "Mute sound", unmute: "Turn sound on", volume: "Volume" },
     ping: "Ping",

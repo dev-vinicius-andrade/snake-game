@@ -7,6 +7,8 @@ import { useRoute, useRouter } from "vue-router";
 import InviteBadge from "@/components/rooms/InviteBadge.vue";
 import type { JoinTarget } from "@/composables/useManagerJoin";
 import AchievementToast from "@/components/game/AchievementToast.vue";
+import PowerUpToast from "@/components/game/PowerUpToast.vue";
+import { usePowerUpCue } from "@/composables/usePowerUpCue";
 import GameStage from "@/components/game/GameStage.vue";
 import TouchControls from "@/components/game/TouchControls.vue";
 import PerkList from "@/components/game/PerkList.vue";
@@ -81,6 +83,8 @@ const ownPerks = useStableValue(() => ownSnake.value?.perks ?? [], (perks) => pe
 const ownTiers = useStableValue(() => ownSnake.value?.perkTiers, (tiers) => (tiers ?? []).join(","));
 const ownAbilities = useStableValue(() => ownSnake.value?.abilities, cooldownKey);
 const ownPowerUps = useStableValue(() => ownSnake.value?.powerUps, powerUpsKey);
+/** A short cue, under the ranking, when the own snake gets a power-up: the small icon by the perks alone is easy to miss. */
+const powerUpCue = usePowerUpCue(computed(() => ownSnake.value?.powerUps));
 /**
  * Where the own snake is, for the HUD. Read four times a second and told only when a number changed: the head moves with every
  * snapshot, and the HUD has no need to be drawn again thirty times a second for it.
@@ -254,6 +258,7 @@ onBeforeUnmount(() => {
       </template>
       <template #below-ranking>
         <AchievementToast :id="toasts.current.value" />
+        <PowerUpToast :gained="powerUpCue.gained.value" />
       </template>
     </GameHud>
     <PerkList
