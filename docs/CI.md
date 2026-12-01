@@ -11,6 +11,9 @@ tag v1.0.5 ───────────────► Deploy (runner in th
  └── made by hand (git tag) or by the Release workflow (Actions tab > Release > Run workflow)
 ```
 
+The same tag also builds the site for **itch.io** and uploads it with butler (`.github/workflows/itch.yml`); until the itch.io
+secret and target are set, that run only leaves a notice. See [ITCH.md](ITCH.md).
+
 ## Versions
 
 Versions are `MAJOR.MINOR.PATCH`, from git tags `vMAJOR.MINOR.PATCH`.
