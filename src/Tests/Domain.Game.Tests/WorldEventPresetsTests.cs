@@ -263,6 +263,18 @@ public sealed class WorldEventPresetsTests
         Assert.True(rules.OptionsFor(room).Zone.Enabled);
     }
 
+    [Theory]
+    [InlineData(FeaturePreset.Inherit)]
+    [InlineData(FeaturePreset.Wild)]
+    public void OptionsFor_ASurvivalRoom_HasNoWorldEvents_WhateverItsChoices(FeaturePreset lightning)
+    {
+        var rules = new WorldEventRules(Admin with { Enabled = true });
+        var room = Substitute.For<IRoom>();
+        room.Gameplay.Returns(new RoomGameplay { Mode = GameMode.Survival, Lightning = lightning, Turret = FeaturePreset.Wild });
+
+        Assert.False(rules.OptionsFor(room).Enabled);
+    }
+
     [Fact]
     public void OptionsFor_TheSameChoicesTwice_AreWorkedOutOnce()
     {

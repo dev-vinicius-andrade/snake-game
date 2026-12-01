@@ -15,7 +15,9 @@ public static class WorldEventPresets
     {
         ArgumentNullException.ThrowIfNull(admin);
         ArgumentNullException.ThrowIfNull(gameplay);
-        var events = new[] { gameplay.Lightning, gameplay.Meteors, gameplay.Turret, gameplay.Zone, gameplay.Vault };
+        // A survival room has no world events in this first version: the swarm is the event (docs/SURVIVAL_MODE.md, section 1).
+        if (gameplay.IsSurvival) return admin with { Enabled = false };
+        var events =new[] { gameplay.Lightning, gameplay.Meteors, gameplay.Turret, gameplay.Zone, gameplay.Vault };
         if (events.All(preset => preset == FeaturePreset.Inherit)) return admin;
 
         return admin with

@@ -545,6 +545,47 @@ public sealed class BotRunnerTests
     }
 
     [Fact]
+    public async Task Update_ASurvivalRoom_GetsNoBots_EvenWhenTheSettingsFillPrivateRooms()
+    {
+        _room.IsPrivate.Returns(true);
+        _room.Gameplay.Returns(new RoomGameplay { Mode = GameMode.Survival });
+        AddPerson();
+        var runner = Runner(Options(options => options with { InPrivateRooms = true, FillAtOnce = true }));
+
+        await PlayAsync(runner, 30);
+
+        Assert.Empty(Bots());
+        Assert.Equal(0, runner.BotsFor(_room, 1));
+    }
+
+    [Fact]
+    public async Task Update_ASurvivalRoom_GetsNoOpenBots_WhateverItsHostAskedFor()
+    {
+        _room.IsPrivate.Returns(true);
+        _room.Gameplay.Returns(new RoomGameplay { Bots = 3, Mode = GameMode.Survival });
+        AddPerson();
+        var runner = Runner(Options(options => options with { FillAtOnce = true }));
+
+        await PlayAsync(runner, 30);
+
+        Assert.Empty(Bots());
+    }
+
+    [Fact]
+    public async Task Update_ASurvivalRoom_NeverHasTheBotsThatFillOpenRooms_EvenIfItWereOpen()
+    {
+        _room.IsPrivate.Returns(false);
+        _room.Gameplay.Returns(new RoomGameplay { Mode = GameMode.Survival });
+        AddPerson();
+        var runner = Runner(Options(options => options with { FillAtOnce = true }));
+
+        await PlayAsync(runner, 30);
+
+        Assert.Empty(Bots());
+        Assert.Equal(0, runner.BotsFor(_room, 1));
+    }
+
+    [Fact]
     public async Task Update_APublicRoom_NeverHasOpenBots_WhateverItsGameplaySays()
     {
         HostAskedFor(3, isPrivate: false);

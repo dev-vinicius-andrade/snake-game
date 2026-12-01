@@ -42,6 +42,28 @@ public sealed class RoomGameplayServiceTests
     }
 
     [Fact]
+    public void Set_ASurvivalRoom_StaysOne_AndGetsNoBots()
+    {
+        _room.Gameplay = new RoomGameplay { Mode = GameMode.Survival };
+
+        Assert.True(_service.Set(_roomId, new RoomGameplay { Turret = FeaturePreset.Off, Bots = 3 }));
+
+        Assert.True(_room.Gameplay.IsSurvival);
+        Assert.Equal(FeaturePreset.Off, _room.Gameplay.Turret);
+        Assert.Equal(0, _room.Gameplay.Bots);
+    }
+
+    [Fact]
+    public void Set_ANormalRoom_IsNotMadeASurvivalRoom_OnceMade()
+    {
+        _room.Gameplay = new RoomGameplay();
+
+        _service.Set(_roomId, new RoomGameplay { Mode = GameMode.Survival });
+
+        Assert.False(_room.Gameplay.IsSurvival);
+    }
+
+    [Fact]
     public void Set_ARoomThatIsNotThere_IsRefused()
     {
         Assert.False(_service.Set(Guid.NewGuid(), new RoomGameplay()));

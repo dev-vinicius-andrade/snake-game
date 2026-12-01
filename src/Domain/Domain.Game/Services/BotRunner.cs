@@ -200,8 +200,12 @@ public sealed class BotRunner
         foreach (var gone in room.Minds.Keys.Where(id => !here.Contains(id)).ToArray()) room.Minds.Remove(gone);
     }
 
-    /// <summary>A public room, a private one when the settings say so, and a private one whose host asked for bots. None with bots off.</summary>
-    private bool MayHaveBots(IRoom room) => _options.Enabled && (!room.IsPrivate || _options.InPrivateRooms || OpenBots.Asked(room) > 0);
+    /// <summary>
+    /// A public room, a private one when the settings say so, and a private one whose host asked for bots. None with bots off, and never
+    /// a survival room (docs/SURVIVAL_MODE.md): no snake that is not a person plays there.
+    /// </summary>
+    private bool MayHaveBots(IRoom room)
+        => _options.Enabled && !room.GameplayOf().IsSurvival && (!room.IsPrivate || _options.InPrivateRooms || OpenBots.Asked(room) > 0);
 
     private bool HasLingered(RoomBots room, DateTimeOffset now)
         => room.EmptySince is { } since && now - since >= TimeSpan.FromSeconds(_options.LingerSeconds);

@@ -51,12 +51,15 @@ public sealed class EventTriggers(
 /// <summary>What the manager can ask of a room of this server: change its gameplay, start an event in it.</summary>
 public sealed class RoomGameplayService(IRoomsService rooms, IGameStateService gameStates, ITrackableIdGeneratorService ids, IEventTriggers triggers)
 {
-    /// <summary>Gives the room these gameplay choices. False when the room is not here.</summary>
+    /// <summary>
+    /// Gives the room these gameplay choices. False when the room is not here. What the room is played as (<see cref="RoomGameplay.Mode"/>)
+    /// is fixed when it is made: a survival room stays one, and a room of the normal game does not become one.
+    /// </summary>
     public bool Set(Guid roomId, RoomGameplay gameplay)
     {
         ArgumentNullException.ThrowIfNull(gameplay);
         if (rooms.TryGetRoom(roomId) is not { } room) return false;
-        room.Gameplay = gameplay;
+        room.Gameplay = gameplay with { Mode = room.GameplayOf().Mode };
         return true;
     }
 

@@ -222,6 +222,23 @@ public sealed class PlayerRoomCapacityTests
         Assert.Equal((width, height), (room.Width, room.Height));
     }
 
+    [Theory]
+    [InlineData(0, 4)]
+    [InlineData(2, 2)]
+    [InlineData(4, 4)]
+    [InlineData(30, 4)]
+    public void CreateRoom_ASurvivalRoom_IsForOneTo4People_OnTheSmallMap(int maxPlayers, int expected)
+    {
+        var (_, rooms) = Create(30, 5760, 3240);
+
+        var room = rooms.CreateRoom(new RoomOptions { IsPrivate = true, MaxPlayers = maxPlayers, Gameplay = new RoomGameplay { Mode = GameMode.Survival, Bots = 3 } });
+
+        Assert.Equal(expected, room.MaxPlayers);
+        Assert.Equal((2280, 1320), (room.Width, room.Height));
+        Assert.True(room.Gameplay.IsSurvival);
+        Assert.Equal(0, room.Gameplay.Bots);
+    }
+
     [Fact]
     public void CreateRoom_TheMapOfARoom_DoesNotChangeWithThePeopleInIt()
     {

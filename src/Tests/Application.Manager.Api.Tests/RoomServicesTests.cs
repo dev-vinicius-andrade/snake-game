@@ -343,6 +343,31 @@ public sealed class RoomAdminServiceTests
     }
 
     [Fact]
+    public async Task SetGameplayAsync_ASurvivalRoom_StaysOne_WhateverTheChoicesSay()
+    {
+        _registry.SetGameplay(_id, new Dictionary<string, string> { ["mode"] = "survival" });
+        IReadOnlyDictionary<string, string>? sent = null;
+        _servers.SetGameplayAsync(Arg.Any<string>(), _id, Arg.Do<IReadOnlyDictionary<string, string>>(choices => sent = choices), Arg.Any<CancellationToken>())
+            .Returns(ServerCall.Done);
+
+        await _service.SetGameplayAsync(_id, new Dictionary<string, string> { ["turret"] = "off", ["mode"] = "normal", ["bots"] = "3" });
+
+        Assert.Equal("survival", sent!["mode"]);
+        Assert.False(sent.ContainsKey("bots"));
+        Assert.Equal("survival", _registry.Get(_id)!.Summary.Gameplay!["mode"]);
+    }
+
+    [Fact]
+    public async Task SetGameplayAsync_ANormalRoom_IsNotMadeASurvivalRoom()
+    {
+        _servers.SetGameplayAsync(Arg.Any<string>(), _id, Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>()).Returns(ServerCall.Done);
+
+        await _service.SetGameplayAsync(_id, new Dictionary<string, string> { ["mode"] = "survival" });
+
+        Assert.False(_registry.Get(_id)!.Summary.Gameplay!.ContainsKey("mode"));
+    }
+
+    [Fact]
     public async Task SetGameplayAsync_CanChangeTheBots()
     {
         _registry.SetGameplay(_id, new Dictionary<string, string> { ["bots"] = "3", ["botDifficulty"] = "easy" });

@@ -128,8 +128,11 @@ public sealed class RoomAdminService(RoomRegistry registry, IGameServerClient se
     private static IReadOnlyDictionary<string, string> WithBotsKept(IReadOnlyDictionary<string, string> choices, IReadOnlyDictionary<string, string>? now)
     {
         bool Says(IReadOnlyDictionary<string, string> map, string key) => map.Keys.Any(name => string.Equals(name, key, StringComparison.OrdinalIgnoreCase));
-        if (now is null) return choices;
-        var kept = new Dictionary<string, string>(choices);
+        // What a room is played as is fixed when it is made (docs/SURVIVAL_MODE.md): the choices never change it.
+        var kept = choices.Where(pair => !string.Equals(pair.Key, RoomGameplay.ModeKey, StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
+        if (now is null) return kept;
+        foreach (var (key, value) in now.Where(pair => string.Equals(pair.Key, RoomGameplay.ModeKey, StringComparison.OrdinalIgnoreCase))) kept[key] = value;
         if (!Says(choices, RoomGameplay.BotsKey) && Says(now, RoomGameplay.BotsKey))
             foreach (var (key, value) in now.Where(pair => pair.Key is RoomGameplay.BotsKey or RoomGameplay.BotDifficultyKey)) kept[key] = value;
         if (!Says(choices, RoomGameplay.SkillsKey) && Says(now, RoomGameplay.SkillsKey))

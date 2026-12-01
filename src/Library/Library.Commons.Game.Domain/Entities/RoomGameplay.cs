@@ -13,6 +13,13 @@ public enum FeaturePreset
     Wild = 4
 }
 
+/// <summary>What a room is played as: the normal game, or survival against a swarm (docs/SURVIVAL_MODE.md).</summary>
+public enum GameMode
+{
+    Normal = 0,
+    Survival = 1
+}
+
 /// <summary>
 /// The gameplay choices of one room, over the default every room inherits. Perks and prizes only know off and on (anything but
 /// off); the world events (lightning, meteors, turret, zone, vault) also have calm and wild. On top of the presets, a room can switch single
@@ -47,7 +54,21 @@ public sealed record RoomGameplay
     /// How many bots the host of a private room asked for: they play openly as bots, under names that start with <c>BOT_</c>, and are
     /// in that room only (docs/BOTS.md). 0, the default: none, and the room has bots only as the server's settings say.
     /// </summary>
-    public int Bots { get; init; }
+    public int Bots { get => IsSurvival ? 0 : _bots; init => _bots = value; }
+
+    private readonly int _bots;
+
+    /// <summary>The wire name of <see cref="Mode"/>: <c>survival</c>, left out for the normal game.</summary>
+    public const string ModeKey = "mode";
+
+    /// <summary>
+    /// What the room is played as. A survival room (docs/SURVIVAL_MODE.md) has no bot snakes of any kind: <see cref="Bots"/> is none
+    /// there, whatever was asked.
+    /// </summary>
+    public GameMode Mode { get; init; }
+
+    /// <summary>A room of survival against a swarm.</summary>
+    public bool IsSurvival => Mode == GameMode.Survival;
 
     /// <summary>How good those bots are. Means nothing without <see cref="Bots"/>.</summary>
     public BotDifficulty BotDifficulty { get; init; }
@@ -86,7 +107,7 @@ public sealed record RoomGameplay
     }
 
     /// <summary>True when the room changes nothing: it is just the default.</summary>
-    public bool IsDefault => Toggles.Count == 0 && Bots <= 0 && SkillCap >= 1 && Features.All(feature => PresetOf(feature) == FeaturePreset.Inherit);
+    public bool IsDefault => Mode == GameMode.Normal && Toggles.Count == 0 && Bots <= 0 && SkillCap >= 1 && Features.All(feature => PresetOf(feature) == FeaturePreset.Inherit);
 
     /// <summary>The difficulty that counts: none without bots.</summary>
     private BotDifficulty DifficultyInForce => Bots > 0 ? BotDifficulty : BotDifficulty.Normal;
@@ -97,13 +118,13 @@ public sealed record RoomGameplay
     private static double CapOf(double value) => double.IsNaN(value) ? 1 : Math.Round(Math.Clamp(value, 0, 1), 2);
 
     public bool Equals(RoomGameplay? other)
-        => other is not null && Perks == other.Perks && Prizes == other.Prizes && Lightning == other.Lightning && Meteors == other.Meteors
+        => other is not null && Mode == other.Mode && Perks == other.Perks && Prizes == other.Prizes && Lightning == other.Lightning && Meteors == other.Meteors
            && Turret == other.Turret && Zone == other.Zone && Vault == other.Vault && Math.Max(0, Bots) == Math.Max(0, other.Bots)
            && DifficultyInForce == other.DifficultyInForce && SkillCap == other.SkillCap && Toggles.Count == other.Toggles.Count
            && Toggles.All(pair => other.Toggles.TryGetValue(pair.Key, out var on) && on == pair.Value);
 
     public override int GetHashCode()
-        => HashCode.Combine(HashCode.Combine(Perks, Prizes, Lightning, Meteors, Turret, Zone, Vault, Toggles.Count), Math.Max(0, Bots), DifficultyInForce, SkillCap);
+        => HashCode.Combine(HashCode.Combine(Perks, Prizes, Lightning, Meteors, Turret, Zone, Vault, Toggles.Count), Math.Max(0, Bots), DifficultyInForce, SkillCap, Mode);
 
     public bool PerksOff => Perks == FeaturePreset.Off;
 
@@ -129,6 +150,7 @@ public sealed record RoomGameplay
     {
         var map = Features.ToDictionary(feature => feature, feature => PresetOf(feature).ToString().ToLowerInvariant());
         foreach (var (key, on) in Toggles) map[key] = on ? "on" : "off";
+        if (IsSurvival) map[ModeKey] = "survival";
         if (SkillCap < 1) map[SkillsKey] = SkillCap.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (Bots <= 0) return map;
         map[BotsKey] = Bots.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -147,9 +169,11 @@ public sealed record RoomGameplay
                 ? preset
                 : FeaturePreset.Inherit;
         }
-        var bots = ReadBots(map);
+        var mode = ReadMode(map);
+        var bots = mode == GameMode.Survival ? 0 : ReadBots(map);
         return new RoomGameplay
         {
+            Mode = mode,
             Perks = Read("perks"), Prizes = Read("prizes"), Lightning = Read("lightning"),
             Meteors = Read("meteors"), Turret = Read("turret"), Zone = Read("zone"), Vault = Read("vault"),
             Toggles = ReadToggles(map),
@@ -161,6 +185,10 @@ public sealed record RoomGameplay
 
     private static string? ValueOf(IReadOnlyDictionary<string, string> map, string key)
         => map.FirstOrDefault(pair => string.Equals(pair.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
+
+    /// <summary>Survival by its name, any case; anything else, or nothing, is the normal game.</summary>
+    private static GameMode ReadMode(IReadOnlyDictionary<string, string> map)
+        => string.Equals(ValueOf(map, ModeKey)?.Trim(), "survival", StringComparison.OrdinalIgnoreCase) ? GameMode.Survival : GameMode.Normal;
 
     /// <summary>A whole number from 0 to <see cref="MaxBots"/>; anything else is none.</summary>
     private static int ReadBots(IReadOnlyDictionary<string, string> map)

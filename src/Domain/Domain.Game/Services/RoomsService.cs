@@ -39,7 +39,8 @@ public class RoomsService : IRoomsService
         var roomId = Guid.NewGuid();
         while (_rooms.ContainsKey(roomId))
             roomId = Guid.NewGuid();
-        var maxPlayers = LimitMaxPlayers(options?.MaxPlayers ?? 0);
+        var survival = options?.Gameplay?.IsSurvival == true;
+        var maxPlayers = LimitMaxPlayers(survival ? SurvivalParty(options?.MaxPlayers ?? 0) : options?.MaxPlayers ?? 0);
         var size = MapFor(maxPlayers);
         var isPrivate = options?.IsPrivate ?? false;
         var room = new Room(roomId)
@@ -81,6 +82,11 @@ public class RoomsService : IRoomsService
         var bots = isPrivate ? Math.Clamp(gameplay.Bots, 0, Math.Max(0, capacity - 1)) : 0;
         return bots == gameplay.Bots ? gameplay : gameplay with { Bots = bots };
     }
+
+    /// <summary>The most people of a survival room: a run is solo or co-op for up to 4 (docs/SURVIVAL_MODE.md, section 1); none said is 4.</summary>
+    public const int SurvivalMaxPlayers = 4;
+
+    private static int SurvivalParty(int requested) => requested <= 0 ? SurvivalMaxPlayers : Math.Min(requested, SurvivalMaxPlayers);
 
     private int LimitMaxPlayers(int requested) =>
         requested <= 0 ? 0 : Math.Min(requested, _serverConfiguration.Value.RoomsConfiguration.MaxPlayersPerRoom);
