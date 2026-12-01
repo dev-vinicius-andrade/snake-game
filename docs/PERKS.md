@@ -172,6 +172,23 @@ how a boss kill, a bounty or a prize can feel strong for a moment without making
 - Bots get them like anyone.
 - The rule is `PowerUpRules` (`Domain/Domain.Game/Rules/PowerUpRules.cs`): which are on at a moment and what they add to the perks. The game server keeps each snake's power-ups with the moment they end (`IPlayer.PowerUps`, never sent as such).
 - On the wire each snake carries `pu`, a list of `{ e: effect, t: milliseconds left }`, left out while it has none (an older client ignores it, a newer client reads a server that sends none as none). The HUD shows each power-up of the own snake next to its perks, with the icon of its effect (a shield for invulnerable), in the colour of an ability that is on, and the seconds left.
+### The power-ups a game starts with
+
+A game does not start empty: the built-in config (`GameplayConfig.Defaults`, `DefaultRewards`) has four rewards in the catalog, each a power-up, already picked, so a player meets power-ups in an ordinary room with no work on the admin page.
+
+| Reward (id) | Power-up | Given by |
+| --- | --- | --- |
+| Turret shield (`turret-shield`) | `Invulnerable`, 5 s | The turret: the snake that lands the last shot |
+| Vault rapid fire (`vault-rapid-fire`) | `FasterReload`, 0.4, 15 s | The vault: the snake whose shot opens it |
+| Bounty sprint (`bounty-sprint`) | `BoostSpeed`, 0.4, 12 s | The bounty: the killer of the wanted snake |
+| Prize magnet (`prize-magnet`) | `Magnet`, 90, 10 s | The default prize, to the snake that eats it |
+
+Why these: the turret is the hardest feat, so it gets the strongest and shortest (a breath of safety after the volleys); the vault is a contest, so a quick reload to use the pot with; the bounty hunter gets a sprint to get away or press on; the prize comes every minute, so it gets the mildest, a magnet. None makes a shot take more mass (no extra shots, no piercing; an amount of 0.4 on the reload only fires more often, and each shot still costs the shooter mass), so [GAME_DESIGN.md](GAME_DESIGN.md) sections 3 and 4 hold: nobody dies of one shot while it has more than the minimum.
+
+- **A database that already exists** gets them too, once: when the manager starts, a config whose catalog is **empty** and where **no** prize, turret, bounty, vault or maze picks or carries a reward is saved again with these four (`DefaultRewardsSeed`, an ordinary save: no schema change). With any reward in the catalog, or any event or prize that already gives one, nothing is touched. The check is the state of the config, not a flag: an administrator who deletes every reward and every pick will see the defaults come back at the next manager start; to have none, keep one reward that nothing picks, or switch the prizes and events off.
+- **The administrator can still change all of it**: they are ordinary rewards in the **Rewards** tab; edit, delete, or change what the turret, the vault, the bounty and the prize pick. **Load defaults** on the Gameplay tab puts them back in the form (nothing is saved until **Save**).
+- **What the player sees.** Beside the small icon with the seconds left by the perks, the own snake gets a short cue under the ranking when a power-up comes (or is given again): "Power-up!" with its name and seconds, for about 3.5 seconds (`PowerUpToast`, `usePowerUpCue`, `gainedPowerUps` in `src/game/powerUpCue.ts`).
+
 - **To make the turret give one (admin page):** tab **Gameplay**, then **Rewards**, **Add a reward**, give it a **Name**, and in its **Power-up** box pick the **Effect**, type the **Amount** and the **Seconds**; then tab **World events**, card **Turret boss**, add that reward in **Rewards it gives**, and **Save**. The same reward can be picked by a prize, the bounty, the vault (card **Vault**: only the snake whose shot opens it gets it) or the maze.
 
 ### Tier surges
