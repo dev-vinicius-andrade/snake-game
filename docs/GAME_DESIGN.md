@@ -216,6 +216,45 @@ outside a closing safe zone, under a strike. Now every snake, a person's or a bo
 - It runs once per join and looks at every snake then; nothing is added to the work of a tick but one comparison per snake in the
   collisions.
 
+## 5b. The minimap
+
+A small map in the HUD, under the player panel (top left; a phone shows it half as big). It is the shape of the room (rooms differ in
+size and shape, [ROOMS.md](ROOMS.md#the-map-of-a-room)), 96 pixels on its longer side, and shows:
+
+- **you**: a green square, drawn last so nothing covers it, and a white frame where the screen is (two or four frames where the screen
+  goes over an edge, the world wraps);
+- **the safe zone**: the circle it has now (filled, light), and, dashed, the circle it will close to; during the warning, when it covers the
+  whole room, only the dashed one (where it will close). A circle over an edge shows on the other side too;
+- the **turret** (pink), the **vault** (gold), the **prize** (a gold diamond; at the end of the maze while one stands), the **wanted
+  snake** of a bounty (red, only while it lives: the HUD already tells everyone of it) and the **area of each running custom event**, in the colour its
+  look says (dashed while it only warns), each with the colour its hint in the HUD has;
+- **the other snakes, as plain dots.** Every living snake's head, the same dot for all: no name, no size, no score, no mark of a bot or a
+  person or of a snake under birth protection. This is new information for a player (a screen only shows what is near it), and
+  deliberate: it is what the minimaps of the genre show, so a player can tell where the crowd is and go to it or away from it, and the
+  game is better for it. It is kept coarse: see below.
+
+**How coarse.** The server lays a grid of 64 columns over the room (cells are square, 90 units across on the full map, 100 on a
+6400-wide one) and sends the cell each head is in, never the place. A dot is drawn in the middle of its cell: it says "about there", and
+two snakes in one cell are two dots in one spot. The list is sent about twice a second, so a dot is up to half a second old; the client
+keeps the last list and stops drawing it after 3 seconds without news. The cells are listed in order, so the order of the list says nothing of
+who is who (the order of the room's players would say who joined last, and bots join in their own way).
+
+**On the wire.** An optional field `mm` of the snapshot ([PERFORMANCE.md](PERFORMANCE.md#the-minimap-list-cost)): the number of
+columns, then the cells of the heads from the lowest up, each as the step from the one before; a cell is `row * columns + column`. Built
+once for the room for each time it is sent, and the same for everyone in it. Left out of the snapshots in between, and when no snake is
+alive; a snapshot without it is exactly what it was before, and a client from before ignores it. A player that joins is sent it with its
+first snapshot so the map is not empty. `MinimapHeads` builds it, `MinimapGate` times it.
+
+**Survival rooms.** The swarm is not on the minimap: the enemies a client is told of are only those near its screen (the list is cut
+to the view), so there is nothing whole-room to draw from without a new list. Left out on purpose; the dots are the snakes as in any room.
+
+**The switch.** A button next to the details button (bottom left) and the **M** key turn it on and off; the choice is kept on the device
+in `localStorage` under `snake.minimap` (`true` by default). It is not drawn at all while hidden, and not while the page is in the
+background; it is redrawn four times a second, from what the page already has, never per frame.
+
+**No room option.** A private room's host cannot turn the dots off: that would be a new choice in the room's gameplay, its create dialog,
+the toggles endpoint and the `rooms` tool, which is more than the minimap is worth. Everyone who plays sees the same map.
+
 ## 6. Server game loop
 
 ### Findings in current code (`GameWorkerService`, `GameStateService`)
@@ -260,7 +299,8 @@ Why events-then-apply: with parallel or sequential in-place mutation, who dies i
 - Snapshot: tick id, snakes (id, head pos, segment positions, length; no health since mass is life), projectiles, fruits as add/remove deltas, leaderboard top 10 at 1 Hz. Binary (MessagePack, already supported by SignalR) over JSON.
 - Interest management: a public room is 5760x3240 (a private one for fewer people is smaller, [ROOMS.md](ROOMS.md#the-map-of-a-room)), several screens, so a player is sent the snakes, shots and foods of its own view
   (the screen it reported with `SetView`, plus a margin) and not of the whole room. Strikes, mines, the zone, the boss, the vault and the maze
-  are few and are sent to everyone.
+  are few and are sent to everyone. So is `mm`, the heads of all the snakes as coarse cells for the minimap, about twice a second
+  ([the minimap](#5b-the-minimap)).
 - Foods go out as changes: a client that sends `foodChanges: true` with `SetView` gets every food of its view once (`FoodsUpdated`
   with `foods`), then only what appeared (`add`) and where the ones that went were (`del`: x, y of each). The server keeps what each
   connection was told (`FoodsTold`); changes that pile up behind a slow connection are merged into one message, never skipped. A

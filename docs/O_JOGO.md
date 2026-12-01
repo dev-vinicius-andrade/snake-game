@@ -18,6 +18,8 @@ Diferencial: dá para jogar com os olhos e o rosto, pela câmera.
   pontuação, ficam os totais desta vida: cobras mortas, torretas derrubadas, cofres abertos, prêmios pegos e recompensas recebidas. Cada um
   só aparece depois de passar de zero, e toda vida nova começa limpa.
 - **Controles:** teclado, mira com mouse, toque no celular, controle e olhos ou rosto pela câmera.
+- **Minimapa:** um mapa pequeno no canto da tela mostra você, a tela, a zona segura, a torreta, o cofre, o prêmio, a cobra procurada
+  e onde estão as outras cobras (pontos iguais, sem nome nem tamanho, só "mais ou menos ali"). A tecla **M** liga e desliga.
 
 ## Vantagens durante a partida (perks)
 

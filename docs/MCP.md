@@ -297,6 +297,11 @@ The dialog of a new key on the MCP tab shows this command with the new key alrea
 
 A client that cannot send a fixed header (one that only does OAuth) cannot use this server as it is.
 
+## The minimap has no tool
+
+The minimap (a map in the HUD, [GAME_DESIGN.md](GAME_DESIGN.md#5b-the-minimap)) shows what the game state already has and no admin can
+change any of it: there is nothing to read that the other tools do not tell, and nothing to administer. It has no room option either.
+
 ## Not built yet
 
 - Survival mode has read tools only (step 1 has nothing to administer); its write tools come with its settings.

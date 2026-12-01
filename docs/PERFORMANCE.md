@@ -35,3 +35,18 @@ Camera control (MediaPipe Face Landmarker) is the heaviest thing the page can ru
 - Nothing is detected while the page is hidden.
 - The meter shows `face avg/max ms N Hz`: how long each detection takes and how many run a second.
 
+
+## The minimap list cost
+
+The minimap ([GAME_DESIGN.md](GAME_DESIGN.md#5b-the-minimap)) is drawn from `mm`, a list of the heads of every living snake: the
+number of columns of a grid of 64 over the room, then one whole number a snake (its cell, as the step up from the cell before).
+
+- **Bytes.** 30 snakes, on the full map: `"mm":[64,21,39,218,30,37,...]` is about **104 bytes** of JSON (the field and its name
+  included), 3 to 4 characters a snake. It is sent about twice a second (every 500 ms of the room's game time), so it adds about **210 bytes a
+  second** to each player, against tens of kilobytes a second for the snapshots themselves. The snapshots between carry nothing for it.
+- **Build time.** `MinimapHeads.Of` for 30 snakes of 100 segments each takes **about 86 microseconds** in a test where the players
+  are test doubles that answer every property through a proxy (so it is an upper bound: the real players are plain objects), once per
+  room per send, not once per player: the snapshot of the room is built once and each player's is cut from it. That is under 0.2 millisecond a
+  second for a room.
+- **Client.** The list is read like the rest of the snapshot (30 numbers). The map is drawn 4 times a second, only while shown and
+  while the page is visible; a draw is some tens of tiny rectangles on a 96 by 54 canvas.
