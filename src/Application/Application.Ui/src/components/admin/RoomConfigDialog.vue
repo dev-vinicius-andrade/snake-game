@@ -4,7 +4,8 @@ import RoomConfigPanel from "@/components/rooms/RoomConfigPanel.vue";
 import type { useAdminGameplay } from "@/composables/useAdminGameplay";
 import { WORLD_EVENT_TRIGGERS, type AdminRoom, type TriggerResult, type useAdminRooms } from "@/composables/useAdminRooms";
 import { defaultChoices, parseChoices, type RoomGameplayChoices } from "@/game/roomGameplay";
-import { catalogFromConfig, emptyCatalog } from "@/game/roomToggles";
+import { useLocale } from "@/composables/useLocale";
+import { catalogFromConfig, customEventLabel, customEventTrigger, emptyCatalog } from "@/game/roomToggles";
 import { getText } from "@/helpers";
 
 /**
@@ -46,6 +47,15 @@ async function start(kind: string) {
   triggered.value = { kind, result: await props.admin.trigger(props.target.id, kind) };
 }
 
+/** The custom events this room can have, each started as `custom:<id>`. Their names are the admin's own, shown as text. */
+const { locale } = useLocale();
+const customTriggers = computed(() =>
+  catalog.value.events.filter((event) => event.custom).map((event) => ({ kind: customEventTrigger(event.id), label: customEventLabel(event, locale.value) }))
+);
+
+const triggerLabel = (kind: string) =>
+  customTriggers.value.find((entry) => entry.kind === kind)?.label ?? getText({ key: `gameplayPicker.features.${kind}` });
+
 const triggerText = computed(() => {
   const result = triggered.value?.result;
   if (!result) return "";
@@ -68,9 +78,12 @@ const triggerText = computed(() => {
           <VBtn v-for="kind in WORLD_EVENT_TRIGGERS" :key="kind" size="small" variant="tonal" :data-trigger="kind" @click="start(kind)">
             {{ getText({ key: "gameplayPicker.trigger" }) }}: {{ getText({ key: `gameplayPicker.features.${kind}` }) }}
           </VBtn>
+          <VBtn v-for="entry in customTriggers" :key="entry.kind" size="small" variant="tonal" :data-trigger="entry.kind" @click="start(entry.kind)">
+            {{ getText({ key: "gameplayPicker.trigger" }) }}: {{ entry.label }}
+          </VBtn>
         </div>
         <div v-if="triggered" class="mt-2" :class="triggered.result === 'started' ? 'text-success' : 'text-warning'" role="status">
-          {{ getText({ key: `gameplayPicker.features.${triggered.kind}` }) }}: {{ triggerText }}
+          {{ triggerLabel(triggered.kind) }}: {{ triggerText }}
         </div>
       </VCardText>
       <VCardActions>

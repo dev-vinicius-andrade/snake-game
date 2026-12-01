@@ -9,7 +9,9 @@ import { adminAccess } from "@/composables/adminAccess";
 import { useAccount } from "@/composables/useAccount";
 import AchievementsEditor from "@/components/admin/AchievementsEditor.vue";
 import CosmeticsEditor from "@/components/admin/CosmeticsEditor.vue";
+import CustomEventsEditor from "@/components/admin/events/CustomEventsEditor.vue";
 import { useAdminCosmetics } from "@/composables/useAdminCosmetics";
+import { useAdminCustomEvents } from "@/composables/useAdminCustomEvents";
 import { useAdminAchievements } from "@/composables/useAdminAchievements";
 import { useAdminGameplay } from "@/composables/useAdminGameplay";
 import { useAdminRooms, type AdminRoom } from "@/composables/useAdminRooms";
@@ -22,9 +24,15 @@ const accounts = useAccount();
 const gameplay = useAdminGameplay();
 const achievements = useAdminAchievements();
 const cosmetics = useAdminCosmetics();
+const customEvents = useAdminCustomEvents();
 const configOf = ref<AdminRoom | null>(null);
 const keyInput = ref("");
-const tab = ref<"rooms" | "gameplay" | "achievements" | "cosmetics">("rooms");
+const tab = ref<"rooms" | "gameplay" | "achievements" | "cosmetics" | "events">("rooms");
+
+/** A custom event changed: the configuration of a room lists the Trial and Live ones, so the gameplay is read again unless it has edits. */
+async function customEventsChanged() {
+  if (gameplay.draft.value && !gameplay.dirty.value) await gameplay.load();
+}
 const confirming = ref<AdminRoom | null>(null);
 
 /** A refresh (status "loading") must not put the sign-in form back: the page would lose what is being edited. */
@@ -62,9 +70,9 @@ async function confirmDelete() {
   if (target) await admin.remove(target.id);
 }
 
-// The room list refreshes on its own; the gameplay editor must be left alone while it is being edited.
+// The room list refreshes on its own (the Events tab picks a room from it); the gameplay editor must be left alone while it is being edited.
 useIntervalFn(() => {
-  if (tab.value === "rooms") void admin.refresh();
+  if (tab.value === "rooms" || tab.value === "events") void admin.refresh();
 }, REFRESH_MS);
 
 /** Signed in with an account that has the admin role: no key is needed. A key that was used in this tab is tried first. */
@@ -114,6 +122,7 @@ onMounted(async () => {
             <VTab value="gameplay">{{ getText({ key: "admin.tabGameplay" }) }}</VTab>
             <VTab value="achievements" data-test="tab-achievements">{{ getText({ key: "admin.tabAchievements" }) }}</VTab>
             <VTab value="cosmetics" data-test="tab-cosmetics">{{ getText({ key: "admin.tabCosmetics" }) }}</VTab>
+            <VTab value="events" data-test="tab-events">{{ getText({ key: "admin.tabEvents" }) }}</VTab>
           </VTabs>
 
           <VCardText v-if="signedIn && tab === 'gameplay'">
@@ -125,6 +134,9 @@ onMounted(async () => {
           </VCardText>
           <VCardText v-else-if="signedIn && tab === 'cosmetics'">
             <CosmeticsEditor :cosmetics="cosmetics" />
+          </VCardText>
+          <VCardText v-else-if="signedIn && tab === 'events'">
+            <CustomEventsEditor :events="customEvents" :rooms="admin.rooms.value" @changed="customEventsChanged" />
           </VCardText>
 
           <VCardText v-else-if="signedIn">

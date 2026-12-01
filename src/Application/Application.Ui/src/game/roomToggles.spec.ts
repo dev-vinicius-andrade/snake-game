@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameplayConfig } from "@/composables/useAdminGameplay";
-import { EVENT_TOGGLES, catalogFromConfig, catalogFromReply, itemsOnByDefault } from "./roomToggles";
+import { EVENT_TOGGLES, catalogFromConfig, catalogFromReply, customEventLabel, customEventTrigger, itemsOnByDefault } from "./roomToggles";
 
 const room = { id: "11111111-1111-1111-1111-111111111111", code: "ABC234", name: "Friends" };
 
@@ -89,6 +89,25 @@ describe("catalogFromConfig", () => {
     expect(catalog.perks.map((perk) => perk.onByDefault)).toEqual([true, false, false]);
   });
 
+  it("appends the Trial and Live custom events after the built-ins, a Trial one off until a room switches it on", () => {
+    const withCustom = {
+      ...config(),
+      customEvents: [
+        { id: "gold-rush", status: "Trial", nameEn: "Gold rush", namePt: "Corrida", icon: "mdi-star", colour: "#ffd23f" },
+        { id: "spring", status: "Live", nameEn: "Spring", namePt: "", icon: "mdi-water", colour: "#00ff00" },
+        { id: "draft", status: "Off", nameEn: "Draft", icon: "mdi-star", colour: "#ffffff" },
+      ],
+    } as unknown as GameplayConfig;
+
+    const catalog = catalogFromConfig(withCustom, room);
+
+    expect(catalog.events.slice(0, 10).map((event) => event.id)).toEqual(EVENT_TOGGLES.map((event) => event.id));
+    expect(catalog.events.slice(10)).toEqual([
+      { id: "gold-rush", name: "Gold rush", namePt: "Corrida", intensity: false, onByDefault: false, legacy: false, custom: true, icon: "mdi-star", colour: "#ffd23f" },
+      { id: "spring", name: "Spring", intensity: false, onByDefault: true, legacy: false, custom: true, icon: "mdi-water", colour: "#00ff00" },
+    ]);
+  });
+
   it("carries the master switches", () => {
     const catalog = catalogFromConfig(config(), room);
 
@@ -111,6 +130,26 @@ describe("catalogFromReply", () => {
     expect(catalog.perks).toEqual([{ id: "m", name: "Magnet", onByDefault: true, legacy: false }]);
     expect(catalog.prizesEnabled).toBe(false);
     expect(catalog.events.map((event) => [event.id, event.onByDefault, event.intensity])).toEqual([["maze", false, false], ["zone", true, true]]);
+  });
+
+  it("keeps the custom events of the list with their own name", () => {
+    const catalog = catalogFromReply({
+      events: [
+        { id: "maze", onByDefault: true, intensity: false },
+        { id: "gold-rush", onByDefault: true, intensity: false, custom: true, name: "Gold rush", namePt: "Corrida", icon: "mdi-star", colour: "#ffd23f" },
+        { id: "nameless", custom: true },
+      ],
+    });
+
+    expect(catalog.events.map((event) => event.id)).toEqual(["maze", "gold-rush", "nameless"]);
+    expect(catalog.events[1]).toEqual({ id: "gold-rush", name: "Gold rush", namePt: "Corrida", onByDefault: true, legacy: false, intensity: false, custom: true, icon: "mdi-star", colour: "#ffd23f" });
+    expect(catalog.events[2].name).toBe("nameless");
+  });
+
+  it("names a custom event in the language, and starts it as custom:<id>", () => {
+    expect(customEventLabel({ id: "g", name: "Gold rush", namePt: "Corrida" }, "pt")).toBe("Corrida");
+    expect(customEventLabel({ id: "g", name: "Gold rush" }, "pt")).toBe("Gold rush");
+    expect(customEventTrigger("gold-rush")).toBe("custom:gold-rush");
   });
 
   it("reads whether a host may ask for bots, and of which difficulties", () => {

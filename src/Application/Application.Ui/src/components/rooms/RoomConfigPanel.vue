@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { INTENSITY_PRESETS, toggleOf, withToggle, type Preset, type RoomGameplayChoices, type ToggleKind, type ToggleState } from "@/game/roomGameplay";
-import { EVENT_TOGGLES, type RoomToggleCatalog } from "@/game/roomToggles";
+import { useLocale } from "@/composables/useLocale";
+import { EVENT_TOGGLES, customEventLabel, type RoomToggleCatalog } from "@/game/roomToggles";
 import { getText } from "@/helpers";
 import ToggleRow from "./ToggleRow.vue";
 
@@ -29,8 +30,12 @@ const intensityOf = (feature: string): Preset => {
   return INTENSITY_PRESETS.includes(value) ? value : "inherit";
 };
 
+const { locale } = useLocale();
+
+/** A custom event has its own name (plain text); a built-in one its text. */
 const events = computed(() =>
   props.catalog.events.map((event) => {
+    if (event.custom) return { ...event, label: customEventLabel(event, locale.value) };
     const known = EVENT_TOGGLES.find((candidate) => candidate.id === event.id);
     return { ...event, label: getText({ key: `gameplayPicker.features.${known?.trigger ?? event.id}` }) };
   })

@@ -2,6 +2,7 @@ import { adminHeaders, isRejected } from "./adminAuth";
 import axios from "axios";
 import { computed, ref, shallowRef } from "vue";
 import { resolveManagerUrl } from "@/config/env";
+import type { CustomEventRecipe } from "@/game/customEventForm";
 import { isAbilityEffect } from "@/game/perkInfo";
 import { ADMIN_KEY_STORAGE_KEY, type KeyStorage } from "./useAdminRooms";
 
@@ -354,6 +355,8 @@ export interface GameplayConfig {
     maze: MazeConfig;
     vault: VaultConfig;
   };
+  /** The custom events (docs/CUSTOM_EVENTS.md), read here for the room toggles; edited on the Events tab, never sent from this one. */
+  customEvents?: CustomEventRecipe[];
 }
 
 /** One kind of prize. Each has its own timing, and can give a perk to the snake that eats it. */
@@ -846,6 +849,8 @@ export function useAdminGameplay(options: UseAdminGameplayOptions = {}) {
     if (!vault.grantsPerk?.trim()) delete vault.grantsPerk;
     else vault.grantsPerk = vault.grantsPerk.trim();
     delete vault.reward;
+    // The custom events belong to the Events tab: a save that leaves them out keeps the stored ones, so this tab never overwrites them.
+    delete body.customEvents;
     try {
       take(await http.put(url, adminKey, body));
       status.value = "saved";

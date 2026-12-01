@@ -16,7 +16,21 @@ export interface ToggleItem {
 export interface EventToggleItem extends ToggleItem {
   /** The storms, the boss and the vault can also be made calm or wild. */
   intensity: boolean;
+  /** A custom event an administrator made (docs/CUSTOM_EVENTS.md): `name` is its own, plain text, and it is started as `custom:<id>`. */
+  custom?: boolean;
+  /** The Portuguese name of a custom event; left out: the English one. */
+  namePt?: string;
+  icon?: string;
+  colour?: string;
 }
+
+/** The name of a custom event in a language, English when it has none in it. Plain text, shown as text. */
+export function customEventLabel(event: Pick<EventToggleItem, "id" | "name" | "namePt">, language: string): string {
+  return (language === "pt" && event.namePt ? event.namePt : event.name) || event.id;
+}
+
+/** The name the manager takes to start a custom event in a room (`POST /admin/rooms/{id}/events/{kind}`). */
+export const customEventTrigger = (id: string): string => `custom:${id}`;
 
 /** What a room can switch, with the master switches the administrator has on the Gameplay tab. */
 export interface RoomToggleCatalog {
@@ -94,8 +108,40 @@ export function catalogFromConfig(config: GameplayConfig, place: RoomRef | null)
       legacy: hasLists(prize),
     })),
     rewards: (config.rewards ?? []).map((reward) => ({ id: reward.id, name: reward.name || reward.id, onByDefault: true, legacy: false })),
-    events,
+    events: [...events, ...customEventsOf(config)],
   };
+}
+
+/** The custom events a room can switch, after the built-ins: Trial ones (off until a room switches them on) and Live ones (on unless it switches them off). */
+function customEventsOf(config: GameplayConfig): EventToggleItem[] {
+  return (config.customEvents ?? [])
+    .filter((recipe) => recipe.status === "Trial" || recipe.status === "Live")
+    .map((recipe) => ({
+      id: recipe.id,
+      name: recipe.nameEn || recipe.id,
+      intensity: false,
+      onByDefault: recipe.status === "Live",
+      legacy: false,
+      custom: true,
+      ...(recipe.namePt ? { namePt: recipe.namePt } : {}),
+      icon: recipe.icon,
+      colour: recipe.colour,
+    }));
+}
+
+const textOf = (value: unknown): string | undefined => (typeof value === "string" && value ? value : undefined);
+
+/** A custom event of the public list, with its own name. */
+function customEventOf(entry: Record<string, unknown>): EventToggleItem {
+  const id = entry.id as string;
+  const item: EventToggleItem = { id, name: textOf(entry.name) ?? id, onByDefault: entry.onByDefault !== false, legacy: false, intensity: false, custom: true };
+  const namePt = textOf(entry.namePt);
+  const icon = textOf(entry.icon);
+  const colour = textOf(entry.colour);
+  if (namePt) item.namePt = namePt;
+  if (icon) item.icon = icon;
+  if (colour) item.colour = colour;
+  return item;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -111,6 +157,7 @@ const itemsOf = (raw: unknown): ToggleItem[] =>
 export function catalogFromReply(raw: unknown): RoomToggleCatalog {
   if (!isObject(raw)) return emptyCatalog();
   const events = (Array.isArray(raw.events) ? raw.events : []).filter(isObject).flatMap((entry): EventToggleItem[] => {
+    if (entry.custom === true && typeof entry.id === "string" && entry.id) return [customEventOf(entry)];
     const known = EVENT_TOGGLES.find((event) => event.id === entry.id);
     return known ? [{ id: known.id, name: known.id, onByDefault: entry.onByDefault !== false, legacy: false, intensity: known.intensity }] : [];
   });

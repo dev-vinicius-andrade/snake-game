@@ -248,6 +248,19 @@ describe("useAdminGameplay", () => {
     expect(gameplay.status.value).toBe("saved");
   });
 
+  it("never sends the custom events, so the server keeps those the Events tab saved", async () => {
+    const withCustom = { ...structuredClone(payload), current: { ...structuredClone(payload.current), config: { ...config(), customEvents: [{ id: "gold-rush", status: "Trial" }] } } };
+    http.get.mockResolvedValue(withCustom);
+    const gameplay = create();
+    await gameplay.load();
+    expect(gameplay.draft.value!.customEvents).toHaveLength(1);
+
+    await gameplay.save();
+
+    const sent = http.put.mock.calls[0][2] as GameplayConfig;
+    expect("customEvents" in sent).toBe(false);
+  });
+
   it("shows the server's reason when it refuses the config and keeps the edits", async () => {
     http.put.mockRejectedValue(failure(400, "Perk 'x' needs at least 1 food."));
     const gameplay = create();
