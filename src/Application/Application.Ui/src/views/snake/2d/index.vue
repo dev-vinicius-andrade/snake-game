@@ -25,7 +25,6 @@ import PrizeHint from "@/components/game/PrizeHint.vue";
 import EventHint from "@/components/game/EventHint.vue";
 import { eventBanners } from "@/game/customEvents";
 import { useLocale } from "@/composables/useLocale";
-import { getText } from "@/helpers";
 import { readStoredAccountToken, tokenRejected, useAccount } from "@/composables/useAccount";
 import { useAchievementToasts } from "@/composables/useAchievementToasts";
 import { useEyeControl } from "@/composables/useEyeControl";
