@@ -5,6 +5,7 @@ import { computed } from "vue";
 import { useConfirmClick } from "@/composables/useConfirmClick";
 import { rankingRows } from "@/game/ranking";
 import { getText } from "@/helpers";
+import type { LifeBar } from "@/game/lifeBar";
 import type { GameConnectionStatus, LeaderboardEntry } from "@/types/game";
 
 const props = defineProps<{
@@ -12,6 +13,8 @@ const props = defineProps<{
   score: number;
   /** Round trip to the game server in ms, or null before it is known. */
   ping: number | null;
+  /** The life of the own snake as a bar (its mass against the best of this life); null while it has none. */
+  life?: LifeBar | null;
   /** Where the own snake is, in whole world units; null while it has none. */
   place?: { x: number; y: number } | null;
   /** The size of the map, already written (5760 x 3240); null while it is not known. */
@@ -71,6 +74,20 @@ const controls = computed(() => [
       <div class="hud-score" data-test="hud-score">
         <span class="hud-label">{{ getText({ key: "game.score" }) }}</span>
         <span class="hud-value">{{ score }}</span>
+      </div>
+      <div
+        v-if="life"
+        class="hud-life"
+        :class="`is-${life.level}`"
+        role="meter"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-valuenow="Math.round(life.fill * 100)"
+        :aria-label="getText({ key: 'game.life' })"
+        :title="getText({ key: 'game.life' })"
+        data-test="hud-life"
+      >
+        <div class="hud-life-fill" :style="{ transform: `scaleX(${life.fill})` }" />
       </div>
       <div v-if="ping !== null" class="hud-ping" :class="pingClass" data-test="hud-ping">
         <span class="hud-label">{{ getText({ key: "game.ping" }) }}</span>
@@ -204,6 +221,33 @@ const controls = computed(() => [
   display: flex;
   justify-content: space-between;
   gap: 12px;
+}
+/* The life bar: a thin line under the score, quiet until it is worth a look. */
+.hud-life {
+  height: 3px;
+  margin: 4px 0 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.hud-life-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--snake-green);
+  opacity: 0.75;
+  transform-origin: left center;
+  transition: transform 0.25s ease-out, background-color 0.25s;
+}
+.hud-life.is-low .hud-life-fill {
+  background: var(--snake-amber);
+}
+.hud-life.is-critical .hud-life-fill {
+  background: var(--snake-red);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-life-fill {
+    transition: none;
+  }
 }
 .hud-place-line {
   font-size: 12px;

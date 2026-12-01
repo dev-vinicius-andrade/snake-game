@@ -2,6 +2,7 @@
 import { useScrollLock, useStorage } from "@vueuse/core";
 import { computed, onBeforeUnmount, onBeforeUpdate, onMounted, onUpdated, ref, shallowRef, watch } from "vue";
 import { hudPlace, mapSizeLabel, samePlace, type HudPlace } from "@/game/hudPlace";
+import { lifeBar, lifePeak } from "@/game/lifeBar";
 import { useRoute, useRouter } from "vue-router";
 import InviteBadge from "@/components/rooms/InviteBadge.vue";
 import type { JoinTarget } from "@/composables/useManagerJoin";
@@ -91,6 +92,13 @@ const placeTimer = window.setInterval(() => {
 }, 250);
 onBeforeUnmount(() => window.clearInterval(placeTimer));
 const mapSize = computed(() => mapSizeLabel(game.room.value));
+/** The life bar of the HUD: the mass of now against the most this life has had. A new life starts the count again. */
+const lifeBest = ref(0);
+watch(() => game.score.value, (mass) => (lifeBest.value = lifePeak(lifeBest.value, mass)));
+watch(() => game.death.value, (death) => death && (lifeBest.value = 0));
+// Whether there is a snake is read by itself: the snake changes with every snapshot, the bar only when the mass does.
+const alive = computed(() => ownSnake.value !== null);
+const life = computed(() => (alive.value ? lifeBar(game.score.value, lifeBest.value) : null));
 const compass = computed(() => (game.snapshot.value ? prizeCompass(game.snapshot.value, game.self.value?.guid) : null));
 const boss = computed(() => (game.snapshot.value ? bossCompass(game.snapshot.value, game.self.value?.guid) : null));
 const zone = computed(() => (game.snapshot.value ? zoneWarning(game.snapshot.value, game.self.value?.guid) : null));
@@ -226,6 +234,7 @@ onBeforeUnmount(() => {
       :nickname="nickname"
       :score="game.score.value"
       :ping="game.ping.value"
+      :life="life"
       :place="place"
       :map-size="mapSize"
       :leaderboard="game.leaderboard.value"

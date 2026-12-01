@@ -912,6 +912,7 @@ export const messages = {
     details: "Controles e ajustes",
     sound: { mute: "Silenciar o som", unmute: "Ligar o som", volume: "Volume" },
     ping: "Ping",
+    life: "Vida",
     position: "Posição",
     mapSize: "Mapa",
     perks: "Poderes",
