@@ -197,3 +197,9 @@ The two HTML pages share `art.js` (the pixel snakes) and take the logo's icons f
 ```
 chrome --headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=630,500 --virtual-time-budget=10000 --screenshot=cover.png file:///<repo>/docs/itch/cover.html
 ```
+
+## Theme of the page
+
+Set in "Edit theme" on the page: BG `#0b0d17`, BG 2 `#161a2b`, text `#e6e9f5`, links `#4ade80`, buttons `#22a45a`, font JetBrains Mono,
+header font Press Start 2P (through "Select Google Font..."), screenshots in the sidebar. The banner is the first image of the
+description, so the description of `docs/itch-page.html` goes below it.

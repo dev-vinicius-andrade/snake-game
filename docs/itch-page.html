@@ -2,7 +2,8 @@
   The description of the game's page on itch.io, as HTML for the editor's code view (the <> button). See docs/ITCH.md.
   Colours are the site's own: green #4ade80, amber #fbbf24, purple #a78bfa, muted #8b93b8, on the page theme set in "Edit theme"
   (background #0b0d17, panel #161a2b, text #e6e9f5, links #4ade80, buttons #4ade80). itch.io may drop styles it does not allow:
-  the page is written so that it still reads well as plain headings, lists and a table.
+  the page is written so that it still reads well as plain headings and lists. No table: with the screenshots in the sidebar the
+  text column is narrow, and a table of six columns does not fit it.
 -->
 <h2><span style="color:#4ade80">Eat.</span> <span style="color:#fbbf24">Grow.</span> <span style="color:#a78bfa">Shoot.</span></h2>
 <p><strong>Vue.JSnake</strong> is a real-time multiplayer snake in pixel art, right in your browser. Rooms are always alive: jump in, eat, grow, and outplay up to <strong>30 snakes</strong> at once.</p>
@@ -35,15 +36,11 @@
 </ul>
 <hr>
 <h3><span style="color:#4ade80">Controls</span></h3>
-<table>
-<thead>
-<tr><th>Action</th><th>Keyboard / mouse</th><th>Controller</th><th>Touch</th><th>Head and face</th><th>Eyes</th></tr>
-</thead>
-<tbody>
-<tr><td><strong>Steer</strong></td><td>Arrows or WASD, or mouse aim</td><td>Left stick</td><td>Drag</td><td>Turn your head</td><td>Look there</td></tr>
-<tr><td><strong>Shoot</strong></td><td>Space or left click</td><td>A</td><td>SHOOT</td><td>Open your mouth</td><td>Long blink</td></tr>
-<tr><td><strong>Boost</strong></td><td>Hold Shift or right click</td><td>B</td><td>BOOST</td><td>Raise your eyebrows</td><td>Look far to the side</td></tr>
-<tr><td><strong>Perk power</strong></td><td>E or Q</td><td>X or Y</td><td>POWER</td><td></td><td></td></tr>
-</tbody>
-</table>
+<ul>
+<li><strong><span style="color:#4ade80">Keyboard and mouse:</span></strong> steer with the arrows, WASD or the mouse. Space or left click shoots, Shift or right click boosts, E or Q uses a perk power.</li>
+<li><strong><span style="color:#fbbf24">Controller:</span></strong> left stick steers, A shoots, B boosts, X or Y uses a perk power.</li>
+<li><strong><span style="color:#a78bfa">Touch:</span></strong> drag to steer, with SHOOT, BOOST and POWER buttons on the screen.</li>
+<li><strong><span style="color:#f87171">Head and face:</span></strong> turn your head to steer, open your mouth to shoot, raise your eyebrows to boost.</li>
+<li><strong><span style="color:#60a5fa">Eyes:</span></strong> look where you want to go, blink long to shoot, look far to the side to boost.</li>
+</ul>
 <p><span style="color:#8b93b8">Open source, in English and Portuguese. Also at <a href="https://snake.web.games.andradev.io/">snake.web.games.andradev.io</a>.</span></p>
