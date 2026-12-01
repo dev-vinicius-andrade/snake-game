@@ -29,6 +29,7 @@ public sealed class DatabaseWiringTests
 
         Assert.IsType<EfAccountStore>(provider.GetRequiredService<IAccountStore>());
         Assert.IsType<EfStatsStore>(provider.GetRequiredService<IStatsStore>());
+        Assert.IsType<EfSkillStore>(provider.GetRequiredService<ISkillStore>());
     }
 
     [Theory]

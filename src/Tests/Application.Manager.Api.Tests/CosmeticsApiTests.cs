@@ -205,7 +205,7 @@ public sealed class CosmeticsApiTests
         var answer = Assert.IsType<JsonResult>(new BotAccountsController(bots, _cosmetics).Ensure(new AccountNamesRequest { Names = ["luca_07", "Mari"] }));
 
         var listed = JsonSerializer.SerializeToElement(answer.Value, WebJson).GetProperty("bots").EnumerateArray().ToList();
-        Assert.Equal(new[] { "accountId", "glow", "name", "skin", "wears" }, listed[0].EnumerateObject().Select(property => property.Name).Order());
+        Assert.Equal(new[] { "accountId", "glow", "name", "skills", "skin", "wears" }, listed[0].EnumerateObject().Select(property => property.Name).Order());
         Assert.Equal("skin-red", listed.Single(bot => bot.GetProperty("name").GetString() == "luca_07").GetProperty("skin").GetString());
         Assert.Equal(JsonValueKind.Null, listed.Single(bot => bot.GetProperty("name").GetString() == "Mari").GetProperty("skin").ValueKind);
     }

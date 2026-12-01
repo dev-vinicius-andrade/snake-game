@@ -35,6 +35,15 @@ public sealed class AccountsWiringTests : IDisposable
     }
 
     [Fact]
+    public void AddAccounts_WithoutADatabase_KeepsSkillsInMemory()
+    {
+        using var provider = Provider(string.Empty);
+
+        Assert.IsType<MemorySkillStore>(provider.GetRequiredService<ISkillStore>());
+        Assert.NotNull(provider.GetRequiredService<SkillService>());
+    }
+
+    [Fact]
     public void AddAccounts_WithAStorePath_KeepsTheAccountsInThatFile()
     {
         var path = Path.Combine(_folder, "accounts.json");

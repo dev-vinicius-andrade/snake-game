@@ -33,12 +33,14 @@ public class JoinController : Controller
     private readonly IHubContext<ManagerHub> _hubContext;
     private readonly AccountService _accounts;
     private readonly CosmeticsService? _cosmetics;
+    private readonly SkillService? _skills;
     private readonly ILogger<JoinController>? _logger;
 
     public JoinController(JsonSerializerOptions jsonSerializerOptions, IEventbusPublisher<IBasicProperties> publisher, IHubContext<ManagerHub> hubContext,
-        RoomRegistry registry, AccountService accounts, CosmeticsService? cosmetics = null, ILogger<JoinController>? logger = null)
+        RoomRegistry registry, AccountService accounts, CosmeticsService? cosmetics = null, ILogger<JoinController>? logger = null, SkillService? skills = null)
     {
         _cosmetics = cosmetics;
+        _skills = skills;
         _logger = logger;
         ArgumentNullException.ThrowIfNull(accounts);
         _registry = registry;
@@ -112,7 +114,26 @@ public class JoinController : Controller
             Skin = worn.Skin,
             Glow = worn.Glow,
             Wears = worn.Wears,
+            Skills = SkillsOf(identity.AccountId),
         }, EventNames.PlayerJoinRequest);
+    }
+
+    /// <summary>
+    /// The ranks of the skills of the account (docs/PROGRESSION.md); the room decides how much they count. Skills that cannot be read never
+    /// keep a player out: it plays without them.
+    /// </summary>
+    private string? SkillsOf(Guid? accountId)
+    {
+        if (accountId is not Guid id || _skills is null) return null;
+        try
+        {
+            return _skills.RanksToPlayWith(id);
+        }
+        catch (Exception exception)
+        {
+            _logger?.LogError(exception, "Could not read the skills of account {AccountId}", id);
+            return null;
+        }
     }
 
     /// <summary>What the account wears, for the other players to see. A wallet that cannot be read never keeps a player out: it plays plain.</summary>

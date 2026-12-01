@@ -1245,6 +1245,30 @@ namespace Application.Manager.Api.Persistence.Migrations
                     b.ToTable("scores", (string)null);
                 });
 
+            modelBuilder.Entity("Application.Manager.Api.Persistence.SkillAllocationRow", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("Ranks")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("ranks");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("AccountId")
+                        .HasName("pk_skill_allocations");
+
+                    b.ToTable("skill_allocations", (string)null);
+                });
+
             modelBuilder.Entity("Application.Manager.Api.Persistence.StatValueRow", b =>
                 {
                     b.Property<Guid>("AccountId")

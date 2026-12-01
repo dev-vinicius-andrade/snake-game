@@ -84,6 +84,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
 
     public DbSet<ProgressRow> Progress => Set<ProgressRow>();
 
+    public DbSet<SkillAllocationRow> SkillAllocations => Set<SkillAllocationRow>();
+
     public DbSet<CosmeticRow> Cosmetics => Set<CosmeticRow>();
 
     public DbSet<CosmeticTextRow> CosmeticTexts => Set<CosmeticTextRow>();
@@ -193,6 +195,13 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
             progress.HasKey(row => row.AccountId);
             progress.Property(row => row.LastDailyOn).HasMaxLength(10);
             progress.Property(row => row.Version).IsConcurrencyToken();
+        });
+        model.Entity<SkillAllocationRow>(skills =>
+        {
+            skills.ToTable("skill_allocations");
+            skills.HasKey(row => row.AccountId);
+            skills.Property(row => row.Ranks).HasMaxLength(Domain.Game.Rules.SkillRanks.MaxLength).IsRequired();
+            skills.Property(row => row.Version).IsConcurrencyToken();
         });
         model.Entity<CosmeticRow>(cosmetic =>
         {

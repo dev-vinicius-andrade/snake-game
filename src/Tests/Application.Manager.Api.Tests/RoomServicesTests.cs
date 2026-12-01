@@ -173,6 +173,26 @@ public sealed class RoomGameplayPassingTests
     }
 
     [Fact]
+    public void Request_CarriesHowMuchTheHostLetsSkillsCount()
+    {
+        var service = new RoomCreationService(_registry, new InviteCodeGenerator(), _publisher);
+
+        service.Request("c1", "Friends", 6, new Dictionary<string, string> { ["skills"] = "0.5" });
+
+        _publisher.Received(1).Publish(Arg.Is<RoomCreatePayload>(payload => payload.Gameplay!.Skills == 0.5));
+    }
+
+    [Fact]
+    public void Request_AHostThatSaysNothingOfSkills_MakesARoomWhereTheyDoNotCount()
+    {
+        var service = new RoomCreationService(_registry, new InviteCodeGenerator(), _publisher);
+
+        service.Request("c1", "Friends", 6, new Dictionary<string, string> { ["turret"] = "off" });
+
+        _publisher.Received(1).Publish(Arg.Is<RoomCreatePayload>(payload => payload.Gameplay!.Skills == 0));
+    }
+
+    [Fact]
     public void Request_AHostCannotSendAHugeListOfToggles()
     {
         var service = new RoomCreationService(_registry, new InviteCodeGenerator(), _publisher);
@@ -309,6 +329,17 @@ public sealed class RoomAdminServiceTests
         Assert.Equal(("3", "easy"), (sent!["bots"], sent["botDifficulty"]));
         var kept = _registry.Get(_id)!.Summary.Gameplay!;
         Assert.Equal(("3", "easy", "off", "inherit"), (kept["bots"], kept["botDifficulty"], kept["turret"], kept["zone"]));
+    }
+
+    [Fact]
+    public async Task SetGameplayAsync_ChoicesThatSayNothingOfSkills_KeepHowMuchTheHostLetThemCount()
+    {
+        _registry.SetGameplay(_id, new Dictionary<string, string> { ["skills"] = "0.5" });
+        _servers.SetGameplayAsync(Arg.Any<string>(), _id, Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>()).Returns(ServerCall.Done);
+
+        await _service.SetGameplayAsync(_id, new Dictionary<string, string> { ["turret"] = "off" });
+
+        Assert.Equal("0.5", _registry.Get(_id)!.Summary.Gameplay!["skills"]);
     }
 
     [Fact]

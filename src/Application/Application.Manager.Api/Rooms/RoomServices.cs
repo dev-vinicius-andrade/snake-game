@@ -112,7 +112,8 @@ public sealed class RoomAdminService(RoomRegistry registry, IGameServerClient se
 
     /// <summary>
     /// Changes what a room does with the gameplay. The game server is told first; what is kept is only what it understands. Choices that say
-    /// nothing of bots keep the bots the host asked for (docs/BOTS.md): the admin page does not show them, and saving it must not send them away.
+    /// nothing of bots keep the bots the host asked for (docs/BOTS.md), and choices that say nothing of skills keep how much the host let them count
+    /// (docs/PROGRESSION.md): the admin page shows neither, and saving it must not undo them.
     /// </summary>
     public async Task<AdminRoomResult> SetGameplayAsync(Guid roomId, IReadOnlyDictionary<string, string> choices, CancellationToken cancellationToken = default)
     {
@@ -127,9 +128,12 @@ public sealed class RoomAdminService(RoomRegistry registry, IGameServerClient se
     private static IReadOnlyDictionary<string, string> WithBotsKept(IReadOnlyDictionary<string, string> choices, IReadOnlyDictionary<string, string>? now)
     {
         bool Says(IReadOnlyDictionary<string, string> map, string key) => map.Keys.Any(name => string.Equals(name, key, StringComparison.OrdinalIgnoreCase));
-        if (now is null || Says(choices, RoomGameplay.BotsKey) || !Says(now, RoomGameplay.BotsKey)) return choices;
+        if (now is null) return choices;
         var kept = new Dictionary<string, string>(choices);
-        foreach (var (key, value) in now.Where(pair => pair.Key is RoomGameplay.BotsKey or RoomGameplay.BotDifficultyKey)) kept[key] = value;
+        if (!Says(choices, RoomGameplay.BotsKey) && Says(now, RoomGameplay.BotsKey))
+            foreach (var (key, value) in now.Where(pair => pair.Key is RoomGameplay.BotsKey or RoomGameplay.BotDifficultyKey)) kept[key] = value;
+        if (!Says(choices, RoomGameplay.SkillsKey) && Says(now, RoomGameplay.SkillsKey))
+            foreach (var (key, value) in now.Where(pair => pair.Key is RoomGameplay.SkillsKey)) kept[key] = value;
         return kept;
     }
 

@@ -176,6 +176,19 @@ public sealed class ProgressRow
     public int Version { get; set; }
 }
 
+/// <summary>
+/// The skills an account put its points in (docs/PROGRESSION.md), as <c>aim:2,range:1</c>. <see cref="Version"/> is bumped by every change and
+/// is a concurrency token, so two points spent at once never spend one point twice.
+/// </summary>
+public sealed class SkillAllocationRow
+{
+    public Guid AccountId { get; set; }
+
+    public string Ranks { get; set; } = "";
+
+    public int Version { get; set; }
+}
+
 /// <summary>A cosmetic of the game: its kind, price and colours (<c>#rrggbb</c>, separated by commas). Changed from the admin page.</summary>
 public sealed class CosmeticRow
 {
