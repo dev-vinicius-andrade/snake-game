@@ -36,6 +36,7 @@ public static class DependencyInjection
         services.AddSingleton<IObstacleService, ObstacleService>();
         services.AddSingleton(new SnakeRulesOptions());
         services.AddSingleton(new MassDamageOptions());
+        services.AddSingleton(new SurvivalOptions());
         services.AddSingleton(perkOptions ?? new PerkOptions());
         services.AddSingleton(prizeOptions ?? new PrizeOptions());
         services.AddSingleton(worldEventOptions ?? new WorldEventOptions());

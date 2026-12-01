@@ -63,6 +63,12 @@ public interface IGameStateService
     Task ResolveVaultHits(IGameState gameState);
 
     /// <summary>
+    /// The swarm of a survival room (docs/SURVIVAL_MODE.md), once a tick: the shots of snakes hit its enemies, and every second tick it is
+    /// born, moves, is rammed and bites. Nothing in any other room. A snake a bite killed is left dead for the caller to remove.
+    /// </summary>
+    Task ResolveSwarm(IGameState gameState);
+
+    /// <summary>
     /// Makes every snake whose head is outside a circle (the short way round the world) pay: it loses up to <paramref name="mass"/> mass,
     /// which falls as food where it is, and a snake with none left dies. The invulnerable are skipped. Returns the snakes that died.
     /// </summary>

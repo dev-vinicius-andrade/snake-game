@@ -41,4 +41,6 @@ internal record GameState:IGameState
     public WorldVault? Vault { get; set; }
     [JsonIgnore]
     public WorldZone? Zone { get; set; }
+    [JsonIgnore]
+    public SwarmState? Swarm { get; set; }
 }

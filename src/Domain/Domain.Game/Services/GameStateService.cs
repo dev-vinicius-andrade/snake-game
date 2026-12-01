@@ -17,7 +17,7 @@ using Color = Domain.Game.Entities.Color;
 
 namespace Domain.Game.Services;
 
-public class GameStateService : IGameStateService
+public partial class GameStateService : IGameStateService
 {
     /// <summary>The colour of the food a boss drops.</summary>
     private const string BossRewardColor = "#ffd23f";
@@ -111,8 +111,11 @@ public class GameStateService : IGameStateService
         ShotCooldownRules shotCooldownRules, HeadingRules headingRules, PerkRules perkRules,
         TimeProvider? clock = null,
         IStatsReporter? statsReporter = null,
-        IScoreReporter? scoreReporter = null)
+        IScoreReporter? scoreReporter = null,
+        SurvivalOptions? survival = null)
     {
+        _swarmRules = new SwarmRules(survival ?? new SurvivalOptions(), Random.Shared.NextDouble);
+        _swarmDropColor = new Color(_swarmRules.Options.DropColor, _swarmRules.Options.DropColor);
         _perkRules = perkRules;
         _clock = clock ?? TimeProvider.System;
         _statsReporter = statsReporter;
@@ -162,6 +165,7 @@ public class GameStateService : IGameStateService
         player.CurrentDirection = way.Key;
         player.Heading = player.TargetHeading = _headingRules.AngleOf(initialDirection.Axis.X, initialDirection.Axis.Y);
         ProtectNewborn(player);
+        if (room.GameplayOf().IsSurvival) BeginSurvivalLife(gameState, player);
         _playerService.Save(player);
         if (!gameState.Players.ContainsKey(player.Guid))
             gameState.Players.Add(player.Guid, player);
@@ -431,8 +435,12 @@ public class GameStateService : IGameStateService
             gameState.Players.Remove(playerTrackableId.Guid);
             ForgetLife(player);
             FinishStats(player);
-            ReportStats(player);
-            ReportScore(player);
+            if (gameState.Room.GameplayOf().IsSurvival) ForgetRecords(player);
+            else
+            {
+                ReportStats(player);
+                ReportScore(player);
+            }
             _playerRoomService.DisconnectPlayer(player, gameState.Room);
             _playerService.Delete(player);
             return true;

@@ -35,6 +35,9 @@ public interface IGameState
     /// <summary>The vault that stands in the room, or null.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     Library.Commons.Game.Domain.Entities.WorldVault? Vault { get; set; }
+    /// <summary>The swarm of a survival room (docs/SURVIVAL_MODE.md), or null in any other room.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    Library.Commons.Game.Domain.Entities.SwarmState? Swarm { get; set; }
     /// <summary>Damage dealt since the last time it was read; the game loop drains it and tells the players.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     System.Collections.Concurrent.ConcurrentQueue<Library.Commons.Game.Domain.Entities.DamageDealt> Hits { get; }
