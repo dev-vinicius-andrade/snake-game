@@ -1,6 +1,7 @@
 # Survival mode: waves of enemies coming at you
 
-Status: **design approved, nothing built.** The owner's decisions are in section 9; the build plan is at the end (section 8). The public description already lists "survival mode: waves of enemies coming at you" as in preparation.
+Status: **design approved; step 1 of the build plan built** (section 8, "Step 1 as built"), not yet on the lobby. The owner's decisions are
+in section 9; the build plan is at the end (section 8). The public description already lists "survival mode: waves of enemies coming at you" as in preparation.
 
 The idea taken from the genre: you survive a swarm that grows with time, and you get stronger as you go by picking upgrades. Nothing else
 is taken from any other game: the enemies, names, pictures and levels here are this game's own.
@@ -335,6 +336,45 @@ run than a public one. The snapshot figure agrees with the measured 2 to 3 ns pe
 allocates nothing per tick; the `List<int>` of a snapshot at 300 enemies is about 4 KB per player per snapshot, which an `ArrayPool` or a
 list kept per player (the way `BotRunner` keeps lists per thread) turns into none.
 
+### Measured in step 1
+
+Measured on 2026-12-01 (commit `649f59b`), AMD Ryzen 9 5900X, .NET 8, Release, with a throwaway console program of the kind of
+[research/PERFORMANCE.md](research/PERFORMANCE.md#how-it-was-measured): a real survival room of 2280 x 1320 stepped through the real
+`GameStateService` (`MovePlayer`, `Shoot`, `MoveObstacles`, `ResolveSwarm`) and the real `SnapshotBuilder` and `GameJsonOptions`, 60 ticks a
+second. The snakes have a mass of 400, circle, shoot every third of a second and cannot be bitten, so the swarm holds its number round them
+(the cap and the target were raised to the number measured, and the spawn rate made high, for the measurement only). 15 simulated
+seconds to fill and settle, then 60 measured. Only `ResolveSwarm` is timed (shots on the swarm every tick, the step every second tick); the
+bytes are those of the snapshot of each person (its screen of 1067 x 600, the client's zoom, and the margin of 250) with `en` and without
+it. The first run of a process is left out (the code is still being compiled then: it read up to twice these numbers).
+
+| Alive | People | Swarm per tick (average) | One step, p50 / p99 | Allocated per tick | `en` per snapshot per person | Whole snapshot per person | Writing `en`, per person per second |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 | 1 | 20 to 36 us | 39 to 68 / 60 to 96 us | 0.4 KB | 0.6 KB | 1.7 KB | 0.2 to 0.5 ms |
+| 300 | 1 | 62 to 90 us | 113 to 133 / 167 to 588 us | 0.8 KB | 1.7 KB | 2.7 KB | 0.7 to 1.0 ms |
+| 500 | 1 | 94 us | 185 / 226 to 248 us | 1.1 KB | 2.9 KB | 3.8 KB | 0.8 ms |
+| 100 | 4 | 33 us | 63 / 88 to 92 us | 0.4 KB | 0.26 KB | 3.1 KB | 0.13 ms |
+| 300 | 4 | 77 to 79 us | 150 to 153 / 189 to 216 us | 1.0 KB | 0.79 KB | 3.4 KB | 0.29 ms |
+| 500 | 4 | 128 us | 246 / 306 to 321 us | 1.5 to 1.9 KB | 1.3 KB | 3.9 KB | 0.47 ms |
+
+Against the estimates above:
+
+- **Server time: the average per tick is what was estimated** (25, 70 and 120 us for 100, 300 and 500; measured 20 to 36, 62 to 90 and 94 to
+  128). **One step costs about twice the estimate** (22, 66, 110 us estimated; 40 to 68, 113 to 153, 185 to 246 measured): the 2x "for piles
+  and cache" of the estimate was needed in full, on the step itself. At 300 the swarm is under 0.1 ms a tick on average and 0.2 ms at its
+  99th percentile, against the 0.9 ms p50 of a full public room: **a survival room is still cheaper than a public one**, as estimated.
+- **Bytes: the estimate was right for one person and too high for co-op.** Alone, `en` is 0.6, 1.7 and 2.9 KB a snapshot (estimated 0.7,
+  2.0 and 3.3), about 15% under. With 4 people the swarm is split between their screens, so each gets 0.26, 0.79 and 1.3 KB, a third to a
+  half of the estimate, which counted every enemy as near the one player.
+- **Garbage: the estimate was wrong.** The swarm's arrays allocate nothing, but a tick still allocates 0.4 to 1.9 KB: the food each dead
+  enemy leaves (an object, as every food), the enumerators of the dictionaries of players and shots, and the list of a few shots spent.
+  In the measurement the snakes ram enemies all the time and the swarm is refilled at once, so it is high; in play it is less. It is small
+  next to the 67 MB a second of the typical room of [research/PERFORMANCE.md](research/PERFORMANCE.md).
+- **Writing `en`** for one person is 0.2 to 1.0 ms a second (estimated 0.1, 0.28 and 0.47 ms): right in co-op, up to twice the estimate
+  alone, where more of the swarm is on the one screen.
+
+Not measured yet: the client (300 sprites a frame) and a phone, which the build plan wants with the F3 meter
+([PERFORMANCE.md](PERFORMANCE.md)) before step 2.
+
 ### How the server moves them cheaply
 
 - **No path finding.** An enemy walks straight at the **nearest snake head** (the short way round the wrap, among at most 4 heads),
@@ -431,6 +471,28 @@ Every step ends in something that runs and can be played or measured. Sizes: S i
 | 4 | **The Warden and co-op.** The walking boss with its volleys and summons (and its catalog reward), the final one and victory, **keep going**, co-op by invite for 2 to 4 with the party scaling and teammates passing through each other. | a full run, alone and with friends | M |
 | 5 | **Rewards and records.** The `mode` in the stats report, `SurvivalRules`, the stat keys, the boards and the lobby card, the six achievements, the death screen with coins and experience. The check of `scores.period`. | a run that pays, and a board | M |
 | 6 | **Door and polish.** The **Play survival** button and the create-dialog switch, texts en and pt, sounds, the public description and [ITCH.md](ITCH.md), a low detail flag, a pass on a real phone, telemetry of where runs end (a histogram of minute of death, to tune the curve), and the admin page for the options if wanted. | on the site | M |
+
+### Step 1 as built
+
+- **Way in, for testing only:** open the site with `?survival` (for example `http://localhost:5143/?survival` in a local run,
+  [LOCAL_DEV.md](LOCAL_DEV.md)); the tab keeps it (`game/survivalDev.ts`, read at startup) until `?survival=off`. **Create private room**
+  then shows a **Survival (test)** switch, on, which hides the bots and sends `mode: survival` with the room. Nothing on the lobby.
+- **A survival room** is a private room whose gameplay says `"mode": "survival"` (`RoomGameplay.Mode`, any other value or none is the
+  normal game). It takes 1 to 4 people (none said: 4) on the small map (2280 x 1320), has **no bot snakes of either kind** (`Bots` is 0 in it
+  whatever is asked, `BotRunner` never runs there), **no world events**, and its mode is fixed when it is made (the admin's **Configure**
+  cannot change it either way). A snake is born there with a mass of 60.
+- **The swarm** (`SwarmState`, `SwarmGrid`, `SwarmRules`, `SurvivalOptions`, `GameStateService.ResolveSwarm`): Mites only, with the numbers
+  of section 2 and the curve of section 3 (target and spawn rate, party share, cap 300); shots hit it every tick, it moves every second tick.
+  Bites cost 2 mass on the body (armor counts), at most one every 150 ms a snake, never while it cannot be hurt; the last mass kills, an extra
+  life saves. A head ram (1, boosting 3) kills a Mite before it bites, so **a Mite never bites a head**. A killed Mite leaves food of 2; a
+  Mite that bites leaves none. With nobody alive the run is over; a snake born with nobody alive begins a new one.
+- **A survival life counts for nothing** yet: its stats and best mass are not reported (no board, no coins, no experience), so nothing of it
+  mixes with the normal game until step 5.
+- **The wire:** `en` as in section 6, without `ek` and `sw`. **The client** keeps the enemies (`game/swarm.ts`, `SwarmKeeper`: dropped after
+  5 snapshots without word, carried on along their motion for up to 2), blends them in `snapshotBuffer`, draws each Mite as one stamp of a
+  4 x 4 sprite made once (`render/enemies.ts`), and the HUD says how many it knows of ("Swarm: N").
+- **Not in it:** no hit point scale over time (a Mite always has 1), no food floor (the room has its usual foods), no `ek` (a Mite shot dead
+  stays on screen for up to 5 snapshots, about 170 ms), no compass, no run HUD or end screen beyond the usual death screen.
 
 A reasonable first release is steps 1 to 4 behind the dev link, then 5 and 6. If time is short, **steps 1 and 2 alone already are a mode**
 (no rewards, no board): a lobby button and a mode that does not pay.
