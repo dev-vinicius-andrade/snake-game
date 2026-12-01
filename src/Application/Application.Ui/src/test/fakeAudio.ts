@@ -1,4 +1,4 @@
-import type { AudioContextLike, SoundEngine } from "@/audio/soundEngine";
+import type { AudioContextLike, SoundEngine, SoundLook } from "@/audio/soundEngine";
 import type { SoundId } from "@/audio/sounds";
 
 /** A SoundEngine that only remembers what it was asked to play. */
@@ -7,6 +7,39 @@ export class FakeSoundEngine implements SoundEngine {
   unlocked = 0;
   volume = 1;
   muted = false;
+  look: SoundLook = {};
+  previews: Array<{ kind: "eat" | "kill"; style: string }> = [];
+  /** The music, as the game asked for it. */
+  musicTrack: string | null = null;
+  musicWanted = false;
+  musicVolume = 1;
+  musicMuted = false;
+  /** Every change of the want of music, in order: `start` and `stop`. */
+  musicCalls: string[] = [];
+
+  setLook(look: SoundLook) {
+    this.look = look;
+  }
+  preview(kind: "eat" | "kill", style: string) {
+    this.previews.push({ kind, style });
+  }
+  setMusicTrack(style: string | null) {
+    this.musicTrack = style;
+  }
+  startMusic() {
+    this.musicWanted = true;
+    this.musicCalls.push("start");
+  }
+  stopMusic() {
+    this.musicWanted = false;
+    this.musicCalls.push("stop");
+  }
+  setMusicVolume(volume: number) {
+    this.musicVolume = volume;
+  }
+  setMusicMuted(muted: boolean) {
+    this.musicMuted = muted;
+  }
 
   play(id: SoundId) {
     this.played.push(id);
@@ -44,8 +77,8 @@ export class FakeAudioContext implements AudioContextLike {
   destination = { name: "destination" };
   resumed = 0;
   oscillators: OscillatorRecord[] = [];
-  /** The master gain is the first one made. */
-  gains: Array<{ value: number }> = [];
+  /** The master gain is the first one made, then the music's own. */
+  gains: Array<{ value: number; linearRamps: Array<[number, number]> }> = [];
   noiseSources = 0;
   buffersMade = 0;
 
@@ -55,7 +88,7 @@ export class FakeAudioContext implements AudioContextLike {
   }
 
   createGain() {
-    const record = { value: 1 };
+    const record = { value: 1, linearRamps: [] as Array<[number, number]> };
     this.gains.push(record);
     return {
       gain: {
@@ -67,6 +100,8 @@ export class FakeAudioContext implements AudioContextLike {
         },
         setValueAtTime: () => undefined,
         exponentialRampToValueAtTime: () => undefined,
+        linearRampToValueAtTime: (value: number, time: number) => void record.linearRamps.push([value, time]),
+        cancelScheduledValues: () => undefined,
       },
       connect: () => undefined,
     };
@@ -86,6 +121,8 @@ export class FakeAudioContext implements AudioContextLike {
         value: 0,
         setValueAtTime: (value: number) => void record.from.push(value),
         exponentialRampToValueAtTime: (value: number) => void record.ramps.push(value),
+        linearRampToValueAtTime: () => undefined,
+        cancelScheduledValues: () => undefined,
       },
       connect: () => undefined,
       start: (time: number) => void (record.started = time),

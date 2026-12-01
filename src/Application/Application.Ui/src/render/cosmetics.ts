@@ -1,15 +1,24 @@
 import type { GamePoint, GameSnapshot, RoomDimensions, SnakeSnapshot } from "@/types/game";
+import { SOUND_STYLES } from "@/audio/soundRecipes";
 import { mixColor, shadeColor } from "./segmentColor";
 
 /** The kinds of cosmetic (docs/COSMETICS.md). A player wears one of each at most. */
-export const COSMETIC_KINDS = ["skin", "glow", "background", "eyes", "trail", "burst"] as const;
+export const COSMETIC_KINDS = ["skin", "glow", "background", "eyes", "trail", "burst", "music", "eat", "kill"] as const;
 export type CosmeticKind = (typeof COSMETIC_KINDS)[number];
+
+/** The kinds that are sound: made of notes by this browser, heard by the player who wears them alone, with no colours (docs/SOUND.md). */
+export const SOUND_KINDS = ["music", "eat", "kill"] as const;
+export type SoundKind = (typeof SOUND_KINDS)[number];
+export const isSoundKind = (kind: string): kind is SoundKind => (SOUND_KINDS as readonly string[]).includes(kind);
 
 /** How a cosmetic of a kind is drawn besides its plain way. A style this client does not know is drawn the plain way. */
 export const COSMETIC_STYLES: Partial<Record<CosmeticKind, readonly string[]>> = {
   skin: ["flow", "gradient"],
   background: ["lines", "cross", "none"],
   eyes: ["cyclops", "visor"],
+  music: SOUND_STYLES.music,
+  eat: SOUND_STYLES.eat,
+  kill: SOUND_STYLES.kill,
 };
 
 /**
@@ -63,13 +72,16 @@ export function parseCosmetics(data: unknown): Cosmetic[] {
     const { id, kind, price, colors, step, names, style, unlockedBy, was, until, unique, soldOut } = raw;
     if (typeof id !== "string" || id === "" || !isKind(kind)) return [];
     const drawn = Array.isArray(colors) ? colors.filter((color): color is string => typeof color === "string" && HEX.test(color)) : [];
-    if (!Array.isArray(colors) || drawn.length !== colors.length || drawn.length === 0 || drawn.length > MAX_COLORS) return [];
-    if (kind === "background" && drawn.length !== 2) return [];
+    // A sound has no colours: it is made of notes, and the style names the recipe.
+    if (!isSoundKind(kind)) {
+      if (!Array.isArray(colors) || drawn.length !== colors.length || drawn.length === 0 || drawn.length > MAX_COLORS) return [];
+      if (kind === "background" && drawn.length !== 2) return [];
+    }
     const cosmetic: Cosmetic = {
       id,
       kind,
       price: typeof price === "number" && Number.isFinite(price) && price >= 0 ? Math.floor(price) : 0,
-      colors: drawn,
+      colors: isSoundKind(kind) ? [] : drawn,
       step: typeof step === "number" && Number.isInteger(step) && step >= 1 && step <= MAX_STEP ? step : 1,
       names: parseNames(names),
     };

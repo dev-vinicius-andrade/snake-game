@@ -1,4 +1,12 @@
+import { MusicPlayer } from "./musicPlayer";
+import { eatRecipe, killRecipe } from "./soundRecipes";
 import { SOUNDS, type Note, type SoundId } from "./sounds";
+
+/** The sound cosmetics the player wears that change what the game plays (docs/SOUND.md): the style of the eating sound and of the kill sound. Left out: the game's own. */
+export interface SoundLook {
+  eat?: string | null;
+  kill?: string | null;
+}
 
 /** What the game needs from a sound system. A spec swaps in a fake; the browser gets `WebAudioEngine`. */
 export interface SoundEngine {
@@ -8,12 +16,26 @@ export interface SoundEngine {
   unlock(): void;
   setVolume(volume: number): void;
   setMuted(muted: boolean): void;
+  /** The sounds of eating and of killing worn by the player. They are heard by this player alone. */
+  setLook(look: SoundLook): void;
+  /** Plays a cosmetic sound once, as the shop previews it, whatever the player wears. A style the client does not have plays the game's own. */
+  preview(kind: "eat" | "kill", style: string): void;
+  /** The music track to play, by style; null (or a style with no music) is none. The music channel has its own volume and mute. */
+  setMusicTrack(style: string | null): void;
+  /** Wants the music: it fades in once the player has touched the page, and while it is not muted. */
+  startMusic(): void;
+  /** Fades the music out. It goes on from there the next time it starts. */
+  stopMusic(): void;
+  setMusicVolume(volume: number): void;
+  setMusicMuted(muted: boolean): void;
 }
 
-interface ParamLike {
+export interface ParamLike {
   value: number;
   setValueAtTime(value: number, time: number): unknown;
   exponentialRampToValueAtTime(value: number, time: number): unknown;
+  linearRampToValueAtTime(value: number, time: number): unknown;
+  cancelScheduledValues(time: number): unknown;
 }
 interface NodeLike {
   connect(destination: unknown): unknown;
@@ -56,12 +78,17 @@ export interface WebAudioEngineOptions {
   now?: () => number;
   volume?: number;
   muted?: boolean;
+  /** The music channel's own volume and mute. */
+  musicVolume?: number;
+  musicMuted?: boolean;
 }
 
 /** The same sound is not started again inside this window: a burst of events (a shower of fruit) must not become a wall of noise. */
 export const MIN_REPEAT_MS = 60;
 /** Never louder than this, so full volume does not hurt. */
 export const MASTER_CEILING = 0.6;
+/** Music is never louder than this (effects have `MASTER_CEILING`): it stays under what happens in the game. */
+export const MUSIC_CEILING = 0.35;
 const NOISE_SECONDS = 1;
 
 type ContextConstructor = new () => AudioContextLike;
@@ -80,7 +107,14 @@ export class WebAudioEngine implements SoundEngine {
   private unsupported = false;
   private volume: number;
   private muted: boolean;
-  private lastPlayed = new Map<SoundId, number>();
+  private lastPlayed = new Map<string, number>();
+  private look: SoundLook = {};
+  private music: MusicPlayer | null = null;
+  private musicOut: GainNodeLike | null = null;
+  private musicStyle: string | null = null;
+  private musicWanted = false;
+  private musicVolume: number;
+  private musicMuted: boolean;
   private readonly createContext: () => AudioContextLike | null;
   private readonly now: () => number;
 
@@ -89,6 +123,84 @@ export class WebAudioEngine implements SoundEngine {
     this.now = options.now ?? (() => performance.now());
     this.volume = options.volume ?? 0.5;
     this.muted = options.muted ?? false;
+    this.musicVolume = options.musicVolume ?? 0.5;
+    this.musicMuted = options.musicMuted ?? false;
+  }
+
+  setLook(look: SoundLook) {
+    this.look = { ...look };
+  }
+
+  setMusicTrack(style: string | null) {
+    this.musicStyle = style;
+    this.music?.setTrack(style);
+    this.syncMusic();
+  }
+
+  startMusic() {
+    this.musicWanted = true;
+    this.syncMusic();
+  }
+
+  stopMusic() {
+    this.musicWanted = false;
+    this.syncMusic();
+  }
+
+  setMusicVolume(volume: number) {
+    this.musicVolume = Math.min(1, Math.max(0, volume));
+    this.applyMusicVolume();
+    this.syncMusic();
+  }
+
+  setMusicMuted(muted: boolean) {
+    this.musicMuted = muted;
+    this.applyMusicVolume();
+    this.syncMusic();
+  }
+
+  /** The player of the music, once there is an audio context: for a spec to count what it scheduled. */
+  get musicPlayer(): MusicPlayer | null {
+    return this.music;
+  }
+
+  private applyMusicVolume() {
+    if (this.musicOut) this.musicOut.gain.value = this.musicMuted ? 0 : this.musicVolume * MUSIC_CEILING;
+  }
+
+  /** Starts or stops the player to match what is wanted: music is wanted, the page was touched, and it is not muted or at zero (then nothing is scheduled at all). */
+  private syncMusic() {
+    if (!this.context || !this.master) return;
+    try {
+      if (!this.music) {
+        const context = this.context;
+        this.musicOut = context.createGain();
+        this.musicOut.connect(context.destination);
+        this.applyMusicVolume();
+        this.music = new MusicPlayer({ context, destination: this.musicOut, noise: () => this.noiseBuffer(context) });
+        this.music.setTrack(this.musicStyle);
+      }
+      const audible = this.musicWanted && !this.musicMuted && this.musicVolume > 0 && this.musicStyle !== null;
+      if (audible) this.music.start();
+      else this.music.stop();
+    } catch {
+      // A browser that cannot play music stays quiet.
+    }
+  }
+
+  preview(kind: "eat" | "kill", style: string) {
+    if (this.volume <= 0 || !this.context || !this.master) return;
+    const notes = (kind === "eat" ? eatRecipe(style) : killRecipe(style)) ?? SOUNDS[kind];
+    const key = `preview:${kind}`;
+    const nowMs = this.now();
+    const last = this.lastPlayed.get(key);
+    if (last !== undefined && nowMs - last < MIN_REPEAT_MS) return;
+    this.lastPlayed.set(key, nowMs);
+    try {
+      for (const note of notes) this.schedule(this.context, this.master, note);
+    } catch {
+      // Silent.
+    }
   }
 
   setVolume(volume: number) {
@@ -116,6 +228,7 @@ export class WebAudioEngine implements SoundEngine {
         this.applyVolume();
       }
       if (this.context.state === "suspended") void Promise.resolve(this.context.resume()).catch(() => undefined);
+      this.syncMusic();
     } catch {
       this.unsupported = true;
       this.context = null;
@@ -130,10 +243,17 @@ export class WebAudioEngine implements SoundEngine {
     if (last !== undefined && nowMs - last < MIN_REPEAT_MS) return;
     this.lastPlayed.set(id, nowMs);
     try {
-      for (const note of SOUNDS[id]) this.schedule(this.context, this.master, note);
+      for (const note of this.recipe(id)) this.schedule(this.context, this.master, note);
     } catch {
       // A browser that cannot make this sound just stays quiet.
     }
+  }
+
+  /** The notes of a sound: the game's own, or the recipe the player's eating and kill cosmetics name. */
+  private recipe(id: SoundId): Note[] {
+    if (id === "eat") return eatRecipe(this.look.eat ?? undefined) ?? SOUNDS.eat;
+    if (id === "kill") return killRecipe(this.look.kill ?? undefined) ?? SOUNDS.kill;
+    return SOUNDS[id];
   }
 
   private applyVolume() {

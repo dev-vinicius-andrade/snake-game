@@ -31,6 +31,10 @@ const props = defineProps<{
   minimap?: boolean;
   /** Sound volume, 0 to 1. */
   volume: number;
+  /** The music (docs/SOUND.md) is off. Its controls show when the page gives its volume. */
+  musicMuted?: boolean;
+  /** Music volume, 0 to 1. */
+  musicVolume?: number;
 }>();
 
 const emit = defineEmits<{
@@ -39,6 +43,8 @@ const emit = defineEmits<{
   (event: "toggle-sound"): void;
   (event: "toggle-minimap"): void;
   (event: "set-volume", volume: number): void;
+  (event: "toggle-music"): void;
+  (event: "set-music-volume", volume: number): void;
   (event: "leave"): void;
 }>();
 
@@ -185,6 +191,28 @@ const controls = computed(() => [
         @input="emit('set-volume', Number(($event.target as HTMLInputElement).value))"
       />
     </label>
+    <div v-if="musicVolume !== undefined" class="hud-music" data-test="music-controls">
+      <button
+        type="button"
+        class="hud-toggle"
+        data-test="music-toggle"
+        :aria-pressed="!!musicMuted"
+        :aria-label="getText({ key: musicMuted ? 'game.sound.unmuteMusic' : 'game.sound.muteMusic' })"
+        @click="emit('toggle-music')"
+      >
+        {{ musicMuted ? getText({ key: "game.sound.musicOff" }) : getText({ key: "game.sound.music" }) }}
+      </button>
+      <input
+        type="range"
+        min="0"
+        max="1"
+        step="0.05"
+        data-test="music-volume"
+        :value="musicVolume"
+        :aria-label="getText({ key: 'game.sound.musicVolume' })"
+        @input="emit('set-music-volume', Number(($event.target as HTMLInputElement).value))"
+      />
+    </div>
   </section>
 </template>
 
@@ -316,6 +344,19 @@ const controls = computed(() => [
   pointer-events: auto;
 }
 .hud-volume input {
+  width: 100px;
+}
+.hud-music {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  pointer-events: auto;
+}
+.hud-music .hud-toggle {
+  margin-top: 0;
+}
+.hud-music input {
   width: 100px;
 }
 .hud-details-toggle {

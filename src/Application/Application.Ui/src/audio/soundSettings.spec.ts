@@ -29,7 +29,7 @@ describe("sound settings", () => {
   it("reads back what was saved", () => {
     const storage = memoryStorage();
     saveSoundSettings({ muted: true, volume: 0.25 }, storage);
-    expect(loadSoundSettings(storage)).toEqual({ muted: true, volume: 0.25 });
+    expect(loadSoundSettings(storage)).toEqual({ ...DEFAULT_SOUND_SETTINGS, muted: true, volume: 0.25 });
   });
   it("falls back to the defaults on garbage", () => {
     expect(loadSoundSettings(memoryStorage({ [SOUND_SETTINGS_KEY]: "{nope" }))).toEqual(DEFAULT_SOUND_SETTINGS);
@@ -46,5 +46,17 @@ describe("sound settings", () => {
   it("survives no storage at all", () => {
     expect(loadSoundSettings(null)).toEqual(DEFAULT_SOUND_SETTINGS);
     expect(() => saveSoundSettings(DEFAULT_SOUND_SETTINGS, null)).not.toThrow();
+  });
+  it("loads a value saved before music existed, with the music at its defaults", () => {
+    expect(loadSoundSettings(memoryStorage({ [SOUND_SETTINGS_KEY]: '{"muted":true,"volume":0.25}' }))).toEqual({ ...DEFAULT_SOUND_SETTINGS, muted: true, volume: 0.25 });
+  });
+  it("saves music and effects apart without wiping the other side", () => {
+    const storage = memoryStorage({ [SOUND_SETTINGS_KEY]: '{"muted":true,"volume":0.25}' });
+    saveSoundSettings({ musicVolume: 0.8 }, storage);
+    saveSoundSettings({ musicMuted: true }, storage);
+    expect(loadSoundSettings(storage)).toEqual({ muted: true, volume: 0.25, musicMuted: true, musicVolume: 0.8 });
+  });
+  it("gives a wrong field its default alone", () => {
+    expect(loadSoundSettings(memoryStorage({ [SOUND_SETTINGS_KEY]: '{"muted":"yes","musicVolume":7}' }))).toEqual({ ...DEFAULT_SOUND_SETTINGS, musicVolume: 1 });
   });
 });

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import CosmeticPreview from "@/components/shop/CosmeticPreview.vue";
 import { parseColorList, type AdminCosmetic, type useAdminCosmetics } from "@/composables/useAdminCosmetics";
 import { cosmeticName } from "@/composables/useCosmetics";
 import { useLocale } from "@/composables/useLocale";
 import { COSMETIC_TEXTS } from "@/game/cosmeticTexts";
 import { getText } from "@/helpers";
-import { parseCosmetics, type Cosmetic } from "@/render/cosmetics";
+import { isSoundKind, parseCosmetics, type Cosmetic } from "@/render/cosmetics";
 
 /**
  * The cosmetics of the game (docs/COSMETICS.md): the kind, price and colours of each, its names, and whether it is in the shop. Changes
@@ -43,6 +43,8 @@ const kindLabel = (kind: string) => getText({ key: `shop.kinds.${kind}` });
 const styleItems = computed(() => {
   const styles = editing.value ? (props.cosmetics.styles.value[editing.value.kind] ?? []) : [];
   if (styles.length === 0) return [];
+  // A sound is always one of its recipes: there is no plain one.
+  if (editing.value && isSoundKind(editing.value.kind)) return styles.map((style) => ({ title: getText({ key: `admin.cosmetics.styles.${style}` }), value: style as string | null }));
   return [{ title: getText({ key: "admin.cosmetics.styles.plain" }), value: null as string | null }].concat(
     styles.map((style) => ({ title: getText({ key: `admin.cosmetics.styles.${style}` }), value: style }))
   );
@@ -56,6 +58,16 @@ const formPreview = computed(() => (editing.value ? drawn({ ...editing.value, id
 function formNames(entry: AdminCosmetic): Record<string, string> {
   return Object.fromEntries(LOCALES.map((code) => [code, entry.names[code] ?? COSMETIC_TEXTS[code]?.[entry.id] ?? ""]));
 }
+
+// A sound needs a style and has no colours: a kind chosen in the form brings its first recipe.
+watch(
+  () => editing.value?.kind,
+  (kind) => {
+    if (!editing.value || !kind || !isSoundKind(kind)) return;
+    if (!styleItems.value.some((item) => item.value === editing.value!.style)) editing.value.style = styleItems.value[0]?.value ?? null;
+    editing.value.colorText = "";
+  }
+);
 
 function add() {
   isNew.value = true;
@@ -74,7 +86,7 @@ async function save() {
   const { colorText, until: _until, unique: _unique, ...entry } = editing.value;
   // A style belongs to a kind: one left over from another kind picked before is not sent.
   const style = styleItems.value.some((item) => item.value === entry.style) ? entry.style : null;
-  const saved = await props.cosmetics.save({ ...entry, style, id: entry.id.trim(), price: Number(entry.price), step: Number(entry.step), colors: parseColorList(colorText) });
+  const saved = await props.cosmetics.save({ ...entry, style, id: entry.id.trim(), price: Number(entry.price), step: Number(entry.step), colors: isSoundKind(entry.kind) ? [] : parseColorList(colorText) });
   busy.value = false;
   if (saved) editing.value = null;
 }
@@ -148,7 +160,7 @@ onMounted(() => void props.cosmetics.load());
             <VSelect v-model="editing.kind" :disabled="!isNew" :items="cosmetics.kinds.value.map((kind) => ({ title: kindLabel(kind), value: kind }))" :label="getText({ key: 'admin.cosmetics.kind' })" density="compact" hide-details data-test="cosmetic-kind" />
             <VTextField v-model.number="editing.price" type="number" min="0" :label="getText({ key: 'admin.cosmetics.price' })" density="compact" hide-details data-test="cosmetic-price" />
           </div>
-          <VTextField v-model="editing.colorText" :label="getText({ key: 'admin.cosmetics.colors' })" :hint="getText({ key: `admin.cosmetics.colorHints.${editing.kind}` })" persistent-hint density="compact" class="mb-3" data-test="cosmetic-colors" />
+          <VTextField v-if="!isSoundKind(editing.kind)" v-model="editing.colorText" :label="getText({ key: 'admin.cosmetics.colors' })" :hint="getText({ key: `admin.cosmetics.colorHints.${editing.kind}` })" persistent-hint density="compact" class="mb-3" data-test="cosmetic-colors" />
           <VSelect v-if="styleItems.length > 0" v-model="editing.style" :items="styleItems" :label="getText({ key: 'admin.cosmetics.style' })" density="compact" hide-details class="mb-3" data-test="cosmetic-style" />
           <VTextField v-model="editing.unlockedBy" :label="getText({ key: 'admin.cosmetics.unlockedBy' })" :hint="getText({ key: 'admin.cosmetics.unlockedByHint' })" persistent-hint density="compact" class="mb-3" data-test="cosmetic-unlocked-by" />
           <VTextField v-if="editing.kind === 'skin'" v-model.number="editing.step" type="number" min="1" max="20" :label="getText({ key: 'admin.cosmetics.step' })" density="compact" hide-details class="mb-3" />

@@ -44,6 +44,7 @@ import FaceFallbackNotice from "@/components/controls/FaceFallbackNotice.vue";
 import { cameraOf, faceModeOf, useControlPreferences } from "@/composables/useControlPreferences";
 import { gameStartPlan } from "@/input/steeringWays";
 import { useGameSounds } from "@/composables/useGameSounds";
+import { useGameMusic } from "@/composables/useGameMusic";
 import { useManagerJoin } from "@/composables/useManagerJoin";
 import { useSnakeSession } from "@/composables/useSnakeSession";
 import { HEAD_CALIBRATION_KEY, createCalibrationStorage } from "@/input/gaze/calibrationStorage";
@@ -89,6 +90,13 @@ onMounted(() => {
   void wallet.load();
 });
 const sounds = useGameSounds({ snapshot: game.snapshot, damage: game.damage, death: game.death, selfGuid: () => game.self.value?.guid, eventLooks: game.eventLooks, initial: preferences.preferences.value.sound, onChange: (sound) => preferences.update({ sound }) });
+/** The sounds and the music this player wears, and the music's own volume (docs/SOUND.md): heard here, never sent anywhere. */
+const music = useGameMusic({
+  engine: sounds.engine,
+  shop,
+  wallet,
+  playing: () => !!game.snapshot.value?.snakes.some((snake) => snake.guid === game.self.value?.guid && snake.isAlive),
+});
 const perkCatalog = usePerkCatalog();
 const stage = ref<InstanceType<typeof GameStage> | null>(null);
 const ownSnake = computed(() => game.snapshot.value?.snakes.find((snake) => snake.guid === game.self.value?.guid) ?? null);
@@ -326,11 +334,15 @@ onBeforeUnmount(() => {
       :muted="sounds.muted.value"
       :volume="sounds.volume.value"
       :minimap="minimap.shown.value"
+      :music-muted="music.musicMuted.value"
+      :music-volume="music.musicVolume.value"
       @toggle-mouse-aim="toggleMouseAim"
       @toggle-details="showDetails = !showDetails"
       @toggle-sound="sounds.toggleMute"
       @toggle-minimap="minimap.toggle"
       @set-volume="sounds.setVolume"
+      @toggle-music="music.toggleMusicMute"
+      @set-music-volume="music.setMusicVolume"
       @leave="leave"
     >
       <template #below-player>

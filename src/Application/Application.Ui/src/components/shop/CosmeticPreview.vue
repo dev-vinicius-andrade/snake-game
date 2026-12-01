@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import SoundPreview from "@/components/shop/SoundPreview.vue";
 import { useCanvasRenderer } from "@/composables/useCanvasRenderer";
 import { BURST_MS } from "@/render/bursts";
-import { cosmeticLookup, floorOf, previewSnapshot, type Cosmetic } from "@/render/cosmetics";
+import { cosmeticLookup, floorOf, isSoundKind, previewSnapshot, type Cosmetic } from "@/render/cosmetics";
 import { DEFAULT_PIXEL_SIZE } from "@/render/pixelRenderer";
 
 /** A cosmetic as it looks in a room: a snake that wears it (or that is on it, for a background), drawn by the renderer of the game. */
 const props = defineProps<{ cosmetic: Cosmetic }>();
 
 const canvas = ref<HTMLCanvasElement | null>(null);
+/** A sound has nothing to draw: it is heard (docs/SOUND.md). */
+const isSound = computed(() => isSoundKind(props.cosmetic.kind));
 const lookup = computed(() => cosmeticLookup([props.cosmetic]));
 const snapshot = computed(() =>
   previewSnapshot({
@@ -44,7 +47,8 @@ useCanvasRenderer(canvas, () => ({
 </script>
 
 <template>
-  <canvas ref="canvas" class="preview" aria-hidden="true" />
+  <SoundPreview v-if="isSound" :cosmetic="cosmetic" />
+  <canvas v-else ref="canvas" class="preview" aria-hidden="true" />
 </template>
 
 <style scoped>

@@ -32,7 +32,7 @@ export function useGameSounds(options: UseGameSoundsOptions) {
   const saved = options.initial ?? loadSoundSettings(storage);
   const muted = ref(saved.muted);
   const volume = ref(saved.volume);
-  const engine = options.engine ?? new WebAudioEngine({ muted: saved.muted, volume: saved.volume });
+  const engine = options.engine ?? new WebAudioEngine({ muted: saved.muted, volume: saved.volume, musicMuted: saved.musicMuted, musicVolume: saved.musicVolume });
   engine.setMuted(muted.value);
   engine.setVolume(volume.value);
   const director = new SoundDirector(engine);
@@ -83,5 +83,5 @@ export function useGameSounds(options: UseGameSoundsOptions) {
     if (!muted.value) engine.play("eat");
   }
 
-  return { muted, volume, toggleMute, setVolume, unlock: () => engine.unlock() };
+  return { muted, volume, toggleMute, setVolume, unlock: () => engine.unlock(), engine };
 }
