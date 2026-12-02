@@ -150,6 +150,7 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `perf_reports` | read | the newest frame-meter reports of pages ([PERFORMANCE.md](PERFORMANCE.md)), numbers, switches and short texts only |
 | `skill_tree` | read | the skill tree ([PROGRESSION.md](PROGRESSION.md)) and how much skills count: in full by default and in open rooms, the choices a private room's host has |
 | `control_preferences_summary` | read | how many accounts chose each way to steer in their saved control preferences ([ACCOUNTS.md](ACCOUNTS.md#control-preferences-how-a-player-prefers-to-play)): `keyboard`, `mouse`, `head`, `eyes`. Counts only; a way chosen by 1 to 4 accounts is told as `"fewer than 5"` (0 is told as 0); no total; bot accounts and accounts with no saved choice are not counted. See "Control preferences through MCP" |
+| `kept_lives` | read | lives in keeping ([GAME_DESIGN.md](GAME_DESIGN.md#5c-a-life-in-keeping-lost-link-restart)): how many are kept now by why (`dropped`, `restart`, `paused`), how many were given back and how many expired in the last 24 hours, and the settings: minutes a life is kept after a drop or a restart, hours when paused (the manager's), and the grace and the time between steps away, which are game server settings the manager does not know (the tool says so). Counts only: no names, no owners, no account ids; `stored: false` when the table is missing. See "Lives in keeping through MCP" |
 | `custom_events` | read | the custom events ([CUSTOM_EVENTS.md](CUSTOM_EVENTS.md)): id, names, status, how often and how long, cost and danger; paged |
 | `custom_event` | read | one custom event in full by id: the whole recipe and its cost (the shape `save_custom_event` takes) |
 | `custom_event_options` | read | what a recipe is made of: fields and defaults, blocks, sounds, power-up effects, statuses, places, every limit, the rules for ids, icons and colours, a valid example, and what the key may do |
@@ -237,6 +238,14 @@ that lists who has any. The only tool is the aggregate `control_preferences_summ
 - The camera, calibration and every other detail are not in the answer, and they are not on the account at all.
 - Without the table (the migration `AccountPreferences` not applied) the tool answers that the preferences are not kept right now.
 - Nothing here is a write, so there are no write tools for preferences: the owner of the preferences is the player, from the site.
+
+## Lives in keeping through MCP
+
+One read tool, `kept_lives` (read and admin key), and no write tool: nothing about keeping is in the gameplay config. How long the manager keeps a
+life is the manager's setting (`KeptLives__KeepMinutes`, `KeptLives__PausedHours`), read by the tool; the grace a dropped snake stays in the world
+(`LifeKeeping__GraceSeconds`) and the time between steps away are settings of each game server, which the manager cannot know, and the tool says
+that rather than a number. Owners (account ids, hashes of device keys) are never in the answer, and a bot keeps no life, so the counts say nothing
+of bots. `McpNeverExposeTests` calls it with the others.
 
 ## What it never tells
 

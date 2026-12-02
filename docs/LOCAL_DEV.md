@@ -57,7 +57,16 @@ npm run serve        # http://localhost:5143
    `POST /player/{id}/joined` on the manager.
 3. The manager sends the hub event **`onJoinedRoom`** `{ gameServerUrl, roomId, nickname }` to that connection.
    (`onJoin` is only used by the api-key protected `POST /join/{id}`, which the game server does not call.)
-4. The client connects to `gameServerUrl` (already ends in `/game`) and invokes `JoinRoom { roomId, nickname }`.
+4. The client connects to `gameServerUrl` (already ends in `/game`) and invokes `JoinRoom { roomId, nickname, keepKey }`. `keepKey` is the
+   device's own random key (`snake.keepKey`); an older page leaves it out. Before the snake is born the game server asks the manager for the
+   owner's kept life (`POST /kept-lives/take`, api key) and, when there is one, sends `LifeResumed { score, perks }` before the first snapshot
+   ([GAME_DESIGN.md](GAME_DESIGN.md#5c-a-life-in-keeping-lost-link-restart)).
+5. After a lost link the SignalR client sends `JoinRoom { roomId, nickname, playerTrackableId, keepKey }` on the new link; the server answers
+   `NotInRoom` when there is no snake to take back, and the page starts again at step 1. When the server stops it sends `ServerRestarting { kept }`.
+
+To try a lost link locally: start a game, stop the network of the browser (devtools, Offline) for under 10 s and back (same snake), or for a
+minute (the page gets back in and says what came back). To try a restart: stop the game server with Ctrl+C (that is SIGINT, handled like
+SIGTERM) and start it again; the manager must be running. Without a database the manager keeps lives in memory.
 
 ## What was checked live (2026-10-17)
 

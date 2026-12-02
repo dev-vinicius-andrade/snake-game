@@ -216,6 +216,73 @@ outside a closing safe zone, under a strike. Now every snake, a person's or a bo
 - It runs once per join and looks at every snake then; nothing is added to the work of a tick but one comparison per snake in the
   collisions.
 
+## 5c. A life in keeping (lost link, restart)
+
+The owner's wish: "Imagine that I lost connection, or the server closed for maintenance. It would be nice to be able to reconnect to it when it
+gets back, maybe in another room, but with my current perks and etc. Same number of points."
+
+**What happened before** (checked in the code, 2026-12-02):
+
+- *A link dropped*: `GameHub.OnDisconnectedAsync` queued a `LeaveCommand`, so the snake left the world at once, its life ended and its stats
+  were reported. The page's SignalR client retried (0, 2, 10, 30 s) and on getting back sent `JoinRoom` with its snake's id, but the snake
+  was gone: the server answered nothing, and the page sat on a frozen picture saying "connected". (A server only notices a dead link after up
+  to 30 s without a word; until then the snake ran on with its last input.) Worse, anyone who knew a snake's id (every snapshot has it) could
+  take a living snake over with that same call.
+- *The server stopping* (a deploy sends SIGTERM): nothing in the game listened for it; the hub's links closed, each closed link was a leave
+  (above), and the pod was given the Kubernetes default of 30 seconds. The page saw its link close and showed an error.
+- *Leave*: the life ends; unchanged.
+
+**What is kept** (`KeptLife`, `Domain.Game/Keeping`, a versioned value; `KeptLifeCodec` writes it and reads it back whole or not at all): the
+mass and the best mass of the life, the foods eaten (perk progress), the perks it was given and the tiers rewards lifted, extra lives (given
+and used), the parts of a mass the boost trail and regeneration still owed, the HUD tally (kills, turrets, vaults, prizes, bounties), the
+seconds alive, and for a signed-in snake the stats of its life (`LifeStats.Export`). **Not kept**: where it was and its body (it is born again
+the usual safe way, 5a), the power-ups that were running (gone), the cooldowns (they come back ready), the bounty mark (a wanted snake that
+leaves ends the bounty, paid to nobody), the scripts' memory. A kept life of a version the build does not know, or with a number no life can
+have, is dropped and the player starts fresh.
+
+**A dropped link: the grace.** Unfairness lurks here: if a snake vanished when its player unplugged and came back whole, everyone about to die
+would pull the plug. So when a link drops the snake **stays in the world for `LifeKeeping:GraceSeconds` (10)**, going straight on (no
+steering, no boost), and can be shot and die like any other snake; nobody sees anything special. If it dies, it is dead: the life ends and is
+reported as any death. If the page comes back in time (SignalR's own retry, or a fresh join through the manager) it takes **the same snake over
+where it is**. Once the grace is over a snake still alive **leaves the world without dropping its mass** (it is not dead) and its life goes
+into keeping. A coasting snake gets no protection, so no chain of graces and births can make a snake hard to kill: a snake coming back gets the
+normal 3 seconds once, and shooting ends them as usual. A grace of 0 is the old way.
+
+**Taking a snake over needs its key.** A page makes a random key once (`snake.keepKey` in `localStorage`, 32 bytes) and sends it with every
+`JoinRoom` (`keepKey`); the server keeps only its SHA-256 per snake. Taking a snake over by its id needs that key; a snake of an older page (no
+key) is taken over by its id as before.
+
+**The server going away.** On SIGTERM, `KeepLivesOnShutdown` (stopped before the game loop and the hub) asks each room to put every living
+person's life into keeping (`KeepLivesCommand`), hands them to the manager (trying for up to 12 s, the manager may be restarting too), and tells
+each player `ServerRestarting { kept }`: "The server is restarting. You will be put back with what you had." Nobody is at fault, so nothing is
+lost. The app waits up to 25 s for this (`HostOptions.ShutdownTimeout`); the pod is given 45 (`terminationGracePeriodSeconds`,
+`deploy/homelab/values/game-server.yaml`; 30 for the other workloads, the Kubernetes default). A server killed without the signal keeps
+nothing; every life already at the manager is a whole row, never half of one.
+
+**Whose it is, for how long, held where.** A kept life belongs to the account when the snake is signed in, otherwise to the device (`d:` and the
+hash of its key). The manager holds it (`kept_lives`, [DATABASE.md](DATABASE.md)) for `KeptLives:KeepMinutes` (10); one owner has at most one
+(a newer one ends the older); it is taken once. Bots have no link to lose and keep no life.
+
+**Coming back.** When its owner joins a room again, the game server takes the kept life that may come back there and gives it to the snake
+just born there (`ILifeKeeper.ResumeLife`, after the safe spawn and the birth protection), and tells the page `LifeResumed { score, perks }`:
+"Back with 240 points and your 3 perks." Where: a life of an open room comes back into any open room (the page asks for the same room first,
+then any); a life of a private room only into that same private room while it exists (its host's rules are its own); a survival run is not
+kept in this first version. A life that cannot come back where the player joined stays kept until it expires.
+
+**One life.** A kept life sends no report when it leaves; it carries the report it would have made. Taken, the same life goes on (the stats are
+resumed with the time away left out) and is reported once when it really ends. Never taken, the manager applies that report when it expires,
+so nothing earned is lost. Coins and experience are given per report, so they are earned once either way. If the manager cannot keep a life
+(it is down, or has no table), the life ends as a snake that left always did: reported then.
+
+**The page.** On a lost link the HUD says "Reconnecting..." while SignalR retries; when the server says it is restarting, or there is no snake
+to take back (`NotInRoom`), or the link is lost for good, the page gets back in through the manager by itself ("Getting you back in..."),
+waiting 1.5, 3, 5, 10, 20, then 30 s between tries (5 s first after a restart), and after 3 minutes stops and offers a button. Once back it
+says what came back, or once that nothing could.
+
+**Bots cannot be told by it.** A coasting snake is a person's (a bot never drops); that it went straight for a few seconds tells nobody whether
+any other snake is a bot, and bots treat a coasting snake as any other. The snake that comes back has a new colour and a new place, as any
+new snake.
+
 ## 5b. The minimap
 
 A small map in the HUD, under the player panel (top left; a phone shows it half as big). It is the shape of the room (rooms differ in

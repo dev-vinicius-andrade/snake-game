@@ -46,6 +46,7 @@ not running. A store never answers "no such account" for a database it could not
 | `owned_cosmetics` | which cosmetic an account bought, and when; points at `cosmetics` | account + cosmetic |
 | `cosmetic_claims` | which account has the only copy of a cosmetic with `is_unique`; the key is what lets the database give it to one account | cosmetic |
 | `equipped_cosmetics` | the cosmetic an account wears of one kind; points at `cosmetics` | account + kind |
+| `kept_lives` | lives in keeping ([GAME_DESIGN.md](GAME_DESIGN.md#5c-a-life-in-keeping-lost-link-restart)): `id` (uuid), `owner_key` (`a:` and an account id, or `d:` and the SHA-256 of a device key: **never the key**, up to 80), `origin` (`open` or `private:` and a room id), `kind` (`dropped`, `restart`, `paused`), `document` (the kept life as the game server wrote it, versioned JSON, up to 8192), `account_id` (null for a guest), `abandon_report` (the stats report to apply if it never comes back, up to 8192), `kept_at`, `expires_at`, `ended_at`, `outcome` (0 kept, 1 taken, 2 expired, 3 replaced, 4 discarded), `version` (a concurrency token: a life is taken, expired or replaced once). Ended rows are kept two days for the counts of the MCP tool, then deleted. Made by the migration `KeptLives`. No foreign key | id; indexes on owner + outcome and outcome + expires at |
 | `skill_allocations` | the skills an account put its points in, as `aim:2,range:1`, and `version`, a concurrency token (docs/PROGRESSION.md); one row per account that spent a point | account |
 
 The migration `SkillTree` creates `skill_allocations` and changes nothing else: an older manager keeps working on the new schema. A manager
@@ -255,6 +256,23 @@ if another user applies it.
 answers `503 preferencesUnavailable`, the MCP summary says the preferences are not kept right now, and the site keeps the player's preferences on the device,
 with no message to the player (a test drops the table and calls the endpoints). A page asks for the account's preferences once and stops asking after the first `503`. Apply the migration,
 then the preferences start to follow accounts with no deploy.
+
+### `KeptLives` (made, **not applied**)
+
+Creates only the table `kept_lives` (the columns above; primary key `pk_kept_lives` on `id`, indexes `ix_kept_lives_owner_key_outcome` and
+`ix_kept_lives_outcome_expires_at`). It touches no existing table or column and has no foreign key. Apply it by hand like the others (above), and
+give the owner rights on the new table if another user applies it (`GRANT SELECT, INSERT, UPDATE, DELETE ON kept_lives TO <write user>;`).
+
+**The game works without it, as before.** The store throws without the table and `KeptLifeService` turns that into "nothing kept": a game server
+that hands in a life is answered `503 keptLivesUnavailable`, and the life then ends as a snake that left always did (its stats are reported then);
+a join finds nothing to take and the player starts fresh, with no error; the cleanup does nothing; the MCP tool says lives are not kept right now
+(a test drops the table and calls every path). Without any database the manager keeps lives in memory (gone when it restarts).
+
+The endpoints are for game servers only (`[ApiKeyAuth]`, the key they already use): `POST /kept-lives` (`owner`, `origin`, `kind`, `document`,
+`accountId`, `abandonReport`; `204`, `400 invalidKeptLife`, `413 keptLifeTooLarge` past 8 KiB, `503`) and `POST /kept-lives/take` (`owner`,
+`origin`; `200 { document }` once, then `204`). A life is checked on the way in with the game's own reader (`KeptLifeCodec`: version, every
+number), the owner and origin by their shape, and an account's report only with the account that owns the life. Expired lives are ended once a
+minute (`KeptLifeCleanupService`), which applies their reports. Settings: `KeptLives__KeepMinutes` (10).
 
 ## Tests
 

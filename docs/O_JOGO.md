@@ -50,6 +50,8 @@ Ganhas comendo, dentro de cada vida, com níveis que as fortalecem:
 - **Salas abertas:** entre e jogue, a sala nunca fica vazia.
 - **Salas privadas:** crie uma, convide por código ou link e escolha quais vantagens, prêmios e eventos valem nela, e quanto as
   habilidades valem (nada, metade ou tudo).
+- **Caiu a conexão ou o servidor reiniciou?** Sua cobra espera 10 segundos no mapa (ainda pode morrer) e depois fica guardada: ao voltar
+  você continua com os mesmos pontos e poderes.
 
 ## Conta, progresso e reconhecimento
 

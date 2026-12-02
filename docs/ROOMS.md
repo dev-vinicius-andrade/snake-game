@@ -137,6 +137,21 @@ AuthConfiguration__AdminApiKeys__0=<long random value> dotnet run --no-build --p
 
 A game server closes **private** rooms that stayed empty for 10 minutes (sweep every 30 s, `EmptyRoomReaper`). The admin page (Gameplay, **Private rooms**) changes this while the game runs: minutes empty, and a longest life for any private room (0: no limit); the config key is `rooms` (`emptyPrivateRoomMinutes` 1..10080, `maxPrivateRoomMinutes` 0..10080). A room nobody ever joined counts from its creation; a room that emptied counts from the sweep that noticed it. Public rooms are never closed this way.
 
+## A life in keeping and rooms
+
+A snake that left alive with its life in keeping (a lost link, a restart of the server: [GAME_DESIGN.md](GAME_DESIGN.md#5c-a-life-in-keeping-lost-link-restart))
+comes back only where it is fair (`KeptLifeRules.OriginOf`):
+
+- a life of an **open** room comes back into **any open room**: they play by the same rules. The page asks for the room it was in first
+  (`join/room/{id}`), and for any open room when that one is gone;
+- a life of a **private** room comes back only into **that same private room, while it exists**: its host's rules (skills, bots, toggles,
+  the map) are its own. Rooms live in a game server's memory, so after a restart of the server a private room's life cannot come back and
+  expires (its stats are still counted, see 5c); a lost link within the room's life can;
+- a **survival** run is not kept in this first version: a survival snake whose link dropped still coasts for the grace and can be taken back
+  in time, but after it leaves as a snake that left always did.
+
+A coasting snake counts as a player of its room until it leaves (it is in the world). The room it left does not wait for it: the place is free.
+
 ## Limits and known gaps
 
 - The registry is in memory in one manager instance. A restart forgets rooms until the next heartbeat (5 s); private room codes come back with it.
