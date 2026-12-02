@@ -1,3 +1,4 @@
+using Domain.Game.Keeping;
 using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Enums;
 using Library.Commons.Game.Domain.Interfaces.Entities;
@@ -72,7 +73,7 @@ public sealed class LeaveCommand(string connectionId) : PlayerCommand<IPlayer?>
 /// open bot: a <c>BOT_</c> in front of its name is taken off (<see cref="Domain.Game.Rules.OpenBots.PersonName"/>).
 /// </summary>
 public sealed class JoinNewPlayerCommand(string connectionId, string nickname, Guid roomId, Guid? accountId = null, PlayerLook? look = null,
-    IReadOnlyDictionary<string, int>? skills = null) : PlayerCommand<IPlayer?>
+    IReadOnlyDictionary<string, int>? skills = null, KeptLife? life = null, string? keyHash = null) : PlayerCommand<IPlayer?>
 {
     protected override async Task<IPlayer?> RunAsync(CommandContext context, CancellationToken cancellationToken)
     {
@@ -84,19 +85,79 @@ public sealed class JoinNewPlayerCommand(string connectionId, string nickname, G
             (player.Skin, player.Glow, player.Wears) = (look.Skin, look.Glow, look.Wears);
         if (player is not null && accountId is not null && skills is { Count: > 0 })
             player.Skills = new Dictionary<string, int>(skills);
+        if (player is not null) context.Keeper?.SetResumeKey(player, keyHash);
+        // Born the usual way first (a safe spot, the birth protection), then given the life that was kept (docs/GAME_DESIGN.md, 5c).
+        if (player is not null && life is not null) context.Keeper?.ResumeLife(context.GameState, player, life);
         return player;
     }
 }
 
 public sealed record ReconnectedPlayer(IPlayer Player, string OldConnectionId);
 
-/// <summary>Completes with the reconnected player, or null when the player is unknown.</summary>
+/// <summary>
+/// Completes with the reconnected player, or null when the player is unknown, or its snake has a device key and <paramref name="keyHash"/> is not
+/// the hash of it (docs/GAME_DESIGN.md, 5c): nobody takes over somebody else's snake by knowing its id.
+/// </summary>
 public sealed class ReconnectPlayerCommand(
-    ITrackableId roomId, ITrackableId playerId, string newConnectionId) : PlayerCommand<ReconnectedPlayer?>
+    ITrackableId roomId, ITrackableId playerId, string newConnectionId, string? keyHash = null) : PlayerCommand<ReconnectedPlayer?>
 {
     protected override async Task<ReconnectedPlayer?> RunAsync(CommandContext context, CancellationToken cancellationToken)
     {
+        if (context.Keeper is { } keeper)
+            return keeper.TakeOver(context.GameState, playerId.Guid, newConnectionId, keyHash) is { } taken ? new ReconnectedPlayer(taken.Player, taken.OldConnectionId) : null;
         var result = await context.GameStateService.ReconnectPlayer(roomId, playerId, newConnectionId);
         return result.HasValue ? new ReconnectedPlayer(result.Value.player, result.Value.oldPlayerConnectionId) : null;
+    }
+}
+
+/// <summary>
+/// The connection of a player dropped (docs/GAME_DESIGN.md, 5c): its snake coasts until <paramref name="until"/>. Completes with the snake, or null when
+/// the connection had none alive. Without a keeper of lives the snake leaves at once, as it always did.
+/// </summary>
+public sealed class DropConnectionCommand(string connectionId, DateTimeOffset until) : PlayerCommand<IPlayer?>
+{
+    protected override async Task<IPlayer?> RunAsync(CommandContext context, CancellationToken cancellationToken)
+    {
+        var player = FindByConnection(context.GameState, connectionId);
+        if (player is null) return null;
+        if (context.Keeper is { } keeper && keeper.StartCoasting(player, until)) return player;
+        await context.GameStateService.DisconnectPlayer(context.GameState.Room, player);
+        return null;
+    }
+}
+
+/// <summary>Takes over the coasting snake of the room whose life is <paramref name="owner"/>'s: a player back before its grace ran out. Null when there is none.</summary>
+public sealed class TakeOverCoastingCommand(string owner, string connectionId, string? keyHash) : PlayerCommand<ReconnectedPlayer?>
+{
+    protected override Task<ReconnectedPlayer?> RunAsync(CommandContext context, CancellationToken cancellationToken)
+        => Task.FromResult(context.Keeper?.TakeOverCoasting(context.GameState, owner, connectionId, keyHash) is { } taken
+            ? new ReconnectedPlayer(taken.Player, taken.OldConnectionId)
+            : null);
+}
+
+/// <summary>What became of the people of a room when the server is going away: the lives put into keeping, and the connections of the others.</summary>
+public sealed record KeptRoom(IReadOnlyList<Departure> Departed, IReadOnlyList<string> NotKept);
+
+/// <summary>
+/// The server is going away (docs/GAME_DESIGN.md, 5c): every living person's snake of the room leaves with its life in keeping. A life that cannot
+/// be kept (a survival run, a guest with no key) ends as a snake that left. Bots are left alone: they have no life to keep.
+/// </summary>
+public sealed class KeepLivesCommand : PlayerCommand<KeptRoom>
+{
+    protected override async Task<KeptRoom> RunAsync(CommandContext context, CancellationToken cancellationToken)
+    {
+        var departed = new List<Departure>();
+        var notKept = new List<string>();
+        foreach (var player in context.GameState.Players.Values.Where(player => !Domain.Game.Rules.BotIdentity.IsBot(player.Id)).ToArray())
+        {
+            if (player.IsAlive && context.Keeper?.Depart(context.GameState, player, KeepReason.Restart) is { } departure)
+            {
+                departed.Add(departure);
+                continue;
+            }
+            notKept.Add(player.Id);
+            if (player.IsAlive) await context.GameStateService.DisconnectPlayer(context.GameState.Room, player);
+        }
+        return new KeptRoom(departed, notKept);
     }
 }

@@ -162,4 +162,66 @@ public sealed class LifeStats
 
     private static IReadOnlyDictionary<string, long> Capped(Dictionary<string, long> values)
         => values.ToDictionary(pair => pair.Key, pair => Math.Clamp(pair.Value, 0, MaxReportedValue)).AsReadOnly();
+
+    /// <summary>
+    /// What the life has counted so far, to keep while the snake is away (docs/GAME_DESIGN.md, 5c). Time is told as the seconds played, not as the
+    /// moment the life began, so the time away is not counted when it goes on. The kills of a run going on are not kept: a run does not go on
+    /// across the time away, but the best run is.
+    /// </summary>
+    public LifeStatsState Export(DateTimeOffset now) => new()
+    {
+        PlayedSeconds = Math.Max(0, (now - _startedAt).TotalSeconds),
+        Kills = _kills, Foods = _foods, Prizes = _prizes, BossKills = _bossKills, LightningHits = _lightningHits, MeteorHits = _meteorHits,
+        BestScore = _bestScore, LongestSnake = _longestSnake, ShotsFired = _shotsFired, ShotsHit = _shotsHit, DamageDealt = _damageDealt,
+        SegmentsBroken = _segmentsBroken, Bounties = _bounties, MazePrizes = _mazePrizes, ZonesSurvived = _zonesSurvived, SnakesEaten = _snakesEaten,
+        BoostedSeconds = _boosted.TotalSeconds, BestKillRun = _bestKillRun,
+    };
+
+    /// <summary>The same life going on from <paramref name="state"/> at <paramref name="now"/>: one life, as if the time away had not been.</summary>
+    public static LifeStats Resume(LifeStatsState state, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return new LifeStats(now - TimeSpan.FromSeconds(Math.Max(0, state.PlayedSeconds)))
+        {
+            _kills = state.Kills, _foods = state.Foods, _prizes = state.Prizes, _bossKills = state.BossKills, _lightningHits = state.LightningHits,
+            _meteorHits = state.MeteorHits, _bestScore = state.BestScore, _longestSnake = state.LongestSnake, _shotsFired = state.ShotsFired,
+            _shotsHit = state.ShotsHit, _damageDealt = state.DamageDealt, _segmentsBroken = state.SegmentsBroken, _bounties = state.Bounties,
+            _mazePrizes = state.MazePrizes, _zonesSurvived = state.ZonesSurvived, _snakesEaten = state.SnakesEaten,
+            _boosted = TimeSpan.FromSeconds(Math.Max(0, state.BoostedSeconds)), _bestKillRun = state.BestKillRun,
+        };
+    }
+}
+
+/// <summary>What a life of a signed-in snake counted, kept with the life while it is away (<see cref="LifeStats.Export"/>, <see cref="LifeStats.Resume"/>).</summary>
+public sealed record LifeStatsState
+{
+    public double PlayedSeconds { get; init; }
+    public long Kills { get; init; }
+    public long Foods { get; init; }
+    public long Prizes { get; init; }
+    public long BossKills { get; init; }
+    public long LightningHits { get; init; }
+    public long MeteorHits { get; init; }
+    public long BestScore { get; init; }
+    public long LongestSnake { get; init; }
+    public long ShotsFired { get; init; }
+    public long ShotsHit { get; init; }
+    public double DamageDealt { get; init; }
+    public double SegmentsBroken { get; init; }
+    public long Bounties { get; init; }
+    public long MazePrizes { get; init; }
+    public long ZonesSurvived { get; init; }
+    public long SnakesEaten { get; init; }
+    public double BoostedSeconds { get; init; }
+    public long BestKillRun { get; init; }
+
+    /// <summary>True when every number is one a life can have: none below 0, none past what a report may carry, no NaN.</summary>
+    public bool IsPlausible()
+    {
+        long[] counts = [Kills, Foods, Prizes, BossKills, LightningHits, MeteorHits, BestScore, LongestSnake, ShotsFired, ShotsHit, Bounties, MazePrizes,
+            ZonesSurvived, SnakesEaten, BestKillRun];
+        double[] amounts = [PlayedSeconds, DamageDealt, SegmentsBroken, BoostedSeconds];
+        return counts.All(count => count is >= 0 and <= LifeStats.MaxReportedValue * 10)
+               && amounts.All(amount => double.IsFinite(amount) && amount >= 0 && amount <= LifeStats.MaxReportedValue * 10.0);
+    }
 }

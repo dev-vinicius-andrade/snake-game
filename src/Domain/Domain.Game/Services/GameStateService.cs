@@ -436,11 +436,9 @@ public partial class GameStateService : IGameStateService
         try
         {
             var gameState = GetGameState(roomTrackableId);
-            if (!gameState.Players.TryGetValue(playerTrackableId.Guid, out var player)) return null;
-            var oldPlayerConnectionId = player.Id;
-            player.Id = playerConnectionId;
-            UpdatePlayer(player);
-            return (player, oldPlayerConnectionId);
+            // Without the key: only a snake whose page sent none (an older page) is taken over this way (docs/GAME_DESIGN.md, 5c).
+            if (TakeOver(gameState, playerTrackableId.Guid, playerConnectionId, keyHash: null) is not { } taken) return null;
+            return (taken.Player, taken.OldConnectionId);
 
         }
         catch (Exception e)
@@ -457,6 +455,7 @@ public partial class GameStateService : IGameStateService
             if (!gameState.Players.TryGetValue(playerTrackableId.Guid, out var player)) return false;
             gameState.Players.Remove(playerTrackableId.Guid);
             ForgetLife(player);
+            ForgetKeeping(player);
             FinishStats(player);
             if (gameState.Room.GameplayOf().IsSurvival) ForgetRecords(player);
             else

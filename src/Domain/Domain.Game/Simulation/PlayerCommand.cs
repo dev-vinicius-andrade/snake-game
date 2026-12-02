@@ -4,7 +4,11 @@ using Library.Commons.Game.Domain.Interfaces.Services;
 namespace Domain.Game.Simulation;
 
 /// <summary>What a command may touch while it runs inside the room's simulation loop.</summary>
-public sealed record CommandContext(IGameState GameState, IGameStateService GameStateService);
+public sealed record CommandContext(IGameState GameState, IGameStateService GameStateService)
+{
+    /// <summary>What keeps lives (docs/GAME_DESIGN.md, 5c): the game state service of the game, or null for one that does not keep them.</summary>
+    public Domain.Game.Keeping.ILifeKeeper? Keeper => GameStateService as Domain.Game.Keeping.ILifeKeeper;
+}
 
 /// <summary>An input that changes room state. Only the room's simulation loop executes it.</summary>
 public interface IPlayerCommand

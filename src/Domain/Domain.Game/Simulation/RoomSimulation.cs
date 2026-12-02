@@ -3,8 +3,14 @@ using Library.Commons.Game.Domain.Interfaces.Services;
 
 namespace Domain.Game.Simulation;
 
-/// <summary>Outcome of one simulation step.</summary>
-public sealed record SimulationStepResult(IReadOnlyList<IPlayer> DiedPlayers);
+/// <summary>
+/// Outcome of one simulation step: the snakes that died, and the ones whose player dropped and did not come back in time, which left the world
+/// alive with their life in keeping (docs/GAME_DESIGN.md, 5c).
+/// </summary>
+public sealed record SimulationStepResult(IReadOnlyList<IPlayer> DiedPlayers, IReadOnlyList<Domain.Game.Keeping.Departure>? Departed = null)
+{
+    public IReadOnlyList<Domain.Game.Keeping.Departure> Departures => Departed ?? [];
+}
 
 /// <summary>
 /// One fixed step of one room. Must be called from a single loop per room, never concurrently
@@ -36,7 +42,10 @@ public sealed class RoomSimulation
         await _gameStateService.ResolveVaultHits(gameState);
         await _gameStateService.ResolveSwarm(gameState);
         await _gameStateService.ResolveSnakeCollisions(gameState);
-        return new SimulationStepResult(SelectDied(livingPlayers));
+        var died = SelectDied(livingPlayers);
+        // After the collisions: a snake that died in its last tick of grace is dead, not kept.
+        var departed = _gameStateService is Domain.Game.Keeping.ILifeKeeper keeper ? await keeper.DepartCoastedAsync(gameState) : [];
+        return new SimulationStepResult(died, departed);
     }
 
     private static IPlayer[] SnapshotLivingPlayers(IGameState gameState)
