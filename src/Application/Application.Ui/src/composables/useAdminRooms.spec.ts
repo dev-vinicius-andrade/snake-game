@@ -47,6 +47,55 @@ describe("useAdminRooms", () => {
     expect(storage.getItem(ADMIN_KEY_STORAGE_KEY)).toBe("secret");
   });
 
+  it("says whether the admin is in with the site key or with an account", async () => {
+    const admin = create();
+    expect(admin.withKey.value).toBe(false);
+
+    await admin.signInWithAccount();
+    expect(admin.withKey.value).toBe(false);
+
+    await admin.signIn("secret");
+    expect(admin.withKey.value).toBe(true);
+
+    admin.signOut();
+    expect(admin.withKey.value).toBe(false);
+  });
+
+  it("an admin in with an account goes on with the site key", async () => {
+    const admin = create();
+    await admin.signInWithAccount();
+
+    expect(await admin.useKey(" secret ")).toBe(true);
+
+    expect(http.get).toHaveBeenLastCalledWith("http://manager.test/admin/rooms", "secret");
+    expect(admin.withKey.value).toBe(true);
+    expect(admin.status.value).toBe("ready");
+    expect(storage.getItem(ADMIN_KEY_STORAGE_KEY)).toBe("secret");
+  });
+
+  it("a refused site key leaves the admin in with the account, with the reason", async () => {
+    const admin = create();
+    await admin.signInWithAccount();
+    http.get.mockRejectedValueOnce(failure(401));
+
+    expect(await admin.useKey("wrong")).toBe(false);
+
+    expect(admin.status.value).toBe("ready");
+    expect(admin.rooms.value).toEqual([room]);
+    expect(admin.error.value).toBe("invalidKey");
+    expect(admin.withKey.value).toBe(false);
+    expect(storage.getItem(ADMIN_KEY_STORAGE_KEY)).toBe(ACCOUNT_CREDENTIAL);
+  });
+
+  it("an empty site key asks nothing", async () => {
+    const admin = create();
+    await admin.signInWithAccount();
+    http.get.mockClear();
+
+    expect(await admin.useKey("   ")).toBe(false);
+    expect(http.get).not.toHaveBeenCalled();
+  });
+
   it("a wrong key keeps the user signed out and forgets nothing it should not", async () => {
     http.get.mockRejectedValue(failure(401));
     const admin = create();

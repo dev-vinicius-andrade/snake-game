@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useIntervalFn } from "@vueuse/core";
 import { computed, onMounted, ref } from "vue";
+import AdminKeyPrompt from "@/components/admin/AdminKeyPrompt.vue";
 import GameplayEditor from "@/components/admin/GameplayEditor.vue";
 import RoomConfigDialog from "@/components/admin/RoomConfigDialog.vue";
 import ForbiddenPage from "@/components/ForbiddenPage.vue";
@@ -54,6 +55,19 @@ function playersOf(entry: AdminRoom) {
 async function signIn() {
   await admin.signIn(keyInput.value);
   keyInput.value = "";
+}
+
+const keyPrompt = ref<InstanceType<typeof AdminKeyPrompt> | null>(null);
+const keyBusy = ref(false);
+
+/** An admin in with an account goes on with the site admin key: what only the owner does (MCP keys, Live events) is then read again. */
+async function useKey(adminKey: string) {
+  keyBusy.value = true;
+  const taken = await admin.useKey(adminKey);
+  keyBusy.value = false;
+  if (!taken) return;
+  keyPrompt.value?.close();
+  void customEvents.load();
 }
 
 async function openConfig(entry: AdminRoom) {
@@ -144,7 +158,7 @@ onMounted(async () => {
           </VCardText>
 
           <VCardText v-else-if="signedIn && tab === 'mcp'">
-            <McpTab :mcp="mcp" />
+            <McpTab :key="admin.withKey.value ? 'key' : 'account'" :mcp="mcp" />
           </VCardText>
 
           <VCardText v-else-if="signedIn">
@@ -178,6 +192,9 @@ onMounted(async () => {
 
           <VCardActions v-if="signedIn">
             <VBtn @click="admin.refresh">{{ getText({ key: "admin.refresh" }) }}</VBtn>
+            <VSpacer />
+            <AdminKeyPrompt v-if="!admin.withKey.value" ref="keyPrompt" :busy="keyBusy" :error="errorText" @open="admin.error.value = null" @submit="useKey" />
+            <span v-else class="text-caption px-2" data-test="admin-with-key">{{ getText({ key: "admin.withKey" }) }}</span>
           </VCardActions>
         </VCard>
       </VCol>

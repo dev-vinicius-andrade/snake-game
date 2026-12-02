@@ -982,6 +982,9 @@ export const messages = {
     checking: "Checking your access...",
     notAdmin: "You are signed in, but your account is not an admin. Ask an admin for the role, or use an admin key.",
     adminKey: "Admin key",
+    useKey: "Use the admin key",
+    useKeyHint: "You are in with your admin account. A few things only the owner does, with the site admin key: making and revoking MCP keys, and putting an event Live. The key is kept for this tab only.",
+    withKey: "In with the admin key",
     signIn: "Sign in",
     signOut: "Sign out",
     refresh: "Refresh",
@@ -1220,7 +1223,7 @@ export const messages = {
     keys: {
       title: "Keys",
       hint: "The keys an assistant connects with. A key made here works at once, on every manager within seconds, and is shown only once.",
-      notOwner: "Keys are made and revoked with the site admin key: sign in to this page with it to manage them.",
+      notOwner: "Keys are made and revoked with the site admin key. Press \"Use the admin key\" at the bottom of this page.",
       unavailable: "Keys cannot be made on this page yet.",
       newKey: "New key",
       empty: "No key yet.",

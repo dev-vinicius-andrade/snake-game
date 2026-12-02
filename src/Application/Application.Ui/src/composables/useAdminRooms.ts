@@ -92,6 +92,8 @@ function defaultStorage(): KeyStorage | null {
   }
 }
 
+const isAdminKey = (credential: string | null): boolean => credential !== null && credential !== ACCOUNT_CREDENTIAL;
+
 /** The administrator's view of all rooms: sign in with an admin key, list rooms, delete old ones. */
 export function useAdminRooms(options: UseAdminRoomsOptions = {}) {
   const managerUrl = (options.managerUrl ?? resolveManagerUrl()).replace(/\/+$/, "");
@@ -102,6 +104,8 @@ export function useAdminRooms(options: UseAdminRoomsOptions = {}) {
   const error = shallowRef<AdminError | null>(null);
   const rooms = shallowRef<AdminRoom[]>([]);
   let key = readKey();
+  /** Signed in with the site admin key (the owner), not with an admin account: only the owner makes MCP keys and puts an event Live. */
+  const withKey = shallowRef(isAdminKey(key));
 
   function readKey(): string | null {
     try {
@@ -113,6 +117,7 @@ export function useAdminRooms(options: UseAdminRoomsOptions = {}) {
 
   function writeKey(value: string | null) {
     key = value;
+    withKey.value = isAdminKey(value);
     try {
       if (value) storage?.setItem(ADMIN_KEY_STORAGE_KEY, value);
       else storage?.removeItem(ADMIN_KEY_STORAGE_KEY);
@@ -149,6 +154,25 @@ export function useAdminRooms(options: UseAdminRoomsOptions = {}) {
   /** Signs in as the admin account the player is signed in with. No key: the server looks at the role of the account. */
   async function signInWithAccount() {
     await load(ACCOUNT_CREDENTIAL);
+  }
+
+  /**
+   * An admin already signed in with an account goes on with the site admin key. A key that is refused changes nothing: the admin stays signed in
+   * as before and `error` says why. Answers whether the key was taken.
+   */
+  async function useKey(adminKey: string): Promise<boolean> {
+    const candidate = adminKey.trim();
+    if (!candidate) return false;
+    error.value = null;
+    try {
+      rooms.value = await http.get(`${managerUrl}/admin/rooms`, candidate);
+    } catch (failure) {
+      error.value = isRejected((failure as { status?: number }).status) ? "invalidKey" : "unavailable";
+      return false;
+    }
+    writeKey(candidate);
+    status.value = "ready";
+    return true;
   }
 
   async function refresh() {
@@ -209,5 +233,5 @@ export function useAdminRooms(options: UseAdminRoomsOptions = {}) {
     status.value = "signedOut";
   }
 
-  return { status, error, rooms, signIn, signInWithAccount, refresh, remove, setGameplay, trigger, signOut, hasKey: () => key !== null };
+  return { status, error, rooms, withKey, signIn, signInWithAccount, useKey, refresh, remove, setGameplay, trigger, signOut, hasKey: () => key !== null };
 }

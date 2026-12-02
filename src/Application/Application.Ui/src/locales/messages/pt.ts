@@ -982,6 +982,9 @@ export const messages = {
     checking: "Verificando o seu acesso...",
     notAdmin: "Você está conectado, mas a sua conta não é admin. Peça o papel a um admin, ou use uma chave de admin.",
     adminKey: "Chave de administrador",
+    useKey: "Usar a chave de admin",
+    useKeyHint: "Você entrou com a sua conta de admin. Algumas coisas só o dono faz, com a chave de admin do site: criar e revogar chaves do MCP e colocar um evento Ao vivo. A chave fica guardada só nesta aba.",
+    withKey: "Dentro com a chave de admin",
     signIn: "Entrar",
     signOut: "Sair",
     refresh: "Atualizar",
@@ -1220,7 +1223,7 @@ export const messages = {
     keys: {
       title: "Chaves",
       hint: "As chaves com que um assistente se conecta. Uma chave feita aqui funciona na hora, em todos os managers em poucos segundos, e é mostrada uma vez só.",
-      notOwner: "As chaves são feitas e revogadas com a chave de admin do site: entre nesta página com ela para gerenciá-las.",
+      notOwner: "As chaves são feitas e revogadas com a chave de admin do site. Aperte \"Usar a chave de admin\" no fim desta página.",
       unavailable: "Ainda não dá para fazer chaves nesta página.",
       newKey: "Nova chave",
       empty: "Nenhuma chave ainda.",
