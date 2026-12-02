@@ -97,10 +97,12 @@ helm install snake-deploy oci://ghcr.io/actions/actions-runner-controller-charts
 
 That Secret's robot account must be allowed to **push**, not only pull, to the registry project.
 
-### 3. Old image workflows
+### 3. Old image workflows (removed)
 
-`docker-build-and-push-*.yml` also start on `v*` tags, and push images to another registry with the `CODESCOVERY_*` secrets.
-They are independent of this setup. If you do not use that registry any more, delete them so a release does not run them too.
+Three workflows, `docker-build-and-push-*.yml`, used to start on `v*` tags and push images to another registry with the
+`CODESCOVERY_*` secrets. That registry is gone (its certificate no longer answers for its name), so they failed on every tag,
+and they were removed on 2026-12-02. The images of a release are built by the deploy script. The `CODESCOVERY_*` secrets of
+the repository are no longer read by anything and can be deleted.
 
 ## How a deploy works
 

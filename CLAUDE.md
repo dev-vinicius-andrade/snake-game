@@ -79,4 +79,4 @@ Each .NET app reads `Configurations/appsettings.json`; override with standard .N
 
 Angular uses `angular-server-side-configuration` (ngssc) for runtime env config in Docker; see `docs/configurations/ANGULAR_UI_CONFIGURATIONS.md`.
 
-CI: `.github/workflows/docker-build-and-push-*.yml` build/push one image per app (angular, manager-api, game-server).
+CI (`docs/CI.md`): `.github/workflows/ci.yml` (server tests per test project, site build and tests, deploy script checks) on every push; `release.yml` and `deploy.yml` deploy a version from a runner in the cluster; `itch.yml` uploads the site to itch.io on `v*` tags.

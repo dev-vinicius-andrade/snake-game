@@ -24,7 +24,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - run: dotnet test src/SnakeGame.sln --verbosity minimal
+      # The test projects, not the solution: the solution also holds the two site projects (.esproj), which a Linux runner cannot load
+      # (the file of one is named in another case than the solution says) and which the job "Site build and tests" covers.
+      - run: |
+          for project in src/Tests/*/*.csproj; do
+            dotnet test "$project" --verbosity minimal
+          done
 
   ui:
     name: Site build and tests
