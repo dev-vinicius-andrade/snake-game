@@ -283,6 +283,37 @@ says what came back, or once that nothing could.
 any other snake is a bot, and bots treat a coasting snake as any other. The snake that comes back has a new colour and a new place, as any
 new snake.
 
+## 5d. Stepping away on purpose (a pause)
+
+The owner's words: "Imagine that I want to pause. I know it is a multiplayer game, but if I'm playing in my free time and something comes up, I
+wouldn't like to lose my progress." It is the third way a life goes into keeping (5c), on the same mechanism.
+
+- **Asking.** A **Step away** button above Leave (two clicks, like Leave; the first says what happens: the snake stays a few seconds, can still be
+  hit, then is kept until tomorrow; Leave would end it), or the **P** key (P again calls it off). On a phone the button is there too. The hub
+  call is `StepAway` (answer `{ started, reason, seconds }`), `CancelStepAway` calls it off.
+- **The countdown, and why it exists.** A pause must not be an escape from a fight. So after asking, the snake **stays in the world for the same
+  grace** (`LifeKeeping:GraceSeconds`, 10; 10 also when the grace is 0), **steered as before, still able to be shot and to die**; the player's own HUD
+  says "Stepping away in 7... keep clear" with a **Stay** button. **Shooting and boosting do not call it off** (decided): the snake is exposed for the
+  whole countdown whatever it does, so the countdown is no free dodge, and there is no button that makes a snake vanish under fire. If the snake dies
+  meanwhile, it is dead as usual. The countdown is only in the player's own snapshot (`aw`, milliseconds left), never about another snake.
+- **Refused, with a plain reason**: while the snake is the bounty's **wanted** snake ("no stepping away while the bounty is on you"; a snake that
+  becomes wanted during its countdown stays and plays on); within **`LifeKeeping:PauseCooldownMinutes` (3)** of its last return from a step away
+  (kept across a restart), so nobody blinks in and out of the room to shake off pursuers; when its life cannot be kept (a survival run, a guest whose
+  browser keeps nothing); and when its owner **already has a life waiting** ("stepping away now would replace it"). The last one cannot happen in
+  practice, since coming back takes the kept life; if one appears between the check and the end of the countdown, the newer replaces the older and
+  the older's report is applied (nothing is lost silently; tested).
+- **Kept longer.** A life put away on purpose is kept **`KeptLives:PausedHours` (24)**; one lost to a dropped link or a restart
+  `KeptLives:KeepMinutes` (10). Still one kept life per owner (the account, or the device for a guest), taken once.
+- **Once away** the page says "You stepped away: your snake is waiting for you" (`SteppedAway { kept }`) with **Continue** (joins again and takes it
+  back) and Back. The snake has left the world: it is in no snapshot, on no minimap and not counted in its room's players.
+- **Coming back from the lobby.** The lobby shows its owner "You have a snake waiting: 240 points, 3 perks, kept until Thu 14:00" (`GET
+  /kept-lives/mine`, as the account of the device token, else the device by its key in `X-Keep-Key`; only those numbers, never the life) with
+  **Continue** (same room rules as 5c; a private room's life goes to that room) and **Start fresh** (two clicks; `DELETE /kept-lives/mine` ends it
+  for good and counts its stats once).
+- **Abuse, each with a test**: no free dodge (hittable all along, shooting does not cancel); no blinking (3 minutes between a return and the next
+  step away); time away is not time alive (the stats resume without it); coins, experience and achievements are earned once (one report per life,
+  5c); the room and the minimap stop showing the snake once it left; never while wanted.
+
 ## 5b. The minimap
 
 A small map in the HUD, under the player panel (top left; a phone shows it half as big). It is the shape of the room (rooms differ in

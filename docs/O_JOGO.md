@@ -52,6 +52,7 @@ Ganhas comendo, dentro de cada vida, com níveis que as fortalecem:
   habilidades valem (nada, metade ou tudo).
 - **Caiu a conexão ou o servidor reiniciou?** Sua cobra espera 10 segundos no mapa (ainda pode morrer) e depois fica guardada: ao voltar
   você continua com os mesmos pontos e poderes.
+- **Precisa sair?** "Dar um tempo" (ou a tecla P) guarda sua cobra por um dia, depois de 10 segundos no mapa em que ela ainda pode levar tiro.
 
 ## Conta, progresso e reconhecimento
 

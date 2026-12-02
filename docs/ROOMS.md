@@ -150,7 +150,9 @@ comes back only where it is fair (`KeptLifeRules.OriginOf`):
 - a **survival** run is not kept in this first version: a survival snake whose link dropped still coasts for the grace and can be taken back
   in time, but after it leaves as a snake that left always did.
 
-A coasting snake counts as a player of its room until it leaves (it is in the world). The room it left does not wait for it: the place is free.
+A coasting snake, or one counting down to step away ([GAME_DESIGN.md](GAME_DESIGN.md#5d-stepping-away-on-purpose-a-pause)), counts as a player of
+its room until it leaves (it is in the world). Once it left it is in no count, no snapshot and no minimap. The room it left does not wait for it:
+the place is free. A life put away on purpose follows the same room rules when it comes back.
 
 ## Limits and known gaps
 
