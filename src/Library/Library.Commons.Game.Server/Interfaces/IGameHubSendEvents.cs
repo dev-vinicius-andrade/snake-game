@@ -35,4 +35,6 @@ public interface IGameHubSendEvents
     Task LifeResumed(LifeResumedEvent eventArgs);
     /// <summary>There is no snake to take over again: join afresh.</summary>
     Task NotInRoom(NotInRoomEvent eventArgs);
+    /// <summary>The player's snake stepped away and left the world (docs/GAME_DESIGN.md, 5d).</summary>
+    Task SteppedAway(SteppedAwayEvent eventArgs);
 }

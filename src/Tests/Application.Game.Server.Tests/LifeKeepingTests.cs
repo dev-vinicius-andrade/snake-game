@@ -32,7 +32,7 @@ public sealed class LifeKeepingTests
     private readonly IPlayerService _players = Substitute.For<IPlayerService>();
     private readonly IPlayerRoomService _playerRooms = Substitute.For<IPlayerRoomService>();
     private readonly IRoomsService _rooms = Substitute.For<IRoomsService>();
-    private readonly IGameStateService _gameStates = Substitute.For<IGameStateService>();
+    private IGameStateService _gameStates = Substitute.For<IGameStateService>();
     private readonly IRoomInputQueue _queue = Substitute.For<IRoomInputQueue>();
     private readonly HubCallerContext _context = Substitute.For<HubCallerContext>();
     private readonly IGameHubSendEvents _caller = Substitute.For<IGameHubSendEvents>();
@@ -264,5 +264,62 @@ public sealed class LifeKeepingTests
 
         await _client.Received(1).KeepAsync(Arg.Is<KeptLifeBody>(body => body.Kind == "restart"), Arg.Any<CancellationToken>());
         await _caller.Received(1).ServerRestarting(Arg.Is<ServerRestartingEvent>(told => told.Kept));
+    }
+
+    /// <summary>A game state that keeps lives, as the real one does, with the player in its room.</summary>
+    private ILifeKeeper KeepingGameState()
+    {
+        var keeping = Substitute.For<IGameStateService, ILifeKeeper>();
+        keeping.GetGameState(Arg.Any<IRoom>()).Returns(_state);
+        _gameStates = keeping;
+        PlayerIsInRoom();
+        ((ILifeKeeper)keeping).OwnerOf(_player).Returns(Device);
+        return (ILifeKeeper)keeping;
+    }
+
+    [Fact]
+    public async Task SteppingAway_StartsTheCountdown_AndSaysHowLong()
+    {
+        var keeper = KeepingGameState();
+        keeper.StepAway(_state, _player, default, default).ReturnsForAnyArgs(StepAwayAnswer.Started);
+        keeper.StepAwayLeft(_player).Returns(TimeSpan.FromSeconds(10));
+
+        var answer = await Hub().StepAway();
+
+        Assert.Equal(new StepAwayResponse { Started = true, Seconds = 10 }, answer);
+        keeper.Received(1).StepAway(_state, _player, _time.GetUtcNow().AddSeconds(10), TimeSpan.FromMinutes(3));
+    }
+
+    [Fact]
+    public async Task SteppingAway_IsRefusedWithAPlainReason_WhileWanted()
+    {
+        var keeper = KeepingGameState();
+        keeper.StepAway(_state, _player, default, default).ReturnsForAnyArgs(StepAwayAnswer.Wanted);
+
+        var answer = await Hub().StepAway();
+
+        Assert.Equal(new StepAwayResponse { Started = false, Reason = "wanted" }, answer);
+    }
+
+    [Fact]
+    public async Task SteppingAway_WithALifeAlreadyWaiting_IsRefused_NothingReplacedSilently()
+    {
+        var keeper = KeepingGameState();
+        _client.WaitingAsync(Device).Returns(true);
+
+        var answer = await Hub().StepAway();
+
+        Assert.Equal("alreadyKept", answer.Reason);
+        keeper.DidNotReceiveWithAnyArgs().StepAway(default!, default!, default, default);
+    }
+
+    [Fact]
+    public async Task CallingTheStepAwayOff_LetsTheSnakePlayOn()
+    {
+        var keeper = KeepingGameState();
+
+        await Hub().CancelStepAway();
+
+        keeper.Received(1).CancelStepAway(_player);
     }
 }

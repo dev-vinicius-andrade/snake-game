@@ -26,3 +26,24 @@ public record LifeResumedEvent
 public record NotInRoomEvent
 {
 }
+
+/// <summary>The player's snake stepped away (docs/GAME_DESIGN.md, 5d): it left the world, and its life is kept when <see cref="Kept"/>.</summary>
+public record SteppedAwayEvent
+{
+    [JsonPropertyName("kept")]
+    public bool Kept { get; set; }
+}
+
+/// <summary>The answer to <c>StepAway</c>: whether the countdown runs, why not (<c>wanted</c>, <c>tooSoon</c>, <c>cannotKeep</c>, <c>alreadyKept</c>, <c>notPlaying</c>), and the seconds left.</summary>
+public record StepAwayResponse
+{
+    [JsonPropertyName("started")]
+    public bool Started { get; set; }
+
+    [JsonPropertyName("reason")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Reason { get; set; }
+
+    [JsonPropertyName("seconds")]
+    public double Seconds { get; set; }
+}

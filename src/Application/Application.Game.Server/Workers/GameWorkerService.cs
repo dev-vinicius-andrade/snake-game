@@ -227,8 +227,15 @@ public class GameWorkerService : BackgroundService
         foreach (var departure in departed)
         {
             ForgetConnection(departure.Player.Id);
-            if (_keeper is { } keeper)
-                Detached.Run(() => keeper.DepositAsync(departure, TimeSpan.FromSeconds(10)), failure => _logger.Warning(failure, "Could not keep a life"));
+            if (_keeper is not { } keeper) continue;
+            var connectionId = departure.Player.Id;
+            var paused = departure.Reason == Domain.Game.Keeping.KeepReason.Paused;
+            Detached.Run(async () =>
+            {
+                var kept = await keeper.DepositAsync(departure, TimeSpan.FromSeconds(10));
+                // A player that stepped away is still there to be told; one whose link dropped is not.
+                if (paused) await _gameHub.Clients.Client(connectionId).SteppedAway(new SteppedAwayEvent { Kept = kept });
+            }, failure => _logger.Warning(failure, "Could not keep a life"));
         }
     }
 
@@ -275,6 +282,9 @@ public class GameWorkerService : BackgroundService
             if (view?.SnakeChanges == true) mine = WithoutWhatItHeard(player.Id, mine, lean, shared: ReferenceEquals(mine, snapshot));
             // Last, so the snapshot of the room it may still be is never changed: the tally is its own and goes to nobody else.
             mine = SnapshotBuilder.WithTally(mine, _gameStateService.TallyOf(player));
+            // The countdown of a step away, on the player's own HUD only.
+            if (_gameStateService is Domain.Game.Keeping.ILifeKeeper keeping && keeping.StepAwayLeft(player) is { } left)
+                mine = mine with { Aw = (int)left.TotalMilliseconds };
             _snapshots.Send(player.Id, mine);
         }
     }

@@ -97,6 +97,13 @@ public record SnapshotEvent
     /// </summary>
     [JsonPropertyName("me"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SnapshotTally? Me { get; set; }
+
+    /// <summary>
+    /// Milliseconds until the player's own snake steps away (docs/GAME_DESIGN.md, 5d), for the countdown on its HUD. Only in the snapshot a player is sent
+    /// for itself, and left out while it is not stepping away.
+    /// </summary>
+    [JsonPropertyName("aw"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Aw { get; set; }
 }
 
 /// <summary>

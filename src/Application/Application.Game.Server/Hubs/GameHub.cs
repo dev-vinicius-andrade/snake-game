@@ -202,6 +202,33 @@ namespace Application.Game.Server.Hubs
             await RunInRoomAsync(room.Guid, new DropConnectionCommand(Context.ConnectionId, _time.GetUtcNow() + grace), CancellationToken.None);
         }
 
+        /// <summary>
+        /// The player asks to step away (docs/GAME_DESIGN.md, 5d). The snake stays in the world for the countdown, then leaves with its life kept for a day.
+        /// Refused while wanted, a few minutes after the last return, when the life cannot be kept, and when its owner already has a life waiting.
+        /// </summary>
+        public async Task<StepAwayResponse> StepAway()
+        {
+            var (player, gameState, room) = GetConnectionData();
+            if (_keeper is null || _keeping is null || player is null || gameState is null || room is null) return Refused(StepAwayAnswer.NotPlaying);
+            if ((_gameStateService as ILifeKeeper)?.OwnerOf(player) is { } owner && await _keeper.WaitingAsync(owner, Context.ConnectionAborted))
+                return Refused(StepAwayAnswer.AlreadyKept);
+            var stepping = await RunInRoomAsync(room.Guid,
+                new StepAwayCommand(Context.ConnectionId, _time.GetUtcNow() + _keeping.StepAwayCountdown, _keeping.PauseCooldown), Context.ConnectionAborted);
+            return stepping.Answer == StepAwayAnswer.Started
+                ? new StepAwayResponse { Started = true, Seconds = Math.Round(stepping.Left?.TotalSeconds ?? 0, 1) }
+                : Refused(stepping.Answer);
+        }
+
+        private static StepAwayResponse Refused(StepAwayAnswer answer)
+            => new() { Started = false, Reason = char.ToLowerInvariant(answer.ToString()[0]) + answer.ToString()[1..] };
+
+        /// <summary>Calls a step away off: the snake plays on.</summary>
+        public async Task CancelStepAway()
+        {
+            var (_, _, room) = GetConnectionData();
+            if (room is not null) await RunInRoomAsync(room.Guid, new CancelStepAwayCommand(Context.ConnectionId), Context.ConnectionAborted);
+        }
+
         public Task Steer(SteerRequest request)
         {
             var (_, _, room) = GetConnectionData();

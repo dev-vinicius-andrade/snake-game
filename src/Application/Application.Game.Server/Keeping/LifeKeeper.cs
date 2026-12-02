@@ -32,6 +32,9 @@ public interface IKeptLivesClient
 
     /// <summary>The owner's kept life that may come back here, taken once; null when there is none or the manager cannot answer.</summary>
     Task<string?> TakeAsync(string owner, string origin, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether the owner has a life waiting; false when there is none or the manager cannot answer.</summary>
+    Task<bool> WaitingAsync(string owner, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Speaks to the manager with the address and api key the game server already uses toward it.</summary>
@@ -67,6 +70,22 @@ public sealed class ManagerKeptLivesClient(IHttpClientFactory clients) : IKeptLi
         catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
         {
             return null;
+        }
+    }
+
+    private sealed record PeekAnswer(bool Waiting);
+
+    public async Task<bool> WaitingAsync(string owner, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var response = await clients.CreateClient(HttpClientName).PostAsJsonAsync("kept-lives/peek", new { owner }, WebJson, cancellationToken);
+            if (!response.IsSuccessStatusCode) return false;
+            return (await response.Content.ReadFromJsonAsync<PeekAnswer>(WebJson, cancellationToken))?.Waiting == true;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            return false;
         }
     }
 
@@ -126,6 +145,9 @@ public sealed class LifeKeeper(IKeptLivesClient client, TimeProvider time, IStat
         if (life is null) logger?.LogWarning("A kept life could not be read by this build and was dropped; the player starts fresh");
         return life;
     }
+
+    /// <summary>Whether the owner already has a life waiting, which a step away would replace.</summary>
+    public Task<bool> WaitingAsync(string owner, CancellationToken cancellationToken = default) => client.WaitingAsync(owner, cancellationToken);
 
     /// <summary>A life taken for a join that then failed goes back into keeping as it was.</summary>
     public async Task PutBackAsync(string owner, string origin, KeptLife life, Guid? accountId, CancellationToken cancellationToken = default)
