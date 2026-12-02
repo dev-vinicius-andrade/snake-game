@@ -3,6 +3,10 @@
 # Set by deploy.sh: image, ingress.host, ServerConfiguration__Domain, AppSettings__ManagementApiConfiguration__BaseUrl.
 replicaCount: 1
 
+# On SIGTERM the server puts every living player's life into keeping at the manager and tells the players, then stops (docs/GAME_DESIGN.md,
+# 5c). The app waits up to 25 s for that (HostOptions.ShutdownTimeout); the pod is given 45, so it is never killed half way.
+terminationGracePeriodSeconds: 45
+
 imagePullSecrets:
   - name: cr-homel4b
 

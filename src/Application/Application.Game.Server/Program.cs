@@ -61,8 +61,26 @@ namespace Application.Game.Server
                     failure.Room, failure.Reason, failure.SwitchedOff ? " (switched off on this server until the config changes)" : "");
             });
             services.AddAccountStats(appSettings.ManagementApiConfiguration);
+            AddLifeKeeping(services, configuration, appSettings);
 
             return services;
+        }
+
+        /// <summary>
+        /// Keeping lives (docs/GAME_DESIGN.md, 5c): the grace of a dropped snake, the lives held by the manager, and the hand-over when the server is told to
+        /// stop. Registered last, so the hand-over is stopped first, while the game loop and the hub still run; the host waits for it up to 25 seconds
+        /// (the pod is given 45, deploy/homelab/values/game-server.yaml).
+        /// </summary>
+        private static void AddLifeKeeping(IServiceCollection services, IConfiguration configuration, AppSettings appSettings)
+        {
+            services.AddSingleton(configuration.GetSection(Domain.Game.Keeping.LifeKeepingOptions.SectionName).Get<Domain.Game.Keeping.LifeKeepingOptions>()
+                                  ?? new Domain.Game.Keeping.LifeKeepingOptions());
+            Keeping.ManagerKeptLivesClient.Register(services, appSettings.ManagementApiConfiguration);
+            services.AddSingleton(provider => new Keeping.LifeKeeper(
+                provider.GetRequiredService<Keeping.IKeptLivesClient>(), provider.GetRequiredService<TimeProvider>(),
+                provider.GetService<Library.Commons.Game.Domain.Interfaces.Services.IStatsReporter>(), provider.GetService<ILogger<Keeping.LifeKeeper>>()));
+            services.AddHostedService<Keeping.KeepLivesOnShutdown>();
+            services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(25));
         }
 
         private static JsonSerializerOptions BuilderJsonSerializerOptions()

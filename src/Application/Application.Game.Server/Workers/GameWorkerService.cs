@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using Library.Commons.Game.Domain.Exceptions;
 using System.Diagnostics;
 using Application.Game.Server.Hubs;
@@ -64,6 +64,8 @@ public class GameWorkerService : BackgroundService
     /// <summary>The custom events of the rooms (docs/CUSTOM_EVENTS.md), and which of them each player was told the look of.</summary>
     private readonly CustomEventRunner? _customEvents;
     private readonly CustomEventsTold? _customEventsTold;
+    /// <summary>Takes the lives of the snakes whose player did not come back in time to the manager (docs/GAME_DESIGN.md, 5c).</summary>
+    private readonly Keeping.LifeKeeper? _keeper;
 
     public GameWorkerService(
         Serilog.ILogger logger,
@@ -89,8 +91,10 @@ public class GameWorkerService : BackgroundService
         FoodsTold foodsTold,
         SnakesTold snakesTold,
         CustomEventRunner? customEvents = null,
-        CustomEventsTold? customEventsTold = null)
+        CustomEventsTold? customEventsTold = null,
+        Keeping.LifeKeeper? keeper = null)
     {
+        _keeper = keeper;
         _customEvents = customEvents;
         _customEventsTold = customEventsTold;
         ArgumentNullException.ThrowIfNull(snakesTold);
@@ -178,7 +182,9 @@ public class GameWorkerService : BackgroundService
             _vaults.Update(gameState);
             if (_customEvents is not null) struck.AddRange(_customEvents.Update(gameState));
             await _bots.UpdateAsync(gameState, cancellationToken);
-            var diedPlayers = (await StepAsync(gameState, ticks, cancellationToken)).Concat(struck).ToList();
+            var (stepDied, departed) = await StepAsync(gameState, ticks, cancellationToken);
+            var diedPlayers = stepDied.Concat(struck).ToList();
+            KeepDeparted(departed);
             NotifyDamage(gameState);
             NotifyDied(diedPlayers);
             if (diedPlayers.Count > 0 || ticks.Any(tick => tick.BroadcastSnapshot))
@@ -201,13 +207,38 @@ public class GameWorkerService : BackgroundService
         }
     }
 
-    private async Task<IReadOnlyList<IPlayer>> StepAsync(
+    private async Task<(IReadOnlyList<IPlayer> Died, IReadOnlyList<Domain.Game.Keeping.Departure> Departed)> StepAsync(
         IGameState gameState, IReadOnlyList<SimulationTick> ticks, CancellationToken cancellationToken)
     {
         var diedPlayers = new List<IPlayer>();
+        var departed = new List<Domain.Game.Keeping.Departure>();
         foreach (var _ in ticks)
-            diedPlayers.AddRange((await _roomSimulation.StepAsync(gameState, cancellationToken)).DiedPlayers);
-        return diedPlayers;
+        {
+            var step = await _roomSimulation.StepAsync(gameState, cancellationToken);
+            diedPlayers.AddRange(step.DiedPlayers);
+            departed.AddRange(step.Departures);
+        }
+        return (diedPlayers, departed);
+    }
+
+    /// <summary>The snakes that left alive go into keeping at the manager, without holding the room's loop; what was told to their link is forgotten.</summary>
+    private void KeepDeparted(IReadOnlyList<Domain.Game.Keeping.Departure> departed)
+    {
+        foreach (var departure in departed)
+        {
+            ForgetConnection(departure.Player.Id);
+            if (_keeper is { } keeper)
+                Detached.Run(() => keeper.DepositAsync(departure, TimeSpan.FromSeconds(10)), failure => _logger.Warning(failure, "Could not keep a life"));
+        }
+    }
+
+    private void ForgetConnection(string connectionId)
+    {
+        _lastScores.TryRemove(connectionId, out _);
+        _lastRanking.TryRemove(connectionId, out _);
+        _foodsTold.Forget(connectionId);
+        _snakesTold.Forget(connectionId);
+        _customEventsTold?.Forget(connectionId);
     }
 
     private void NotifyDamage(IGameState gameState)

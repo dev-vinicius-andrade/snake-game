@@ -29,4 +29,10 @@ public interface IGameHubSendEvents
     Task EventBegin(EventBeginEvent eventArgs);
     /// <summary>A custom event the player was told of is over.</summary>
     Task EventEnd(EventEndEvent eventArgs);
+    /// <summary>The server is going away; the player's life was or was not kept (docs/GAME_DESIGN.md, 5c).</summary>
+    Task ServerRestarting(ServerRestartingEvent eventArgs);
+    /// <summary>The kept life came back into the player's new snake.</summary>
+    Task LifeResumed(LifeResumedEvent eventArgs);
+    /// <summary>There is no snake to take over again: join afresh.</summary>
+    Task NotInRoom(NotInRoomEvent eventArgs);
 }

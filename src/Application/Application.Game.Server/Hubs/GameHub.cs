@@ -1,4 +1,6 @@
+using Application.Game.Server.Keeping;
 using Application.Game.Server.Services;
+using Domain.Game.Keeping;
 using Domain.Game.Simulation;
 using Library.Commons.Game.Domain.Interfaces.Services;
 using Library.Commons.Game.Server.Constants;
@@ -25,10 +27,17 @@ namespace Application.Game.Server.Hubs
         private readonly FoodsTold _foodsTold;
         private readonly SnakesTold _snakesTold;
         private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(3);
+        private readonly LifeKeeper? _keeper;
+        private readonly LifeKeepingOptions? _keeping;
+        private readonly TimeProvider _time;
 
         public GameHub(IPlayerService playerService, IPlayerRoomService playerRoomService, IRoomsService roomsService, ITrackableIdGeneratorService trackableIdGeneratorService, IGameStateService gameStateService, IRoomInputQueue roomInputQueue, Serilog.ILogger logger,
-            JoinTickets joinTickets, AccountConnections accountConnections, PlayerViews views, FoodsTold foodsTold, SnakesTold snakesTold)
+            JoinTickets joinTickets, AccountConnections accountConnections, PlayerViews views, FoodsTold foodsTold, SnakesTold snakesTold,
+            LifeKeeper? keeper = null, LifeKeepingOptions? keeping = null, TimeProvider? time = null)
         {
+            _keeper = keeper;
+            _keeping = keeping;
+            _time = time ?? TimeProvider.System;
             ArgumentNullException.ThrowIfNull(views);
             ArgumentNullException.ThrowIfNull(foodsTold);
             _views = views;
@@ -54,16 +63,38 @@ namespace Application.Game.Server.Hubs
             if(!request.PlayerTrackableId.HasValue) 
                 await JoinAsNewPlayer(request);
             else
-                await JoinAsExistingPlayer(request.RoomId,request.PlayerTrackableId.Value);
+                await JoinAsExistingPlayer(request.RoomId,request.PlayerTrackableId.Value, KeptLifeRules.HashKey(request.KeepKey));
         }
 
-        private async Task JoinAsExistingPlayer(Guid roomId,Guid playerId)
+        /// <summary>
+        /// A page whose link dropped takes its snake over again: with the key it joined with (docs/GAME_DESIGN.md, 5c). When there is no snake to take
+        /// (it left into keeping, died, or the key does not match) the page is told, and joins afresh through the manager.
+        /// </summary>
+        private async Task JoinAsExistingPlayer(Guid roomId, Guid playerId, string? keyHash)
         {
             var roomTrackableId = _trackableIdGeneratorService.Generate(roomId);
             var playerTrackableId = _trackableIdGeneratorService.Generate(playerId);
-            var result = await RunInRoomAsync(roomId,
-                new ReconnectPlayerCommand(roomTrackableId, playerTrackableId, Context.ConnectionId), Context.ConnectionAborted);
-            if(result is null) return;
+            ReconnectedPlayer? result;
+            try
+            {
+                result = await RunInRoomAsync(roomId,
+                    new ReconnectPlayerCommand(roomTrackableId, playerTrackableId, Context.ConnectionId, keyHash), Context.ConnectionAborted);
+            }
+            catch (Exception failure) when (failure is OperationCanceledException or TimeoutException)
+            {
+                result = null;
+            }
+            if (result is null)
+            {
+                await Clients.Caller.NotInRoom(new NotInRoomEvent());
+                return;
+            }
+            await WelcomeBackAsync(roomId, result);
+        }
+
+        private async Task WelcomeBackAsync(Guid roomId, ReconnectedPlayer result)
+        {
+            var roomTrackableId = _trackableIdGeneratorService.Generate(roomId);
             RememberAccount(result.Player.AccountId);
             await Groups.RemoveFromGroupAsync(result.OldConnectionId, roomId.ToString(),
                 Context.ConnectionAborted);
@@ -90,11 +121,34 @@ namespace Application.Game.Server.Hubs
         private async Task JoinAsNewPlayer(JoinRoomRequest request)
         {
             var account = _joinTickets.Redeem(JoinTicket(), request.RoomId);
-            var player = await RunInRoomAsync(request.RoomId,
-                new JoinNewPlayerCommand(Context.ConnectionId, account?.DisplayName ?? request.Nickname, request.RoomId, account?.AccountId, account?.Look, account?.Skills),
-                Context.ConnectionAborted);
-            if (player is null)
+            var keyHash = KeptLifeRules.HashKey(request.KeepKey);
+            var owner = _keeper is null ? null : KeptLifeRules.OwnerOf(account?.AccountId, keyHash);
+            // Back before the grace ran out: the same snake, where it is (docs/GAME_DESIGN.md, 5c).
+            if (owner is not null && await RunInRoomAsync(request.RoomId, new TakeOverCoastingCommand(owner, Context.ConnectionId, keyHash), Context.ConnectionAborted) is { } coasting)
+            {
+                await WelcomeBackAsync(request.RoomId, coasting);
                 return;
+            }
+            var origin = _roomsService.GetRoom(_trackableIdGeneratorService.Generate(request.RoomId)) is { } room ? KeptLifeRules.OriginOf(room) : null;
+            var life = owner is not null && origin is not null ? await _keeper!.TakeAsync(owner, origin, Context.ConnectionAborted) : null;
+            IPlayer? player;
+            try
+            {
+                player = await RunInRoomAsync(request.RoomId,
+                    new JoinNewPlayerCommand(Context.ConnectionId, account?.DisplayName ?? request.Nickname, request.RoomId, account?.AccountId, account?.Look, account?.Skills,
+                        life, keyHash),
+                    Context.ConnectionAborted);
+            }
+            catch when (life is not null)
+            {
+                await _keeper!.PutBackAsync(owner!, origin!, life, account?.AccountId);
+                throw;
+            }
+            if (player is null)
+            {
+                if (life is not null) await _keeper!.PutBackAsync(owner!, origin!, life, account?.AccountId);
+                return;
+            }
             RememberAccount(account?.AccountId);
 
             var gameState = _gameStateService.GetGameState(_trackableIdGeneratorService.Generate(request.RoomId));
@@ -102,6 +156,8 @@ namespace Application.Game.Server.Hubs
             await Groups.AddToGroupAsync(Context.ConnectionId, gameState.Room.Guid.ToString(), Context.ConnectionAborted);
             await Clients.Client(Context.ConnectionId)
                 .RoomDetailsUpdated(new() { Width = gameState.Room.Width, Height = gameState.Room.Height });
+            if (life is not null)
+                await Clients.Client(Context.ConnectionId).LifeResumed(new LifeResumedEvent { Score = player.Score, Perks = player.Perks.Count });
             // Without the foods: each player is told of the foods of its own view by the game loop.
             await SendFirstSnapshotAsync(gameState);
         }
@@ -133,6 +189,17 @@ namespace Application.Game.Server.Hubs
             _snakesTold.Forget(Context.ConnectionId);
             // Nobody is told: a snake that left is not in the next snapshot.
             await RunInRoomAsync(room.Guid, new LeaveCommand(Context.ConnectionId), cancellationToken);
+        }
+
+        /// <summary>
+        /// The link dropped (docs/GAME_DESIGN.md, 5c): the snake stays in the world for the grace, going straight on, as hittable as any other. Pulling the
+        /// plug to escape a death under way does not save it; coming back in time takes it over again.
+        /// </summary>
+        private async Task DropCurrentConnectionAsync(TimeSpan grace)
+        {
+            var (_, gameState, room) = GetConnectionData();
+            if (gameState is null || room is null) return;
+            await RunInRoomAsync(room.Guid, new DropConnectionCommand(Context.ConnectionId, _time.GetUtcNow() + grace), CancellationToken.None);
         }
 
         public Task Steer(SteerRequest request)
@@ -212,7 +279,8 @@ namespace Application.Game.Server.Hubs
             try
             {
                 // The connection is already aborted, so the leave must not be tied to its cancellation token.
-                await LeaveCurrentRoomAsync(CancellationToken.None);
+                if (_keeping is { Grace: var grace } && grace > TimeSpan.Zero) await DropCurrentConnectionAsync(grace);
+                else await LeaveCurrentRoomAsync(CancellationToken.None);
             }
             catch (Exception failure)
             {

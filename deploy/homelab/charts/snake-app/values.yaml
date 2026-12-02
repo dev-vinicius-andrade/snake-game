@@ -8,6 +8,10 @@ appVersion: ""
 # Recreate: never two pods at once. The game server keeps its rooms in memory, so a second pod would split the players.
 strategy: Recreate
 
+# Seconds a stopping pod is given after SIGTERM before it is killed (the Kubernetes default). The game server asks for more: it hands its
+# players' lives to the manager before it stops (docs/GAME_DESIGN.md, 5c).
+terminationGracePeriodSeconds: 30
+
 image:
   repository: "" # set by deploy.sh
   tag: ""
