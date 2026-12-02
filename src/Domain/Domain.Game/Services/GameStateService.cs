@@ -1453,7 +1453,20 @@ public partial class GameStateService : IGameStateService
         => _trackableIdGeneratorService.IsType<IPlayer>(obstacle.CreatedyBy) && obstacle.CreatedyBy.Guid == player.Guid;
 
     private static SnakeBody ToSnakeBody(IPlayer player)
-        => new(player.Guid, ToPoints(player.Path));
+    {
+        var points = ToPoints(player.Path);
+        Point? direction = null;
+        if (points.Length >= 2)
+        {
+            var head = points[^1];
+            var neck = points[^2];
+            var dx = head.X - neck.X;
+            var dy = head.Y - neck.Y;
+            var length = Math.Sqrt(dx * dx + dy * dy);
+            if (length > 0) direction = new Point(dx / length, dy / length);
+        }
+        return new SnakeBody(player.Guid, points) { HeadDirection = direction };
+    }
 
     /// <summary>The points of a path, to read: the path's own array when it has one, which is not to be changed.</summary>
     private static Point[] ToPoints(IEnumerable<IPointAxis> path)

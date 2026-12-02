@@ -4,11 +4,15 @@ public readonly record struct Point(double X, double Y);
 
 /// <summary>
 /// A snake as the rules see it. Segments are ordered tail to head, the head is the last one. <see cref="Width"/> is how wide its head and
-/// body are; left at 0 the snake is as wide as the hit size.
+/// body are; left at 0 the snake is as wide as the hit size. <see cref="HeadDirection"/> is the unit vector the head faces; when set,
+/// only the front edge of the head counts for collision (the side with the eyes), so glancing blows from behind or the sides do not kill.
 /// </summary>
 public sealed record SnakeBody(Guid Id, IReadOnlyList<Point> Segments)
 {
     public double Width { get; init; }
+
+    /// <summary>Unit vector the head faces. Null means the full head square counts (legacy / tests without direction).</summary>
+    public Point? HeadDirection { get; init; }
 
     internal double WidthOr(double hitSize) => Width > 0 ? Width : hitSize;
 }
@@ -67,6 +71,7 @@ public sealed class SnakeCollisionRules
     {
         var head = snake.Segments[^1];
         var width = snake.WidthOr(hitSize);
+        var direction = snake.HeadDirection;
         for (var index = 0; index < snakes.Count; index++)
         {
             var other = snakes[index];
@@ -76,8 +81,35 @@ public sealed class SnakeCollisionRules
             if (!boxes[index].IsWithin(head, (width + otherWidth) / 2)) continue;
             var segments = other.Segments;
             for (var segment = 0; segment < segments.Count; segment++)
-                if (HitBox.Overlaps(head, width, segments[segment], otherWidth)) return other.Id;
+            {
+                if (direction is { } dir)
+                {
+                    // Front edge only: project the target segment onto the head's facing direction and check only the
+                    // forward half of the head square. A segment behind or to the side of the eyes does not count.
+                    if (!FrontEdgeOverlaps(head, width, dir, segments[segment], otherWidth)) continue;
+                }
+                else if (!HitBox.Overlaps(head, width, segments[segment], otherWidth)) continue;
+                return other.Id;
+            }
         }
         return null;
+    }
+
+    /// <summary>
+    /// True when the target square overlaps the front edge of the head square. The front edge is the half of the head that faces
+    /// <paramref name="direction"/>: a thin slab one pixel deep along the facing side. A segment must be in front of the head centre
+    /// (dot product with the direction is positive) and within reach laterally to count.
+    /// </summary>
+    private static bool FrontEdgeOverlaps(Point head, double headSize, Point direction, Point target, double targetSize)
+    {
+        var dx = target.X - head.X;
+        var dy = target.Y - head.Y;
+        var reach = (headSize + targetSize) / 2;
+        // Lateral distance: how far the target is perpendicular to the facing direction. Must be within combined half-widths.
+        var lateral = Math.Abs(-direction.Y * dx + direction.X * dy);
+        if (lateral > reach) return false;
+        // Forward distance: how far ahead of the head centre the target is. Must be positive (in front) and within reach.
+        var forward = direction.X * dx + direction.Y * dy;
+        return forward >= 0 && forward <= reach;
     }
 }

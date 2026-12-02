@@ -119,7 +119,8 @@ describe("drawFrame with cosmetics", () => {
 
     const glow = calls.filter((call) => call.w === 5 && call.h === 5);
     expect(glow).toHaveLength(5);
-    expect(glow[0]).toMatchObject({ x: 5, y: 5 });
+    // Glow sits one pixel outside the centred segment block: corner shifted from (5,5) to (3,3).
+    expect(glow[0]).toMatchObject({ x: 3, y: 3 });
     expect(new Set(glow.map((call) => call.style))).toEqual(new Set(["#ff7b00", "#ffd23f"]));
     const lastGlow = calls.lastIndexOf(glow[glow.length - 1]);
     expect(lastGlow).toBeLessThan(calls.findIndex((call) => call.style === "#ffaa00"));

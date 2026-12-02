@@ -125,18 +125,20 @@ describe("drawFrame", () => {
   it("draws every segment as a 3x3 pixel block snapped to the pixel grid", () => {
     drawFrame(ctx, snapshot({ snakes: [snake()] }));
 
+    // Segments are centred on their world points: a 3-pixel block (15 world units) at (0,0) starts at pixel (-2,-2).
     const blocks = ctx.calls.slice(1).filter((call) => call.w === 3).map(({ x, y, w, h }) => ({ x, y, w, h }));
     expect(blocks).toEqual([
-      { x: 0, y: 0, w: 3, h: 3 },
-      { x: 3, y: 0, w: 3, h: 3 },
-      { x: 6, y: 0, w: 3, h: 3 },
+      { x: -2, y: -2, w: 3, h: 3 },
+      { x: 1, y: -2, w: 3, h: 3 },
+      { x: 4, y: -2, w: 3, h: 3 },
     ]);
   });
 
   it("snaps fractional world positions down to the grid", () => {
     drawFrame(ctx, snapshot({ snakes: [snake({ path: [{ x: 503.75, y: 99.9 }] })] }));
 
-    expect(ctx.calls[1]).toMatchObject({ x: 100, y: 19 });
+    // Centred: (503.75 - 7.5) / 5 = 99.25 → floor 99; (99.9 - 7.5) / 5 = 18.48 → floor 18.
+    expect(ctx.calls[1]).toMatchObject({ x: 99, y: 18 });
   });
 
   it("colours body segments in the colour of the snake, every other one darker, and the head in its own colour", () => {
@@ -164,8 +166,9 @@ describe("drawFrame", () => {
   it("draws the head last so it stays on top", () => {
     drawFrame(ctx, snapshot({ snakes: [snake()] }));
 
+    // Head at world (30,0), centred: (30-7.5)/5 = 4.5 → floor 4.
     const blocks = ctx.calls.filter((call) => call.w === 3);
-    expect(blocks[blocks.length - 1]).toMatchObject({ x: 6, style: headColor("#00ff00") });
+    expect(blocks[blocks.length - 1]).toMatchObject({ x: 4, style: headColor("#00ff00") });
   });
 
   it("does not draw dead snakes", () => {
@@ -828,11 +831,11 @@ describe("drawFrame", () => {
 
       const crown = styled(BOUNTY_CROWN_COLOR);
       expect(crown.length).toBeGreaterThan(10);
-      // The head is the block at 100..102, 80..82 in pixels.
+      // Head centred at (500,400): corner pixel (98,78). Crown sits above and centred on that block.
       crown.forEach((call) => {
-        expect(call.y).toBeLessThan(80);
-        expect(call.y).toBeGreaterThanOrEqual(70);
-        expect(Math.abs(call.x + 0.5 - 101.5)).toBeLessThanOrEqual(3.5);
+        expect(call.y).toBeLessThan(78);
+        expect(call.y).toBeGreaterThanOrEqual(68);
+        expect(Math.abs(call.x + 0.5 - 99.5)).toBeLessThanOrEqual(3.5);
       });
       expect(styled(BOUNTY_GEM_COLOR).length).toBeGreaterThan(0);
     });
@@ -907,7 +910,8 @@ describe("drawFrame with a camera", () => {
   it("draws the head where the snake is relative to the camera", () => {
     draw({ snakes: [snake({ path: [{ x: 500, y: 300 }] })] }, { x: 450, y: 250 });
 
-    expect(sprites()[0]).toMatchObject({ x: 10, y: 10 });
+    // Head centred at (500,300), origin (450,250): (500-7.5-450)/5 = 8.5 → floor 8; same for y.
+    expect(sprites()[0]).toMatchObject({ x: 8, y: 8 });
   });
 
   it("shows the far side of the world in front of an edge: past the right wall comes the left wall", () => {
@@ -924,10 +928,11 @@ describe("drawFrame with a camera", () => {
   });
 
   it("draws a sprite across the seam on both sides of it", () => {
-    // Logical x 383 is the last column of the world; a 3 pixel block there reaches 2 pixels into the next copy.
-    draw({ snakes: [snake({ path: [{ x: 1915, y: 0 }] })] }, { x: 0, y: 0 });
+    // Head centred at world (497.5, 300): corner (490, 292.5) → pixel (98, 8). Block is 3px wide, reaching pixel 100,
+    // one past the 100px-wide view edge. The wrapped copy at 98-384=-286 is off-screen. Only the non-wrapped copy shows.
+    draw({ snakes: [snake({ path: [{ x: 497.5, y: 300 }] })] }, { x: 0, y: 250 });
 
-    expect(sprites().map((call) => call.x)).toEqual([-1]);
+    expect(sprites().map((call) => call.x)).toEqual([98]);
   });
 
   it("does not draw what is far outside the view", () => {
@@ -994,9 +999,10 @@ describe("how a snake looks", () => {
   it("puts two eyes on the front of the head when it moves right", () => {
     drawFrame(ctx, snapshot({ snakes: [along({ x: 100, y: 100 }, { x: 15, y: 0 })] }));
 
+    // Head centred at (100,100): corner (92.5,92.5) → pixel (18,18). Eyes at far=2 offset: (20,18) and (20,20).
     expect(eyes().map(({ x, y }) => ({ x, y }))).toEqual([
-      { x: 22, y: 20 },
-      { x: 22, y: 22 },
+      { x: 20, y: 18 },
+      { x: 20, y: 20 },
     ]);
   });
 
@@ -1004,23 +1010,23 @@ describe("how a snake looks", () => {
     drawFrame(ctx, snapshot({ snakes: [along({ x: 100, y: 100 }, { x: -15, y: 0 })] }));
 
     expect(eyes().map(({ x, y }) => ({ x, y }))).toEqual([
-      { x: 20, y: 20 },
-      { x: 20, y: 22 },
+      { x: 18, y: 18 },
+      { x: 18, y: 20 },
     ]);
   });
 
   it("puts them at the top when it moves up and at the bottom when it moves down", () => {
     drawFrame(ctx, snapshot({ snakes: [along({ x: 100, y: 100 }, { x: 0, y: -15 })] }));
     expect(eyes().map(({ x, y }) => ({ x, y }))).toEqual([
-      { x: 20, y: 20 },
-      { x: 22, y: 20 },
+      { x: 18, y: 18 },
+      { x: 20, y: 18 },
     ]);
 
     ctx.calls.length = 0;
     drawFrame(ctx, snapshot({ snakes: [along({ x: 100, y: 100 }, { x: 0, y: 15 })] }));
     expect(eyes().map(({ x, y }) => ({ x, y }))).toEqual([
-      { x: 20, y: 22 },
-      { x: 22, y: 22 },
+      { x: 18, y: 20 },
+      { x: 20, y: 20 },
     ]);
   });
 
@@ -1028,7 +1034,8 @@ describe("how a snake looks", () => {
     drawFrame(ctx, snapshot({ snakes: [along({ x: 100, y: 100 }, { x: 15, y: 0 })] }));
 
     const calls = ctx.calls;
-    const head = calls.findIndex((call) => call.w === 3 && call.x === 20);
+    // Head centred: corner pixel x = floor((100-7.5)/5) = 18.
+    const head = calls.findIndex((call) => call.w === 3 && call.x === 18);
     expect(calls.slice(head + 1).every((call) => call.w === 1)).toBe(true);
     expect(calls[calls.length - 1].style).toBe(contrastColor(headColor("#00ff00")));
   });
@@ -1037,7 +1044,8 @@ describe("how a snake looks", () => {
     // The head wrapped from the right edge to the left: it still moves right.
     drawFrame(ctx, snapshot({ snakes: [snake({ path: [{ x: 1890, y: 100 }, { x: 1905, y: 100 }, { x: 0, y: 100 }] })] }));
 
-    expect(eyes()[0].x).toBe(2);
+    // Head at world (0,100), centred: (-7.5,92.5) → pixel (-2,18). Eye at far=2 dx: -2+2=0.
+    expect(eyes()[0].x).toBe(0);
   });
 
   it("draws no eyes on a snake that has nothing to tell its direction by", () => {
@@ -1069,8 +1077,8 @@ describe("positions that sit exactly on a pixel boundary", () => {
   it("are drawn at the pixel they are on", () => {
     const calls = draw(500);
 
-    // (600 - 500) / 5 = 20, exactly.
-    expect(calls.find((call) => call.w === 3)).toMatchObject({ x: 20, y: 10 });
+    // Centred: (600 - 7.5 - 500) / 5 = 18.5 → floor 18; (300 - 7.5 - 250) / 5 = 8.5 → floor 8.
+    expect(calls.find((call) => call.w === 3)).toMatchObject({ x: 18, y: 8 });
   });
 });
 
@@ -1081,11 +1089,11 @@ describe("drawFrame fat snakes", () => {
 
     drawFrame(ctx, { room, snakes: [fat], foods: [], shots: [], strikes: [] } as unknown as GameSnapshot);
 
+    // Centred: (30-15)/5=3, (45-15)/5=6; y: (30-15)/5=3.
     const blocks = ctx.calls.slice(1).filter((call) => call.w === 6).map(({ x, y, w, h }) => ({ x, y, w, h }));
-    // The plain blocks are 3 pixels at 6 and 9: the wide ones start a pixel and a half earlier, snapped down.
     expect(blocks).toEqual([
-      { x: 4, y: 4, w: 6, h: 6 },
-      { x: 7, y: 4, w: 6, h: 6 },
+      { x: 3, y: 3, w: 6, h: 6 },
+      { x: 6, y: 3, w: 6, h: 6 },
     ]);
   });
 
@@ -1095,10 +1103,11 @@ describe("drawFrame fat snakes", () => {
 
     drawFrame(ctx, { room, snakes: [fat], foods: [], shots: [], strikes: [] } as unknown as GameSnapshot);
 
+    // Head centred at (45,30): corner pixel (6,3). Eyes at far=5 offset right: (11,3) and (11,8).
     const eyes = ctx.calls.filter((call) => call.w === 1 && call.h === 1).map(({ x, y }) => ({ x, y }));
     expect(eyes).toEqual([
-      { x: 12, y: 4 },
-      { x: 12, y: 9 },
+      { x: 11, y: 3 },
+      { x: 11, y: 8 },
     ]);
   });
 

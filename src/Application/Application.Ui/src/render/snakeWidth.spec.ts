@@ -26,12 +26,14 @@ describe("widthPixels", () => {
 });
 
 describe("widenedCorner", () => {
-  it("moves the corner out so the wider block has the same middle", () => {
-    expect(widenedCorner({ x: 100, y: 100 }, 3, 6, 5)).toEqual({ x: 92.5, y: 92.5 });
+  it("centres every block on its point so the visual matches the server hitbox", () => {
+    // A 6-pixel block at pixelSize 5 is 30 world units wide; its corner sits 15 units left/up of the centre.
+    expect(widenedCorner({ x: 100, y: 100 }, 3, 6, 5)).toEqual({ x: 85, y: 85 });
   });
 
-  it("leaves a plain block where it is", () => {
-    expect(widenedCorner({ x: 100, y: 100 }, 3, 3, 5)).toEqual({ x: 100, y: 100 });
+  it("centres a plain block too, not just widened ones", () => {
+    // A 3-pixel block at pixelSize 5 is 15 world units wide; half of that is 7.5.
+    expect(widenedCorner({ x: 100, y: 100 }, 3, 3, 5)).toEqual({ x: 92.5, y: 92.5 });
   });
 });
 

@@ -14,12 +14,13 @@ export function widthPixels(basePixels: number, scale: number): number {
 }
 
 /**
- * Where the block of `pixels` goes so its middle is the middle of the plain block at `point`: a snake gets fatter around its path, which
- * is what the server measures hits from.
+ * Where the block of `pixels` goes so its middle is at `point`: the server treats each segment's position as the centre of its hitbox,
+ * so the visual block must be centred on the same point for every width. Without this offset a thin snake's sprite sits half a segment
+ * off from where the server says it is.
  */
-export function widenedCorner(point: GamePoint, basePixels: number, pixels: number, pixelSize: number): GamePoint {
-  const out = ((pixels - basePixels) / 2) * pixelSize;
-  return out === 0 ? point : { x: point.x - out, y: point.y - out };
+export function widenedCorner(point: GamePoint, _basePixels: number, pixels: number, pixelSize: number): GamePoint {
+  const out = (pixels / 2) * pixelSize;
+  return { x: point.x - out, y: point.y - out };
 }
 
 /** How many times as much of the world the camera shows to a snake this wide: the fatter it is, the farther it sees. */

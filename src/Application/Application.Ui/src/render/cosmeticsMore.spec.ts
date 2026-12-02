@@ -217,15 +217,17 @@ describe("drawFrame with the other cosmetics", () => {
     const one = eyePixels(draw(snapshotOf(snake({ wears: ["eyes-one"] }))), "#ff00ff");
     const bar = eyePixels(draw(snapshotOf(snake({ wears: ["eyes-visor"] }))), "#0000ff");
 
-    expect(one).toEqual([{ style: "#ff00ff", x: 74, y: 61, w: 1, h: 1 }]);
-    expect(bar.map((call) => [call.x, call.y])).toEqual([[74, 60], [74, 61], [74, 62]]);
+    // Head at world (360,300), centred: corner pixel (70,58). Eyes at far=2 offset right: x=72.
+    expect(one).toEqual([{ style: "#ff00ff", x: 72, y: 59, w: 1, h: 1 }]);
+    expect(bar.map((call) => [call.x, call.y])).toEqual([[72, 58], [72, 59], [72, 60]]);
   });
 
   it("draws the eyes of the game for a snake that wears none, and for eyes that would not show on its head", () => {
     const plain = eyePixels(draw(snapshotOf(snake())), contrastColor(head));
     const hidden = draw(snapshotOf(snake({ color: { fillColor: "#ffffff", border: "#ffffff" }, wears: ["eyes-pale"] })));
 
-    expect(plain.map((call) => [call.x, call.y])).toEqual([[74, 60], [74, 62]]);
+    // Head at world (360,300), centred: corner pixel (70,58). Eyes at far=2 offset right: x=72.
+ expect(plain.map((call) => [call.x, call.y])).toEqual([[72, 58], [72, 60]]);
     expect(eyePixels(hidden, "#909090")).toEqual([]);
     expect(eyePixels(hidden, contrastColor(headColor("#ffffff")))).toHaveLength(3);
   });
@@ -236,11 +238,12 @@ describe("drawFrame with the other cosmetics", () => {
     const body = calls.findIndex((call) => call.style === "#00ff00");
     const boosting = draw(snapshotOf(snake({ wears: ["trail-comet"], isBoosting: true })));
 
-    expect(calls[first]).toMatchObject({ x: 57, y: 60, w: 3, h: 3 });
+    // Trail segments centred like body segments: shifted -2 pixels on each axis from old top-left anchoring.
+    expect(calls[first]).toMatchObject({ x: 55, y: 58, w: 3, h: 3 });
     expect(first).toBeGreaterThanOrEqual(0);
     expect(first).toBeLessThan(body);
-    expect(boosting.filter((call) => call.x < 60 && call.y === 60 && call.w === 3)).toHaveLength(TRAIL_BOOST_LENGTH);
-    expect(calls.filter((call) => call.x < 60 && call.y === 60 && call.w === 3)).toHaveLength(TRAIL_LENGTH);
+    expect(boosting.filter((call) => call.x < 58 && call.y === 58 && call.w === 3)).toHaveLength(TRAIL_BOOST_LENGTH);
+    expect(calls.filter((call) => call.x < 58 && call.y === 58 && call.w === 3)).toHaveLength(TRAIL_LENGTH);
   });
 
   it("draws a burst as single pixels, before the snakes", () => {
@@ -266,11 +269,12 @@ describe("drawFrame with the other cosmetics", () => {
   });
 
   it("slides a flowing skin and fades a gradient along the body", () => {
-    const flowing = (timeMs: number) => draw(snapshotOf(snake({ skin: "skin-flow" })), { timeMs }).filter((call) => call.w === 3 && call.y === 60 && call.x === 69);
+    // Segments centred: y shifted from 60 to 58, x shifted from 69 to 67 and 60 to 58.
+    const flowing = (timeMs: number) => draw(snapshotOf(snake({ skin: "skin-flow" })), { timeMs }).filter((call) => call.w === 3 && call.y === 58 && call.x === 67);
     const faded = draw(snapshotOf(snake({ skin: "skin-fade" })));
 
     expect(flowing(0)[0].style).not.toBe(flowing(FLOW_MS)[0].style);
-    expect(faded.find((call) => call.x === 60 && call.w === 3)?.style).toBe("#0000ff");
+    expect(faded.find((call) => call.x === 58 && call.w === 3)?.style).toBe("#0000ff");
   });
 });
 
