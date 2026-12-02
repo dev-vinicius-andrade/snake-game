@@ -42,7 +42,7 @@ A key made on the page has the same two levels and the same rules. Both kinds wo
 The **Keys** section of the MCP tab makes, lists and revokes keys. A change works at once: no `.env`, no deploy, no restart. Code: `Mcp/McpKeyFormat.cs`,
 `McpKeyStore.cs`, `McpKeys.cs`, `McpKeyAdmin.cs`, `Controllers/AdminMcpKeysController.cs`; tests `McpKeyFormatTests`, `McpKeyAdminTests`, `AdminMcpKeysEndpointTests`.
 
-**Who may do what.** Only the **owner** (a request with the site admin key, `X-Admin-Key`) makes and revokes keys, any key. A signed-in administrator
+**Who may do what.** Only the **owner** (a request with the site admin key, `X-Admin-Key`, or a signed-in account with the `owner` role, [ROLES.md](ROLES.md)) makes and revokes keys, any key. A signed-in administrator
 (without the site admin key) sees the list (labels, levels, how each key starts, dates, state: nothing secret) and is answered `403 ownerOnly` on a make or a
 revoke; the page tells them keys are made with the site admin key. The check is the one of custom events: the request is the owner's when `AdminAuth` let it in
 by the key, not by an account's role. An MCP key never gets in: `/admin/mcp/keys` has the admin auth of every `/admin/...` endpoint, which knows nothing of MCP
@@ -144,6 +144,7 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `server_health` | read | the manager answers, its version, uptime, how many game servers report rooms, the gameplay revision, whether a database is in use, the caller's key level, and how many keys of each level work (`activeKeys`, numbers only) |
 | `rooms` | read | rooms and players in all, the public rooms (as the lobby lists them) and the private ones (no name, no code), each with its `id`, its `mode` (`normal` or `survival`), what it does differently and `skillsCount` (how much skills count there) |
 | `rankings` | read | `all_time` and `today` (the lobby's top scores) or `players` (every player by best score, paged, with a name search) |
+| `roles` | read | the roles an account can have (`user`, `admin`, `owner`), what each may do, and how many accounts hold admin and owner ([ROLES.md](ROLES.md)). Counts only, no names. There is no tool that gives or takes a role: that is done on the admin page or with the site admin key, and an MCP key is never an owner. |
 | `player_profile` | read | a player's public profile and unlocked achievements, by name (several matches: a list with keys) or by key |
 | `achievements` | read | the achievement catalog: every condition (stat and threshold), the scope (`lifetime` or `oneLife`), tier, title, how many players hold each, out of how many; paged |
 | `gameplay_config` | read | one part of the config: `overview`, `perks`, `perk` (one), `perk_options`, `rewards` (with what gives each), `prizes`, `world_events` (all or one), `rooms` (private room lifetimes, map size) |

@@ -26,10 +26,11 @@ public sealed class AdminRolesControllerTests
 
     private Guid NewPlayer(string name, int tag) => _accounts.Register(name, tag, null, Ip).Value!.Account.Id;
 
-    private AdminRolesController Controller(Guid? callerAccount = null)
+    private AdminRolesController Controller(Guid? callerAccount = null, bool callerIsOwner = false)
     {
         var http = new DefaultHttpContext();
         if (callerAccount is Guid id) http.Items[AdminAuth.AccountItem] = id;
+        if (callerIsOwner) http.Items[AdminAuth.OwnerItem] = true;
         return new AdminRolesController(_accounts, _roles) { ControllerContext = new ControllerContext { HttpContext = http } };
     }
 
@@ -47,6 +48,57 @@ public sealed class AdminRolesControllerTests
 
         Assert.Equal(StatusCodes.Status204NoContent, Status(result));
         Assert.Equal(new[] { Roles.Admin }, _roles.RolesOf(id));
+    }
+
+    [Fact]
+    public void Grant_TheOwnerRole_IsGivenByTheSiteKeyOrAnOwner_NotByAnAdmin()
+    {
+        var me = NewPlayer("Vini", 9291);
+        var other = NewPlayer("Bob", 1234);
+        _roles.Grant(me, Roles.Admin);
+
+        var refused = Controller(callerAccount: me).Grant(Roles.Owner, "Vini", 9291);
+        Assert.Equal(StatusCodes.Status403Forbidden, Status(refused));
+        Assert.Equal("ownerOnly", ErrorOf(refused));
+        Assert.Equal(new[] { Roles.Admin }, _roles.RolesOf(me));
+
+        Assert.Equal(StatusCodes.Status204NoContent, Status(Controller().Grant(Roles.Owner, "Vini", 9291)));
+        Assert.Contains(Roles.Owner, _roles.RolesOf(me));
+
+        Assert.Equal(StatusCodes.Status204NoContent, Status(Controller(callerAccount: me, callerIsOwner: true).Grant(Roles.Owner, "Bob", 1234)));
+        Assert.Contains(Roles.Owner, _roles.RolesOf(other));
+    }
+
+    [Fact]
+    public void Revoke_TheOwnerRole_IsTakenByAnOwnerOnly_AndNeverFromOneself()
+    {
+        var me = NewPlayer("Vini", 9291);
+        var other = NewPlayer("Bob", 1234);
+        _roles.Grant(me, Roles.Owner);
+        _roles.Grant(other, Roles.Owner);
+
+        Assert.Equal("ownerOnly", ErrorOf(Controller(callerAccount: NewPlayer("Ana", 42)).Revoke(Roles.Owner, "Bob", 1234)));
+        Assert.Equal("cannotRevokeSelf", ErrorOf(Controller(callerAccount: me, callerIsOwner: true).Revoke(Roles.Owner, "Vini", 9291)));
+        Assert.Equal(StatusCodes.Status204NoContent, Status(Controller(callerAccount: me, callerIsOwner: true).Revoke(Roles.Owner, "Bob", 1234)));
+
+        Assert.Equal(new[] { Roles.Owner }, _roles.RolesOf(me));
+        Assert.Empty(_roles.RolesOf(other));
+    }
+
+    [Fact]
+    public void List_NamesTheOwners_AndSaysWhetherTheCallerIsOne()
+    {
+        var me = NewPlayer("Vini", 9291);
+        _roles.Grant(me, Roles.Owner);
+
+        var asAdmin = JsonSerializer.SerializeToElement(Assert.IsType<OkObjectResult>(Controller(callerAccount: NewPlayer("Ana", 42)).List()).Value, WebJson);
+        var asOwner = JsonSerializer.SerializeToElement(Assert.IsType<OkObjectResult>(Controller(callerAccount: me, callerIsOwner: true).List()).Value, WebJson);
+        var withKey = JsonSerializer.SerializeToElement(Assert.IsType<OkObjectResult>(Controller().List()).Value, WebJson);
+
+        Assert.Equal("Vini#09291", asAdmin.GetProperty("owners")[0].GetProperty("handle").GetString());
+        Assert.False(asAdmin.GetProperty("isOwner").GetBoolean());
+        Assert.True(asOwner.GetProperty("isOwner").GetBoolean());
+        Assert.True(withKey.GetProperty("isOwner").GetBoolean());
     }
 
     [Fact]
@@ -120,7 +172,7 @@ public sealed class AdminRolesControllerTests
         var ok = Assert.IsType<OkObjectResult>(Controller().List());
 
         var body = JsonSerializer.SerializeToElement(ok.Value, WebJson);
-        Assert.Equal(new[] { Roles.User, Roles.Admin }, body.GetProperty("roles").EnumerateArray().Select(role => role.GetString()));
+        Assert.Equal(new[] { Roles.User, Roles.Admin, Roles.Owner }, body.GetProperty("roles").EnumerateArray().Select(role => role.GetString()));
         var admin = Assert.Single(body.GetProperty("admins").EnumerateArray());
         Assert.Equal("Vini", admin.GetProperty("displayName").GetString());
         Assert.Equal("Vini#09291", admin.GetProperty("handle").GetString());

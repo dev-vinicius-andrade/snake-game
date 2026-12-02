@@ -94,6 +94,7 @@ public sealed class McpNeverExposeTests
             ("control_preferences_summary", new()),
             ("kept_lives", new()),
             ("survival_settings", new()),
+            ("roles", new()),
             ("custom_events", new()),
             ("custom_event", new() { ["id"] = "gold-rush" }),
             ("custom_event_options", new()),

@@ -89,7 +89,7 @@ public class AdminCustomEventsController(CustomEventsAdmin events) : Controller
         => Answer(await events.StartNowAsync(id, roomId, cancellationToken));
 
     /// <summary>The owner is the holder of the admin key: a request let in by a signed-in admin's role carries the account.</summary>
-    private bool IsOwner => !HttpContext.Items.ContainsKey(AdminAuth.AccountItem);
+    private bool IsOwner => AdminAuth.IsOwner(HttpContext);
 
     private CustomEventActor Actor => new(IsOwner);
 

@@ -33,7 +33,9 @@ public sealed class AdminAuthTests
         return (registered.Token, registered.Account.Id);
     }
 
-    private IActionResult? Run(string? adminKey = null, string? bearer = null, string[]? configuredKeys = null)
+    private IActionResult? Run(string? adminKey = null, string? bearer = null, string[]? configuredKeys = null) => RunFor(adminKey, bearer, configuredKeys).Result;
+
+    private (IActionResult? Result, HttpContext Http) RunFor(string? adminKey = null, string? bearer = null, string[]? configuredKeys = null)
     {
         var services = new ServiceCollection()
             .AddSingleton<IOptions<AuthConfiguration>>(Options.Create(new AuthConfiguration { AdminApiKeys = (configuredKeys ?? [Key]).ToList() }))
@@ -45,7 +47,7 @@ public sealed class AdminAuthTests
         if (bearer is not null) http.Request.Headers.Authorization = $"Bearer {bearer}";
         var context = new AuthorizationFilterContext(new ActionContext(http, new RouteData(), new ActionDescriptor()), []);
         new AdminAuth().OnAuthorization(context);
-        return context.Result;
+        return (context.Result, http);
     }
 
     [Fact]
@@ -78,6 +80,37 @@ public sealed class AdminAuthTests
         _roles.Grant(id, Roles.Admin);
 
         Assert.Null(Run(bearer: token, configuredKeys: []));
+    }
+
+    [Fact]
+    public void AnOwner_IsLetThrough_AndIsTheOwner_AnAdminIsNot_TheKeyIs()
+    {
+        var (ownerToken, ownerId) = NewPlayer();
+        _roles.Grant(ownerId, Roles.Owner);
+
+        var asOwner = RunFor(bearer: ownerToken);
+        Assert.Null(asOwner.Result);
+        Assert.True(AdminAuth.IsOwner(asOwner.Http));
+        Assert.Equal(ownerId, asOwner.Http.Items[AdminAuth.AccountItem]);
+
+        _roles.Revoke(ownerId, Roles.Owner);
+        _roles.Grant(ownerId, Roles.Admin);
+        var asAdmin = RunFor(bearer: ownerToken);
+        Assert.Null(asAdmin.Result);
+        Assert.False(AdminAuth.IsOwner(asAdmin.Http));
+
+        var withKey = RunFor(adminKey: Key);
+        Assert.Null(withKey.Result);
+        Assert.True(AdminAuth.IsOwner(withKey.Http));
+    }
+
+    [Fact]
+    public void Roles_AnOwnerIsAnAdminToo()
+    {
+        Assert.Equal(new[] { Roles.User, Roles.Admin, Roles.Owner }, Roles.Effective([Roles.Owner]));
+        Assert.True(Roles.IsAdmin([Roles.Owner]));
+        Assert.True(Roles.IsOwner([Roles.Owner]));
+        Assert.False(Roles.IsOwner([Roles.Admin]));
     }
 
     [Fact]

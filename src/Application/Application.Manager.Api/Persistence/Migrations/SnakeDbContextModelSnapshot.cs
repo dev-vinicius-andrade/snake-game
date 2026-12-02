@@ -1626,6 +1626,10 @@ namespace Application.Manager.Api.Persistence.Migrations
                         new
                         {
                             Name = "admin"
+                        },
+                        new
+                        {
+                            Name = "owner"
                         });
                 });
 

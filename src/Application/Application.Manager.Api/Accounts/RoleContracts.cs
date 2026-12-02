@@ -5,15 +5,17 @@ namespace Application.Manager.Api.Accounts;
 /// <summary>
 /// The roles a player can have (docs/ROLES.md). Every account is a <see cref="User"/>; an <see cref="Admin"/> can also manage the game
 /// (the admin page): perks, world events, rooms and who else is an admin. A role is attached to an account, so it follows the player to
-/// whatever device they sign in on.
+/// whatever device they sign in on. An <see cref="Owner"/> is an admin who may also do what used to need the site admin key: put a custom
+/// event Live, make and revoke MCP keys, and say who else is an owner. Only an owner (or the site admin key) makes an owner.
 /// </summary>
 public static class Roles
 {
     public const string User = "user";
     public const string Admin = "admin";
+    public const string Owner = "owner";
 
     /// <summary>Every role there is, in the order they are listed.</summary>
-    public static IReadOnlyList<string> All { get; } = [User, Admin];
+    public static IReadOnlyList<string> All { get; } = [User, Admin, Owner];
 
     /// <summary>The role as it is kept: trimmed, lower case. Null when blank.</summary>
     public static string? Normalize(string? role) => string.IsNullOrWhiteSpace(role) ? null : role.Trim().ToLowerInvariant();
@@ -24,10 +26,14 @@ public static class Roles
         ArgumentNullException.ThrowIfNull(granted);
         var held = granted.ToHashSet(StringComparer.Ordinal);
         held.Add(User);
+        if (held.Contains(Owner)) held.Add(Admin);
         return All.Where(held.Contains).ToList();
     }
 
-    public static bool IsAdmin(IEnumerable<string> granted) => granted.Contains(Admin, StringComparer.Ordinal);
+    /// <summary>An admin, or an owner, who is one too.</summary>
+    public static bool IsAdmin(IEnumerable<string> granted) => granted.Any(role => role is Admin or Owner);
+
+    public static bool IsOwner(IEnumerable<string> granted) => granted.Contains(Owner, StringComparer.Ordinal);
 }
 
 /// <summary>Where the roles granted to accounts are kept. The database (<c>EfRoleStore</c>), or memory when there is no database.</summary>

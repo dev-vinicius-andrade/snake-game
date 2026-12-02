@@ -18,11 +18,11 @@ public sealed class EfRoleStoreTests : IDisposable
     }
 
     [Fact]
-    public void TheRolesTable_HasUserAndAdmin()
+    public void TheRolesTable_HasUserAdminAndOwner()
     {
         using var context = _host.Factory.CreateDbContext();
 
-        Assert.Equal(new[] { Roles.Admin, Roles.User }, context.Roles.Select(role => role.Name).OrderBy(name => name));
+        Assert.Equal(new[] { Roles.Admin, Roles.Owner, Roles.User }, context.Roles.Select(role => role.Name).OrderBy(name => name));
     }
 
     [Fact]

@@ -20,6 +20,15 @@ public sealed class AdminAuth : Attribute, IAuthorizationFilter
     /// <summary>Where the filter leaves the id of the admin account (a <see cref="Guid"/>) when the request was let in by its role, not by a key.</summary>
     public const string AccountItem = "snake.adminAccountId";
 
+    /// <summary>Set (to true) beside <see cref="AccountItem"/> when that account has the <see cref="Roles.Owner"/> role.</summary>
+    public const string OwnerItem = "snake.adminIsOwner";
+
+    /// <summary>
+    /// The request is the owner's: it came with the site admin key, or from an account with the <see cref="Roles.Owner"/> role. Only the owner
+    /// puts a custom event Live, makes or revokes MCP keys, and says who is an owner (docs/ROLES.md).
+    /// </summary>
+    public static bool IsOwner(HttpContext http) => !http.Items.ContainsKey(AccountItem) || http.Items.ContainsKey(OwnerItem);
+
     public void OnAuthorization(AuthorizationFilterContext context)
     {
         var http = context.HttpContext;
@@ -41,9 +50,11 @@ public sealed class AdminAuth : Attribute, IAuthorizationFilter
         var account = accounts?.Authenticate(BearerToken(http));
         if (account is null || roles is null)
             return new UnauthorizedObjectResult("An admin key or an admin sign in is needed");
-        if (!Roles.IsAdmin(roles.RolesOf(account.Id)))
+        var held = roles.RolesOf(account.Id);
+        if (!Roles.IsAdmin(held))
             return new ObjectResult("Not an admin") { StatusCode = StatusCodes.Status403Forbidden };
         http.Items[AccountItem] = account.Id;
+        if (Roles.IsOwner(held)) http.Items[OwnerItem] = true;
         return null;
     }
 

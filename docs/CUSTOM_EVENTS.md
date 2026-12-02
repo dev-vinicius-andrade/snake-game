@@ -65,7 +65,7 @@ blocks of steps 3 and 4 (hold pay, a pot) must. The caps are constants for now, 
 
 ### Owner and admins
 
-[ROLES.md](ROLES.md) has no owner role: **the owner is a request with the admin key** (`X-Admin-Key`). Any admin (signed in with the `admin`
+**The owner is a request with the admin key** (`X-Admin-Key`) or a signed-in account with the `owner` role ([ROLES.md](ROLES.md)). Any admin (signed in with the `admin`
 role) makes, edits, checks, tries (Trial), deletes and starts events, and may take one off Live; putting one Live or changing a Live one answers
 **403 `ownerOnly`** without the key, on the Events endpoints and on the gameplay save alike (`CustomEventRules.LiveChanges`).
 
@@ -122,7 +122,7 @@ area (an area goal is step 4).
 4. **Check**: problems, if any, are listed in plain words; the cost panel shows strikes alive, bytes and danger. **Save** as **Trial**.
 5. Tab **Rooms**: **Configure** a private room (or make one), switch *Gold rush* **On**, save; then **Start** it there (in the dialog, or
    **Start now** on the event's row with that room picked). Play it, change the recipe, repeat.
-6. To put it **Live**, open the page with the **admin key** (the owner) and set the status **Live**.
+6. To put it **Live**, open the page as the **owner** (an account with the `owner` role, or the admin key) and set the status **Live**.
 
 ### Measured cost
 

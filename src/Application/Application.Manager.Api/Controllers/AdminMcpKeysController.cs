@@ -54,7 +54,7 @@ public class AdminMcpKeysController(McpKeyAdmin admin) : Controller
     }
 
     /// <summary>The owner is the holder of the admin key: a request let in by a signed-in admin's role carries the account (as for custom events).</summary>
-    private bool IsOwner => !HttpContext.Items.ContainsKey(AdminAuth.AccountItem);
+    private bool IsOwner => AdminAuth.IsOwner(HttpContext);
 
     private ObjectResult OwnerOnly() => StatusCode(StatusCodes.Status403Forbidden, new { error = "ownerOnly", message = OwnerOnlyMessage });
 

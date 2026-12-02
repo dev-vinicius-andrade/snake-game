@@ -119,7 +119,7 @@ public class AdminGameplayController(IGameplayConfigStore store, CustomEventsAdm
         if (config is null) return BadRequest(new { error = "The gameplay config is missing." });
         // A save that says nothing of the custom events (the Gameplay tab, an older page) keeps them; they are edited on the Events tab.
         if (!hasCustomEvents) config = config with { CustomEvents = store.Current.Config.CustomEvents };
-        else if (customEvents is not null && !customEvents.MaySave(config.CustomEvents, new CustomEventActor(!HttpContext.Items.ContainsKey(AdminAuth.AccountItem))))
+        else if (customEvents is not null && !customEvents.MaySave(config.CustomEvents, new CustomEventActor(AdminAuth.IsOwner(HttpContext))))
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "ownerOnly", message = "Only the owner (with the admin key) can put an event Live or change a Live one." });
         try
         {
