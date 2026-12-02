@@ -158,7 +158,12 @@ const showDetails = computed({
   set: (open: boolean) => preferences.update({ hud: { details: open } }),
 });
 /** The minimap: shown or not (storage key `snake.minimap`), and the M key. */
-const minimap = useMinimapSwitch();
+const minimap = useMinimapSwitch(
+  computed({
+    get: () => preferences.preferences.value.hud.minimap,
+    set: (shown: boolean) => preferences.update({ hud: { minimap: shown } }),
+  })
+);
 /** What the minimap is drawn from, read by it four times a second: nothing here follows the snapshots for it. */
 const readMinimap = (): MinimapInput | null => {
   const snapshot = game.snapshot.value;

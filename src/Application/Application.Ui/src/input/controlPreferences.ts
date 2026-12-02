@@ -24,10 +24,10 @@ export const LEGACY_KEYS = {
 } as const;
 
 /**
- * Whether the game has a minimap switch to put the preference on. The minimap is being added by another change: until it is there, the page does not offer
- * the switch (the field is kept, so a choice made later already travels with the account).
+ * Whether the game has a minimap switch to put the preference on: it has (src/components/game/MiniMap.vue), and the game's own switch
+ * and M key change this same preference.
  */
-export const MINIMAP_AVAILABLE = false;
+export const MINIMAP_AVAILABLE = true;
 
 export interface ControlPreferences {
   version: number;

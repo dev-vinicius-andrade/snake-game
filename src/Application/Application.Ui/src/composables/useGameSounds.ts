@@ -18,18 +18,22 @@ export interface UseGameSoundsOptions {
   /** The looks of the custom events going on: the sound of each plays once, when its look arrives. */
   eventLooks?: Readonly<Ref<EventLooks>>;
   /** The sound settings to start from, when the player's preferences have them (src/input/controlPreferences.ts); else the ones saved under `snake.sound`. */
-  initial?: SoundSettings;
+  initial?: EffectSettings;
   /** Told after every change of the settings, so the player's preferences can keep them. */
-  onChange?: (settings: SoundSettings) => void;
+  onChange?: (settings: EffectSettings) => void;
 }
 
 /** Events that count as the player touching the page, which is what lets a browser start audio. */
 const GESTURES = ["pointerdown", "keydown", "touchstart"];
 
+/** The part of the sound settings the player's preferences keep: the effects. The music keeps its own, on the device (`snake.sound`). */
+export type EffectSettings = Pick<SoundSettings, "muted" | "volume">;
+
 /** Sound for a game session: plays what the snapshots and notices say, and holds the mute and volume settings (saved). */
 export function useGameSounds(options: UseGameSoundsOptions) {
   const storage = options.storage === undefined ? browserStorage() : options.storage;
-  const saved = options.initial ?? loadSoundSettings(storage);
+  // The music's own settings are always the device's; the effects come from the player's preferences when there are any.
+  const saved = { ...loadSoundSettings(storage), ...options.initial };
   const muted = ref(saved.muted);
   const volume = ref(saved.volume);
   const engine = options.engine ?? new WebAudioEngine({ muted: saved.muted, volume: saved.volume, musicMuted: saved.musicMuted, musicVolume: saved.musicVolume });
