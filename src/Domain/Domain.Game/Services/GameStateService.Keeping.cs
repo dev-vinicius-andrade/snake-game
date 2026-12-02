@@ -36,6 +36,8 @@ public partial class GameStateService : ILifeKeeper
     {
         ArgumentNullException.ThrowIfNull(player);
         if (!player.IsAlive || BotIdentity.IsBot(player.Id)) return false;
+        // A player stepping away whose link drops too: its countdown goes on as it was.
+        if (reason == KeepReason.Dropped && _coasting.TryGetValue(player.Guid, out var stepping) && stepping.Reason == KeepReason.Paused) (until, reason) = (stepping.Until, KeepReason.Paused);
         player.IsBoosting = false;
         player.TargetHeading = player.Heading;
         player.BurstRemaining = 0;
@@ -57,6 +59,8 @@ public partial class GameStateService : ILifeKeeper
             if (coast.Until > now || !gameState.Players.TryGetValue(guid, out var player)) continue;
             _coasting.TryRemove(guid, out _);
             if (!player.IsAlive) continue;
+            // Wanted while stepping away (a bounty began meanwhile): the step away is off, the snake plays on.
+            if (coast.Reason == KeepReason.Paused && gameState.Bounty?.Target == player.Guid) continue;
             if (Depart(gameState, player, coast.Reason) is { } departure) departed.Add(departure);
             else await DisconnectPlayer(gameState.Room, player);
         }
@@ -72,7 +76,7 @@ public partial class GameStateService : ILifeKeeper
         var now = _clock.GetUtcNow();
         var stats = StatsOf(player);
         stats?.Observe(player.Score, player.Path.Count);
-        var life = KeepOf(player, stats, now);
+        var life = KeepOf(player, stats, now) with { Paused = reason == KeepReason.Paused };
         var abandon = stats?.Finish(now, Guid.NewGuid());
         LeaveIntoKeeping(gameState, player);
         return new Departure(player, life, owner, origin, player.AccountId, abandon, reason);
@@ -97,6 +101,8 @@ public partial class GameStateService : ILifeKeeper
             SecondsAlive = Math.Max(0, seconds),
             Tally = life is null ? new KeptTally() : new KeptTally { Kills = life.Kills, Turrets = life.Turrets, Vaults = life.Vaults, Prizes = life.Prizes, Bounties = life.Bounties },
             Stats = stats?.Export(now),
+            PerkCount = Math.Min(player.Perks.Count, KeptLifeCodec.MaxPerks),
+            LastPauseReturn = _pauseReturns.TryGetValue(player.Guid, out var returned) ? returned : null,
         };
     }
 
@@ -111,6 +117,7 @@ public partial class GameStateService : ILifeKeeper
         gameState.Players.Remove(player.Guid);
         _coasting.TryRemove(player.Guid, out _);
         _resumeKeys.TryRemove(player.Guid, out _);
+        _pauseReturns.TryRemove(player.Guid, out _);
         _lifeStats.TryRemove(player.Guid, out _);
         _finishedStats.TryRemove(player.Guid, out _);
         ForgetLife(player);
@@ -141,8 +148,42 @@ public partial class GameStateService : ILifeKeeper
         };
         // One life for the stats: the life of the account goes on where it was, and the time away is not counted.
         if (player.AccountId is not null && life.Stats is { } stats) _lifeStats[player.Guid] = LifeStats.Resume(stats, now);
+        // Back from a step away: the next one waits (docs/GAME_DESIGN.md, 5d); a life that came back some other way keeps its last return.
+        if (life.Paused) _pauseReturns[player.Guid] = now;
+        else if (life.LastPauseReturn is { } returned) _pauseReturns[player.Guid] = returned;
         RefreshPerks(gameState, player);
         UpdatePlayer(player);
+    }
+
+    /// <summary>When each snake last came back from stepping away.</summary>
+    private readonly ConcurrentDictionary<Guid, DateTimeOffset> _pauseReturns = new();
+
+    public StepAwayAnswer StepAway(IGameState gameState, IPlayer player, DateTimeOffset until, TimeSpan between)
+    {
+        ArgumentNullException.ThrowIfNull(gameState);
+        ArgumentNullException.ThrowIfNull(player);
+        if (!player.IsAlive || BotIdentity.IsBot(player.Id) || !gameState.Players.ContainsKey(player.Guid)) return StepAwayAnswer.NotPlaying;
+        if (_coasting.TryGetValue(player.Guid, out var coast)) return coast.Reason == KeepReason.Paused ? StepAwayAnswer.Started : StepAwayAnswer.NotPlaying;
+        if (KeptLifeRules.OriginOf(gameState.Room) is null || OwnerOf(player) is null) return StepAwayAnswer.CannotKeep;
+        if (gameState.Bounty?.Target == player.Guid) return StepAwayAnswer.Wanted;
+        var now = _clock.GetUtcNow();
+        if (_pauseReturns.TryGetValue(player.Guid, out var returned) && now - returned < between) return StepAwayAnswer.TooSoon;
+        // Unlike a dropped link, the player still steers, boosts and shoots meanwhile: none of it stops the countdown, and the snake can be hit all along.
+        _coasting[player.Guid] = new Coast(until, KeepReason.Paused);
+        return StepAwayAnswer.Started;
+    }
+
+    public bool CancelStepAway(IPlayer player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        return _coasting.TryGetValue(player.Guid, out var coast) && coast.Reason == KeepReason.Paused && _coasting.TryRemove(player.Guid, out _);
+    }
+
+    public TimeSpan? StepAwayLeft(IPlayer player)
+    {
+        if (player is null || !_coasting.TryGetValue(player.Guid, out var coast) || coast.Reason != KeepReason.Paused) return null;
+        var left = coast.Until - _clock.GetUtcNow();
+        return left > TimeSpan.Zero ? left : TimeSpan.Zero;
     }
 
     public TakenOver? TakeOver(IGameState gameState, Guid playerId, string connectionId, string? keyHash)
@@ -175,6 +216,7 @@ public partial class GameStateService : ILifeKeeper
     private void ForgetKeeping(IPlayer player)
     {
         _coasting.TryRemove(player.Guid, out _);
+        _pauseReturns.TryRemove(player.Guid, out _);
         _resumeKeys.TryRemove(player.Guid, out _);
     }
 }

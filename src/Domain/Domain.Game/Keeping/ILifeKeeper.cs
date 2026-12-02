@@ -18,6 +18,17 @@ public sealed record LifeKeepingOptions
     public int GraceSeconds { get; init; } = 10;
 
     public TimeSpan Grace => TimeSpan.FromSeconds(Math.Clamp(GraceSeconds, 0, MaxGraceSeconds));
+
+    /// <summary>Minutes from coming back after stepping away to the next step away (3): nobody blinks in and out of the room to shake off pursuers.</summary>
+    public int PauseCooldownMinutes { get; init; } = 3;
+
+    public TimeSpan PauseCooldown => TimeSpan.FromMinutes(Math.Clamp(PauseCooldownMinutes, 0, 120));
+
+    /// <summary>
+    /// How long a step away counts down before the snake leaves: the grace, or 10 seconds when there is no grace for a lost link, so stepping away is never
+    /// instant (docs/GAME_DESIGN.md, 5d).
+    /// </summary>
+    public TimeSpan StepAwayCountdown => Grace > TimeSpan.Zero ? Grace : TimeSpan.FromSeconds(10);
 }
 
 /// <summary>
@@ -38,6 +49,28 @@ public enum KeepReason
 
     /// <summary>The player stepped away on purpose (docs/GAME_DESIGN.md, 5d).</summary>
     Paused,
+}
+
+/// <summary>What became of asking to step away (docs/GAME_DESIGN.md, 5d).</summary>
+public enum StepAwayAnswer
+{
+    /// <summary>The countdown runs (or already ran): the snake leaves when it is over, if it is still alive.</summary>
+    Started,
+
+    /// <summary>The snake is dead, gone, a bot, or its link already dropped.</summary>
+    NotPlaying,
+
+    /// <summary>Its life cannot be kept: a survival run, or a guest whose page has no key.</summary>
+    CannotKeep,
+
+    /// <summary>It is the wanted snake of a bounty: no stepping away while wanted.</summary>
+    Wanted,
+
+    /// <summary>It came back from stepping away a moment ago.</summary>
+    TooSoon,
+
+    /// <summary>Its owner already has a snake waiting, which this would replace.</summary>
+    AlreadyKept,
 }
 
 /// <summary>A snake taken over by a connection: the snake, and the connection it had.</summary>
@@ -88,4 +121,17 @@ public interface ILifeKeeper
 
     /// <summary>A coasting snake of the room whose life is <paramref name="owner"/>'s, taken over by the connection; null when there is none.</summary>
     TakenOver? TakeOverCoasting(IGameState gameState, string owner, string connectionId, string? keyHash);
+
+    /// <summary>
+    /// The player asks to step away (docs/GAME_DESIGN.md, 5d): the snake stays in the world, steered as before and as hittable as ever, until
+    /// <paramref name="until"/>, then leaves with its life in keeping. Refused while it is wanted, within <paramref name="between"/> of its last return
+    /// from a step away, and when its life cannot be kept.
+    /// </summary>
+    StepAwayAnswer StepAway(IGameState gameState, IPlayer player, DateTimeOffset until, TimeSpan between);
+
+    /// <summary>Calls the step away off: the snake plays on. False when it was not stepping away.</summary>
+    bool CancelStepAway(IPlayer player);
+
+    /// <summary>How long until the snake steps away; null when it is not stepping away.</summary>
+    TimeSpan? StepAwayLeft(IPlayer player);
 }

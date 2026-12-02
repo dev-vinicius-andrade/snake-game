@@ -161,3 +161,24 @@ public sealed class KeepLivesCommand : PlayerCommand<KeptRoom>
         return new KeptRoom(departed, notKept);
     }
 }
+
+/// <summary>The player asks to step away (docs/GAME_DESIGN.md, 5d). Completes with the answer and, when started, how long until the snake leaves.</summary>
+public sealed record SteppingAway(StepAwayAnswer Answer, TimeSpan? Left);
+
+public sealed class StepAwayCommand(string connectionId, DateTimeOffset until, TimeSpan between) : PlayerCommand<SteppingAway>
+{
+    protected override Task<SteppingAway> RunAsync(CommandContext context, CancellationToken cancellationToken)
+    {
+        var player = FindByConnection(context.GameState, connectionId);
+        if (player is null || context.Keeper is not { } keeper) return Task.FromResult(new SteppingAway(StepAwayAnswer.NotPlaying, null));
+        var answer = keeper.StepAway(context.GameState, player, until, between);
+        return Task.FromResult(new SteppingAway(answer, answer == StepAwayAnswer.Started ? keeper.StepAwayLeft(player) : null));
+    }
+}
+
+/// <summary>The player calls its step away off and plays on.</summary>
+public sealed class CancelStepAwayCommand(string connectionId) : PlayerCommand<bool>
+{
+    protected override Task<bool> RunAsync(CommandContext context, CancellationToken cancellationToken)
+        => Task.FromResult(FindByConnection(context.GameState, connectionId) is { } player && context.Keeper?.CancelStepAway(player) == true);
+}

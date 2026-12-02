@@ -47,6 +47,15 @@ public sealed record KeptLife
     /// <summary>What the life counted for the stats of its account; null for a guest.</summary>
     public LifeStatsState? Stats { get; init; }
 
+    /// <summary>True when the player put it away on purpose (docs/GAME_DESIGN.md, 5d): coming back starts the wait before the next step away.</summary>
+    public bool Paused { get; init; }
+
+    /// <summary>When the snake last came back from stepping away, carried across a restart; null when it never stepped away.</summary>
+    public DateTimeOffset? LastPauseReturn { get; init; }
+
+    /// <summary>How many perks the snake had when it left, to tell its owner on the lobby. Only told, never given: the perks are worked out again.</summary>
+    public int PerkCount { get; init; }
+
     /// <summary>How many perks the snake has with this life: the ones it was given and the ones it earned are worked out again when it is back.</summary>
     [JsonIgnore]
     public int GrantedCount => GrantedPerks.Count;
@@ -100,6 +109,7 @@ public static class KeptLifeCodec
         if (life.Version != KeptLife.CurrentVersion) return false;
         if (life.Score is < 0 or > MaxScore || life.PeakScore is < 0 or > MaxScore || life.FoodsEaten is < 0 or > MaxFoods) return false;
         if (life.BonusLives is < 0 or > PerkReward.MaxLives || life.LivesUsed is < 0 or > MaxLivesUsed) return false;
+        if (life.PerkCount is < 0 or > MaxPerks) return false;
         if (!IsFraction(life.BoostTrailOwed) || !IsFraction(life.RegeneratedMass)) return false;
         if (!double.IsFinite(life.SecondsAlive) || life.SecondsAlive is < 0 or > MaxSeconds) return false;
         if (life.GrantedPerks is null || life.GrantedPerks.Count > MaxPerks || life.GrantedPerks.Any(id => !IsPerkId(id))) return false;
