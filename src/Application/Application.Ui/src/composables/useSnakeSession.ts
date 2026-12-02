@@ -6,11 +6,12 @@ import type { useGameConnection } from "./useGameConnection";
 import { useGamepadControls } from "./useGamepadControls";
 import { useKeyboardControls, type KeyEventTarget } from "./useKeyboardControls";
 import type { JoinTarget, useManagerJoin } from "./useManagerJoin";
-import { rejoinDelayMs, resumeNoticeOf, shouldKeepTrying, type ResumeNotice } from "@/game/lifeKeeping";
+import { rejoinDelayMs, resumeNoticeOf, shouldKeepTrying, type ResumeNotice, type StepAwayAnswer, type StepAwayRefusal } from "@/game/lifeKeeping";
 import type { JoinAssignment } from "@/types/game";
 
 /** `rejoining`: the link to the game was lost, or the server is restarting, and the page is getting back in by itself (docs/GAME_DESIGN.md, 5c). */
-export type SessionPhase = "idle" | "joining" | "playing" | "rejoining" | "dead" | "error";
+/** `away`: the player stepped away and its snake left the world, its life kept (docs/GAME_DESIGN.md, 5d). */
+export type SessionPhase = "idle" | "joining" | "playing" | "rejoining" | "away" | "dead" | "error";
 
 type GameConnection = ReturnType<typeof useGameConnection>;
 
@@ -20,7 +21,7 @@ export interface SnakeSessionDeps {
     ReturnType<typeof useGameConnection>,
     "death" | "roomClosed" | "connect" | "changeDirection" | "steer" | "shoot" | "boost" | "useAbility" | "setAutoAbilities" | "leave"
   > &
-    Partial<Pick<GameConnection, "status" | "restarting" | "resumed" | "notInRoom">>;
+    Partial<Pick<GameConnection, "status" | "restarting" | "resumed" | "notInRoom" | "steppedAway" | "stepAway" | "cancelStepAway">>;
   /** Waits that long; for tests. Defaults to a timer. */
   wait?: (ms: number) => Promise<void>;
   /** Where key events come from. Defaults to `window`. */
@@ -56,6 +57,10 @@ export function useSnakeSession({
   const error = shallowRef<string | null>(null);
   /** What to tell the player once it is back in after a lost link or a restart; shown once by the view. */
   const notice = shallowRef<ResumeNotice | null>(null);
+  /** Why the last step away was refused, to say so plainly; null when it was not. */
+  const refusal = shallowRef<StepAwayRefusal | null>(null);
+  /** After stepping away: whether the life is waiting. */
+  const away = shallowRef<{ kept: boolean } | null>(null);
   let stopped = false;
   let rejoining = false;
   let lastNickname = "";
@@ -162,6 +167,31 @@ export function useSnakeSession({
     if (autoAbilities()) game.setAutoAbilities(true);
   }
 
+  // The snake stepped away and left the world: the page stops playing and says whether the life is waiting.
+  if (game.steppedAway)
+    watch(game.steppedAway, (left) => {
+      if (!left || phase.value !== "playing") return;
+      releaseControls();
+      away.value = left;
+      phase.value = "away";
+    }, { flush: "sync" });
+
+  /**
+   * Asks to step away (docs/GAME_DESIGN.md, 5d): the snake stays in the world for the countdown, then leaves with its life kept. Controls keep working
+   * meanwhile: shooting or boosting does not call it off, and the snake can be hit all along, so it is never a free dodge.
+   */
+  async function stepAway(): Promise<StepAwayAnswer> {
+    refusal.value = null;
+    if (phase.value !== "playing" || !game.stepAway) return { started: false, reason: "notPlaying", seconds: 0 };
+    const answer = await game.stepAway();
+    refusal.value = answer.started ? null : (answer.reason ?? "notPlaying");
+    return answer;
+  }
+
+  function cancelStepAway() {
+    if (phase.value === "playing") game.cancelStepAway?.();
+  }
+
   // The server is restarting: wait, and get back in by itself; the life comes back if it was kept.
   if (game.restarting)
     watch(game.restarting, (told) => {
@@ -226,6 +256,8 @@ export function useSnakeSession({
     boosting = false;
     error.value = null;
     notice.value = null;
+    refusal.value = null;
+    away.value = null;
     phase.value = "joining";
     keyboard.detach();
     gamepad.detach();
@@ -265,5 +297,5 @@ export function useSnakeSession({
   /** False while a recent keyboard turn should hold pointer and gaze steering back. */
   const allowsGazeSteer = (at: number) => arbiter.allowsGazeSteer(at);
 
-  return { phase, error, notice, start, stop, handleIntent, allowsGazeSteer, setAutoAbilities };
+  return { phase, error, notice, refusal, away, start, stop, stepAway, cancelStepAway, handleIntent, allowsGazeSteer, setAutoAbilities };
 }

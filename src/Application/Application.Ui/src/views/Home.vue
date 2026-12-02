@@ -7,6 +7,8 @@ import SiteFooter from "@/components/brand/SiteFooter.vue";
 import SnakeLogo from "@/components/brand/SnakeLogo.vue";
 import OpenRooms from "@/components/lobby/OpenRooms.vue";
 import TopScores from "@/components/lobby/TopScores.vue";
+import WaitingLifeCard from "@/components/lobby/WaitingLifeCard.vue";
+import { useWaitingLife } from "@/composables/useWaitingLife";
 import RoomActions from "@/components/rooms/RoomActions.vue";
 import CoinBalance from "@/components/shop/CoinBalance.vue";
 import { tokenRejected, useAccount } from "@/composables/useAccount";
@@ -43,6 +45,16 @@ const nicknameError = computed(() => {
 });
 const isPlayerNameValid = computed(() => signedIn.value || (nickname.value.trim().length > 0 && nicknameAllowed.value));
 
+/** A snake kept for this player (a step away, a lost link): Continue picks it up, Start fresh ends it (docs/GAME_DESIGN.md, 5d). */
+const waitingLife = useWaitingLife();
+onMounted(() => void waitingLife.load());
+
+function continueLife() {
+  if (!isPlayerNameValid.value) return;
+  const room = waitingLife.waiting.value?.room;
+  return router.push({ name: "/game/snake/2d", query: room ? { room } : {} });
+}
+
 function playNow() {
   if (!isPlayerNameValid.value) return;
   return router.push({ name: "/game/snake/2d" });
@@ -55,6 +67,12 @@ function playNow() {
     <p class="tagline">{{ getText({ key: "home.tagline" }) }}</p>
 
     <section class="card pixel-card" aria-label="Play">
+      <WaitingLifeCard
+        v-if="waitingLife.waiting.value"
+        :life="waitingLife.waiting.value"
+        @continue="continueLife"
+        @start-fresh="waitingLife.startFresh"
+      />
       <div v-if="signedIn" class="signed-in" data-test="signed-in">
         <div class="text-caption">{{ getText({ key: "profile.playingAs" }) }}</div>
         <div class="text-h6" data-test="account-display">{{ accounts.account.value?.displayName }}</div>

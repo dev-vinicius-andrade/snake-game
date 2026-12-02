@@ -19,6 +19,8 @@ const props = defineProps<{
   guest?: boolean;
   /** While getting back in: what the server said when it went away (docs/GAME_DESIGN.md, 5c); null when the link was simply lost. */
   restarting?: { kept: boolean } | null;
+  /** After stepping away: whether the life is waiting (docs/GAME_DESIGN.md, 5d). */
+  away?: { kept: boolean } | null;
 }>();
 
 const emit = defineEmits<{
@@ -26,10 +28,11 @@ const emit = defineEmits<{
   (event: "leave"): void;
 }>();
 
-const visible = computed(() => props.phase === "joining" || props.phase === "rejoining" || props.phase === "dead" || props.phase === "error");
+const visible = computed(() => props.phase === "joining" || props.phase === "rejoining" || props.phase === "away" || props.phase === "dead" || props.phase === "error");
 const title = computed(() => {
   if (props.phase === "joining") return getText({ key: "game.joining" });
   if (props.phase === "rejoining") return getText({ key: "game.keeping.rejoining" });
+  if (props.phase === "away") return getText({ key: "game.stepAway.awayTitle" });
   if (props.phase === "dead") return getText({ key: "game.died" });
   return getText({ key: "game.joinFailed" });
 });
@@ -62,10 +65,13 @@ const title = computed(() => {
       <p v-if="phase === 'rejoining'" class="overlay-text" role="status" data-test="rejoining">
         {{ getText({ key: restarting ? (restarting.kept ? "game.keeping.restartingKept" : "game.keeping.restartingLost") : "game.keeping.linkLost" }) }}
       </p>
+      <p v-if="phase === 'away'" class="overlay-text" data-test="stepped-away">
+        {{ getText({ key: away?.kept ? "game.stepAway.awayKept" : "game.stepAway.awayLost" }) }}
+      </p>
       <p v-if="phase === 'error' && error" class="overlay-text">{{ error }}</p>
       <div v-if="phase !== 'joining' && phase !== 'rejoining'" class="overlay-actions">
         <VBtn color="primary" @click="emit('play-again')">
-          {{ getText({ key: phase === "dead" ? "game.playAgain" : "game.retry" }) }}
+          {{ getText({ key: phase === "dead" ? "game.playAgain" : phase === "away" ? "game.stepAway.continue" : "game.retry" }) }}
         </VBtn>
         <VBtn variant="text" @click="emit('leave')">{{ getText({ key: "game.back" }) }}</VBtn>
       </div>

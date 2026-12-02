@@ -110,6 +110,12 @@ export const messages = {
     repo: "dev-vinicius-andrade/snake-game",
   },
   home: {
+    waitingLife: {
+      text: "You have a snake waiting: {score} points, {perks} perks, kept until {until}.",
+      continue: "Continue",
+      fresh: "Start fresh",
+      freshConfirm: "End that snake for good? Click again",
+    },
     tagline: "Multiplayer pixel snake. Eat, grow, shoot, or play with just your face.",
     nav: {
       label: "More of the game",
@@ -1020,6 +1026,25 @@ export const messages = {
       backNoPerks: "Back with {score} points.",
       fresh: "Your snake could not be brought back (it may have died while you were away, or waited too long). You start fresh.",
       gaveUp: "Could not get back into a game. Try again.",
+    },
+    stepAway: {
+      button: "Step away",
+      confirm: "Step away? Click again",
+      explain: "Your snake stays in the game for a few seconds (it can still be hit), then leaves and is kept for you until tomorrow. Leave would end it.",
+      countdown: "Stepping away in {seconds}... keep clear",
+      cancel: "Stay",
+      key: "Step away (P): keep your snake for later",
+      refused: {
+        wanted: "You are wanted: no stepping away while the bounty is on you.",
+        tooSoon: "You came back a moment ago: wait a few minutes before stepping away again.",
+        cannotKeep: "This snake cannot be kept (a survival run, or this browser keeps nothing).",
+        alreadyKept: "You already have a snake waiting: stepping away now would replace it.",
+        notPlaying: "There is no snake to step away with.",
+      },
+      awayTitle: "You stepped away",
+      awayKept: "Your snake is waiting for you, with its points and perks. Continue when you are back.",
+      awayLost: "Your snake left, but it could not be kept this time.",
+      continue: "Continue",
     },
     disconnected: "Disconnected",
     died: "You died",

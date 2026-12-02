@@ -90,3 +90,59 @@ export function resumeNoticeOf(resumed: ResumedLife | null, expected: boolean): 
   if (resumed) return { kind: "back", score: resumed.score, perks: resumed.perks };
   return expected ? { kind: "fresh" } : null;
 }
+
+/** Why the server refused a step away (docs/GAME_DESIGN.md, 5d). */
+export type StepAwayRefusal = "wanted" | "tooSoon" | "cannotKeep" | "alreadyKept" | "notPlaying";
+
+const REFUSALS: readonly StepAwayRefusal[] = ["wanted", "tooSoon", "cannotKeep", "alreadyKept", "notPlaying"];
+
+export interface StepAwayAnswer {
+  started: boolean;
+  reason?: StepAwayRefusal;
+  seconds: number;
+}
+
+/** The answer to `StepAway`; anything unknown is a refusal of a snake that is not playing. */
+export function parseStepAwayAnswer(raw: unknown): StepAwayAnswer {
+  if (!isRecord(raw)) return { started: false, reason: "notPlaying", seconds: 0 };
+  const seconds = typeof raw.seconds === "number" && Number.isFinite(raw.seconds) && raw.seconds > 0 ? raw.seconds : 0;
+  if (raw.started === true) return { started: true, seconds };
+  const reason = REFUSALS.find((known) => known === raw.reason) ?? "notPlaying";
+  return { started: false, reason, seconds: 0 };
+}
+
+/** The whole seconds the countdown shows: 7 for anything from 6.01 to 7 seconds left, never below 0. */
+export function countdownSeconds(leftMs: number | null): number | null {
+  if (leftMs === null || !Number.isFinite(leftMs)) return null;
+  return Math.max(0, Math.ceil(leftMs / 1000));
+}
+
+export interface WaitingLife {
+  score: number;
+  perks: number;
+  kind: string;
+  keptUntil: Date;
+  room: string | null;
+}
+
+/** The life waiting for this player, as the manager tells it on the lobby (`GET /kept-lives/mine`); null for anything else. */
+export function parseWaitingLife(raw: unknown): WaitingLife | null {
+  if (!isRecord(raw)) return null;
+  const { score, perks, kind, keptUntil, room } = raw;
+  const until = typeof keptUntil === "string" ? new Date(keptUntil) : null;
+  if (typeof score !== "number" || !until || Number.isNaN(until.getTime())) return null;
+  return {
+    score: Math.max(0, Math.round(score)),
+    perks: typeof perks === "number" && perks > 0 ? Math.round(perks) : 0,
+    kind: typeof kind === "string" ? kind : "dropped",
+    keptUntil: until,
+    room: typeof room === "string" && room ? room : null,
+  };
+}
+
+/** The key that asks to step away: P, with no modifier, and not while typing in a field. */
+export function isStepAwayKey(event: Pick<KeyboardEvent, "code" | "repeat" | "ctrlKey" | "metaKey" | "altKey"> & { target?: EventTarget | null }): boolean {
+  if (event.code !== "KeyP" || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return false;
+  const target = event.target as { tagName?: string; isContentEditable?: boolean } | null | undefined;
+  return !(target?.isContentEditable || target?.tagName === "INPUT" || target?.tagName === "TEXTAREA");
+}

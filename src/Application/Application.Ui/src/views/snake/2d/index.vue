@@ -71,6 +71,8 @@ import { useWallet } from "@/composables/useWallet";
 import { floorOf } from "@/render/cosmetics";
 import { readKeepKey } from "@/game/lifeKeeping";
 import ResumeNotice from "@/components/game/ResumeNotice.vue";
+import StepAwayControl from "@/components/game/StepAwayControl.vue";
+import { isStepAwayKey } from "@/game/lifeKeeping";
 
 const router = useRouter();
 const route = useRoute();
@@ -310,6 +312,14 @@ function mark(name: string): undefined {
   sinceArrival(name);
   return undefined;
 }
+/** P asks to step away; P again during the countdown calls it off (docs/GAME_DESIGN.md, 5d). Not while typing. */
+function onStepAwayKey(event: KeyboardEvent) {
+  if (session.phase.value !== "playing" || !isStepAwayKey(event)) return;
+  if (game.stepAwayLeft.value !== null) session.cancelStepAway();
+  else void session.stepAway();
+}
+onMounted(() => window.addEventListener("keydown", onStepAwayKey));
+onBeforeUnmount(() => window.removeEventListener("keydown", onStepAwayKey));
 onBeforeUnmount(() => {
   scrollLock.value = false;
   void session.stop();
@@ -408,6 +418,13 @@ onBeforeUnmount(() => {
       @set-mode="eye.setMode"
     />
     <ResumeNotice :notice="session.notice.value" />
+    <StepAwayControl
+      v-if="perfSwitches.hud && session.phase.value === 'playing'"
+      :left="game.stepAwayLeft.value"
+      :refusal="session.refusal.value"
+      @step-away="session.stepAway"
+      @cancel="session.cancelStepAway"
+    />
     <FaceFallbackNotice v-if="faceNotice" :reason="faceNotice" @dismiss="faceNotice = null" />
     <CalibrationOverlay
       v-if="eye.phase.value === 'calibrating'"
@@ -427,6 +444,7 @@ onBeforeUnmount(() => {
       :xp="game.xp.value"
       :guest="!hasAccountToken"
       :restarting="game.restarting.value"
+      :away="session.away.value"
       @play-again="play"
       @leave="leave"
     />

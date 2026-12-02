@@ -8,7 +8,7 @@ import { recentDamage } from "@/render/damageNumbers";
 import { markArrival } from "@/render/perfTiming";
 import { applyFoodChanges, parseFoods, parseLeaderboard, parseRoomSize, parseSnapshot, type SnakesHeard } from "@/game/snapshot";
 import { SwarmKeeper } from "@/game/swarm";
-import { parseLifeResumed, parseServerRestarting, type ResumedLife } from "@/game/lifeKeeping";
+import { parseLifeResumed, parseServerRestarting, parseStepAwayAnswer, type ResumedLife, type StepAwayAnswer } from "@/game/lifeKeeping";
 import { angleDistance } from "@/input/angles";
 import { createHubClient, type HubClient, type HubClientFactory } from "@/services/hub";
 import type {
@@ -105,6 +105,10 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
   const resumed = shallowRef<ResumedLife | null>(null);
   /** The server has no snake to give back to this page after its link came back: join afresh. */
   const notInRoom = shallowRef(false);
+  /** Milliseconds until the own snake steps away, from the last snapshot; null while it is not stepping away (docs/GAME_DESIGN.md, 5d). */
+  const stepAwayLeft = shallowRef<number | null>(null);
+  /** The own snake stepped away and left the world; `kept` says whether its life is waiting. */
+  const steppedAway = shallowRef<{ kept: boolean } | null>(null);
 
   let client: HubClient | null = null;
   let session: JoinAssignment | null = null;
@@ -140,6 +144,8 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
       Snapshot: (raw: unknown) => {
         const arrived = performance.now();
         markArrival(arrived);
+        // The countdown of a step away is only ever in the player's own snapshot (docs/GAME_DESIGN.md, 5d).
+        stepAwayLeft.value = isRecord(raw) && typeof raw.aw === "number" && raw.aw >= 0 ? raw.aw : null;
         const next = parseSnapshot(raw, snakesHeard, swarmKept);
         const parsed = performance.now();
         if (!next) return;
@@ -199,6 +205,10 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
       LifeResumed: (raw: unknown) => {
         resumed.value = parseLifeResumed(raw);
       },
+      SteppedAway: (raw: unknown) => {
+        steppedAway.value = { kept: isRecord(raw) && raw.kept === true };
+        stepAwayLeft.value = null;
+      },
       NotInRoom: () => {
         notInRoom.value = true;
       },
@@ -227,6 +237,8 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     restarting.value = null;
     resumed.value = null;
     notInRoom.value = false;
+    stepAwayLeft.value = null;
+    steppedAway.value = null;
     ping.value = null;
     error.value = null;
     connectionId.value = null;
@@ -425,6 +437,22 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     send("SetAutoAbilities", { active });
   }
 
+  /** Asks to step away (docs/GAME_DESIGN.md, 5d). Answers whether the countdown runs, or why not. */
+  async function stepAway(): Promise<StepAwayAnswer> {
+    if (!canSend()) return { started: false, reason: "notPlaying", seconds: 0 };
+    try {
+      return parseStepAwayAnswer(await client!.invoke<unknown>("StepAway"));
+    } catch (failure) {
+      error.value = messageOf(failure);
+      return { started: false, reason: "notPlaying", seconds: 0 };
+    }
+  }
+
+  /** Calls a step away off: the snake plays on. */
+  function cancelStepAway() {
+    if (canSend()) client!.invoke("CancelStepAway").catch((failure) => (error.value = messageOf(failure)));
+  }
+
   async function leave() {
     if (!client) return;
     await client.invoke("LeaveRoom", {}).catch(() => undefined);
@@ -454,6 +482,10 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     restarting,
     resumed,
     notInRoom,
+    stepAwayLeft,
+    steppedAway,
+    stepAway,
+    cancelStepAway,
     crowd,
     ping,
     roomClosed,

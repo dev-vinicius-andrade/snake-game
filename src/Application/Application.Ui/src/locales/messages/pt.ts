@@ -110,6 +110,12 @@ export const messages = {
     repo: "dev-vinicius-andrade/snake-game",
   },
   home: {
+    waitingLife: {
+      text: "Você tem uma cobra esperando: {score} pontos, {perks} poderes, guardada até {until}.",
+      continue: "Continuar",
+      fresh: "Começar do zero",
+      freshConfirm: "Encerrar essa cobra de vez? Clique de novo",
+    },
     tagline: "Cobrinha multiplayer em pixel art. Coma, cresça, atire, ou jogue só com o rosto.",
     nav: {
       label: "Mais do jogo",
@@ -1020,6 +1026,25 @@ export const messages = {
       backNoPerks: "De volta com {score} pontos.",
       fresh: "Não deu para trazer sua cobra de volta (ela pode ter morrido enquanto você estava fora, ou esperou demais). Você começa do zero.",
       gaveUp: "Não foi possível voltar a um jogo. Tente de novo.",
+    },
+    stepAway: {
+      button: "Dar um tempo",
+      confirm: "Dar um tempo? Clique de novo",
+      explain: "Sua cobra fica no jogo por alguns segundos (ainda pode levar tiro), depois sai e fica guardada para você até amanhã. Sair a encerraria.",
+      countdown: "Saindo em {seconds}... fique longe do perigo",
+      cancel: "Ficar",
+      key: "Dar um tempo (P): guardar sua cobra para depois",
+      refused: {
+        wanted: "Você está sendo caçado: não dá para sair enquanto a recompensa estiver em você.",
+        tooSoon: "Você acabou de voltar: espere alguns minutos para dar um tempo de novo.",
+        cannotKeep: "Esta cobra não pode ser guardada (uma partida de sobrevivência, ou este navegador não guarda nada).",
+        alreadyKept: "Você já tem uma cobra esperando: dar um tempo agora a substituiria.",
+        notPlaying: "Não há cobra para guardar.",
+      },
+      awayTitle: "Você deu um tempo",
+      awayKept: "Sua cobra está esperando por você, com os pontos e poderes. Continue quando voltar.",
+      awayLost: "Sua cobra saiu, mas desta vez não deu para guardá-la.",
+      continue: "Continuar",
     },
     disconnected: "Desconectado",
     died: "Você morreu",
