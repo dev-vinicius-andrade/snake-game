@@ -16,7 +16,7 @@ import StartNowDialog from "./StartNowDialog.vue";
  * The built-in events stay on the Gameplay tab.
  */
 const props = defineProps<{ events: ReturnType<typeof useAdminCustomEvents>; rooms: AdminRoom[] }>();
-const emit = defineEmits<{ (event: "changed"): void }>();
+const emit = defineEmits<{ (event: "changed"): void; (event: "askKey"): void }>();
 
 const { locale } = useLocale();
 const editing = ref<CustomEventRecipe | null>(null);
@@ -71,7 +71,12 @@ onMounted(() => void props.events.load());
 <template>
   <div data-test="events-editor">
     <p class="text-caption mb-2">{{ getText({ key: "adminEvents.hint" }) }}</p>
-    <VAlert v-if="!isOwner" type="info" variant="tonal" density="compact" class="mb-3" data-test="events-not-owner">{{ getText({ key: "adminEvents.notOwner" }) }}</VAlert>
+    <VAlert v-if="!isOwner" type="info" variant="tonal" density="compact" class="mb-3" data-test="events-not-owner">
+      <div class="d-flex align-center flex-wrap ga-3">
+        <span class="flex-grow-1">{{ getText({ key: "adminEvents.notOwner" }) }}</span>
+        <VBtn size="small" color="primary" variant="flat" data-test="events-use-admin-key" @click="emit('askKey')">{{ getText({ key: "admin.useKey" }) }}</VBtn>
+      </div>
+    </VAlert>
     <div v-if="errorText" class="text-error mb-2" role="alert" data-test="events-error">{{ errorText }}</div>
 
     <div class="d-flex flex-wrap ga-2 mb-2">

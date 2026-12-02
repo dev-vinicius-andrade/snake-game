@@ -175,6 +175,22 @@ export function useAdminRooms(options: UseAdminRoomsOptions = {}) {
     return true;
   }
 
+  /**
+   * Gives the owner role to an account (docs/ROLES.md), so that its player does what only the owner does without the site admin key. The server
+   * takes it from an owner only. Answers whether it was given; `error` says why not.
+   */
+  async function makeOwner(username: string, tag: number): Promise<boolean> {
+    if (!key) return false;
+    error.value = null;
+    try {
+      await http.put(`${managerUrl}/admin/roles/owner/${encodeURIComponent(username)}/${tag}`, key, null);
+      return true;
+    } catch (failure) {
+      error.value = isRejected((failure as { status?: number }).status) ? "invalidKey" : "unavailable";
+      return false;
+    }
+  }
+
   async function refresh() {
     if (key) await load(key);
   }
@@ -233,5 +249,5 @@ export function useAdminRooms(options: UseAdminRoomsOptions = {}) {
     status.value = "signedOut";
   }
 
-  return { status, error, rooms, withKey, signIn, signInWithAccount, useKey, refresh, remove, setGameplay, trigger, signOut, hasKey: () => key !== null };
+  return { status, error, rooms, withKey, signIn, signInWithAccount, useKey, makeOwner, refresh, remove, setGameplay, trigger, signOut, hasKey: () => key !== null };
 }

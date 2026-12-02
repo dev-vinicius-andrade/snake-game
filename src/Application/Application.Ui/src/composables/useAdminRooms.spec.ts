@@ -87,6 +87,27 @@ describe("useAdminRooms", () => {
     expect(storage.getItem(ADMIN_KEY_STORAGE_KEY)).toBe(ACCOUNT_CREDENTIAL);
   });
 
+  it("gives the owner role to an account, with the key it is in with", async () => {
+    const admin = create();
+    await admin.signIn("secret");
+
+    expect(await admin.makeOwner("Vini Dev", 9291)).toBe(true);
+
+    expect(http.put).toHaveBeenCalledWith("http://manager.test/admin/roles/owner/Vini%20Dev/9291", "secret", null);
+    expect(admin.error.value).toBeNull();
+  });
+
+  it("says so when the owner role is refused, and stays signed in", async () => {
+    const admin = create();
+    await admin.signInWithAccount();
+    http.put.mockRejectedValueOnce(failure(403));
+
+    expect(await admin.makeOwner("Vini", 9291)).toBe(false);
+
+    expect(admin.error.value).toBe("invalidKey");
+    expect(admin.status.value).toBe("ready");
+  });
+
   it("an empty site key asks nothing", async () => {
     const admin = create();
     await admin.signInWithAccount();

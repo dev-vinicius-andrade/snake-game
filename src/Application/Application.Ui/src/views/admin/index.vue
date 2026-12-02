@@ -60,6 +60,27 @@ async function signIn() {
 const keyPrompt = ref<InstanceType<typeof AdminKeyPrompt> | null>(null);
 const keyBusy = ref(false);
 
+/** The signed in account has the owner role (docs/ROLES.md): it does everything here, and the site admin key is never asked for. */
+const ownerAccount = computed(() => accounts.account.value?.roles.includes("owner") === true);
+/** In with the site admin key while signed in with an account that is not an owner yet: the page offers to make it one, once. */
+const canBecomeOwner = computed(() => admin.withKey.value && !!accounts.account.value && !ownerAccount.value);
+const madeOwner = ref(false);
+
+/** Gives the owner role to the account the player is signed in with, then goes on as that account: the key is no longer needed. */
+async function becomeOwner() {
+  const account = accounts.account.value;
+  if (!account) return;
+  keyBusy.value = true;
+  const given = await admin.makeOwner(account.username, account.tag);
+  if (given) {
+    await accounts.loadMe();
+    await admin.signInWithAccount();
+    madeOwner.value = true;
+    void customEvents.load();
+  }
+  keyBusy.value = false;
+}
+
 /** An admin in with an account goes on with the site admin key: what only the owner does (MCP keys, Live events) is then read again. */
 async function useKey(adminKey: string) {
   keyBusy.value = true;
@@ -101,7 +122,11 @@ const access = computed(() => adminAccess({ checking: checking.value, signedInTo
 
 onMounted(async () => {
   try {
-    if (admin.hasKey()) return void (await admin.refresh());
+    if (admin.hasKey()) {
+      await admin.refresh();
+      // Who is signed in is still asked: the page offers the owner role to that account, and an owner needs no key.
+      return void (await accounts.loadMe().catch(() => undefined));
+    }
     await accounts.loadMe();
     if (accounts.account.value?.roles.includes("admin")) await admin.signInWithAccount();
   } finally {
@@ -154,11 +179,11 @@ onMounted(async () => {
             <CosmeticsEditor :cosmetics="cosmetics" />
           </VCardText>
           <VCardText v-else-if="signedIn && tab === 'events'">
-            <CustomEventsEditor :events="customEvents" :rooms="admin.rooms.value" @changed="customEventsChanged" />
+            <CustomEventsEditor :events="customEvents" :rooms="admin.rooms.value" @changed="customEventsChanged" @ask-key="keyPrompt?.show()" />
           </VCardText>
 
           <VCardText v-else-if="signedIn && tab === 'mcp'">
-            <McpTab :key="admin.withKey.value ? 'key' : 'account'" :mcp="mcp" @ask-key="keyPrompt?.show()" />
+            <McpTab :key="admin.withKey.value ? 'key' : ownerAccount ? 'owner' : 'account'" :mcp="mcp" @ask-key="keyPrompt?.show()" />
           </VCardText>
 
           <VCardText v-else-if="signedIn">
@@ -193,8 +218,14 @@ onMounted(async () => {
           <VCardActions v-if="signedIn">
             <VBtn @click="admin.refresh">{{ getText({ key: "admin.refresh" }) }}</VBtn>
             <VSpacer />
-            <AdminKeyPrompt v-if="!admin.withKey.value" ref="keyPrompt" :busy="keyBusy" :error="errorText" @open="admin.error.value = null" @submit="useKey" />
-            <span v-else class="text-caption px-2" data-test="admin-with-key">{{ getText({ key: "admin.withKey" }) }}</span>
+            <span v-if="ownerAccount && !admin.withKey.value" class="text-caption px-2" data-test="admin-owner">{{ getText({ key: madeOwner ? "admin.madeOwner" : "admin.ownerAccount" }) }}</span>
+            <AdminKeyPrompt v-else-if="!admin.withKey.value" ref="keyPrompt" :busy="keyBusy" :error="errorText" @open="admin.error.value = null" @submit="useKey" />
+            <template v-else>
+              <span class="text-caption px-2" data-test="admin-with-key">{{ getText({ key: "admin.withKey" }) }}</span>
+              <VBtn v-if="canBecomeOwner" color="primary" variant="tonal" :loading="keyBusy" data-test="admin-become-owner" @click="becomeOwner">
+                {{ getText({ key: "admin.becomeOwner", params: { name: accounts.account.value?.display ?? "" } }) }}
+              </VBtn>
+            </template>
           </VCardActions>
         </VCard>
       </VCol>
