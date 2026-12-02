@@ -8,6 +8,7 @@ import { recentDamage } from "@/render/damageNumbers";
 import { markArrival } from "@/render/perfTiming";
 import { applyFoodChanges, parseFoods, parseLeaderboard, parseRoomSize, parseSnapshot, type SnakesHeard } from "@/game/snapshot";
 import { SwarmKeeper } from "@/game/swarm";
+import { parseLifeResumed, parseServerRestarting, type ResumedLife } from "@/game/lifeKeeping";
 import { angleDistance } from "@/input/angles";
 import { createHubClient, type HubClient, type HubClientFactory } from "@/services/hub";
 import type {
@@ -28,6 +29,8 @@ export interface UseGameConnectionOptions {
   pingIntervalMs?: number;
   /** Clock in milliseconds. Defaults to `performance.now`. */
   now?: () => number;
+  /** The key of this device (docs/GAME_DESIGN.md, 5c): sent with every join so the server can give the snake back. None: nothing is sent. */
+  keepKey?: () => string | null;
 }
 
 /** A new measurement counts this much against the earlier ones, so one slow answer does not make the number jump. */
@@ -62,6 +65,7 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
   const createClient: HubClientFactory = options.createClient ?? createHubClient;
   const pingIntervalMs = options.pingIntervalMs ?? 0;
   const now = options.now ?? (() => performance.now());
+  const keepKey = options.keepKey ?? (() => null);
 
   const status = shallowRef<GameConnectionStatus>("idle");
   const error = shallowRef<string | null>(null);
@@ -95,6 +99,12 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
   const xp = shallowRef<XpEarned | null>(null);
   /** How each custom event going on looks, told once by `EventBegin` and forgotten at `EventEnd` (docs/CUSTOM_EVENTS.md). */
   const eventLooks = shallowRef<EventLooks>(noLooks());
+  /** The server said it is going away, and whether the life was kept (docs/GAME_DESIGN.md, 5c). */
+  const restarting = shallowRef<{ kept: boolean } | null>(null);
+  /** The kept life came back into this session's snake. */
+  const resumed = shallowRef<ResumedLife | null>(null);
+  /** The server has no snake to give back to this page after its link came back: join afresh. */
+  const notInRoom = shallowRef(false);
 
   let client: HubClient | null = null;
   let session: JoinAssignment | null = null;
@@ -183,6 +193,15 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
         const id = parseEventEnd(raw);
         if (id !== null) eventLooks.value = endLook(eventLooks.value, id);
       },
+      ServerRestarting: (raw: unknown) => {
+        restarting.value = parseServerRestarting(raw);
+      },
+      LifeResumed: (raw: unknown) => {
+        resumed.value = parseLifeResumed(raw);
+      },
+      NotInRoom: () => {
+        notInRoom.value = true;
+      },
       PlayerDied: (raw: { score?: number } | null) => {
         death.value = { score: typeof raw?.score === "number" ? raw.score : score.value };
       },
@@ -205,6 +224,9 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     coins.value = null;
     xp.value = null;
     eventLooks.value = noLooks();
+    restarting.value = null;
+    resumed.value = null;
+    notInRoom.value = false;
     ping.value = null;
     error.value = null;
     connectionId.value = null;
@@ -285,7 +307,8 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
   }
 
   function joinRequest(playerTrackableId?: string) {
-    return { roomId: session!.roomId, nickname: session!.nickname, playerTrackableId };
+    const key = keepKey();
+    return { roomId: session!.roomId, nickname: session!.nickname, playerTrackableId, ...(key ? { keepKey: key } : {}) };
   }
 
   async function connect(assignment: JoinAssignment) {
@@ -428,6 +451,9 @@ export function useGameConnection(options: UseGameConnectionOptions = {}) {
     coins,
     xp,
     eventLooks,
+    restarting,
+    resumed,
+    notInRoom,
     crowd,
     ping,
     roomClosed,

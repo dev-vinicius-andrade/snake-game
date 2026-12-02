@@ -17,6 +17,8 @@ const props = defineProps<{
   xp?: XpEarned | null;
   /** True for a player without an account, who is told that an account earns coins. */
   guest?: boolean;
+  /** While getting back in: what the server said when it went away (docs/GAME_DESIGN.md, 5c); null when the link was simply lost. */
+  restarting?: { kept: boolean } | null;
 }>();
 
 const emit = defineEmits<{
@@ -24,9 +26,10 @@ const emit = defineEmits<{
   (event: "leave"): void;
 }>();
 
-const visible = computed(() => props.phase === "joining" || props.phase === "dead" || props.phase === "error");
+const visible = computed(() => props.phase === "joining" || props.phase === "rejoining" || props.phase === "dead" || props.phase === "error");
 const title = computed(() => {
   if (props.phase === "joining") return getText({ key: "game.joining" });
+  if (props.phase === "rejoining") return getText({ key: "game.keeping.rejoining" });
   if (props.phase === "dead") return getText({ key: "game.died" });
   return getText({ key: "game.joinFailed" });
 });
@@ -56,8 +59,11 @@ const title = computed(() => {
         <p class="overlay-xp-line">{{ getText({ key: "progress.earned", params: { xp: xp.earned } }) }}</p>
         <LevelBar :standing="xp" />
       </div>
+      <p v-if="phase === 'rejoining'" class="overlay-text" role="status" data-test="rejoining">
+        {{ getText({ key: restarting ? (restarting.kept ? "game.keeping.restartingKept" : "game.keeping.restartingLost") : "game.keeping.linkLost" }) }}
+      </p>
       <p v-if="phase === 'error' && error" class="overlay-text">{{ error }}</p>
-      <div v-if="phase !== 'joining'" class="overlay-actions">
+      <div v-if="phase !== 'joining' && phase !== 'rejoining'" class="overlay-actions">
         <VBtn color="primary" @click="emit('play-again')">
           {{ getText({ key: phase === "dead" ? "game.playAgain" : "game.retry" }) }}
         </VBtn>

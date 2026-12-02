@@ -6,15 +6,23 @@ import type { useGameConnection } from "./useGameConnection";
 import { useGamepadControls } from "./useGamepadControls";
 import { useKeyboardControls, type KeyEventTarget } from "./useKeyboardControls";
 import type { JoinTarget, useManagerJoin } from "./useManagerJoin";
+import { rejoinDelayMs, resumeNoticeOf, shouldKeepTrying, type ResumeNotice } from "@/game/lifeKeeping";
+import type { JoinAssignment } from "@/types/game";
 
-export type SessionPhase = "idle" | "joining" | "playing" | "dead" | "error";
+/** `rejoining`: the link to the game was lost, or the server is restarting, and the page is getting back in by itself (docs/GAME_DESIGN.md, 5c). */
+export type SessionPhase = "idle" | "joining" | "playing" | "rejoining" | "dead" | "error";
+
+type GameConnection = ReturnType<typeof useGameConnection>;
 
 export interface SnakeSessionDeps {
   joiner: Pick<ReturnType<typeof useManagerJoin>, "join" | "cancel">;
   game: Pick<
     ReturnType<typeof useGameConnection>,
     "death" | "roomClosed" | "connect" | "changeDirection" | "steer" | "shoot" | "boost" | "useAbility" | "setAutoAbilities" | "leave"
-  >;
+  > &
+    Partial<Pick<GameConnection, "status" | "restarting" | "resumed" | "notInRoom">>;
+  /** Waits that long; for tests. Defaults to a timer. */
+  wait?: (ms: number) => Promise<void>;
   /** Where key events come from. Defaults to `window`. */
   keyboardTarget?: KeyEventTarget;
   /** True while the snake has the auto fire perk: holding the shoot control then keeps shooting. */
@@ -41,11 +49,18 @@ export function useSnakeSession({
   autoFire = () => false,
   autoAbilities = () => false,
   now = Date.now,
+  wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }: SnakeSessionDeps) {
   const arbiter = new InputArbiter();
   const phase = shallowRef<SessionPhase>("idle");
   const error = shallowRef<string | null>(null);
+  /** What to tell the player once it is back in after a lost link or a restart; shown once by the view. */
+  const notice = shallowRef<ResumeNotice | null>(null);
   let stopped = false;
+  let rejoining = false;
+  let lastNickname = "";
+  let lastTarget: JoinTarget | undefined;
+  let lastAssignment: JoinAssignment | null = null;
   let boosting = false;
   let autoFireTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -132,22 +147,99 @@ export function useSnakeSession({
     { flush: "sync" }
   );
 
+  /** Lets go of every control: nothing stays held while the page is not playing. */
+  function releaseControls() {
+    if (boosting) handlers.boost({ type: "boost", active: false });
+    stopAutoFire();
+    keyboard.detach();
+    gamepad.detach();
+  }
+
+  function startPlaying() {
+    phase.value = "playing";
+    keyboard.attach();
+    gamepad.attach();
+    if (autoAbilities()) game.setAutoAbilities(true);
+  }
+
+  // The server is restarting: wait, and get back in by itself; the life comes back if it was kept.
+  if (game.restarting)
+    watch(game.restarting, (told) => {
+      if (told) void rejoin({ expected: told.kept, afterRestart: true });
+    });
+  // The link came back but the snake is gone (it went into keeping): join afresh, which gives it back.
+  if (game.notInRoom)
+    watch(game.notInRoom, (gone) => {
+      if (gone) void rejoin({ expected: true, afterRestart: false });
+    });
+  // The link is lost for good (the automatic reconnect gave up, or the server closed it).
+  if (game.status)
+    watch(game.status, (status) => {
+      if (status === "error" || status === "closed") void rejoin({ expected: true, afterRestart: game.restarting?.value != null });
+    });
+
+  /**
+   * Gets back into a game after a lost link or a restart (docs/GAME_DESIGN.md, 5c): the same room first (the life of an open room comes back into any open
+   * room, a private room's only into that room), waiting longer between tries, and after a few minutes it stops and offers a button. Never a loop without end.
+   */
+  async function rejoin({ expected, afterRestart }: { expected: boolean; afterRestart: boolean }) {
+    if (rejoining || phase.value !== "playing" || stopped) return;
+    rejoining = true;
+    releaseControls();
+    phase.value = "rejoining";
+    const startedAt = now();
+    let target: JoinTarget | undefined = lastAssignment?.roomId ?? lastTarget;
+    try {
+      for (let attempt = 0; ; attempt++) {
+        await wait(rejoinDelayMs(attempt, afterRestart));
+        if (stopped) return;
+        try {
+          const assignment = await joiner.join(lastNickname, target);
+          if (stopped) return;
+          await game.connect(assignment);
+          if (stopped) return;
+          lastAssignment = assignment;
+          notice.value = resumeNoticeOf(game.resumed?.value ?? null, expected);
+          startPlaying();
+          return;
+        } catch (failure) {
+          // The room is gone: an open room's life may come back in any open room; a private room's cannot.
+          if (/does not exist/i.test(messageOf(failure)) && target !== lastTarget) target = lastTarget;
+          else if (/does not exist/i.test(messageOf(failure))) return giveUp(messageOf(failure));
+          if (!shouldKeepTrying(now() - startedAt)) return giveUp(null);
+        }
+      }
+    } finally {
+      rejoining = false;
+    }
+  }
+
+  function giveUp(message: string | null) {
+    phase.value = "error";
+    error.value = message ?? "Could not get back into a game. Try again.";
+  }
+
+  const messageOf = (failure: unknown) => (failure instanceof Error ? failure.message : String(failure));
+
   async function start(nickname: string, target?: JoinTarget) {
     stopped = false;
     boosting = false;
     error.value = null;
+    notice.value = null;
     phase.value = "joining";
     keyboard.detach();
     gamepad.detach();
+    lastNickname = nickname.trim();
+    lastTarget = target;
+    lastAssignment = null;
     try {
       const assignment = await joiner.join(nickname.trim(), target);
       if (stopped) return;
       await game.connect(assignment);
       if (stopped) return;
-      phase.value = "playing";
-      keyboard.attach();
-      gamepad.attach();
-      if (autoAbilities()) game.setAutoAbilities(true);
+      lastAssignment = assignment;
+      notice.value = resumeNoticeOf(game.resumed?.value ?? null, false);
+      startPlaying();
     } catch (failure) {
       if (stopped) return;
       phase.value = "error";
@@ -173,5 +265,5 @@ export function useSnakeSession({
   /** False while a recent keyboard turn should hold pointer and gaze steering back. */
   const allowsGazeSteer = (at: number) => arbiter.allowsGazeSteer(at);
 
-  return { phase, error, start, stop, handleIntent, allowsGazeSteer, setAutoAbilities };
+  return { phase, error, notice, start, stop, handleIntent, allowsGazeSteer, setAutoAbilities };
 }

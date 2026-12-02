@@ -69,13 +69,17 @@ import { hasAccountToken } from "@/composables/useAccount";
 import { useCosmetics } from "@/composables/useCosmetics";
 import { useWallet } from "@/composables/useWallet";
 import { floorOf } from "@/render/cosmetics";
+import { readKeepKey } from "@/game/lifeKeeping";
+import ResumeNotice from "@/components/game/ResumeNotice.vue";
 
 const router = useRouter();
 const route = useRoute();
 const playerStore = usePlayerStore();
 /** How the player prefers to play, kept on the device and on the account (docs/ACCOUNTS.md); the game starts that way. */
 const preferences = useControlPreferences();
-const game =useGameConnection({ pingIntervalMs: 2000 });
+/** The key of this device that owns a guest's kept life and takes the snake back after a lost link (docs/GAME_DESIGN.md, 5c). */
+const keepKey = readKeepKey();
+const game = useGameConnection({ pingIntervalMs: 2000, keepKey: () => keepKey });
 /** Own snake, read from the latest snapshot; the session asks whether the auto fire perk is on. */
 const ownAutoFire = () => !!game.snapshot.value?.snakes.find((snake) => snake.guid === game.self.value?.guid)?.autoFire;
 const session = useSnakeSession({ joiner: useManagerJoin(), game, autoFire: ownAutoFire, autoAbilities: () => eye.phase.value === "active" });
@@ -403,6 +407,7 @@ onBeforeUnmount(() => {
       @select-camera="eye.selectCamera"
       @set-mode="eye.setMode"
     />
+    <ResumeNotice :notice="session.notice.value" />
     <FaceFallbackNotice v-if="faceNotice" :reason="faceNotice" @dismiss="faceNotice = null" />
     <CalibrationOverlay
       v-if="eye.phase.value === 'calibrating'"
@@ -421,6 +426,7 @@ onBeforeUnmount(() => {
       :coins="game.coins.value"
       :xp="game.xp.value"
       :guest="!hasAccountToken"
+      :restarting="game.restarting.value"
       @play-again="play"
       @leave="leave"
     />
