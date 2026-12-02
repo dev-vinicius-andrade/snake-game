@@ -158,7 +158,7 @@ onMounted(async () => {
           </VCardText>
 
           <VCardText v-else-if="signedIn && tab === 'mcp'">
-            <McpTab :key="admin.withKey.value ? 'key' : 'account'" :mcp="mcp" />
+            <McpTab :key="admin.withKey.value ? 'key' : 'account'" :mcp="mcp" @ask-key="keyPrompt?.show()" />
           </VCardText>
 
           <VCardText v-else-if="signedIn">

@@ -28,7 +28,7 @@ function close() {
   open.value = false;
 }
 
-defineExpose({ close });
+defineExpose({ show, close });
 </script>
 
 <template>

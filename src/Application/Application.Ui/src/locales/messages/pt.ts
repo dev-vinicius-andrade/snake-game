@@ -1258,7 +1258,7 @@ export const messages = {
     keys: {
       title: "Chaves",
       hint: "As chaves com que um assistente se conecta. Uma chave feita aqui funciona na hora, em todos os managers em poucos segundos, e é mostrada uma vez só.",
-      notOwner: "As chaves são feitas e revogadas com a chave de admin do site. Aperte \"Usar a chave de admin\" no fim desta página.",
+      notOwner: "Você entrou com a sua conta de admin. Para criar ou revogar uma chave, informe a chave de admin do site.",
       unavailable: "Ainda não dá para fazer chaves nesta página.",
       newKey: "Nova chave",
       empty: "Nenhuma chave ainda.",

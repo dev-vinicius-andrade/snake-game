@@ -13,7 +13,7 @@ import McpRevokeKeyDialog from "./McpRevokeKeyDialog.vue";
  * and revoking one. A key of the deploy settings is listed but changed there. Nothing secret is ever in the list.
  */
 const props = defineProps<{ keys: ReturnType<typeof useAdminMcpKeys>; path: string }>();
-const emit = defineEmits<{ (event: "changed"): void }>();
+const emit = defineEmits<{ (event: "changed"): void; (event: "askKey"): void }>();
 
 const { locale } = useLocale();
 
@@ -61,7 +61,12 @@ async function confirmRevoke() {
       {{ getText({ key: "adminMcp.keys.unavailable" }) }}
       <span v-if="list.note">{{ list.note }}</span>
     </VAlert>
-    <p v-else-if="list && !list.canManage" class="text-body-2 mb-2" data-test="mcp-keys-not-owner">{{ getText({ key: "adminMcp.keys.notOwner" }) }}</p>
+    <VAlert v-else-if="list && !list.canManage" type="info" variant="tonal" density="compact" class="mb-2" data-test="mcp-keys-not-owner">
+      <div class="d-flex align-center flex-wrap ga-3">
+        <span class="flex-grow-1">{{ getText({ key: "adminMcp.keys.notOwner" }) }}</span>
+        <VBtn size="small" color="primary" variant="flat" data-test="mcp-keys-use-admin-key" @click="emit('askKey')">{{ getText({ key: "admin.useKey" }) }}</VBtn>
+      </div>
+    </VAlert>
     <div v-if="errorText && !creating && !revoking" class="text-error mb-2" role="alert" data-test="mcp-keys-error">{{ errorText }}</div>
     <div v-if="list && entries.length === 0" data-test="mcp-keys-empty">{{ getText({ key: "adminMcp.keys.empty" }) }}</div>
     <VTable v-else-if="entries.length > 0" density="compact">

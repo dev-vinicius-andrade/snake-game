@@ -15,6 +15,7 @@ import McpToolList from "./McpToolList.vue";
  * here by the owner only), the address, the tools in two groups, the guarantees, and the history of changes. Only the keys can be changed here.
  */
 const props = defineProps<{ mcp: ReturnType<typeof useAdminMcp> }>();
+const emit = defineEmits<{ (event: "askKey"): void }>();
 
 const keys = useAdminMcpKeys();
 
@@ -40,7 +41,7 @@ onMounted(refresh);
     <div v-if="!data && loading" role="status">{{ getText({ key: "adminMcp.loading" }) }}</div>
     <div v-if="data" class="d-flex flex-column ga-6">
       <McpStatusCard :status="data.status" />
-      <McpKeysSection :keys="keys" :path="data.address" @changed="mcp.load" />
+      <McpKeysSection :keys="keys" :path="data.address" @changed="mcp.load" @ask-key="emit('askKey')" />
       <McpAddressCard :path="data.address" />
       <McpToolList :tools="data.tools" />
       <McpGuarantees :lines="data.guarantees" />

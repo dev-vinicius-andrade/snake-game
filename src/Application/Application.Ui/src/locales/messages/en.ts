@@ -1258,7 +1258,7 @@ export const messages = {
     keys: {
       title: "Keys",
       hint: "The keys an assistant connects with. A key made here works at once, on every manager within seconds, and is shown only once.",
-      notOwner: "Keys are made and revoked with the site admin key. Press \"Use the admin key\" at the bottom of this page.",
+      notOwner: "You are in with your admin account. To make or revoke a key, enter the site admin key.",
       unavailable: "Keys cannot be made on this page yet.",
       newKey: "New key",
       empty: "No key yet.",
