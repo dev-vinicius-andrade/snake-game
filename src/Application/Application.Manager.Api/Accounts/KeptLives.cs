@@ -43,6 +43,9 @@ public enum KeptOutcome
 public sealed record KeptLifeRecord(
     Guid Id, string Owner, string Origin, string Kind, string Document, Guid? AccountId, string? AbandonReport, DateTimeOffset KeptAt, DateTimeOffset ExpiresAt);
 
+/// <summary>A life waiting for its owner, as the lobby shows it. <see cref="Room"/> is the private room it can only come back into, or null for any open room.</summary>
+public sealed record WaitingLife(long Score, int Perks, string Kind, DateTimeOffset KeptUntil, Guid? Room);
+
 /// <summary>Counts for the MCP tool: no names, no owners.</summary>
 public sealed record KeptLifeCounts(IReadOnlyDictionary<string, int> InKeeping, int GivenBack, int Expired);
 
@@ -234,6 +237,46 @@ public sealed class KeptLifeService
         {
             _logger?.LogDebug(exception, "Kept lives could not be expired now");
             return 0;
+        }
+    }
+
+    /// <summary>
+    /// The owner's life still waiting, as its owner may see it on the lobby (docs/GAME_DESIGN.md, 5d): the mass, how many perks, until when, and the
+    /// private room it can only come back into. Null when there is none (or the store cannot answer). Never the life itself.
+    /// </summary>
+    public WaitingLife? Waiting(string? owner)
+    {
+        if (!KeptLifeRules.IsOwner(owner)) return null;
+        var now = _time.GetUtcNow();
+        try
+        {
+            var record = _store.Open(owner!).FirstOrDefault(kept => kept.ExpiresAt > now);
+            if (record is null || KeptLifeCodec.TryRead(record.Document) is not { } life) return null;
+            Guid? room = record.Origin.StartsWith("private:", StringComparison.Ordinal) && Guid.TryParseExact(record.Origin["private:".Length..], "N", out var id) ? id : null;
+            return new WaitingLife(life.Score, life.PerkCount, record.Kind, record.ExpiresAt, room);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger?.LogWarning(exception, "Kept lives could not be read");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// "Start fresh": the owner ends its waiting life for good. Its report is applied (the life is over and counts once). False when there was none.
+    /// </summary>
+    public bool Discard(string? owner)
+    {
+        if (!KeptLifeRules.IsOwner(owner)) return false;
+        var now = _time.GetUtcNow();
+        try
+        {
+            return _store.Open(owner!).Count(record => EndWithReport(record, record.ExpiresAt <= now ? KeptOutcome.Expired : KeptOutcome.Discarded, now)) > 0;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger?.LogWarning(exception, "A kept life could not be ended");
+            return false;
         }
     }
 

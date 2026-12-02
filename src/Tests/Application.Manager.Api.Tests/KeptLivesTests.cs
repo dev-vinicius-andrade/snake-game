@@ -219,3 +219,109 @@ public sealed class KeptLivesTests : IDisposable
         Assert.DoesNotContain(Device[2..], text);
     }
 }
+
+/// <summary>A life put away on purpose (docs/GAME_DESIGN.md, 5d), as the manager keeps it and as the lobby shows it to its owner.</summary>
+public sealed class PausedLivesTests
+{
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero));
+    private readonly FileAccountStore _store = new(null);
+    private readonly FileStatsStore _stats = new(null);
+    private readonly AccountService _accounts;
+    private readonly KeptLifeService _kept;
+    private const string Key = "Abc_def-0123456789ABCDEFGHIJKLMNOPQRSTUVWXY";
+    private static readonly string Device = "d:" + KeptLifeRules.HashKey(Key);
+
+    public PausedLivesTests()
+    {
+        _accounts = new AccountService(_store, AccountThrottles.Create(_time), null, new RecoveryPhrase(), new SecretHasher(1), _time);
+        _kept = new KeptLifeService(new MemoryKeptLifeStore(), new KeptLifeOptions(), new AchievementService(_store, _stats, _time), _time);
+    }
+
+    private static string Life() => KeptLifeCodec.Write(new KeptLife { Score = 240, PerkCount = 3, Paused = true });
+
+    private KeptLivesController Controller(string? key = null, string? token = null)
+    {
+        var http = new DefaultHttpContext();
+        if (key is not null) http.Request.Headers[KeptLivesController.KeepKeyHeader] = key;
+        if (token is not null) http.Request.Headers.Authorization = $"Bearer {token}";
+        return new KeptLivesController(_kept, _accounts) { ControllerContext = new ControllerContext { HttpContext = http } };
+    }
+
+    [Fact]
+    public void APausedLife_IsKeptADay_ADroppedOneTenMinutes()
+    {
+        _kept.Keep(new KeptLifeDeposit(Device, KeptLifeRules.OpenOrigin, KeptLifeKinds.Paused, Life(), null, null));
+
+        Assert.Equal(_time.GetUtcNow().AddHours(24), _kept.Waiting(Device)!.KeptUntil);
+        _time.Advance(TimeSpan.FromHours(23));
+        Assert.NotNull(_kept.Take(Device, KeptLifeRules.OpenOrigin));
+    }
+
+    [Fact]
+    public void TheLobby_ShowsItsOwnerTheLifeWaiting_AndNobodyElse()
+    {
+        _kept.Keep(new KeptLifeDeposit(Device, KeptLifeRules.OpenOrigin, KeptLifeKinds.Paused, Life(), null, null));
+
+        var mine = Assert.IsType<OkObjectResult>(Controller(Key).Mine());
+        var shown = (WaitingLifeResponse)mine.Value!;
+
+        Assert.Equal((240L, 3, "paused"), (shown.Score, shown.Perks, shown.Kind));
+        Assert.Null(shown.Room);
+        Assert.IsType<NoContentResult>(Controller("Zyx_wvu-9876543210ZYXWVUTSRQPONMLKJIHGFEDCB").Mine());
+        Assert.IsType<NoContentResult>(Controller().Mine());
+    }
+
+    [Fact]
+    public void ASignedInPlayer_SeesTheLifeOfItsAccount()
+    {
+        var registration = _accounts.Register("Vini", 9291, null, "203.0.113.7").Value!;
+        var account = _accounts.Authenticate(registration.Token)!;
+        _kept.Keep(new KeptLifeDeposit(KeptLifeRules.OwnerOf(account.Id, null), KeptLifeRules.OpenOrigin, KeptLifeKinds.Paused, Life(), account.Id, null));
+
+        Assert.IsType<OkObjectResult>(Controller(token: registration.Token).Mine());
+    }
+
+    [Fact]
+    public void StartingFresh_EndsTheLifeForGood_AndCountsItsReportOnce()
+    {
+        var registration = _accounts.Register("Vini", 9291, null, "203.0.113.7").Value!;
+        var account = _accounts.Authenticate(registration.Token)!;
+        var report = new KeptLifeReport { ReportId = Guid.NewGuid(), Counters = new() { [StatKeys.Games] = 1 } };
+        _kept.Keep(new KeptLifeDeposit(KeptLifeRules.OwnerOf(account.Id, null), KeptLifeRules.OpenOrigin, KeptLifeKinds.Paused, Life(), account.Id, report));
+
+        Assert.IsType<NoContentResult>(Controller(token: registration.Token).StartFresh());
+        Controller(token: registration.Token).StartFresh();
+
+        Assert.IsType<NoContentResult>(Controller(token: registration.Token).Mine());
+        Assert.Null(_kept.Take(KeptLifeRules.OwnerOf(account.Id, null), KeptLifeRules.OpenOrigin));
+        Assert.Equal(1, _stats.Get(account.Id).Counters[StatKeys.Games]);
+    }
+
+    [Fact]
+    public void AGameServer_AsksWhetherALifeIsWaiting_BeforeAStepAway()
+    {
+        Assert.False(Read(Controller().Peek(new TakeKeptLifeRequest { Owner = Device })));
+        _kept.Keep(new KeptLifeDeposit(Device, KeptLifeRules.OpenOrigin, KeptLifeKinds.Dropped, Life(), null, null));
+
+        Assert.True(Read(Controller().Peek(new TakeKeptLifeRequest { Owner = Device })));
+        Assert.NotNull(typeof(KeptLivesController).GetMethod(nameof(KeptLivesController.Peek))!.GetCustomAttribute<ApiKeyAuth>());
+    }
+
+    [Fact]
+    public void APausedLifeReplacingAWaitingOne_IsNotSilent_TheOlderReportIsApplied()
+    {
+        var registration = _accounts.Register("Vini", 9291, null, "203.0.113.7").Value!;
+        var account = _accounts.Authenticate(registration.Token)!;
+        var owner = KeptLifeRules.OwnerOf(account.Id, null);
+        _kept.Keep(new KeptLifeDeposit(owner, KeptLifeRules.OpenOrigin, KeptLifeKinds.Dropped, Life(), account.Id,
+            new KeptLifeReport { ReportId = Guid.NewGuid(), Counters = new() { [StatKeys.Games] = 1 } }));
+
+        _kept.Keep(new KeptLifeDeposit(owner, KeptLifeRules.OpenOrigin, KeptLifeKinds.Paused, Life(), account.Id, null));
+
+        Assert.Equal(1, _stats.Get(account.Id).Counters[StatKeys.Games]);
+        Assert.Equal("paused", _kept.Waiting(owner)!.Kind);
+    }
+
+    private static bool Read(IActionResult result)
+        => JsonSerializer.SerializeToElement(((OkObjectResult)result).Value).GetProperty("waiting").GetBoolean();
+}
