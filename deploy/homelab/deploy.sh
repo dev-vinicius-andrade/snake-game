@@ -164,12 +164,15 @@ in_registry() { # name tag
   fi
 }
 
-push() { # image: the registry sometimes answers a layer upload with 500; retry before giving up
-  local attempt
+# image. A registry in trouble either answers a layer upload with 500 or stops taking bytes without ever failing, and a push that
+# stalls would hang the deploy for good: every attempt gets PUSH_TIMEOUT seconds (default 600), and a failed or stopped one is retried.
+push() {
+  local attempt limit="${PUSH_TIMEOUT:-600}"
   for attempt in 1 2 3; do
-    "$CONTAINER_TOOL" push -q "$1" && return
-    [ "$attempt" -lt 3 ] && { echo "push failed (attempt $attempt), retrying in 10 s" >&2; sleep 10; }
+    timeout --kill-after=15 "$limit" "$CONTAINER_TOOL" push -q "$1" && return
+    [ "$attempt" -lt 3 ] && { echo "push failed or took more than $limit s (attempt $attempt), retrying in 10 s" >&2; sleep 10; }
   done
+  echo "push of $1 gave up after 3 attempts" >&2
   return 1
 }
 
