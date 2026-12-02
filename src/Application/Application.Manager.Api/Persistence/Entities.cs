@@ -301,3 +301,37 @@ public sealed class UnlockedAchievementRow
 
     public DateTimeOffset UnlockedAt { get; set; }
 }
+
+/// <summary>A life in keeping (docs/DATABASE.md, <c>kept_lives</c>; docs/GAME_DESIGN.md, 5c). Kept a while after it ended, for the counts of the MCP tool.</summary>
+public sealed class KeptLifeRow
+{
+    public Guid Id { get; set; }
+
+    /// <summary><c>a:</c> and an account id, or <c>d:</c> and the hash of a device key: never the key.</summary>
+    public string OwnerKey { get; set; } = "";
+
+    /// <summary>Where it may come back: <c>open</c>, or <c>private:</c> and a room id.</summary>
+    public string Origin { get; set; } = "";
+
+    /// <summary><c>dropped</c>, <c>restart</c> or <c>paused</c>.</summary>
+    public string Kind { get; set; } = "";
+
+    /// <summary>The kept life as the game server wrote it (versioned JSON, at most 8 KiB).</summary>
+    public string Document { get; set; } = "";
+
+    public Guid? AccountId { get; set; }
+
+    /// <summary>The report of the life for its account, applied only if the life never comes back.</summary>
+    public string? AbandonReport { get; set; }
+
+    public DateTimeOffset KeptAt { get; set; }
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public DateTimeOffset? EndedAt { get; set; }
+
+    /// <summary>0 kept, 1 taken, 2 expired, 3 replaced, 4 discarded.</summary>
+    public int Outcome { get; set; }
+
+    public int Version { get; set; }
+}

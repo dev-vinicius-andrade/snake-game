@@ -103,6 +103,16 @@ public static class AccountsServiceCollectionExtensions
             cosmetics: provider.GetRequiredService<CosmeticsService>(),
             progression: provider.GetRequiredService<ProgressionService>()));
         if (configuration.HasDatabase())
+            services.AddSingleton<IKeptLifeStore, EfKeptLifeStore>();
+        else
+            services.AddSingleton<IKeptLifeStore, MemoryKeptLifeStore>();
+        services.AddSingleton(provider => new KeptLifeService(
+            provider.GetRequiredService<IKeptLifeStore>(),
+            configuration.GetSection(KeptLifeOptions.SectionName).Get<KeptLifeOptions>() ?? new KeptLifeOptions(),
+            provider.GetRequiredService<AchievementService>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetService<ILogger<KeptLifeService>>()));
+        if (configuration.HasDatabase())
             services.AddSingleton<IScoreBoardStore, EfScoreBoardStore>();
         else
             services.AddSingleton<IScoreBoardStore, MemoryScoreBoardStore>();

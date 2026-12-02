@@ -106,6 +106,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
 
     public DbSet<McpKeyRow> McpKeys => Set<McpKeyRow>();
 
+    public DbSet<KeptLifeRow> KeptLives => Set<KeptLifeRow>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configuration)
         => configuration.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
 
@@ -229,6 +231,19 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
             preferences.Property(row => row.Document).HasMaxLength(1024).IsRequired();
             preferences.Property(row => row.Steering).HasMaxLength(16).IsRequired();
             preferences.Property(row => row.Version).IsConcurrencyToken();
+        });
+        model.Entity<KeptLifeRow>(kept =>
+        {
+            kept.ToTable("kept_lives");
+            kept.HasKey(row => row.Id);
+            kept.Property(row => row.OwnerKey).HasMaxLength(80).IsRequired();
+            kept.Property(row => row.Origin).HasMaxLength(64).IsRequired();
+            kept.Property(row => row.Kind).HasMaxLength(16).IsRequired();
+            kept.Property(row => row.Document).HasMaxLength(8192).IsRequired();
+            kept.Property(row => row.AbandonReport).HasMaxLength(8192);
+            kept.Property(row => row.Version).IsConcurrencyToken();
+            kept.HasIndex(row => new { row.OwnerKey, row.Outcome });
+            kept.HasIndex(row => new { row.Outcome, row.ExpiresAt });
         });
         model.Entity<CosmeticRow>(cosmetic =>
         {

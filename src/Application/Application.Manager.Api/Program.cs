@@ -64,6 +64,7 @@ namespace Application.Manager.Api
             services.AddAccounts(configuration);
             services.AddCosmeticDrops(configuration);
             services.AddHostedService<RoomRegistryPruneService>();
+            services.AddHostedService<Application.Manager.Api.Accounts.KeptLifeCleanupService>();
             services.AddSnakeMcp(configuration);
             
 
