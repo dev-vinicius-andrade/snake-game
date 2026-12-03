@@ -10,7 +10,9 @@ namespace Application.Manager.Api.Mcp.Tools;
 
 /// <summary>
 /// The gameplay config in readable parts, and the skill tree. Read only. The settings of each part are listed by the names the write tools take. A perk's
-/// script is never shown (only whether it has one), and nothing about bots is: their settings live in the game servers and stay there.
+/// script is never shown (only whether it has one). Nothing about bots is shown here: their numbers are the owner-only settings groups <c>bots</c> and
+/// <c>botBrain</c>, which only the owner's key sees, through the game settings tools (<see cref="McpToolGate"/>). Every description here is seen by read
+/// keys too, so none of them names bots.
 /// </summary>
 [McpServerToolType]
 public sealed class GameplayReadTools(IGameplayConfigStore store, SkillService skills)
@@ -106,7 +108,8 @@ public sealed class GameplayReadTools(IGameplayConfigStore store, SkillService s
     [McpServerTool(Name = "skill_tree", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description("The skill tree of accounts (docs/PROGRESSION.md) as the site shows it: the points each level gives and every skill with its branch, effect, what each "
                  + "rank adds, its most ranks and what it needs first. Also how much skills count in rooms: in full by default and in every open room; the host of a "
-                 + "private room may pick one of hostChoices (0 not at all, 0.5 half, 1 in full). The tree is part of the code: there is nothing to change here.")]
+                 + "private room may pick one of hostChoices (0 not at all, 0.5 half, 1 in full). The tree's numbers are the game settings group skillTree: "
+                 + "they are read and changed with the owner's key through the game settings tools (game_settings, change_game_settings), not here.")]
     public CallToolResult SkillTree()
         => McpResults.Ok(new
         {
