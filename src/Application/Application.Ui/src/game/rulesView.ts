@@ -1,10 +1,11 @@
 import type { SettingApplies, SettingSchema, SettingValue } from "@/composables/useGameSettings";
 
-/** How a setting is edited: a switch, or a number field with a slider when both ends of its range are known. */
-export type RuleControl = { kind: "switch" } | { kind: "number"; slider: boolean; step: number | undefined };
+/** How a setting is edited: a switch, a formula field, or a number field with a slider when both ends of its range are known. */
+export type RuleControl = { kind: "switch" } | { kind: "formula" } | { kind: "number"; slider: boolean; step: number | undefined };
 
 export function controlOf(setting: Pick<SettingSchema, "type" | "min" | "max" | "step">): RuleControl {
   if (setting.type === "boolean") return { kind: "switch" };
+  if (setting.type === "formula") return { kind: "formula" };
   const step = setting.step ?? (setting.type === "integer" ? 1 : undefined);
   return { kind: "number", slider: typeof setting.min === "number" && typeof setting.max === "number", step };
 }

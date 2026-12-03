@@ -51,6 +51,10 @@ describe("controlOf", () => {
     expect(controlOf({ type: "integer", min: 0, max: 10 })).toEqual({ kind: "number", slider: true, step: 1 });
     expect(controlOf({ type: "integer", step: 5 })).toEqual({ kind: "number", slider: false, step: 5 });
   });
+
+  it("is a formula field for a formula, whatever its output range", () => {
+    expect(controlOf({ type: "formula", min: 0, max: 1e6 })).toEqual({ kind: "formula" });
+  });
 });
 
 describe("parseNumber", () => {
@@ -81,8 +85,14 @@ describe("labels", () => {
   it("have a Portuguese label for every snake rule and mass damage setting the English locale names", () => {
     expect(Object.keys(pt.admin.rules.labels.snakeRules)).toEqual(Object.keys(en.admin.rules.labels.snakeRules));
     expect(Object.keys(pt.admin.rules.labels.massDamage)).toEqual(Object.keys(en.admin.rules.labels.massDamage));
-    expect(Object.keys(en.admin.rules.labels.snakeRules)).toHaveLength(15);
-    expect(Object.keys(en.admin.rules.labels.massDamage)).toHaveLength(10);
+    // Numbers and formulas (docs/research/CONFIG_ENGINE.md, 3b): 15 + 5 snake rules, 10 + 3 mass damage.
+    expect(Object.keys(en.admin.rules.labels.snakeRules)).toHaveLength(20);
+    expect(Object.keys(en.admin.rules.labels.massDamage)).toHaveLength(13);
+  });
+
+  it("have a Portuguese label for every formula input and formula text", () => {
+    expect(Object.keys(pt.admin.rules.inputs)).toEqual(Object.keys(en.admin.rules.inputs));
+    expect(Object.keys(pt.admin.rules.formula)).toEqual(Object.keys(en.admin.rules.formula));
   });
 
   it("put a chip only on settings that do not take effect at once", () => {
@@ -111,6 +121,13 @@ describe("filtering", () => {
     expect(isShown(entry, { ...noFilter, query: "snakerules.shot" }, new Set(), "x")).toBe(true);
     expect(isShown(entry, { ...noFilter, query: "flies" }, new Set(), "x")).toBe(true);
     expect(isShown(entry, { ...noFilter, query: "meteor" }, new Set(), "x")).toBe(false);
+  });
+
+  it("searches and filters a formula like any setting", () => {
+    const formula = setting("snakeRules.shotCostFormula", { type: "formula", label: "Shot cost formula", default: "max(1, mass)" });
+    expect(isShown(formula, { ...noFilter, query: "cost formula" }, new Set(), "x")).toBe(true);
+    expect(isShown(formula, { ...noFilter, changedOnly: true }, new Set(["snakeRules.shotCostFormula"]), "x")).toBe(true);
+    expect(isShown(formula, { ...noFilter, changedOnly: true }, new Set(), "x")).toBe(false);
   });
 
   it("shows the selected category, or every match of every category while searching", () => {

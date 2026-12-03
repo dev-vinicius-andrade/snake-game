@@ -4,12 +4,22 @@ import { resolveManagerUrl } from "@/config/env";
 import { adminHeaders, isRejected } from "./adminAuth";
 import { ADMIN_KEY_STORAGE_KEY, type KeyStorage } from "./useAdminRooms";
 
-/** The game settings of the Rules tab, drawn from the schema the manager serves (docs/research/CONFIG_ENGINE.md, 3a). */
-export type SettingType = "number" | "integer" | "boolean";
+/** The game settings of the Rules tab, drawn from the schema the manager serves (docs/research/CONFIG_ENGINE.md, 3a and 3b). */
+export type SettingType = "number" | "integer" | "boolean" | "formula";
 /** When a change takes effect: next tick, next life of a snake, rooms opened after it, or after a restart. */
 export type SettingApplies = "live" | "nextLife" | "newRooms" | "restart";
-export type SettingValue = number | boolean;
+/** A formula's value is its expression text. */
+export type SettingValue = number | boolean | string;
 export type SettingsRevision = string | number;
+
+/** A variable the game passes to a formula when it runs it, with the range it takes and a typical value. */
+export interface FormulaInput {
+  name: string;
+  label: string;
+  min: number;
+  max: number;
+  example: number;
+}
 
 export interface SettingSchema {
   key: string;
@@ -24,6 +34,12 @@ export interface SettingSchema {
   applies: SettingApplies;
   default: SettingValue;
   advanced?: boolean;
+  /** Formula only: the run-time variables. */
+  inputs?: FormulaInput[];
+  /** Formula only: the settings of its group it may use by name. */
+  names?: string[];
+  /** Formula only: the result is rounded to a whole number. `min`/`max` are then the output range. */
+  integer?: boolean;
 }
 
 export interface SettingsSchema {
@@ -47,6 +63,36 @@ export interface SettingError {
   message: string;
 }
 
+/** One run of a formula: the inputs it was given and what it gave. */
+export interface FormulaPoint {
+  inputs: Record<string, number>;
+  output: number;
+}
+
+/** A few runs of a formula being checked, inputs at their examples and ends. */
+export interface FormulaSamples {
+  key: string;
+  points: FormulaPoint[];
+}
+
+export interface CheckAnswer {
+  errors: SettingError[];
+  samples?: FormulaSamples[];
+}
+
+/** Runs a formula (the given text, or the saved one when left out) once, or over a range of one input. */
+export interface EvaluateRequest {
+  key: string;
+  expression?: string;
+  inputs: Record<string, number>;
+  sweep?: { input: string; from: number; to: number; points: number };
+}
+
+export interface EvaluateAnswer {
+  errors: SettingError[];
+  outputs: FormulaPoint[];
+}
+
 export interface ResetRequest {
   expectedRevision: SettingsRevision | null;
   keys?: string[];
@@ -59,8 +105,9 @@ export interface GameSettingsHttp {
   schema(url: string, credential: string): Promise<SettingsSchema>;
   settings(url: string, credential: string): Promise<SettingsState>;
   change(url: string, credential: string, body: { expectedRevision: SettingsRevision | null; changes: SettingChange[] }): Promise<SettingsState>;
-  check(url: string, credential: string, body: { changes: SettingChange[] }): Promise<{ errors: SettingError[] }>;
+  check(url: string, credential: string, body: { changes: SettingChange[] }): Promise<CheckAnswer>;
   reset(url: string, credential: string, body: ResetRequest): Promise<SettingsState>;
+  evaluate(url: string, credential: string, body: EvaluateRequest): Promise<EvaluateAnswer>;
 }
 
 export type GameSettingsStatus = "idle" | "loading" | "ready" | "saving" | "saved" | "signedOut" | "error";
@@ -84,8 +131,9 @@ const axiosHttp: GameSettingsHttp = {
   schema: (url, credential) => call(() => axios.get<SettingsSchema>(url, { headers: adminHeaders(credential) })),
   settings: (url, credential) => call(() => axios.get<SettingsState>(url, { headers: adminHeaders(credential) })),
   change: (url, credential, body) => call(() => axios.patch<SettingsState>(url, body, { headers: adminHeaders(credential) })),
-  check: (url, credential, body) => call(() => axios.post<{ errors: SettingError[] }>(url, body, { headers: adminHeaders(credential) })),
+  check: (url, credential, body) => call(() => axios.post<CheckAnswer>(url, body, { headers: adminHeaders(credential) })),
   reset: (url, credential, body) => call(() => axios.post<SettingsState>(url, body, { headers: adminHeaders(credential) })),
+  evaluate: (url, credential, body) => call(() => axios.post<EvaluateAnswer>(url, body, { headers: adminHeaders(credential) })),
 };
 
 /** Milliseconds after the last edit before the edits are checked. */
@@ -114,6 +162,15 @@ const errorsOf = (body: unknown): SettingError[] => {
 };
 
 const byKey = (errors: SettingError[]): Record<string, string> => Object.fromEntries(errors.map((entry) => [entry.key, entry.message]));
+
+const pointsOf = (list: unknown): FormulaPoint[] =>
+  Array.isArray(list) ? list.filter((point): point is FormulaPoint => typeof point?.output === "number" && typeof point?.inputs === "object" && point.inputs !== null) : [];
+
+const samplesOf = (body: unknown): Record<string, FormulaPoint[]> => {
+  const samples = (body as { samples?: unknown } | null)?.samples;
+  if (!Array.isArray(samples)) return {};
+  return Object.fromEntries(samples.filter((entry) => typeof entry?.key === "string").map((entry: FormulaSamples) => [entry.key, pointsOf(entry.points)]));
+};
 
 const without = <T>(record: Record<string, T>, keys: Iterable<string>): Record<string, T> => {
   const copy = { ...record };
@@ -149,6 +206,8 @@ export function useGameSettings(options: UseGameSettingsOptions = {}) {
   const fieldErrors = shallowRef<Record<string, string>>({});
   /** Keys with an edit here whose value someone else changed on the server meanwhile. */
   const conflictKeys = shallowRef<ReadonlySet<string>>(new Set());
+  /** A few runs of each formula edit, from the last check. */
+  const samples = shallowRef<Record<string, FormulaPoint[]>>({});
 
   function credential(): string | null {
     try {
@@ -186,6 +245,7 @@ export function useGameSettings(options: UseGameSettingsOptions = {}) {
     const settled = [...keys];
     pending.value = without(pending.value, settled);
     fieldErrors.value = without(fieldErrors.value, settled);
+    samples.value = without(samples.value, settled);
     values.value = { ...state.values };
     defaults.value = { ...state.defaults };
     revision.value = state.revision;
@@ -225,6 +285,7 @@ export function useGameSettings(options: UseGameSettingsOptions = {}) {
     const changes = changesOf(pending.value);
     if (changes.length === 0) {
       fieldErrors.value = {};
+      samples.value = {};
       return;
     }
     const who = credential();
@@ -232,7 +293,10 @@ export function useGameSettings(options: UseGameSettingsOptions = {}) {
     try {
       const answer = await http.check(`${base}/settings/check`, who, { changes });
       // A later edit started another check: this answer is about edits that are gone.
-      if (round === checkRound) fieldErrors.value = byKey(errorsOf(answer));
+      if (round === checkRound) {
+        fieldErrors.value = byKey(errorsOf(answer));
+        samples.value = samplesOf(answer);
+      }
     } catch (failure) {
       if ((failure as Failure).status === 400 && round === checkRound) fieldErrors.value = byKey(errorsOf((failure as Failure).body));
       else failWith(failure);
@@ -249,6 +313,7 @@ export function useGameSettings(options: UseGameSettingsOptions = {}) {
     if (values.value[key] === value) {
       pending.value = without(pending.value, [key]);
       fieldErrors.value = without(fieldErrors.value, [key]);
+      samples.value = without(samples.value, [key]);
       conflictKeys.value = new Set([...conflictKeys.value].filter((entry) => entry !== key));
     } else {
       pending.value = { ...pending.value, [key]: value };
@@ -267,8 +332,29 @@ export function useGameSettings(options: UseGameSettingsOptions = {}) {
     checkRound++;
     pending.value = {};
     fieldErrors.value = {};
+    samples.value = {};
     conflictKeys.value = new Set();
     if (error.value === "revisionChanged") error.value = null;
+  }
+
+  // ---- running a formula for the calculator and the curve
+
+  /**
+   * Runs a formula on the server; changes nothing. Errors in the formula come back in `errors` (also when refused with 400). Null when
+   * the call failed otherwise; a refused credential signs the tab out.
+   */
+  async function evaluate(request: EvaluateRequest): Promise<EvaluateAnswer | null> {
+    const who = credential();
+    if (!who) return null;
+    try {
+      const answer = await http.evaluate(`${base}/settings/evaluate`, who, request);
+      return { errors: errorsOf(answer), outputs: pointsOf(answer?.outputs) };
+    } catch (failure) {
+      const { status: code, body } = failure as Failure;
+      if (code === 400) return { errors: errorsOf(body), outputs: [] };
+      if (isRejected(code)) failWith(failure);
+      return null;
+    }
   }
 
   // ---- saving and resetting
@@ -401,6 +487,7 @@ export function useGameSettings(options: UseGameSettingsOptions = {}) {
     pending,
     fieldErrors,
     conflictKeys,
+    samples,
     byCategory,
     changedFromDefault,
     pendingCount,
@@ -410,6 +497,7 @@ export function useGameSettings(options: UseGameSettingsOptions = {}) {
     edit,
     takeServerValue,
     discard,
+    evaluate,
     save,
     resetKey,
     resetCategory,

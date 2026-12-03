@@ -51,6 +51,7 @@ beforeEach(() => {
     ),
     check: vi.fn(async () => ({ errors: [] })),
     reset: vi.fn(async () => state(2)),
+    evaluate: vi.fn(async () => ({ errors: [], outputs: [{ inputs: { mass: 100 }, output: 1 }] })),
   };
   storage = new MemoryStorage();
 });
@@ -229,6 +230,109 @@ describe("useGameSettings", () => {
 
     expect(http.reset).toHaveBeenCalledWith("http://manager.test/admin/gameplay/settings/reset", "secret", { expectedRevision: 1, category: "Damage" });
     expect(settings.pending.value).toEqual({ "snakeRules.shotCostMass": 9 });
+  });
+
+  describe("formulas (string values)", () => {
+    const COST = "snakeRules.shotCostFormula";
+    const DEFAULT_COST = "max(shotCostMass, floor(mass * shotCostShare + 1e-9))";
+    const formulaSchema: SettingsSchema = {
+      categories: ["Shots"],
+      settings: [
+        ...schema.settings.slice(0, 1),
+        {
+          key: COST,
+          category: "Shots",
+          label: "Shot cost",
+          type: "formula",
+          min: 0,
+          max: 1e6,
+          integer: true,
+          applies: "live",
+          default: DEFAULT_COST,
+          inputs: [{ name: "mass", label: "Mass", min: 0, max: 100000, example: 100 }],
+          names: ["shotCostMass", "shotCostShare"],
+        },
+      ],
+    };
+    const formulaDefaults = { "snakeRules.shotCostMass": 1, [COST]: DEFAULT_COST };
+    const formulaState = (revision: number, values: Record<string, number | string> = {}): SettingsState => ({
+      revision,
+      values: { ...formulaDefaults, ...values },
+      defaults: formulaDefaults,
+    });
+
+    beforeEach(() => {
+      http.schema.mockResolvedValue(formulaSchema);
+      http.settings.mockResolvedValue(formulaState(1));
+    });
+
+    it("an edited expression is pending, differs from default, and going back to the saved text is no edit", async () => {
+      const settings = await loaded();
+      settings.edit(COST, "mass * 0.01");
+
+      expect(settings.pending.value).toEqual({ [COST]: "mass * 0.01" });
+      expect(settings.valueOf(COST)).toBe("mass * 0.01");
+      expect(settings.changedFromDefault.value.has(COST)).toBe(true);
+
+      settings.edit(COST, DEFAULT_COST);
+      expect(settings.pendingCount.value).toBe(0);
+      expect(settings.changedFromDefault.value.has(COST)).toBe(false);
+    });
+
+    it("keeps the samples of a check and the per key error of a formula", async () => {
+      http.check.mockResolvedValue({
+        errors: [{ key: COST, message: "Unknown name 'mas' at position 0" }],
+        samples: [{ key: COST, points: [{ inputs: { mass: 0 }, output: 1 }, { inputs: { mass: 100000 }, output: 500 }] }],
+      });
+      const settings = await loaded();
+      settings.edit(COST, "mas");
+      await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+
+      expect(http.check).toHaveBeenCalledWith("http://manager.test/admin/gameplay/settings/check", "secret", { changes: [{ key: COST, value: "mas" }] });
+      expect(settings.fieldErrors.value).toEqual({ [COST]: "Unknown name 'mas' at position 0" });
+      expect(settings.samples.value[COST]).toHaveLength(2);
+
+      settings.discard();
+      expect(settings.samples.value).toEqual({});
+    });
+
+    it("flags a formula edit someone else changed, and resets it like any setting", async () => {
+      const settings = await loaded();
+      settings.edit(COST, "mass");
+      http.settings.mockResolvedValue(formulaState(2, { [COST]: "mass / 2" }));
+      await settings.poll();
+
+      expect([...settings.conflictKeys.value]).toEqual([COST]);
+      expect(settings.valueOf(COST)).toBe("mass");
+
+      http.reset.mockResolvedValue(formulaState(3));
+      expect(await settings.resetKey(COST)).toBe(true);
+      expect(http.reset).toHaveBeenCalledWith("http://manager.test/admin/gameplay/settings/reset", "secret", { expectedRevision: 2, keys: [COST] });
+      expect(settings.valueOf(COST)).toBe(DEFAULT_COST);
+      expect(settings.conflictKeys.value.size).toBe(0);
+    });
+
+    it("evaluates a formula on the evaluate route", async () => {
+      const settings = await loaded();
+      const request = { key: COST, expression: "mass", inputs: { mass: 0 }, sweep: { input: "mass", from: 0, to: 10, points: 41 } };
+
+      expect(await settings.evaluate(request)).toEqual({ errors: [], outputs: [{ inputs: { mass: 100 }, output: 1 }] });
+      expect(http.evaluate).toHaveBeenCalledWith("http://manager.test/admin/gameplay/settings/evaluate", "secret", request);
+    });
+
+    it("an evaluate refused with 400 gives its errors; a refused credential signs out; other failures give null", async () => {
+      const settings = await loaded();
+      http.evaluate.mockRejectedValueOnce(failure(400, { errors: [{ key: COST, message: "Expected ')' at position 4" }] }));
+      expect(await settings.evaluate({ key: COST, inputs: {} })).toEqual({ errors: [{ key: COST, message: "Expected ')' at position 4" }], outputs: [] });
+
+      http.evaluate.mockRejectedValueOnce(failure(500));
+      expect(await settings.evaluate({ key: COST, inputs: {} })).toBeNull();
+      expect(settings.status.value).toBe("ready");
+
+      http.evaluate.mockRejectedValueOnce(failure(403));
+      expect(await settings.evaluate({ key: COST, inputs: {} })).toBeNull();
+      expect(settings.status.value).toBe("signedOut");
+    });
   });
 
   it("stops polling when the component that used it goes away", async () => {
