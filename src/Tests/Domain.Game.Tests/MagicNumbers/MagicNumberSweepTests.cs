@@ -2,13 +2,17 @@ namespace Domain.Game.Tests.MagicNumbers;
 
 /// <summary>
 /// No rule hides in code as a bare number (docs/research/CONFIG_ENGINE.md, 2.7; docs/GAME_SETTINGS.md, "Magic numbers"): the rules of
-/// <c>Domain.Game/Rules</c> and the game server's services take their numbers from settings records, or the number is on the allow-list
-/// <c>MagicNumbers.allow</c> with the reason it stays.
+/// <c>Domain.Game/Rules</c>, the services and the simulation of <c>Domain.Game</c> that run them, and the game server's services and workers take their
+/// numbers from settings records, or the number is on the allow-list <c>MagicNumbers.allow</c> with the reason it stays.
 /// </summary>
 public sealed class MagicNumberSweepTests
 {
-    /// <summary>The folders swept, under <c>src</c>.</summary>
-    public static readonly IReadOnlyList<string> Swept = ["Domain/Domain.Game/Rules", "Application/Application.Game.Server/Services"];
+    /// <summary>The folders swept, under <c>src</c>: every folder of the game that holds or runs a rule.</summary>
+    public static readonly IReadOnlyList<string> Swept =
+    [
+        "Domain/Domain.Game/Rules", "Domain/Domain.Game/Services", "Domain/Domain.Game/Simulation",
+        "Application/Application.Game.Server/Services", "Application/Application.Game.Server/Workers",
+    ];
 
     private static string Source { get; } = FindSource();
 
@@ -61,6 +65,14 @@ public sealed class MagicNumberSweepTests
         Assert.True(dead.Length == 0,
             "Entries of MagicNumbers.allow that allow nothing (the number or the constant is gone, or moved into a settings record): delete them.\n" +
             string.Join('\n', dead.Select(exception => $"line {exception.Line}: {exception.File} | {exception.Pattern}")));
+    }
+
+    [Fact]
+    public void Swept_TheFoldersWhereRulesRun_ForTheGameAndTheGameServer()
+    {
+        Assert.Contains("Domain/Domain.Game/Services", Swept);
+        Assert.Contains("Application/Application.Game.Server/Workers", Swept);
+        Assert.All(Swept, folder => Assert.True(Directory.Exists(Path.Combine(Source, folder)), folder));
     }
 
     [Fact]

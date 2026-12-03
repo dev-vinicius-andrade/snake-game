@@ -81,3 +81,38 @@ Domain/Domain.Game/Rules/RuleMechanicInputs.cs | /public const int MostOfTrigger
 Domain/Domain.Game/Rules/RuleMechanicRules.cs | /const int (MostGridEvaluations|MostValuesPerInput) = / | cost bounds of checking an expression over its input grid
 Domain/Domain.Game/Rules/RuleMechanicRules.cs | /new RuleEffectField\("", "", 0, 0\.99/ | validation range of a take share
 Domain/Domain.Game/Rules/RuleMechanicRules.cs | /count - 3\)|, 3\)\);/ | input grid spacing: ends plus cubic steps between
+
+# --- Domain.Game services and simulation: engine timing, caches, safety limits and algorithm internals (RFC 2.7) -----------------------------
+# The rules that hid here became settings: the maze's wall cost cadence and its space from the edges and from heads (worldEventTuning.maze*),
+# the pellets of a whole snake (snakeRules.wholeSnakeLeastPellets) and the most people of a survival run (survival.maxPlayers).
+Domain/Domain.Game/Services/TickRateService.cs | /TicksPerSecond = / | engine timing, not a game rule: 60 simulation steps a second, which the clients interpolate at; rules that depend on time read seconds
+Domain/Domain.Game/Services/GameStateService.cs | /ScriptedEffectsLifetime = / | engine timing: what a player's perk scripts said is used again for 250 ms so the scripts are not asked every step
+Domain/Domain.Game/Services/GameStateService.cs | /MaxRemainsTracked = / | safety limit: the most dead snakes tracked at once for the snakes-eaten stat, so memory stays bounded
+Domain/Domain.Game/Services/GameStateService.cs | /new List<\w+>\(/ | list capacity hint
+Domain/Domain.Game/Services/GameStateService.cs | /int take = 10\)/ | look: a page of scores holds ten unless asked otherwise
+Domain/Domain.Game/Services/GameStateService.cs | /TotalMilliseconds - 0\.01\)/ | rounding slack when an interval is turned into ticks
+Domain/Domain.Game/Services/GameStateService.cs | /Enumerable\.Range\(0, 16\)|Math\.PI \/ 8/ | algorithm internal: the ring of a turret or a vault is hit-tested at 16 points
+Domain/Domain.Game/Services/GameStateService.Keeping.cs | 0.999_999 | a fraction kept under 1 when a kept life is written
+Domain/Domain.Game/Services/MazeRunner.cs | /PlacementAttempts = / | algorithm internal: spots drawn for a maze before it gives up rising this time; where it may stand is worldEventTuning.maze*
+Domain/Domain.Game/Services/MazeRunner.cs | /4294967296\.0/ | a random number in [0, 1) turned into a 32-bit seed
+Domain/Domain.Game/Services/BotRunner.cs | /MostPending = / | algorithm internal: room for the decisions a bot made and has not acted on; it thinks about as often as it reacts, so the room is seldom full
+Domain/Domain.Game/Services/BotRunner.cs | /AbilitiesKept = / | cache: what a bot knows of its own cooldown perks is worked out again every 5 s, or at once when their number or its food changes
+Domain/Domain.Game/Services/BotRunner.cs | /new List<\w+>\(/ | list capacity hint
+Domain/Domain.Game/Services/BotRunner.cs | /side[XY] < 3/ | geometry: the 3x3 wrapped copies of the room around what a bot senses
+Domain/Domain.Game/Services/RuleMoments.cs | /^\s*\w+ = \d+,?$/ | enum values written to stored rules
+Domain/Domain.Game/Services/RuleMoments.cs | /MostLevelUps = / | safety limit: the most level-ups kept in memory for rules to read
+Domain/Domain.Game/Services/RuleRunner.cs | /MostAreas = / | safety limit: the most areas (custom events and the maze) a head is told apart in at once
+Domain/Domain.Game/Services/RuleRunner.cs | /inputs\.Length > \d\) slots\[\d\]/ | the input slots of a rule expression, by position
+Domain/Domain.Game/Simulation/FixedTimestepClock.cs | /maxStepsPerAdvance = 5/ | engine timing: a stalled room catches up at most 5 steps a frame
+Domain/Domain.Game/Simulation/RoomInputQueue.cs | /DefaultMaxCommandsPerDrain = / | safety limit: the most commands a room takes from its queue at once
+
+# --- Game server workers: engine timing, bandwidth, delivery and retries (RFC 2.7) ---------------------------------------------------------
+Application/Application.Game.Server/Workers/GameWorkerService.cs | /MaxStepsPerFrame = / | engine timing: a stalled room catches up at most 5 steps a frame
+Application/Application.Game.Server/Workers/GameWorkerService.cs | /FoodCell = / | bandwidth: the foods told are those of the view on a 240-unit grid, so they are not sent again every step
+Application/Application.Game.Server/Workers/GameWorkerService.cs | /KeepRetryWindow = / | network retry: how long a life that left is offered to the manager again; how long it is kept is keptLives.keepMinutes
+Application/Application.Game.Server/Workers/EmptyRoomReaperWorkerService.cs | /Interval = / | housekeeping: how often empty rooms are looked for; how long a room lives is RoomLifetimeSettings
+Application/Application.Game.Server/Workers/BadgeSyncWorkerService.cs | /StepsPerSync = / | sync cadence: badges are asked for everyone every ten looks (20 s); a look-only number
+Application/Application.Game.Server/Workers/BotNamesSyncWorkerService.cs | /Interval = / | sync cadence: the names accounts hold are asked for every 5 minutes
+Application/Application.Game.Server/Workers/GameplaySyncWorkerService.cs | /DefaultInterval = / | delivery: the fallback poll of the gameplay config (a change is pushed sooner, GAME_SETTINGS.md Delivery)
+Application/Application.Game.Server/Workers/RoomHeartbeatWorkerService.cs | /Interval = / | protocol: how often the server tells the manager its rooms
+Application/Application.Game.Server/Workers/ScoreReportWorkerService.cs | /Interval = / | reporting cadence: how often scores go to the manager

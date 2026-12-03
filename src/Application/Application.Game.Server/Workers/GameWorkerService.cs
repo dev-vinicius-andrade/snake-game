@@ -23,6 +23,11 @@ public class GameWorkerService : BackgroundService
     private const int SnapshotEveryTicks = 2;
     /// <summary>The foods a player is told of are those of its view on a grid this coarse, so they are not sent again with every step.</summary>
     private const double FoodCell = 240;
+    /// <summary>
+    /// How long a life that left is offered to the manager again before it is given up (a retry window of the HTTP call, in the background): not a
+    /// rule of play. How long a kept life waits for its player is <c>keptLives.keepMinutes</c>.
+    /// </summary>
+    private static readonly TimeSpan KeepRetryWindow = TimeSpan.FromSeconds(10);
 
     private readonly Serilog.ILogger _logger;
     private readonly IHubContext<GameHub, IGameHubSendEvents> _gameHub;
@@ -238,7 +243,7 @@ public class GameWorkerService : BackgroundService
             var paused = departure.Reason == Domain.Game.Keeping.KeepReason.Paused;
             Detached.Run(async () =>
             {
-                var kept = await keeper.DepositAsync(departure, TimeSpan.FromSeconds(10));
+                var kept = await keeper.DepositAsync(departure, KeepRetryWindow);
                 // A player that stepped away is still there to be told; one whose link dropped is not.
                 if (paused) await _gameHub.Clients.Client(connectionId).SteppedAway(new SteppedAwayEvent { Kept = kept });
             }, failure => _logger.Warning(failure, "Could not keep a life"));
