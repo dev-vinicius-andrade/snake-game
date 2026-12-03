@@ -56,8 +56,8 @@ public static class GameplaySections
 
     /// <summary>
     /// The groups with a setting only the owner may see (<c>botCareer</c>, <c>bots</c>, <c>botBrain</c>): left out, whole, of every config handed to anyone
-    /// else (the admin page of a plain admin; the game servers get the ones they play by, <see cref="ForGameServers"/>), and never changed by a whole-config
-    /// save of anyone else.
+    /// else (the admin page of a plain admin; the game servers get the ones they play by, <see cref="ForGameServers"/>). Like every <see cref="Stored"/>
+    /// section, never changed by a whole-config save.
     /// </summary>
     public static IReadOnlyList<Section> OwnerOnly { get; } = All
         .Where(section => GameSettings.Schema.Any(setting => setting.OwnerOnly && setting.Key.StartsWith(section.Name + ".", StringComparison.Ordinal)))
@@ -70,8 +70,8 @@ public static class GameplaySections
     public static Section RuleMechanics { get; } = new("ruleMechanics", typeof(GameplayConfig).GetProperty(nameof(GameplayConfig.RuleMechanics))!);
 
     /// <summary>
-    /// Every section kept in <c>gameplay_sections</c>, and kept as stored by a whole-config save that does not carry it: the settings groups, then the rule
-    /// mechanics.
+    /// Every section kept in <c>gameplay_sections</c>, and kept as stored by a whole-config save whatever it carries (they change only through the game
+    /// settings and the rule mechanics services): the settings groups, then the rule mechanics.
     /// </summary>
     public static IReadOnlyList<Section> Stored { get; } = [.. All, RuleMechanics];
 

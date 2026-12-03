@@ -139,8 +139,8 @@ values inside its field's range (the condition: finite). At run time the caps ho
 **Storage.** The rules are `GameplayConfig.RuleMechanics`, so they reach the game servers with the config's revision like everything else. With a database
 they are one row of `gameplay_sections`, `ruleMechanics`, the list as JSON (`GameplaySections.RuleMechanics`, saved and read with the settings groups by
 `GameplaySectionMapper`): no table and no migration of their own. Without the `GameplaySections` migration a save that holds rules is refused with the reason.
-A whole-config save that does not carry `ruleMechanics` (the old Gameplay tab's `PUT /admin/gameplay`, an import of the game settings, a preset) keeps the
-stored rules, as it keeps the settings groups and custom events.
+The old Gameplay tab's `PUT /admin/gameplay` never changes them, whatever it carries (it keeps the settings groups the same way); an import of the game
+settings or a preset keeps them too. Rules change only through `RuleMechanicsAdmin`.
 
 **`RuleMechanicsAdmin`** (`Gameplay/`) is the one service: list, get, check, save, set the status, delete, evaluate. A save creates a rule at version 1, or
 replaces the one with its id when it carries the stored `version` (then one more); another version is refused as stale; the same rule again changes

@@ -111,13 +111,18 @@ public class GameplayController(IGameplayConfigStore store, GameplayRevisions? r
 [AdminAuth]
 public class AdminGameplayController(IGameplayConfigStore store, CustomEventsAdmin? customEvents = null) : Controller
 {
-    /// <summary>The current config, the defaults to go back to, and the effects a perk can have. The owner-only groups are there for the owner only.</summary>
+    /// <summary>
+    /// The current config, the defaults to go back to, and the effects a perk can have. The owner-only groups are there for the owner only.
+    /// <c>storedSections</c> names the sections a <see cref="Put"/> never changes (<see cref="GameplaySections.Stored"/>), so the page leaves them out of it.
+    /// </summary>
     [HttpGet]
     public IActionResult Get() => Json(new
     {
         current = Shown(store.Current),
         defaults = IsOwner ? (object)GameplayConfig.Defaults : GameplaySections.WithoutOwnerOnly(GameplayConfig.Defaults),
         effects = Enum.GetNames<PerkEffect>(),
+        // An owner-only group is named to the owner only, as it is shown: nothing anyone else is handed tells it exists.
+        storedSections = GameplaySections.Stored.Where(section => IsOwner || !GameplaySections.OwnerOnly.Contains(section)).Select(section => section.Name),
     });
 
     /// <summary>Whether the caller is the owner (the site admin key, or an account with the owner role); a controller called outside a request is.</summary>
@@ -159,11 +164,10 @@ public class AdminGameplayController(IGameplayConfigStore store, CustomEventsAdm
         if (!hasCustomEvents) config = config with { CustomEvents = stored.CustomEvents };
         else if (customEvents is not null && !customEvents.MaySave(config.CustomEvents, new CustomEventActor(AdminAuth.IsOwner(HttpContext))))
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "ownerOnly", message = "Only the owner (with the admin key) can put an event Live or change a Live one." });
-        // Nor of a settings group (snakeRules, massDamage: the Rules tab edits them key by key), nor of the rule mechanics (the Mechanics tab): the stored
-        // ones stay. An owner-only group (botCareer) stays as stored whatever anyone but the owner sends.
-        var isOwner = IsOwner;
-        config = GameplaySections.Keep(config, stored,
-            GameplaySections.Stored.Where(section => !sent.Contains(section.Name) || (!isOwner && GameplaySections.OwnerOnly.Contains(section))));
+        // The settings groups (snakeRules, massDamage, ...: the Rules tab, through GameSettingsService) and the rule mechanics (the Mechanics tab, through
+        // RuleMechanicsAdmin) are never changed here, whatever the body carries: those services validate, log and push every change, and a page that
+        // loaded the whole config before a change made there would otherwise put the old values back. The stored ones always stay.
+        config = GameplaySections.Keep(config, stored, GameplaySections.Stored);
         try
         {
             return Json(Shown(store.Update(config)));

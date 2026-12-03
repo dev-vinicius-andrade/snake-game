@@ -149,7 +149,7 @@ them in declaration order). The rule runs it through `FormulaDefinitions<TGroup>
   also left out, whole, of every whole config the manager hands out to anyone else: `GET /admin/gameplay` for a plain admin (`current` and
   `defaults`) and the answer of its `PUT`. `GET /gameplay` (the game servers' API key, nobody else) keeps the owner-only groups the game servers play
   by (a record marked `IGameServerSettingsGroup`: `bots`, `botBrain`) and leaves out the ones only the manager reads (`GameplaySections.ManagerOnly`:
-  `botCareer`). A whole-config `PUT /admin/gameplay` by anyone but the owner keeps the stored group whatever it carries (`GameplaySections.OwnerOnly`).
+  `botCareer`). A whole-config `PUT /admin/gameplay` keeps the stored group whatever it carries, as it keeps every group (below).
 
 ## HTTP (admin auth, as `/admin/gameplay`)
 
@@ -174,8 +174,11 @@ them in declaration order). The rule runs it through `FormulaDefinitions<TGroup>
   text that does not parse) is among `errors`, always with 200; outputs are what the game would use (in range, whole when the formula
   is). An owner-only key is an unknown setting to anyone else. Used by the Rules tab's calculator and curve.
 
-The old whole-config save, `PUT /admin/gameplay`, keeps the stored groups it does not carry (`snakeRules`, `massDamage`, `perkTuning`, ...),
-as it keeps the custom events.
+The old whole-config save, `PUT /admin/gameplay` (the Gameplay tab), **never changes a settings group nor the rule mechanics**
+(`GameplaySections.Stored`: `snakeRules`, `massDamage`, `perkTuning`, ..., `ruleMechanics`), whoever sends it and whatever it carries: the stored ones
+always stay, so a page that loaded the config before a change on the Rules tab cannot put the old values back, unlogged. They change only through
+the routes above (and the rule mechanics' own), which validate, log and push them. It keeps the custom events when it does not carry them.
+`GET /admin/gameplay` names those sections in `storedSections`, and the Gameplay tab leaves them out of its save.
 
 ### Presets, export, import, change log
 

@@ -392,6 +392,11 @@ export interface GameplayPayload {
   current: GameplayDocument;
   defaults: GameplayConfig;
   effects: string[];
+  /**
+   * The sections of the config a save never changes (the settings groups of the Rules tab and the rule mechanics), as the server names them; the save
+   * leaves them out. A server that does not send it keeps them anyway.
+   */
+  storedSections?: string[];
 }
 
 /** A failure has the HTTP status in `status`, and what the server said in `serverMessage` when it said something. */
@@ -672,6 +677,8 @@ export function useAdminGameplay(options: UseAdminGameplayOptions = {}) {
   const defaults = ref<GameplayConfig | null>(null);
   const effects = shallowRef<string[]>([]);
   const revision = shallowRef<string | null>(null);
+  /** The sections the server keeps whatever a save sends (`storedSections` of the load), never sent back. */
+  let storedSections: readonly string[] = [];
 
   const dirty = computed(() => JSON.stringify(draft.value) !== JSON.stringify(saved.value));
 
@@ -797,6 +804,7 @@ export function useAdminGameplay(options: UseAdminGameplayOptions = {}) {
       take(payload.current);
       defaults.value = clone(payload.defaults);
       effects.value = payload.effects;
+      storedSections = Array.isArray(payload.storedSections) ? payload.storedSections.filter((name) => typeof name === "string") : [];
       status.value = "ready";
     } catch (failure) {
       failWith(failure);
@@ -853,8 +861,10 @@ export function useAdminGameplay(options: UseAdminGameplayOptions = {}) {
     delete vault.reward;
     // The custom events belong to the Events tab: a save that leaves them out keeps the stored ones, so this tab never overwrites them.
     delete body.customEvents;
-    // The same for the rule mechanics of the Mechanics tab.
-    delete body.ruleMechanics;
+    // The same for the rule mechanics of the Mechanics tab and the settings groups of the Rules tab: the server keeps the stored ones whatever is sent,
+    // and names them (its one list), so a save never carries values loaded before a change made there.
+    const sent = body as unknown as Record<string, unknown>;
+    for (const name of storedSections) delete sent[name];
     try {
       take(await http.put(url, adminKey, body));
       status.value = "saved";

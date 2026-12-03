@@ -197,7 +197,7 @@ public sealed class ManagerSettingsTests
     }
 
     [Fact]
-    public async Task AWholeConfigSave_ByAnyoneButTheOwner_LeavesTheBotCareerAsItWas()
+    public async Task AWholeConfigSave_ByAnyone_TheOwnerToo_LeavesTheBotCareerAsItWas()
     {
         Change("botCareer.maxGames", 50, isOwner: true);
         var sent = JsonSerializer.Serialize(_store.Current.Config with { BotCareer = new BotCareerOptions { MaxGames = 5 } }, GameplayConfig.Json);
@@ -212,6 +212,7 @@ public sealed class ManagerSettingsTests
         var owner = new AdminGameplayController(_store) { ControllerContext = Context(isOwner: true) };
         owner.ControllerContext.HttpContext.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(sent));
         await owner.Put();
-        Assert.Equal(5, _store.Current.Config.BotCareer.MaxGames);
+        // The settings groups change through the game settings only (validated, logged): never by a whole-config save.
+        Assert.Equal(50, _store.Current.Config.BotCareer.MaxGames);
     }
 }

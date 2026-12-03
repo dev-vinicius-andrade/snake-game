@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Application.Manager.Api.Accounts;
+using Application.Manager.Api.Gameplay;
 using Application.Manager.Api.Rooms;
 using Application.Manager.Api.Tests.Mcp;
 using Domain.Game.Rules;
@@ -362,7 +364,46 @@ public sealed class GameSettingsEndpointTests
     // The old whole-config save
 
     [Fact]
-    public async Task Put_WithoutTheGroups_KeepsTheStoredOnes_WithThemSavesThem()
+    public async Task Put_WithTheGroupsAsTheyWereLoaded_DoesNotRevertAChangeMadeOnTheRulesTabSince()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        // The Gameplay tab loads the whole config...
+        var (_, loaded) = await SendAsync(host, Request(HttpMethod.Get, "/admin/gameplay"));
+        var whole = JsonNode.Parse(loaded.GetProperty("current").GetProperty("config").GetRawText())!.AsObject();
+        // ...the Rules tab changes a setting...
+        var revision = await RevisionAsync(host);
+        await SendAsync(host, Request(HttpMethod.Patch, "/admin/gameplay/settings",
+            new { expectedRevision = revision, changes = new object[] { new { key = "snakeRules.shotCostMass", value = 7 }, new { key = "survival.cap", value = 400 } } }));
+        // ...then the Gameplay tab saves what it loaded, every group as it was then.
+        whole["rooms"]!["emptyPrivateRoomMinutes"] = 12;
+
+        var (status, _) = await SendAsync(host, new HttpRequestMessage(HttpMethod.Put, "/admin/gameplay")
+        {
+            Headers = { { AdminAuth.HeaderName, McpTestHost.SiteAdminKey } },
+            Content = new StringContent(whole.ToJsonString(), System.Text.Encoding.UTF8, "application/json"),
+        });
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(12, host.Store.Current.Config.Rooms.EmptyPrivateRoomMinutes);
+        Assert.Equal(7, host.Store.Current.Config.SnakeRules.ShotCostMass);
+        Assert.Equal(400, host.Store.Current.Config.Survival.Cap);
+    }
+
+    [Fact]
+    public async Task Get_NamesTheStoredSections_ThePutNeverChanges()
+    {
+        await using var host = await McpTestHost.StartAsync();
+
+        var (_, body) = await SendAsync(host, Request(HttpMethod.Get, "/admin/gameplay"));
+
+        var names = body.GetProperty("storedSections").EnumerateArray().Select(entry => entry.GetString()).ToList();
+        Assert.Equal(GameplaySections.Stored.Select(section => section.Name), names);
+        Assert.Contains("snakeRules", names);
+        Assert.Contains("ruleMechanics", names);
+    }
+
+    [Fact]
+    public async Task Put_WithoutTheGroups_KeepsTheStoredOnes_AndWithThemKeepsTheStoredOnesToo()
     {
         await using var host = await McpTestHost.StartAsync();
         var revision = await RevisionAsync(host);
@@ -392,7 +433,7 @@ public sealed class GameSettingsEndpointTests
         });
 
         Assert.Equal(HttpStatusCode.OK, sent);
-        Assert.Equal(9, host.Store.Current.Config.SnakeRules.ShotCostMass);
+        Assert.Equal(7, host.Store.Current.Config.SnakeRules.ShotCostMass);
         Assert.Equal(15, host.Store.Current.Config.MassDamage.HeadMinimum);
     }
 }

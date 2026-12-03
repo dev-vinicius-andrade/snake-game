@@ -243,7 +243,7 @@ public sealed class RuleMechanicsEndpointTests
     // The whole-config saves keep the rule mechanics
 
     [Fact]
-    public async Task GameplayPut_WithoutRuleMechanics_KeepsTheStoredOnes_WithThemSavesThem()
+    public async Task GameplayPut_WithOrWithoutRuleMechanics_KeepsTheStoredOnes()
     {
         await using var host = await McpTestHost.StartAsync();
         Store(host, RuleMechanicSamples.GiantSlayer());
@@ -261,7 +261,7 @@ public sealed class RuleMechanicsEndpointTests
         var (sent, _) = await SendAsync(host, Request(HttpMethod.Put, "/admin/gameplay", whole.ToJsonString()));
 
         Assert.Equal(HttpStatusCode.OK, sent);
-        Assert.Equal("zone-tax", Assert.Single(host.Store.Current.Config.RuleMechanics).Id);
+        Assert.Equal("giant-slayer", Assert.Single(host.Store.Current.Config.RuleMechanics).Id);
     }
 
     [Fact]

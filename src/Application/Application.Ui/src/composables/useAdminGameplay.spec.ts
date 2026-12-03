@@ -178,7 +178,9 @@ const config = (overrides: Partial<PrizeDefinition> = {}): GameplayConfig => ({
 });
 
 const defaults = config({ value: 25 });
-const payload = { current: { revision: "r1", config: config() }, defaults, effects: ["ExtraShots", "Magnet"] };
+/** The sections the server keeps whatever a save sends (its `GameplaySections.Stored`), as it names them; a few of them here. */
+const storedSections = ["snakeRules", "massDamage", "food", "survival", "bots", "ruleMechanics"];
+const payload = { current: { revision: "r1", config: config() }, defaults, effects: ["ExtraShots", "Magnet"], storedSections };
 
 class MemoryStorage {
   values = new Map<string, string>([[ADMIN_KEY_STORAGE_KEY, "secret"]]);
@@ -271,6 +273,22 @@ describe("useAdminGameplay", () => {
 
     const sent = http.put.mock.calls[0][2] as GameplayConfig;
     expect("ruleMechanics" in sent).toBe(false);
+  });
+
+  it("never sends a settings group the server names as stored, so a save cannot put back what the Rules tab changed since", async () => {
+    const groups = { snakeRules: { shotCostMass: 1 }, massDamage: { bodyShare: 0.08 }, food: { foodValue: 1 }, survival: { cap: 300 }, bots: { enabled: true } };
+    const loaded = { ...structuredClone(payload), current: { ...structuredClone(payload.current), config: { ...config(), ...groups } } };
+    http.get.mockResolvedValue(loaded);
+    const gameplay = create();
+    await gameplay.load();
+    gameplay.draft.value!.prize.prizes[0].value = 99;
+
+    await gameplay.save();
+
+    const sent = http.put.mock.calls[0][2] as unknown as Record<string, unknown>;
+    for (const name of storedSections) expect(name in sent).toBe(false);
+    expect(sent.prize).toMatchObject({ prizes: [expect.objectContaining({ value: 99 })] });
+    expect(sent.rooms).toEqual(config().rooms);
   });
 
   it("shows the server's reason when it refuses the config and keeps the edits", async () => {
