@@ -20,7 +20,9 @@ the appsettings sections `BotCareer`, `CosmeticDrops`, `KeptLives` and `LifeKeep
 side** (table `gameplay_presets` and migration `GameplayPresets`, not applied; routes of 2.4 and MCP tools `game_presets`, `save_game_preset`,
 `apply_game_preset`, `delete_game_preset`, `export_game_settings`, `import_game_settings`, `game_setting_changes`; the revision pushed by a held
 `GET /gameplay/revision` the game servers wait on, the 5 s poll kept as fallback, and `GameplayRevisionChanged` on the manager's hub for admin pages; the
-Rules tab's UI for them is not built); **phase 7 (rule mechanics, 3c) designed and answered by the owner (decisions 6 and 7), not built**. Phase 1 of the "unified game
+Rules tab's UI for them is not built); **phase 7 (rule mechanics, 3c) answered by the owner (decisions 6 and 7);
+domain and game server built** (model, checks, triggers, effects, runner, coins and XP in the report, see [RULE_MECHANICS.md](../RULE_MECHANICS.md));
+manager storage, routes, MCP tools, admin page and the payout of coins and XP not built. Phase 1 of the "unified game
 configuration engine" request (2026-12-02); the owner's decisions are in section 4.
 
 Phase 4, built so far: **perk side numbers** (`perkTuning`, category Perks), **fixed parts of events** (`worldEventTuning`, World events,
@@ -339,7 +341,14 @@ a calculator (one number field per input, starting at its example, and the outpu
 `shooterSize` with `targetSize` at its example for the damage formulas; 41 points from the evaluate route; small inline SVG, axis ends
 labelled). Reset to default as any setting.
 
-## 3c. Phase 7: rule mechanics (designed, owner's answers in, not built)
+## 3c. Phase 7: rule mechanics (owner's answers in; domain and game server built)
+
+**Status**: domain and game server built ([RULE_MECHANICS.md](../RULE_MECHANICS.md): the JSON shape, where each trigger is hooked, the caps);
+the example below passes as a game-server test (`RuleMechanicsTests`). Not built: the manager's table, routes and MCP tools, the Mechanics tab, and
+the payout of `ruleCoins` / `ruleXp` with the caps per account and day. Choices made while building: names are optional (the id stands in);
+the language has no `and`/`or` (a product of comparisons is "both"); `EnterEvent` counts the circles of custom events and the maze;
+`Tick`'s `distanceToEdge` is from the safe zone's rim; `livesKept` is 1 when the snake came back with a kept life; expressions may also read the
+number settings of the game by name.
 
 **The need** (owner, 2026-12-03): configurable expressions for other kinds of mechanics, and new mechanics added the same way. Phases
 2 to 4 tune rules that exist; this phase lets an admin **add** a mechanic with no deploy ("a kill of a much bigger snake gives 3 s of
