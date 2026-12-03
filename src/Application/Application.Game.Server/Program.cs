@@ -120,7 +120,9 @@ namespace Application.Game.Server
             services.AddSingleton<GameplayApplier>(provider => new GameplayApplier(
                 provider.GetRequiredService<PerkRules>(), provider.GetRequiredService<PrizeRules>(), provider.GetRequiredService<RoomLifetimeSettings>(),
                 provider.GetRequiredService<WorldEventRules>(), provider.GetRequiredService<Serilog.ILogger>(),
-                provider.GetRequiredService<Domain.Game.Services.CustomEventCatalog>()));
+                provider.GetRequiredService<Domain.Game.Services.CustomEventCatalog>(),
+                provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SnakeRulesOptions>>(),
+                provider.GetRequiredService<Domain.Game.Settings.LiveSettings<MassDamageOptions>>()));
             services.AddSingleton<IEventTriggers, EventTriggers>();
             services.AddSingleton<RoomGameplayService>();
             services.AddHostedService<GameplaySyncWorkerService>();

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Application.Game.Server.Services;
 using Domain.Game.Rules;
+using Domain.Game.Settings;
 
 namespace Application.Game.Server.Tests;
 
@@ -149,5 +150,46 @@ public sealed class GameplayApplierTests
         Assert.False(applied);
         Assert.Equal(77, _prize.Options.Value);
         Assert.Equal(90, _worldEvents.Options.Lightning.Radius);
+    }
+
+    [Fact]
+    public void Apply_SwitchesTheSnakeAndDamageRules_SoAShotCostsTheNewMassAtOnce()
+    {
+        var snakeRules = new LiveSettings<SnakeRulesOptions>(new SnakeRulesOptions());
+        var massDamage = new LiveSettings<MassDamageOptions>(new MassDamageOptions());
+        var applier = new GameplayApplier(_perks, _prize, _lifetime, _worldEvents, snakeRules: snakeRules, massDamage: massDamage);
+        var shotCost = new ShotCostRules(snakeRules);
+        var damage = new MassDamageRules(massDamage);
+        var config = GameSettings.Apply(Config(), [new SettingChange("snakeRules.shotCostMass", 4), new SettingChange("massDamage.bodyShare", 0.1)]);
+
+        Assert.True(applier.Apply(Document("r1", config)));
+
+        Assert.Equal(4, shotCost.CostPerShot(100));
+        Assert.Equal(10, damage.MassLost(HitPart.Body, 10, 10, 100));
+    }
+
+    [Fact]
+    public void Apply_ARevisionWithoutTheRules_PutsBackTheDefaults()
+    {
+        var snakeRules = new LiveSettings<SnakeRulesOptions>(new SnakeRulesOptions { ShotCostMass = 9 });
+        var applier = new GameplayApplier(_perks, _prize, _lifetime, _worldEvents, snakeRules: snakeRules);
+
+        applier.Apply(JsonSerializer.Serialize(new { revision = "r1", config = new { prize = new { value = 77 } } }, GameplayConfig.Json));
+
+        Assert.Equal(new SnakeRulesOptions(), snakeRules.Current);
+    }
+
+    [Fact]
+    public void Apply_RulesThatCannotWorkRefuseTheWholeConfig()
+    {
+        var snakeRules = new LiveSettings<SnakeRulesOptions>(new SnakeRulesOptions());
+        var applier = new GameplayApplier(_perks, _prize, _lifetime, _worldEvents, snakeRules: snakeRules);
+        applier.Apply(Document("r1", Config(prizeValue: 77)));
+
+        var applied = applier.Apply(Document("r2", Config(prizeValue: 5) with { SnakeRules = new SnakeRulesOptions { ShotCostMass = 0, ShotCostShare = 0 } }));
+
+        Assert.False(applied);
+        Assert.Equal(77, _prize.Options.Value);
+        Assert.Equal(1, snakeRules.Current.ShotCostMass);
     }
 }

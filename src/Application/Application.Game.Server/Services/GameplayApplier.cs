@@ -1,14 +1,17 @@
 using System.Text.Json;
 using Domain.Game.Rules;
+using Domain.Game.Settings;
 
 namespace Application.Game.Server.Services;
 
 /// <summary>
 /// Puts the gameplay config the manager serves onto the running rules. A revision is applied once; a config that does not
-/// hold up is refused whole, so the rules never end up half changed.
+/// hold up is refused whole, so the rules never end up half changed. The snake and damage rules are read by the game loop on every
+/// tick, so a revision changes them from the next one.
 /// </summary>
 public sealed class GameplayApplier(PerkRules perks, PrizeRules prize, RoomLifetimeSettings roomLifetime, WorldEventRules worldEvents, Serilog.ILogger? logger = null,
-    Domain.Game.Services.CustomEventCatalog? customEvents = null)
+    Domain.Game.Services.CustomEventCatalog? customEvents = null, LiveSettings<SnakeRulesOptions>? snakeRules = null,
+    LiveSettings<MassDamageOptions>? massDamage = null)
 {
     /// <summary>The revision now in force, or null while the server runs on its own settings.</summary>
     public string? Revision { get; private set; }
@@ -28,6 +31,8 @@ public sealed class GameplayApplier(PerkRules perks, PrizeRules prize, RoomLifet
             roomLifetime.Reconfigure(config.Rooms);
             worldEvents.Reconfigure(config.WorldEvents);
             customEvents?.Reconfigure(config.CustomEvents ?? []);
+            snakeRules?.Reconfigure(config.SnakeRules);
+            massDamage?.Reconfigure(config.MassDamage);
         }
         catch (ArgumentException exception)
         {
