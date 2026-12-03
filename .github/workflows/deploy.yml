@@ -94,7 +94,8 @@ jobs:
           ENV_FILE: /dev/null
           # Optional, unset by default: origins the services let in from another host, such as the itch.io build (docs/ITCH.md).
           CORS_ORIGIN_PATTERNS: ${{ vars.CORS_ORIGIN_PATTERNS }}
-        run: ./deploy/homelab/deploy.sh
+        # Through bash: tags made before the script was executable in git (v1.0.75 and older) must deploy too.
+        run: bash ./deploy/homelab/deploy.sh
 
       - name: Release notes
         if: github.event_name == 'push' || github.event_name == 'workflow_call'
