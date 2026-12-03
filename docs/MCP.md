@@ -177,9 +177,10 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `cosmetics` | read | the shop catalogue: id, kind, style, price, colours, names, and for a sound cosmetic (`music`, `eat`, `kill`) who hears it (`heardBy`, only the wearer) and how it is unlocked (`unlock`); filters by `kind`, pages with `skip` and `take` (up to 100) |
 | `save_cosmetic` | write | makes or changes a cosmetic by id, through the same checks as the admin page (colour brightness, style of its kind; a sound has no colours and needs a style). The summary says what it is, or each changed field from old to new; recorded in the history |
 | `start_custom_event` | write | start an event now in one room, to try it; the room is the `id` the `rooms` tool gives (or a public room's name) |
-| `game_settings_schema` | read | the schema of the game settings ([GAME_SETTINGS.md](GAME_SETTINGS.md)): categories, and per setting key, label, description, kind, least and largest value, step, unit, when it applies, default; optional `category` |
-| `game_settings` | read | the values in force with their defaults and the revision; optional `category`, `key`, `changedOnly` (only what differs from the default) |
-| `check_game_settings` | read | checks `changes` (`[{ key, value }]`) as a save would, one error per key, and what they would change; saves nothing |
+| `game_settings_schema` | read | the schema of the game settings ([GAME_SETTINGS.md](GAME_SETTINGS.md)): categories, and per setting key, label, description, kind (number, integer, boolean, formula), least and largest value, step, unit, when it applies, default; a formula also its `inputs`, `names` and `integer`; optional `category` |
+| `game_settings` | read | the values in force (a formula's is its text) with their kind, defaults and the revision; optional `category`, `key`, `changedOnly` (only what differs from the default) |
+| `check_game_settings` | read | checks `changes` (`[{ key, value }]`) as a save would, one error per key (with `position` for a formula that does not parse), what they would change, and `samples` of every formula changed; saves nothing |
+| `evaluate_game_formula` | read | works out a formula: `key`, optional `expression` (else the saved text), `inputs` (`{ name: value }`, the others at their examples), optional `sweep` (`{ input, from, to, points }`, points 2..101); answers `{ errors, outputs: [{ inputs, output }] }` as `POST /admin/gameplay/settings/evaluate`; changes nothing |
 | `change_game_settings` | write | `changes` (`[{ key, value }]`), all or none, through `GameSettingsService` like the Rules tab; the summary is one line per value, old to new; refused at the confirm when the settings changed in between |
 | `reset_game_settings` | write | puts `keys`, a `category` or `all` settings back to their defaults (exactly one of them) |
 
@@ -227,6 +228,12 @@ When survival gets settings an admin can change, they get write tools in the sam
 Rules tab of the admin page, and every change, from either, is in the history: `keyLevel` is then the channel (`mcp`, or `admin` for the admin
 page) and `keyLabel` the key's label, or `owner` / `admin` for the page (never an account). An MCP key is never the owner, so a setting marked
 owner only is neither shown nor changed through MCP.
+
+Formulas (`snakeRules.shotCostFormula` and the other seven) are settings whose value is a text: `change_game_settings` takes it as a string,
+a text that does not parse is refused at the first call with its key and `at position N`, and `check_game_settings` gives the same error with
+`position` and a few sample points of each formula changed. `evaluate_game_formula` works out a formula (the saved one or an `expression` to
+try) at given `inputs` or along a `sweep`, against the settings in force; it is a read tool, so a read key may use it, and changes nothing.
+
 ## The HUD tally (no tool)
 
 The life bar and the tally of the life on the HUD ([GAME_DESIGN.md](GAME_DESIGN.md), "On the HUD") are display only: the counts live and die with a

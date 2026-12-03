@@ -6,8 +6,9 @@ schema, read, check and apply by key; `SnakeRulesOptions` and `MassDamageOptions
 `GameSettingsService`, the routes and MCP tools of 3a, see [GAME_SETTINGS.md](../GAME_SETTINGS.md)); **phase 3 domain part built**
 (`Domain.Game/Settings/Formulas`: the expression language, closures compiler and cache, `[Formula]`, the eight formulas of 3b in
 `SnakeRulesOptions` and `MassDamageOptions` used by their rules, formulas in `GameSettings` schema, check and apply, and the domain API
-`GameSettings.Samples` / `GameSettings.Evaluate` for the check samples and the evaluate route; the manager routes, MCP tool and admin page
-of 3b not yet). Phase 1 of the "unified game
+`GameSettings.Samples` / `GameSettings.Evaluate` for the check samples and the evaluate route); **phase 3 manager part built** (formulas
+in the schema and the values as text, error `position`, check `samples`, `POST /admin/gameplay/settings/evaluate` and the MCP read tool
+`evaluate_game_formula`, see [GAME_SETTINGS.md](../GAME_SETTINGS.md); the admin page of 3b not marked built here). Phase 1 of the "unified game
 configuration engine" request (2026-12-02); the owner's decisions are in section 4.
 
 Goal: every number and formula that decides how the game plays (movement, size, boost, shots, damage, healing, food, rooms and map,

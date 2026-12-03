@@ -99,11 +99,24 @@ them in declaration order). The rule runs it through `FormulaDefinitions<TGroup>
 
 | Route | Body | Answer |
 |---|---|---|
-| `GET /admin/gameplay/schema` | | `{ categories, settings: [{ key, category, label, description, type, min?, max?, step?, unit, applies, default, advanced }] }` |
-| `GET /admin/gameplay/settings` | | `{ revision, values: { key: value }, defaults: { key: value } }` |
-| `PATCH /admin/gameplay/settings` | `{ expectedRevision, changes: [{ key, value }] }` | 200 as GET; 400 `{ errors: [{ key, message }] }`; 409 `{ error: "revisionChanged", revision }` |
-| `POST /admin/gameplay/settings/check` | `{ changes: [{ key, value }] }` | 200 `{ errors: [{ key, message }] }`, empty when fine; saves nothing |
+| `GET /admin/gameplay/schema` | | `{ categories, settings: [{ key, category, label, description, type, min?, max?, step?, unit, applies, default, advanced }] }`; a formula also `inputs`, `names`, `integer` |
+| `GET /admin/gameplay/settings` | | `{ revision, values: { key: value }, defaults: { key: value } }` (a formula's value and default are its text) |
+| `PATCH /admin/gameplay/settings` | `{ expectedRevision, changes: [{ key, value }] }` | 200 as GET; 400 `{ errors: [{ key, message, position? }] }`; 409 `{ error: "revisionChanged", revision }` |
+| `POST /admin/gameplay/settings/check` | `{ changes: [{ key, value }] }` | 200 `{ errors: [{ key, message, position? }], samples: [{ key, points: [{ inputs, output }] }] }`; saves nothing |
+| `POST /admin/gameplay/settings/evaluate` | `{ key, expression?, inputs: { name: value }, sweep?: { input, from, to, points } }` | 200 `{ errors: [{ key, message, position? }], outputs: [{ inputs, output }] }`; changes nothing |
 | `POST /admin/gameplay/settings/reset` | `{ expectedRevision, keys? \| category? \| all? }` (exactly one) | as PATCH |
+
+- **Kinds.** A formula takes a string value, a number setting a number and a switch `true`/`false`; anything else is refused on its key
+  (`Must be a formula, written as text.`, `Must be a number.`).
+- **Errors.** `position` (index of the character, from 0) is there only for a formula that does not parse; the message says it too.
+- **Samples.** For every formula among the changes of a check that parses, `GameSettings.Samples`: every input at its example, then each at
+  its least and its largest, with the group's settings as the changes leave them. Empty when no formula is changed. A key the caller may
+  not see gives none.
+- **Evaluate.** `GameSettings.Evaluate` against the config in force: `expression` left out works out the saved text; inputs left out are
+  at their examples, all kept in their ranges; with `sweep`, `points` (2 to 101) values of one input evenly from `from` to `to`. What is
+  wrong (an unknown key, a key that is not a formula, an unknown input, an input or bound that is not a number, points outside 2..101, a
+  text that does not parse) is among `errors`, always with 200; outputs are what the game would use (in range, whole when the formula
+  is). An owner-only key is an unknown setting to anyone else. Used by the Rules tab's calculator and curve.
 
 The old whole-config save, `PUT /admin/gameplay`, keeps the stored groups it does not carry (`snakeRules`, `massDamage`), as it keeps the
 custom events.
@@ -111,8 +124,10 @@ custom events.
 ## MCP
 
 `game_settings_schema` (read, optional `category`), `game_settings` (read, optional `category`, `key`, `changedOnly`),
-`check_game_settings` (read, `changes`), `change_game_settings` and `reset_game_settings` (write, two calls: a summary of each value old to
-new and a confirm token, then the save on the revision the summary was made on). See [MCP.md](MCP.md).
+`check_game_settings` (read, `changes`; errors with `position`, and `samples` of the formulas changed), `evaluate_game_formula` (read, the
+arguments and answer of the evaluate route), `change_game_settings` and `reset_game_settings` (write, two calls: a summary of each value
+old to new and a confirm token, then the save on the revision the summary was made on). A formula's value is a string in every tool; the
+schema tool shows its inputs and names. See [MCP.md](MCP.md).
 
 ## Storage
 
