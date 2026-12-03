@@ -46,9 +46,13 @@ The language has no `and` / `or`: a comparison is 1 or 0, so `(boosting == 1) * 
 
 - **The common inputs**, every trigger: `mass`, `length` (segments), `aliveSeconds`, `boosting` (1/0), of the snake of the moment.
 - **The inputs of its trigger** (table below).
-- **The number settings of the game by name**: every `number` or `integer` setting of the schema that is not for the owner only, under the part of
-  its key after the group (`shotCostMass`, `bodyShare`; `RuleMechanicSettings`), at the values of the config in force. A name two groups share, or
-  that an input or a function has, is left out.
+- **The number settings of the game by name**: every `number` or `integer` setting of the schema that is not for the owner only, at the values of the
+  config in force (`RuleMechanicSettings`), **always under its key** (`snakeRules.shotCostMass`, `massDamage.bodyShare`), and also under the part of
+  its key after the group (`shotCostMass`) while no other group has that part and no input or function has that name. A shared short name is left
+  out (today `daily`, `maxPerLife`, `perAchievement`, `perFeat`, `perKill`: write `coins.maxPerLife`); the editor's chips (`settingInputs`) are the
+  short names. So that adding a setting never takes a short name a stored rule reads (the rule would stop parsing, and a config holding it would be
+  refused), `RuleMechanicSettingNamesTests` keeps the shared short names to that fixed list: a new setting whose short name another group has fails
+  the build; give it another name. Writing the key is the safe form for a rule meant to last.
 
 Every input is kept inside its range before an expression reads it, as the formulas' inputs are. **No input tells a bot from a person**: no
 `isBot`, no id, no name; a rule acts on bots and people alike ([BOTS.md](BOTS.md)).

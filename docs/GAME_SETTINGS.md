@@ -80,7 +80,8 @@ the game had, with tests comparing it with the old code over a grid.
 - Functions: `min(a, b, ...)`, `max(a, b, ...)` (2 or more), `clamp(x, lo, hi)`, `floor`, `ceil`, `round` (half away from zero), `abs`,
   `sqrt`, `log` (natural), `exp`, `pow(a, b)`, `if(cond, a, b)` (`a` when cond is not 0; only the branch taken is worked out).
 - Names are case sensitive: the formula's inputs and every number setting of its group in camel case (`shotCostMass`, `bodyShare`).
-  Nothing else: no assignment, strings, member access or other names.
+  Nothing else: no assignment, strings, member access or other names. A dotted name (`snakeRules.shotCostMass`) is one name, which only the
+  expressions of rule mechanics declare ([RULE_MECHANICS.md](RULE_MECHANICS.md)); in a formula it is an unknown name.
 - Refused: empty, longer than 500 characters, parentheses or calls nested deeper than 32, anything outside the grammar, an unknown name or
   function, a wrong number of arguments. The message names the place as `at position N`, N the index of the character counted from 0
   (`Unknown name 'mas' at position 4.`); the error also carries it as `Position`.

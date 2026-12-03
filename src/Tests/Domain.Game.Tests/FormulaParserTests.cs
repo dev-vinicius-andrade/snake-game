@@ -127,7 +127,10 @@ public sealed class FormulaParserTests
     [InlineData("a = 1", 2, "A single = is not allowed")]
     [InlineData("a ! 1", 2, "'!' is not part of a formula")]
     [InlineData("\"x\"", 0, "'\"' is not part of a formula")]
-    [InlineData("a.b", 1, "'.' is not part of a formula")]
+    // A dotted name is one name (rule mechanics read settings by key): unknown unless declared. A dot anywhere else is still not part of a formula.
+    [InlineData("a.b", 0, "Unknown name 'a.b'")]
+    [InlineData("a. b", 1, "'.' is not part of a formula")]
+    [InlineData("a.", 1, "'.' is not part of a formula")]
     [InlineData("1e", 1, "exponent")]
     [InlineData("1e999", 0, "too large")]
     [InlineData("min(1, 2,)", 9, "Unexpected ')'")]

@@ -54,6 +54,13 @@ internal static class FormulaTokenizer
             {
                 var start = index;
                 while (index < text.Length && (char.IsAsciiLetterOrDigit(text[index]) || text[index] == '_')) index++;
+                // A dotted name (a setting's key, as rule mechanics read it: snakeRules.shotCostMass) is one name: a dot right after a name and before a
+                // letter. It means anything only where it is declared; anywhere else it is an unknown name, as before.
+                while (index + 1 < text.Length && text[index] == '.' && (char.IsAsciiLetter(text[index + 1]) || text[index + 1] == '_'))
+                {
+                    index++;
+                    while (index < text.Length && (char.IsAsciiLetterOrDigit(text[index]) || text[index] == '_')) index++;
+                }
                 tokens.Add(new FormulaToken(FormulaTokenKind.Name, start, Name: text[start..index]));
                 continue;
             }

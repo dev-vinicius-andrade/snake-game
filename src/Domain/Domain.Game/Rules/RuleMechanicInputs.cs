@@ -68,16 +68,20 @@ public static class RuleMechanicInputs
 
 /// <summary>
 /// The number settings of the game an expression of a rule mechanic may read by name: every <c>number</c> or <c>integer</c> setting of the schema
-/// (<see cref="GameSettings.Schema"/>) that is not for the owner only, under the part of its key after the group (<c>shotCostMass</c>). A name two
-/// groups share, or that an input or a function has, is left out. Their values are those of the config in force: a rule sees a change of a setting
-/// with the revision that brings it.
+/// (<see cref="GameSettings.Schema"/>) that is not for the owner only, always under its key (<c>snakeRules.shotCostMass</c>), and also under the part
+/// of its key after the group (<c>shotCostMass</c>) when no other group has that part and no input or function has that name. Their values are those
+/// of the config in force: a rule sees a change of a setting with the revision that brings it. A test keeps the short names two groups share to a fixed
+/// list, so a setting added later never takes a short name a stored rule reads.
 /// </summary>
 public static class RuleMechanicSettings
 {
-    private static readonly Lazy<(string[] Names, string[] Keys)> Model = new(Build);
+    private static readonly Lazy<(string[] Names, string[] Keys, string[] ShortNames)> Model = new(Build);
 
-    /// <summary>The names, in the order of their slots.</summary>
+    /// <summary>The names, in the order of their slots: the short names, then every key.</summary>
     public static IReadOnlyList<string> Names => Model.Value.Names;
+
+    /// <summary>The short names only (<c>shotCostMass</c>), as the editor offers them; every key is a name too.</summary>
+    public static IReadOnlyList<string> ShortNames => Model.Value.ShortNames;
 
     /// <summary>The value of each of <see cref="Names"/> in <paramref name="config"/> (the defaults when null), in the same order.</summary>
     public static double[] ValuesOf(GameplayConfig? config)
@@ -88,17 +92,21 @@ public static class RuleMechanicSettings
         return keys.Select(key => values.TryGetValue(key, out var value) ? Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture) : 0).ToArray();
     }
 
-    private static (string[] Names, string[] Keys) Build()
+    private static (string[] Names, string[] Keys, string[] ShortNames) Build()
     {
         var inputs = Enum.GetValues<RuleTrigger>().SelectMany(RuleMechanicInputs.AllOf).Select(input => input.Name).ToHashSet(StringComparer.Ordinal);
-        var settings = GameSettings.Schema
+        var readable = GameSettings.Schema
             .Where(setting => !setting.OwnerOnly && setting.Type is SettingTypes.Number or SettingTypes.Integer)
             .Select(setting => (Name: setting.Key[(setting.Key.IndexOf('.', StringComparison.Ordinal) + 1)..], setting.Key))
+            .ToArray();
+        var unique = readable
             .Where(setting => !inputs.Contains(setting.Name) && !FormulaFunctions.Arity.ContainsKey(setting.Name))
             .GroupBy(setting => setting.Name, StringComparer.Ordinal)
             .Where(group => group.Count() == 1)
             .Select(group => group.First())
             .ToArray();
-        return (settings.Select(setting => setting.Name).ToArray(), settings.Select(setting => setting.Key).ToArray());
+        // Every key is a name too, whether or not its short name is: a dotted name is never an input's nor a function's.
+        var settings = unique.Concat(readable.Select(setting => (Name: setting.Key, setting.Key))).ToArray();
+        return (settings.Select(setting => setting.Name).ToArray(), settings.Select(setting => setting.Key).ToArray(), unique.Select(setting => setting.Name).ToArray());
     }
 }

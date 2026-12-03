@@ -43,7 +43,7 @@ public static class RuleMechanicOptions
         Enum.GetNames<RuleTarget>(),
         Enum.GetNames<RuleMechanicStatus>(),
         PerkReward.PowerUpKinds.Select(kind => kind.Effect).ToList(),
-        RuleMechanicSettings.Names,
+        RuleMechanicSettings.ShortNames,
         Limits());
 
     /// <summary>The fields an effect reads, in the order the editor shows them: the kind of a power-up first, its expressions, then its switch.</summary>
