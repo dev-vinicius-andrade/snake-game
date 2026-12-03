@@ -1,3 +1,4 @@
+using Domain.Game.Rules;
 using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Enums;
 
@@ -34,6 +35,8 @@ public sealed class LifeStats
     private long _zonesSurvived;
     private long _snakesEaten;
     private TimeSpan _boosted;
+    private long _ruleCoins;
+    private long _ruleXp;
     /// <summary>When the kills of the run going on were made, oldest first.</summary>
     private readonly Queue<DateTimeOffset> _recentKills = new();
     private long _bestKillRun;
@@ -111,6 +114,34 @@ public sealed class LifeStats
 
     public void Died() => _died = true;
 
+    /// <summary>Coins the rule mechanics gave in this life so far.</summary>
+    public long RuleCoins => _ruleCoins;
+
+    /// <summary>Experience the rule mechanics gave in this life so far.</summary>
+    public long RuleXp => _ruleXp;
+
+    /// <summary>
+    /// A rule mechanic gave coins (docs/RULE_MECHANICS.md): counted up to <see cref="RuleMechanicLimits.MaxCoinsPerFiring"/> at once and
+    /// <see cref="RuleMechanicLimits.MaxCoinsPerLife"/> in the life. Returns what was counted.
+    /// </summary>
+    public long AddRuleCoins(long coins)
+    {
+        var counted = Math.Clamp(coins, 0, Math.Min((long)RuleMechanicLimits.MaxCoinsPerFiring, RuleMechanicLimits.MaxCoinsPerLife - _ruleCoins));
+        _ruleCoins += counted;
+        return counted;
+    }
+
+    /// <summary>
+    /// A rule mechanic gave experience: counted up to <see cref="RuleMechanicLimits.MaxXpPerFiring"/> at once and
+    /// <see cref="RuleMechanicLimits.MaxXpPerLife"/> in the life. Returns what was counted.
+    /// </summary>
+    public long AddRuleXp(long xp)
+    {
+        var counted = Math.Clamp(xp, 0, Math.Min((long)RuleMechanicLimits.MaxXpPerFiring, RuleMechanicLimits.MaxXpPerLife - _ruleXp));
+        _ruleXp += counted;
+        return counted;
+    }
+
     /// <summary>Keeps the highest mass and number of segments seen in this life.</summary>
     public void Observe(long score, int length)
     {
@@ -157,7 +188,7 @@ public sealed class LifeStats
             [StatKeys.BestSegmentsBrokenInLife] = (long)_segmentsBroken,
             [StatKeys.BestShotsHitInLife] = _shotsHit,
         };
-        return new LifeStatsReport(reportId, Capped(counters), Capped(maxima));
+        return new LifeStatsReport(reportId, Capped(counters), Capped(maxima)) { RuleCoins = _ruleCoins, RuleXp = _ruleXp };
     }
 
     private static IReadOnlyDictionary<string, long> Capped(Dictionary<string, long> values)
@@ -174,7 +205,7 @@ public sealed class LifeStats
         Kills = _kills, Foods = _foods, Prizes = _prizes, BossKills = _bossKills, LightningHits = _lightningHits, MeteorHits = _meteorHits,
         BestScore = _bestScore, LongestSnake = _longestSnake, ShotsFired = _shotsFired, ShotsHit = _shotsHit, DamageDealt = _damageDealt,
         SegmentsBroken = _segmentsBroken, Bounties = _bounties, MazePrizes = _mazePrizes, ZonesSurvived = _zonesSurvived, SnakesEaten = _snakesEaten,
-        BoostedSeconds = _boosted.TotalSeconds, BestKillRun = _bestKillRun,
+        BoostedSeconds = _boosted.TotalSeconds, BestKillRun = _bestKillRun, RuleCoins = _ruleCoins, RuleXp = _ruleXp,
     };
 
     /// <summary>The same life going on from <paramref name="state"/> at <paramref name="now"/>: one life, as if the time away had not been.</summary>
@@ -188,6 +219,7 @@ public sealed class LifeStats
             _shotsHit = state.ShotsHit, _damageDealt = state.DamageDealt, _segmentsBroken = state.SegmentsBroken, _bounties = state.Bounties,
             _mazePrizes = state.MazePrizes, _zonesSurvived = state.ZonesSurvived, _snakesEaten = state.SnakesEaten,
             _boosted = TimeSpan.FromSeconds(Math.Max(0, state.BoostedSeconds)), _bestKillRun = state.BestKillRun,
+            _ruleCoins = Math.Clamp(state.RuleCoins, 0, RuleMechanicLimits.MaxCoinsPerLife), _ruleXp = Math.Clamp(state.RuleXp, 0, RuleMechanicLimits.MaxXpPerLife),
         };
     }
 }
@@ -215,6 +247,12 @@ public sealed record LifeStatsState
     public double BoostedSeconds { get; init; }
     public long BestKillRun { get; init; }
 
+    /// <summary>Coins the rule mechanics gave in the life; a life kept before them has none.</summary>
+    public long RuleCoins { get; init; }
+
+    /// <summary>Experience the rule mechanics gave in the life.</summary>
+    public long RuleXp { get; init; }
+
     /// <summary>True when every number is one a life can have: none below 0, none past what a report may carry, no NaN.</summary>
     public bool IsPlausible()
     {
@@ -222,6 +260,7 @@ public sealed record LifeStatsState
             ZonesSurvived, SnakesEaten, BestKillRun];
         double[] amounts = [PlayedSeconds, DamageDealt, SegmentsBroken, BoostedSeconds];
         return counts.All(count => count is >= 0 and <= LifeStats.MaxReportedValue * 10)
-               && amounts.All(amount => double.IsFinite(amount) && amount >= 0 && amount <= LifeStats.MaxReportedValue * 10.0);
+               && amounts.All(amount => double.IsFinite(amount) && amount >= 0 && amount <= LifeStats.MaxReportedValue * 10.0)
+               && RuleCoins is >= 0 and <= RuleMechanicLimits.MaxCoinsPerLife && RuleXp is >= 0 and <= RuleMechanicLimits.MaxXpPerLife;
     }
 }

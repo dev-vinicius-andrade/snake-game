@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddSingleton<CustomEventRunner>(provider => new CustomEventRunner(
             provider.GetRequiredService<WorldEventRules>(), provider.GetRequiredService<CustomEventCatalog>(), provider.GetRequiredService<IGameStateService>(),
             provider.GetService<TimeProvider>() ?? TimeProvider.System, failed: provider.GetService<Action<CustomEventFailure>>()));
+        AddRuleMechanics(services);
         services.AddSingleton(botOptions ?? new BotOptions());
         services.AddSingleton<BotBrain>();
         services.AddSingleton<ReservedNames>();
@@ -91,6 +92,25 @@ public static class DependencyInjection
         services.AddSingleton<RoomSimulation>();
         return services;
     }
+    /// <summary>
+    /// The rule mechanics (docs/RULE_MECHANICS.md): the rules of the revision in force, where the game tells its moments (the game state takes it), the
+    /// counted path of mass made from nothing, and the runner of the room loop.
+    /// </summary>
+    private static void AddRuleMechanics(IServiceCollection services)
+    {
+        services.AddSingleton<RuleMechanicCatalog>(_ => new RuleMechanicCatalog());
+        services.AddSingleton<RuleMoments>();
+        services.AddSingleton<EventMassLedger>(_ => new EventMassLedger());
+        services.AddSingleton<RuleRunner>(provider =>
+        {
+            var gameStates = provider.GetRequiredService<IGameStateService>();
+            return new RuleRunner(provider.GetRequiredService<RuleMechanicCatalog>(), provider.GetRequiredService<RuleMoments>(), gameStates,
+                gameStates as IRuleWorld ?? throw new InvalidOperationException("The game state service does not run rule mechanics."),
+                provider.GetRequiredService<EventMassLedger>(), provider.GetService<TimeProvider>() ?? TimeProvider.System,
+                customEvents: provider.GetRequiredService<CustomEventRunner>(), failed: provider.GetService<Action<RuleFailure>>());
+        });
+    }
+
     public static IServiceCollection AddKnowDirections(this IServiceCollection services)
     {
         var knownDirections = new Dictionary<Direction, IPointAxis>(new List<KeyValuePair<Direction, IPointAxis>>

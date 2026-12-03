@@ -139,6 +139,24 @@ public sealed class CustomEventRunner
         }
     }
 
+    /// <summary>Whether the custom event running in the room as <paramref name="instance"/> has a block of strikes (for the rule mechanics' EnterEvent).</summary>
+    public bool MarksStrikes(IGameState gameState, int instance)
+    {
+        ArgumentNullException.ThrowIfNull(gameState);
+        if (!_rooms.TryGetValue(gameState.Room.Guid, out var events)) return false;
+        lock (events)
+        {
+            foreach (var (_, running) in events.Running)
+            {
+                if (running.Id != instance) continue;
+                foreach (var effect in running.Definition.Effects)
+                    if (effect.Block == CustomEventBlock.Strikes) return true;
+                return false;
+            }
+        }
+        return false;
+    }
+
     /// <summary>Whether the recipe may run in the room: world events on there, the recipe on there, not switched off here, and its area fits.</summary>
     private bool CanHappen(CustomEventDefinition definition, IRoom room, bool worldEvents)
         => worldEvents && definition.AppliesTo(room) && !_catalog.IsSwitchedOff(definition.Id)

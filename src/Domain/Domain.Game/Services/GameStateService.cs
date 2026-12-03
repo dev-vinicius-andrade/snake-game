@@ -118,8 +118,10 @@ public partial class GameStateService : IGameStateService
         LiveSettings<FoodOptions>? food = null,
         LiveSettings<RoomMapOptions>? roomMap = null,
         LiveSettings<SpawnOptions>? spawn = null,
-        LiveSettings<SkillTreeSettings>? skillTree = null)
+        LiveSettings<SkillTreeSettings>? skillTree = null,
+        RuleMoments? ruleMoments = null)
     {
+        _ruleMoments = ruleMoments;
         _shotCost = shotCost ?? new ShotCostRules(rulesOptions);
         _food = food ?? new LiveSettings<FoodOptions>(new FoodOptions());
         _roomMap = roomMap ?? new LiveSettings<RoomMapOptions>(new RoomMapOptions());
@@ -180,6 +182,7 @@ public partial class GameStateService : IGameStateService
         _playerService.Save(player);
         if (!gameState.Players.ContainsKey(player.Guid))
             gameState.Players.Add(player.Guid, player);
+        NoteBorn(gameState, player);
         return !_playerRoomService.ConnectPlayer(player, room) ? null : player;
     }
 
@@ -313,6 +316,7 @@ public partial class GameStateService : IGameStateService
         var boost = _boostRules.Step(player.IsBoosting, player.BoostTicks, player.Score, perks.BoostSpeedBonus, perks.BoostLengthFactor, sugarRush);
         player.BoostTicks = boost.BoostTicks;
         player.Score -= boost.MassSpent;
+        NoteBoost(gameState, player, boost.MassSpent);
         if (boost.Active) StatsOf(player)?.Boosted(_tickRateService.TickRate);
         player.ShotCooldownTicks = _shotCooldownRules.Tick(player.ShotCooldownTicks);
         var tickRateMilliseconds = _tickRateService.TickRate.TotalMilliseconds;
@@ -497,7 +501,7 @@ public partial class GameStateService : IGameStateService
         ApplyReward(gameState, player, food.Reward);
         RefreshPerks(gameState, player);
         ApplyEatingRewards(gameState, player, food);
-
+        NoteAte(gameState, player, food);
     }
 
     /// <summary>Works out again which perks a snake has, at which tiers, for the foods it has eaten and what it was given.</summary>
@@ -931,10 +935,12 @@ public partial class GameStateService : IGameStateService
             KillByShot(gameState, player, impact, shooter, segmentMass);
             return;
         }
+        var massBefore = player.Score;
         var lost = _massDamage.MassLost(part, shooterSize, targetSize, player.Score, factor);
         var at = player.Path[impact.Hit.SegmentIndex];
         LoseMass(gameState, player, lost, impact.Hit.SegmentIndex);
         CountHit(shooter, lost, segmentMass);
+        NoteShot(gameState, shooter, player, impact.Hit.IsHead, Math.Min(lost, massBefore), massBefore);
         gameState.Hits.Enqueue(new DamageDealt(impact.Shot.CreatedyBy.Guid, player.Guid, at.X, at.Y, lost, DamageKind.Hit));
     }
 
@@ -967,6 +973,7 @@ public partial class GameStateService : IGameStateService
         var before = player.Score;
         var died = KillPlayer(gameState, player);
         CountHit(shooter, died ? before : before - player.Score, segmentMass);
+        NoteShot(gameState, shooter, player, impact.Hit.IsHead, died ? before : before - player.Score, before);
         if (!died) return;
         gameState.Hits.Enqueue(new DamageDealt(impact.Shot.CreatedyBy.Guid, player.Guid, head.X, head.Y, before, DamageKind.Kill));
         RegisterKill(gameState, impact.Shot.CreatedyBy.Guid, player);
@@ -1054,6 +1061,7 @@ public partial class GameStateService : IGameStateService
         ApplyReward(gameState, killer, boss.Reward);
         RefreshPerks(gameState, killer);
         UpdatePlayer(killer);
+        NotePicked(gameState, killer, boss.GrantsPerk);
     }
 
     public Task ResolveVaultHits(IGameState gameState)
@@ -1124,6 +1132,7 @@ public partial class GameStateService : IGameStateService
         ApplyReward(gameState, opener, vault.Reward);
         RefreshPerks(gameState, opener);
         UpdatePlayer(opener);
+        NotePicked(gameState, opener, vault.GrantsPerk);
     }
 
     public IReadOnlyList<IPlayer> ApplyZoneDamage(IGameState gameState, double x, double y, double radius, long mass)
@@ -1140,6 +1149,7 @@ public partial class GameStateService : IGameStateService
             if (player.Score <= 0)
             {
                 if (KillPlayer(gameState, player)) died.Add(player);
+                NoteHurt(gameState, player, false, 0, RuleHurtCause.Zone);
                 continue;
             }
             var lost = Math.Min(player.Score, Resisted(mass, EffectsOf(gameState, player).ResistanceTo(PerkRules.Zone)));
@@ -1148,6 +1158,7 @@ public partial class GameStateService : IGameStateService
             AddPellet(gameState, new PelletDrop(new Point(player.CurrentPosition.X, player.CurrentPosition.Y), lost), player.BackgroundColor);
             TellLoss(gameState, player, lost);
             UpdatePlayer(player);
+            NoteHurt(gameState, player, false, lost, RuleHurtCause.Zone);
         }
         return died;
     }
@@ -1184,7 +1195,9 @@ public partial class GameStateService : IGameStateService
         if (_massDamage.Kills(HitPart.Head, InitialLength, size, mass, factor))
         {
             CountStrike(player, kind, mass);
-            if (!KillPlayer(gameState, player)) return false;
+            var died = KillPlayer(gameState, player);
+            NoteHurt(gameState, player, true, died ? mass : mass - player.Score, RuleHurtCause.Strike);
+            if (!died) return false;
             TellLoss(gameState, player, mass);
             return true;
         }
@@ -1192,6 +1205,7 @@ public partial class GameStateService : IGameStateService
         LoseMass(gameState, player, lost, player.Path.Count - 1);
         TellLoss(gameState, player, lost);
         CountStrike(player, kind, lost);
+        NoteHurt(gameState, player, true, Math.Min(lost, mass), RuleHurtCause.Strike);
         return false;
     }
 
@@ -1213,6 +1227,7 @@ public partial class GameStateService : IGameStateService
         UpdatePlayer(player);
         TellLoss(gameState, player, lost);
         if (kind is { } strike) CountStrike(player, strike, lost);
+        NoteHurt(gameState, player, false, lost, kind is null ? RuleHurtCause.Mine : RuleHurtCause.Strike);
     }
 
     public void ResolveMines(IGameState gameState)
@@ -1261,6 +1276,7 @@ public partial class GameStateService : IGameStateService
         killer.FoodsEaten += Math.Max(0, bounty.FoodsCredit);
         RefreshPerks(gameState, killer);
         UpdatePlayer(killer);
+        NotePicked(gameState, killer, null);
     }
 
     /// <summary>A strike counts in the stats of a snake only when it cost it mass.</summary>
@@ -1438,6 +1454,7 @@ public partial class GameStateService : IGameStateService
 
     private void ForgetLife(IPlayer player)
     {
+        ForgetRuleLife(player);
         _lives.TryRemove(player.Guid, out _);
         _scriptedEffects.TryRemove(player.Guid, out _);
         _keptEffects.TryRemove(player.Guid, out _);
@@ -1447,6 +1464,7 @@ public partial class GameStateService : IGameStateService
     private void RegisterKill(IGameState gameState, Guid killerId, IPlayer victim)
     {
         if (killerId == victim.Guid || !gameState.Players.TryGetValue(killerId, out var killer) || !killer.IsAlive) return;
+        NoteKill(gameState, killer, victim);
         LifeOf(killer).Kills++;
         // A bot the host asked for is there to play against, not to earn from: killing it is no kill of the account.
         if (!OpenBots.IsOpenBot(victim)) StatsOf(killer)?.Killed(_clock.GetUtcNow());
@@ -1542,6 +1560,7 @@ public partial class GameStateService : IGameStateService
         ArgumentNullException.ThrowIfNull(player);
         player.AccountId = accountId;
         _lifeStats.TryAdd(player.Guid, LifeStats.Begin(_clock.GetUtcNow(), player.Score, player.Path.Count));
+        NoteAccount(player, accountId);
     }
 
     public LifeStatsReport? FinishedStatsOf(IPlayer player)

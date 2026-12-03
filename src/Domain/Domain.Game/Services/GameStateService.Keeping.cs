@@ -146,6 +146,7 @@ public partial class GameStateService : ILifeKeeper
         {
             Kills = life.Tally.Kills, Turrets = life.Tally.Turrets, Vaults = life.Tally.Vaults, Prizes = life.Tally.Prizes, Bounties = life.Tally.Bounties,
         };
+        NoteCameBack(player, life.SecondsAlive);
         // One life for the stats: the life of the account goes on where it was, and the time away is not counted.
         if (player.AccountId is not null && life.Stats is { } stats) _lifeStats[player.Guid] = LifeStats.Resume(stats, now);
         // Back from a step away: the next one waits (docs/GAME_DESIGN.md, 5d); a life that came back some other way keeps its last return.
