@@ -171,6 +171,32 @@ public sealed class BotSettingsOwnerOnlyTests : IDisposable
         Assert.Contains(_history.Page(0, 50, isOwner: true).Items, item => item.Changes.Any(change => change.Key == "botBrain.sightRadius"));
     }
 
+    [Fact]
+    public void TheReasonOfARefusedChange_ForANonOwner_KeepsWhatItSees_AndNamesNoBotSetting()
+    {
+        var revision = _store.Current.Revision;
+        // A refused owner change that mixed a plain setting and bot settings, as McpGameSettingsWrites writes it.
+        _log.RecordSettings("mcp", "owner-key", "change_game_settings", ["bots.targetSnakes: from 8 to 999.", "snakeRules.shotCostMass: from 1 to -5."], applied: false,
+            "bots.targetSnakes: It must be 0 to 64. snakeRules.shotCostMass: It must be 0 or more. botBrain.sightRadius: It must be 50 to 2000.", revision, null);
+        // One about bot settings only, one whose visible part names a bot setting, and one of another tool.
+        _log.RecordSettings("mcp", "owner-key", "change_game_settings", ["bots.targetSnakes: from 8 to 999."], applied: false, "bots.targetSnakes: It must be 0 to 64.", revision, null);
+        _log.RecordSettings("mcp", "owner-key", "change_game_settings", ["snakeRules.shotCostMass: from 1 to 2."], applied: false,
+            "snakeRules.shotCostMass: It must stay under botBrain.sightRadius.", revision, null);
+        _log.RecordSettings("mcp", "owner-key", "change_perk", ["Perk magnet: cooldown from 10 to 12."], applied: false, "The config did not hold up: bots.maxBotsPerRoom is 0.", revision, null);
+
+        var page = _history.Page(0, 50, isOwner: false);
+        var mcpView = _log.Page(0, 50, withAdminPage: false, view: entry => _history.View(entry, isOwner: false));
+        var forOwner = _log.Page(0, 50, withAdminPage: false, view: entry => _history.View(entry, isOwner: true));
+
+        TellsNothingOfTheBotGroups(JsonSerializer.Serialize(page.Items));
+        TellsNothingOfTheBotGroups(JsonSerializer.Serialize(mcpView.Items));
+        var mixed = mcpView.Items.Single(entry => entry.Summary.Contains("from 1 to -5"));
+        Assert.Equal("snakeRules.shotCostMass: It must be 0 or more.", mixed.Reason);
+        Assert.All(mcpView.Items.Where(entry => entry != mixed), entry => Assert.DoesNotContain("snakeRules", entry.Reason ?? ""));
+        Assert.Contains("change_perk", mcpView.Items.Select(entry => entry.Tool));
+        Assert.Contains(forOwner.Items, entry => entry.Reason!.Contains("botBrain.sightRadius: It must be 50 to 2000."));
+    }
+
     // MCP
 
     [Fact]

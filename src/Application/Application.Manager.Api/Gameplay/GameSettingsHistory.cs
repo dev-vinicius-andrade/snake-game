@@ -35,18 +35,59 @@ public sealed partial class GameSettingsHistory(IGameSettingsService settings, M
     [GeneratedRegex(@"^(?<key>[A-Za-z][A-Za-z0-9]*\.[A-Za-z][A-Za-z0-9]*): from (?<old>.*?) to (?<new>.*)\.$", RegexOptions.Singleline)]
     private static partial Regex LineRegex();
 
-    /// <summary>What a reader sees of <paramref name="entry"/>: as it is for the owner or for an entry not about the settings; else without the owner's settings.</summary>
+    /// <summary>What a non-owner reads as the reason of an entry whose reason is about settings only the owner sees, and nothing else it may read.</summary>
+    public const string HiddenReason = "Refused for settings only the owner sees.";
+
+    [GeneratedRegex(@"(?<![A-Za-z0-9.])(?<key>[A-Za-z][A-Za-z0-9]*\.[A-Za-z][A-Za-z0-9]*): ")]
+    private static partial Regex ReasonKeyRegex();
+
+    /// <summary>
+    /// What a reader sees of <paramref name="entry"/>: as it is for the owner. For anyone else the reason never names a setting only the owner sees
+    /// (<see cref="ReasonFor"/>, whatever the entry is about), and an entry about the settings keeps only the lines of the settings the reader sees.
+    /// </summary>
     public McpChangeEntry? View(McpChangeEntry entry, bool isOwner)
     {
         ArgumentNullException.ThrowIfNull(entry);
         if (isOwner) return entry;
         var all = Keys(isOwner: true);
-        var lines = entry.Summary.Split('\n');
-        if (!Tools.Contains(entry.Tool) && !lines.Any(line => KeyOf(line) is { } key && all.Contains(key))) return entry;
         var visible = Keys(isOwner: false);
+        var shown = entry.Reason is null ? entry : entry with { Reason = ReasonFor(entry.Reason, all, visible) };
+        var lines = entry.Summary.Split('\n');
+        if (!Tools.Contains(entry.Tool) && !lines.Any(line => KeyOf(line) is { } key && all.Contains(key))) return shown;
         var kept = lines.Where(line => KeyOf(line) is { } key && visible.Contains(key)).ToList();
-        return kept.Count == 0 ? null : entry with { Summary = string.Join("\n", kept) };
+        return kept.Count == 0 ? null : shown with { Summary = string.Join("\n", kept) };
     }
+
+    /// <summary>
+    /// The reason as a reader who sees only <paramref name="visible"/> of <paramref name="all"/> the settings may read it. A refusal is written as
+    /// <c>key: message key: message</c>: each part about a setting the reader does not see is taken out. When what is left still names such a setting (or
+    /// a group whose settings are all hidden, as <c>bots.</c>), or nothing is left, it reads <see cref="HiddenReason"/>.
+    /// </summary>
+    private static string ReasonFor(string reason, HashSet<string> all, HashSet<string> visible)
+    {
+        var hidden = all.Where(key => !visible.Contains(key)).ToList();
+        if (hidden.Count == 0 || reason.Length == 0) return reason;
+        var starts = ReasonKeyRegex().Matches(reason).Where(match => all.Contains(match.Groups["key"].Value)).ToList();
+        var kept = reason;
+        if (starts.Count > 0)
+        {
+            var parts = new List<string>();
+            if (reason[..starts[0].Index].Trim() is { Length: > 0 } before) parts.Add(before);
+            for (var index = 0; index < starts.Count; index++)
+            {
+                var end = index + 1 < starts.Count ? starts[index + 1].Index : reason.Length;
+                if (visible.Contains(starts[index].Groups["key"].Value)) parts.Add(reason[starts[index].Index..end].Trim());
+            }
+            kept = string.Join(" ", parts);
+        }
+        var visibleGroups = visible.Select(GroupOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var hiddenGroups = hidden.Select(GroupOf).Where(group => !visibleGroups.Contains(group)).Distinct(StringComparer.OrdinalIgnoreCase);
+        var namesHidden = hidden.Any(key => kept.Contains(key, StringComparison.OrdinalIgnoreCase))
+                          || hiddenGroups.Any(group => Regex.IsMatch(kept, $@"(?<![A-Za-z0-9]){Regex.Escape(group)}\.", RegexOptions.IgnoreCase));
+        return kept.Length == 0 || namesHidden ? HiddenReason : kept;
+    }
+
+    private static string GroupOf(string key) => key[..Math.Max(0, key.IndexOf('.'))];
 
     /// <summary>The changes of the game settings, newest first, as the caller may see them.</summary>
     public GameSettingsLogPage Page(int skip, int take, bool isOwner)

@@ -205,7 +205,9 @@ as it keeps the custom events.
 - **Owner only**: for anyone but the owner, an export, a preset's values and count, and the change log (also `mcp_changes` and the MCP tab) leave out the
   owner-only settings; their import or preset apply neither shows nor changes them (an owner's preset applied leaves them as they are, without naming
   them; in a file they are skipped as unknown, as any key that does not exist); a preset they save holds only what they see, and when it replaces one, the
-  owner-only values of the one replaced are kept.
+  owner-only values of the one replaced are kept. In the change log a non-owner never reads an owner-only key, in the lines nor in the `reason` of a
+  refused change: the parts of the reason about such a key are taken out, and a reason that would still name one reads only that it is about settings
+  only the owner sees.
 
 ## Delivery
 
