@@ -180,6 +180,8 @@ public sealed class McpHistoryTests
             ("change_turret", Args(("changes", new Dictionary<string, object> { ["hitPoints"] = 61 }))),
             ("change_bounty", Args(("changes", new Dictionary<string, object> { ["enabled"] = false }))),
             ("change_prize", Args(("prizeId", prize), ("changes", new Dictionary<string, object> { ["spawnIntervalSeconds"] = 61 }))),
+            ("switch_prizes", Args(("on", !host.Store.Current.Config.Prize.Enabled))),
+            ("change_private_rooms", Args(("changes", new Dictionary<string, object> { ["maxPrivateRoomMinutes"] = 61 }))),
             ("change_perk", Args(("perkId", perk), ("changes", new Dictionary<string, object> { ["enabled"] = false }))),
             ("change_perk_options", Args(("changes", new Dictionary<string, object> { ["killFoodsCredit"] = 4 }))),
             ("save_reward", Args(("rewardId", "my-reward"), ("name", "My reward"), ("settings", new Dictionary<string, object> { ["extraLives"] = 1 }))),

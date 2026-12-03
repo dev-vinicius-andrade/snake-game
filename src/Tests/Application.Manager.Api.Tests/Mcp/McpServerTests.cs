@@ -14,10 +14,10 @@ public sealed class McpServerTests
 
     private static readonly string[] WriteTools =
     [
-        "apply_game_preset", "change_bounty", "change_game_settings", "change_perk", "change_perk_options", "change_prize", "change_turret", "change_vault", "change_world_event", "change_zone",
-        "check_custom_event", "delete_custom_event", "delete_game_preset", "delete_rule_mechanic", "import_game_settings", "remove_reward", "reset_game_settings", "save_achievement",
-        "save_cosmetic", "save_custom_event", "save_game_preset", "save_reward", "save_rule_mechanic", "set_custom_event_status", "set_rule_mechanic_status", "start_custom_event",
-        "switch_world_event",
+        "apply_game_preset", "change_bounty", "change_game_settings", "change_perk", "change_perk_options", "change_private_rooms", "change_prize", "change_turret", "change_vault",
+        "change_world_event", "change_zone", "check_custom_event", "delete_custom_event", "delete_game_preset", "delete_rule_mechanic", "import_game_settings", "remove_reward",
+        "reset_game_settings", "save_achievement", "save_cosmetic", "save_custom_event", "save_game_preset", "save_reward", "save_rule_mechanic", "set_custom_event_status",
+        "set_rule_mechanic_status", "start_custom_event", "switch_prizes", "switch_world_event",
     ];
 
     private static HttpRequestMessage Initialize(string? key)
@@ -368,6 +368,60 @@ public sealed class McpServerTests
         await ConfirmAsync(client, "change_prize", Args(("prizeId", prize.Id), ("changes", new Dictionary<string, object> { ["value"] = prize.Value + 5 })));
 
         Assert.Equal(prize.Value + 5, host.Store.Current.Config.Prize.Definitions().Single(candidate => candidate.Id == prize.Id).Value);
+    }
+
+    [Fact]
+    public async Task SwitchPrizes_SwitchesEveryPrizeOffAndOn_AndSayingTheSameChangesNothing()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        await using var client = await host.ClientAsync(McpTestHost.AdminKey);
+        var before = host.Store.Current.Config.Prize.Enabled;
+
+        await ConfirmAsync(client, "switch_prizes", Args(("on", !before)));
+        Assert.Equal(!before, host.Store.Current.Config.Prize.Enabled);
+        var same = Json(await client.CallToolAsync("switch_prizes", Args(("on", !before))));
+
+        Assert.Equal("unchanged", same.GetProperty("status").GetString());
+        await ConfirmAsync(client, "switch_prizes", Args(("on", before)));
+        Assert.Equal(before, host.Store.Current.Config.Prize.Enabled);
+    }
+
+    [Fact]
+    public async Task ChangePrivateRooms_ChangesTheLifetimes_AndRefusesOnesOutOfRange()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        await using var client = await host.ClientAsync(McpTestHost.AdminKey);
+
+        var applied = await ConfirmAsync(client, "change_private_rooms", Args(("changes", new Dictionary<string, object> { ["emptyPrivateRoomMinutes"] = 7, ["maxPrivateRoomMinutes"] = 90 })));
+        var bad = await client.CallToolAsync("change_private_rooms", Args(("changes", new Dictionary<string, object> { ["emptyPrivateRoomMinutes"] = 0 })));
+        var unknown = await client.CallToolAsync("change_private_rooms", Args(("changes", new Dictionary<string, object> { ["nope"] = 1 })));
+
+        Assert.Equal("applied", applied.GetProperty("status").GetString());
+        Assert.Equal(7, host.Store.Current.Config.Rooms.EmptyPrivateRoomMinutes);
+        Assert.Equal(90, host.Store.Current.Config.Rooms.MaxPrivateRoomMinutes);
+        Assert.True(bad.IsError);
+        Assert.True(unknown.IsError);
+        Assert.Equal(7, host.Store.Current.Config.Rooms.EmptyPrivateRoomMinutes);
+    }
+
+    [Fact]
+    public async Task ThePrivateRoomsAndPrizesWrites_NeedTheAdminLevel()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        var before = host.Store.Current.Revision;
+        await using var client = await host.ClientAsync(McpTestHost.ReadKey);
+
+        await CallRefusedAsync(client, "switch_prizes", Args(("on", false)));
+        await CallRefusedAsync(client, "change_private_rooms", Args(("changes", new Dictionary<string, object> { ["emptyPrivateRoomMinutes"] = 5 })));
+
+        Assert.Equal(before, host.Store.Current.Revision);
+    }
+
+    private static async Task CallRefusedAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
+    {
+        var result = await client.CallToolAsync(tool, arguments);
+        Assert.True(result.IsError);
+        Assert.Contains("MCP admin key", McpTestHost.TextOf(result));
     }
 
     [Fact]

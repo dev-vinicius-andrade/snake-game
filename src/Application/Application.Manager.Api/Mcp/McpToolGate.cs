@@ -32,6 +32,7 @@ public static class McpToolGate
         typeof(WorldEventWriteTools),
         typeof(PerkWriteTools),
         typeof(RewardWriteTools),
+        typeof(GameplaySwitchWriteTools),
         typeof(CustomEventWriteTools),
         typeof(AchievementWriteTools),
         typeof(CosmeticWriteTools),

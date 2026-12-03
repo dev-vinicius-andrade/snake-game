@@ -194,6 +194,8 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `change_turret` | write | the turret's settings |
 | `change_bounty` | write | the bounty's settings |
 | `change_prize` | write | one kind of prize's settings |
+| `switch_prizes` | write | all prizes on or off (`Prize.Enabled`); each kind still follows its own switch |
+| `change_private_rooms` | write | how long private rooms live: `emptyPrivateRoomMinutes` (1 to a week), `maxPrivateRoomMinutes` (0 for no limit) |
 | `change_perk` | write | a perk's numbers: its settings, the amounts of its effects, its tiers (never its id, texts or script) |
 | `change_perk_options` | write | what all perks share: on/off, shot spread, burst interval, kill foods credit, extra life |
 | `save_reward` | write | add or change a reward of the catalog, and set exactly what gives it (`turret`, `bounty`, `maze`, `vault`, `prize:<id>`) |
