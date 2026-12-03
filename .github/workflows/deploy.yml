@@ -92,6 +92,8 @@ jobs:
           KUBE_CONTEXT: in-cluster
           CONTAINER_TOOL: docker
           ENV_FILE: /dev/null
+          # The lab's own tunnel (namespace cloudflared) carries the site; the script must not start a second connector in home-apps.
+          TUNNEL: "false"
           # Optional, unset by default: origins the services let in from another host, such as the itch.io build (docs/ITCH.md).
           CORS_ORIGIN_PATTERNS: ${{ vars.CORS_ORIGIN_PATTERNS }}
         # Through bash: tags made before the script was executable in git (v1.0.75 and older) must deploy too.
