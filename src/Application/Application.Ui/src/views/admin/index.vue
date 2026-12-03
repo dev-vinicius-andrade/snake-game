@@ -2,6 +2,7 @@
 import { useIntervalFn } from "@vueuse/core";
 import { computed, onMounted, ref } from "vue";
 import AdminKeyPrompt from "@/components/admin/AdminKeyPrompt.vue";
+import AdminRoomsTable from "@/components/admin/AdminRoomsTable.vue";
 import GameplayEditor from "@/components/admin/GameplayEditor.vue";
 import RoomConfigDialog from "@/components/admin/RoomConfigDialog.vue";
 import RulesEditor from "@/components/admin/rules/RulesEditor.vue";
@@ -47,15 +48,6 @@ const confirming = ref<AdminRoom | null>(null);
 /** A refresh (status "loading") must not put the sign-in form back: the page would lose what is being edited. */
 const signedIn = computed(() => admin.status.value === "ready" || admin.status.value === "loading" || (admin.status.value === "error" && admin.rooms.value.length > 0));
 const errorText = computed(() => (admin.error.value ? getText({ key: `admin.${admin.error.value}` }) : ""));
-
-function ageOf(entry: AdminRoom) {
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(entry.createdAt).getTime()) / 60000));
-  return getText({ key: "admin.minutes", params: { count: minutes } });
-}
-
-function playersOf(entry: AdminRoom) {
-  return entry.maxPlayers > 0 ? `${entry.players} / ${entry.maxPlayers}` : String(entry.players);
-}
 
 async function signIn() {
   await admin.signIn(keyInput.value);
@@ -204,30 +196,7 @@ onMounted(async () => {
           <VCardText v-else-if="signedIn">
             <div v-if="errorText" class="text-error mb-2" role="alert">{{ errorText }}</div>
             <div v-if="admin.rooms.value.length === 0">{{ getText({ key: "admin.empty" }) }}</div>
-            <VTable v-else density="compact">
-              <thead>
-                <tr>
-                  <th>{{ getText({ key: "admin.colName" }) }}</th>
-                  <th>{{ getText({ key: "admin.colCode" }) }}</th>
-                  <th>{{ getText({ key: "admin.colPlayers" }) }}</th>
-                  <th>{{ getText({ key: "admin.colAge" }) }}</th>
-                  <th>{{ getText({ key: "admin.colServer" }) }}</th>
-                  <th />
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="entry in admin.rooms.value" :key="entry.id">
-                  <td>{{ entry.name || getText({ key: "admin.public" }) }}</td>
-                  <td>{{ entry.code ?? "-" }}</td>
-                  <td>{{ playersOf(entry) }}</td>
-                  <td>{{ ageOf(entry) }}</td>
-                  <td>{{ entry.server }}</td>
-                  <td><VBtn size="small" data-room-config @click="openConfig(entry)">{{ getText({ key: "gameplayPicker.button" }) }}</VBtn></td>
-                  <td><VBtn size="small" color="error" @click="confirming = entry">{{ getText({ key: "admin.delete" }) }}</VBtn></td>
-                </tr>
-              </tbody>
-            </VTable>
+            <AdminRoomsTable v-else :rooms="admin.rooms.value" @config="openConfig" @delete="confirming = $event" />
           </VCardText>
 
           <VCardActions v-if="signedIn">
