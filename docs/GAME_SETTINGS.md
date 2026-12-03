@@ -221,6 +221,12 @@ logic. `GameplayRevisionWatcher` looks at the revision in force every 100 ms (an
 manager), wakes the held requests and sends **`GameplayRevisionChanged { revision }`** on the manager's hub to the admin pages that called
 `WatchGameplay(adminKey)` (an admin: the bearer token, `access_token`, the site admin key or `X-Admin-Key`; anyone else is not joined).
 
+The game server checks a revision once (`GameplayApplier`, on the sync worker, never on a room's loop): the config whole, its rules with it, which the rule
+catalog then takes without checking them again. A revision it refused is not checked again while the manager serves it; the next revision is.
+On the manager, `Current` of the config store takes no lock: the config kept is answered at once, the one caller that finds it older than 5 s looks at the
+database (the others go on meanwhile), and a database that does not answer keeps the config kept in use, the next look waiting twice as long each time, up
+to a minute. A save works out and checks the change before taking the store's lock; only the save on the expected revision happens under it.
+
 ## MCP
 
 `game_settings_schema` (read, optional `category`), `game_settings` (read, optional `category`, `key`, `changedOnly`),
