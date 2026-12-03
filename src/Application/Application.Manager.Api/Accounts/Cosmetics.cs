@@ -1,4 +1,5 @@
 using System.Globalization;
+using Domain.Game.Accounts;
 using System.Text.RegularExpressions;
 using Library.Commons.Game.Domain.Entities;
 
@@ -259,25 +260,13 @@ public static partial class CosmeticRules
     }
 }
 
-/// <summary>How many coins playing gives (docs/COSMETICS.md).</summary>
+/// <summary>
+/// How many coins playing gives (docs/COSMETICS.md), by the numbers of <see cref="CoinOptions"/> (the settings group <c>coins</c> of the gameplay config;
+/// the defaults when none is given).
+/// </summary>
 public static class CoinRules
 {
-    /// <summary>The most one life gives, whatever happened in it.</summary>
-    public const int MaxPerLife = 60;
-    public const int ScorePerCoin = 10;
-    public const int PerKill = 2;
-    public const int PerFeat = 5;
-    /// <summary>Foods eaten for one coin.</summary>
-    public const int FoodsPerCoin = 20;
-    /// <summary>Seconds alive for one coin.</summary>
-    public const int SecondsPerCoin = 30;
-    public const int PerAchievement = 25;
-
-    /// <summary>For the first life of a UTC day that earned coins by what it did: a life that dies at once with nothing done gives none.</summary>
-    public const int Daily = 20;
-
-    /// <summary>How much cheaper the offer of the day is, in percent.</summary>
-    public const int OfferPercent = 30;
+    private static readonly CoinOptions Defaults = new();
 
     /// <summary>
     /// The offer of a UTC day: one of the cosmetics that are sold for a price, the next one of the shop each day, so it needs no storage
@@ -294,22 +283,23 @@ public static class CoinRules
     /// <summary>A price with <paramref name="percent"/> off, rounded down, never under 1.</summary>
     public static int Discounted(int price, int percent) => percent <= 0 ? price : Math.Max(1, (int)((long)price * (100 - Math.Min(percent, 100)) / 100));
 
-    /// <summary>The counters that are feats of an event: each one counted gives <see cref="PerFeat"/>.</summary>
+    /// <summary>The counters that are feats of an event: each one counted gives <see cref="CoinOptions.PerFeat"/>.</summary>
     public static IReadOnlyList<string> Feats { get; } = [StatKeys.Bounties, StatKeys.MazePrizes, StatKeys.ZonesSurvived, StatKeys.BossKills];
 
     /// <summary>
     /// The coins of one life, from what a game server reported of it: a mix of how big it got, what it killed and ate, the feats of
     /// events and how long it lasted. A life that did nothing gives nothing.
     /// </summary>
-    public static int ForLife(IReadOnlyDictionary<string, long>? counters, IReadOnlyDictionary<string, long>? maxima)
+    public static int ForLife(IReadOnlyDictionary<string, long>? counters, IReadOnlyDictionary<string, long>? maxima, CoinOptions? rules = null)
     {
+        rules ??= Defaults;
         static long Of(IReadOnlyDictionary<string, long>? values, string key) => Math.Max(0, values?.GetValueOrDefault(key) ?? 0);
-        var coins = Of(maxima, StatKeys.BestScore) / ScorePerCoin
-                    + Of(counters, StatKeys.Kills) * PerKill
-                    + Feats.Sum(feat => Of(counters, feat)) * PerFeat
-                    + Of(counters, StatKeys.Foods) / FoodsPerCoin
-                    + Of(counters, StatKeys.PlaySeconds) / SecondsPerCoin;
-        return (int)Math.Min(MaxPerLife, coins);
+        var coins = Of(maxima, StatKeys.BestScore) / Math.Max(1, rules.ScorePerCoin)
+                    + Of(counters, StatKeys.Kills) * rules.PerKill
+                    + Feats.Sum(feat => Of(counters, feat)) * rules.PerFeat
+                    + Of(counters, StatKeys.Foods) / Math.Max(1, rules.FoodsPerCoin)
+                    + Of(counters, StatKeys.PlaySeconds) / Math.Max(1, rules.SecondsPerCoin);
+        return (int)Math.Min(rules.MaxPerLife, coins);
     }
 }
 
@@ -477,16 +467,16 @@ public sealed class CosmeticsService
     private readonly TimeProvider _time;
     private readonly Func<double> _random;
     private readonly IStatsStore? _stats;
-    private readonly int _offerPercent;
+    private readonly AccountSettings _settings;
 
     /// <param name="random">A number from 0 to below 1, for what a bot snake does with its coins; the shared random generator when left out.</param>
     /// <param name="stats">Where the achievements of an account are read, for the cosmetics they give; left out, none is ever given.</param>
-    /// <param name="offerPercent">How much cheaper the offer of the day is; 0 for no offer.</param>
+    /// <param name="settings">Where the coins a life gives and how much cheaper the offer of the day is (0: no offer) are read, at each call; the defaults when left out.</param>
     public CosmeticsService(IWalletStore wallets, ICosmeticCatalog catalog, TimeProvider time, Func<double>? random = null, IStatsStore? stats = null,
-        int offerPercent = 0)
+        AccountSettings? settings = null)
     {
         _stats = stats;
-        _offerPercent = Math.Clamp(offerPercent, 0, 100);
+        _settings = settings ?? AccountSettings.Defaults;
         ArgumentNullException.ThrowIfNull(wallets);
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(time);
@@ -504,16 +494,20 @@ public sealed class CosmeticsService
     public IReadOnlyList<CosmeticItem> Shop()
     {
         var shop = OnSale();
-        if (_offerPercent > 0 && CoinRules.OfferOf(shop, Today) is { } offer)
-            shop[shop.IndexOf(offer)] = offer with { Price = CoinRules.Discounted(offer.Price, _offerPercent) };
+        var percent = OfferPercent;
+        if (percent > 0 && CoinRules.OfferOf(shop, Today) is { } offer)
+            shop[shop.IndexOf(offer)] = offer with { Price = CoinRules.Discounted(offer.Price, percent) };
         return shop.AsReadOnly();
     }
 
     /// <summary>The offer of today; null when there is none.</summary>
     public CosmeticOffer? Offer()
-        => _offerPercent > 0 && CoinRules.OfferOf(OnSale(), Today) is { } offer
+        => OfferPercent > 0 && CoinRules.OfferOf(OnSale(), Today) is { } offer
             ? new CosmeticOffer(offer.Id, offer.Price)
             : null;
+
+    /// <summary>How much cheaper the offer of the day is now, 0 to 100.</summary>
+    private int OfferPercent => Math.Clamp(_settings.Coins.OfferPercent, 0, 100);
 
     private List<CosmeticItem> OnSale()
     {
@@ -572,13 +566,14 @@ public sealed class CosmeticsService
     {
         ArgumentNullException.ThrowIfNull(account);
         var today = Today;
-        long life = CoinRules.ForLife(counters, maxima);
-        long achievements = (long)Math.Max(0, unlocked) * CoinRules.PerAchievement;
+        var rules = _settings.Coins;
+        long life = CoinRules.ForLife(counters, maxima, rules);
+        long achievements = (long)Math.Max(0, unlocked) * rules.PerAchievement;
         long daily = 0;
         var wallet = _wallets.Change(account.Id, kept =>
         {
             // The coins of the day are for a life that did something: until one does, the day is not used up.
-            daily = life > 0 && kept.LastDailyOn != today ? CoinRules.Daily : 0;
+            daily = life > 0 && kept.LastDailyOn != today ? rules.Daily : 0;
             return kept with { Coins = kept.Coins + life + achievements + daily, LastDailyOn = daily > 0 ? today : kept.LastDailyOn };
         });
         var earned = life + achievements + daily;

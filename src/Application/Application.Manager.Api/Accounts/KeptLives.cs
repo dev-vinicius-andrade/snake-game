@@ -3,22 +3,6 @@ using Domain.Game.Keeping;
 
 namespace Application.Manager.Api.Accounts;
 
-/// <summary>How long the manager keeps a life (docs/GAME_DESIGN.md, 5c and 5d), from <c>KeptLives:KeepMinutes</c> and <c>KeptLives:PausedHours</c>.</summary>
-public sealed record KeptLifeOptions
-{
-    public const string SectionName = "KeptLives";
-
-    /// <summary>Minutes a life lost to a dropped connection or a restart of the server is kept (10; 1 to 120).</summary>
-    public int KeepMinutes { get; init; } = 10;
-
-    /// <summary>Hours a life the player put away on purpose is kept (24; 1 to 168).</summary>
-    public int PausedHours { get; init; } = 24;
-
-    public TimeSpan KeepFor(string kind) => kind == KeptLifeKinds.Paused
-        ? TimeSpan.FromHours(Math.Clamp(PausedHours, 1, 168))
-        : TimeSpan.FromMinutes(Math.Clamp(KeepMinutes, 1, 120));
-}
-
 /// <summary>Why a life is in keeping, as the manager stores it.</summary>
 public static class KeptLifeKinds
 {
@@ -155,22 +139,27 @@ public sealed class KeptLifeService
 
     private readonly IKeptLifeStore _store;
     private readonly AchievementService? _achievements;
-    private readonly KeptLifeOptions _options;
+    private readonly AccountSettings _settings;
     private readonly TimeProvider _time;
     private readonly ILogger<KeptLifeService>? _logger;
 
-    public KeptLifeService(IKeptLifeStore store, KeptLifeOptions? options = null, AchievementService? achievements = null, TimeProvider? time = null,
+    /// <param name="settings">Where how long a life is kept is read (the group <c>keptLives</c> of the gameplay config), at each life kept; the defaults when left out.</param>
+    public KeptLifeService(IKeptLifeStore store, AccountSettings? settings = null, AchievementService? achievements = null, TimeProvider? time = null,
         ILogger<KeptLifeService>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         _store = store;
         _achievements = achievements;
-        _options = options ?? new KeptLifeOptions();
+        _settings = settings ?? AccountSettings.Defaults;
         _time = time ?? TimeProvider.System;
         _logger = logger;
     }
 
-    public KeptLifeOptions Options => _options;
+    /// <summary>The kept lives settings in force now.</summary>
+    public LifeKeepingOptions Options => _settings.KeptLives;
+
+    /// <summary>How long a life of this kind is kept, by the settings in force now.</summary>
+    public TimeSpan KeepFor(string kind) => Options.KeepFor(paused: kind == KeptLifeKinds.Paused);
 
     /// <summary>Keeps a life. Null when kept, else one of <see cref="KeptLifeErrors"/>.</summary>
     public string? Keep(KeptLifeDeposit deposit)
@@ -185,7 +174,7 @@ public sealed class KeptLifeService
         {
             foreach (var older in _store.Open(deposit.Owner!)) EndWithReport(older, KeptOutcome.Replaced, now);
             _store.Add(new KeptLifeRecord(Guid.NewGuid(), deposit.Owner!, deposit.Origin!, deposit.Kind!, deposit.Document!, deposit.AccountId, report, now,
-                now + _options.KeepFor(deposit.Kind!)));
+                now + KeepFor(deposit.Kind!)));
             return null;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

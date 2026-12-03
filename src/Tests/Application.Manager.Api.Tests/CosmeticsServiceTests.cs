@@ -33,7 +33,7 @@ public sealed class CoinRulesTests
 
     [Fact]
     public void ALife_NeverGivesMoreThanTheCap()
-        => Assert.Equal(CoinRules.MaxPerLife, CoinRules.ForLife(Of((StatKeys.Kills, 500)), Of((StatKeys.BestScore, 100_000))));
+        => Assert.Equal(RuleDefaults.Coins.MaxPerLife, CoinRules.ForLife(Of((StatKeys.Kills, 500)), Of((StatKeys.BestScore, 100_000))));
 
     [Fact]
     public void ALife_WithNothingReported_GivesNothing()
@@ -131,7 +131,7 @@ public sealed class CosmeticsServiceTests
         _catalog.Save(new CosmeticItem("skin-off", CosmeticKinds.Skin, 50, ["#00ff00"], Enabled: false));
     }
 
-    private CosmeticsService Service() => new(_wallets, _catalog, _time, () => _roll);
+    private CosmeticsService Service() => new(_wallets, _catalog, _time, () => _roll, settings: RuleDefaults.NoOffer);
 
     private static Dictionary<string, long> Of(params (string Key, long Value)[] values) => values.ToDictionary(value => value.Key, value => value.Value);
 
@@ -152,7 +152,7 @@ public sealed class CosmeticsServiceTests
     {
         var earned = Service().Earn(_player, Of((StatKeys.Kills, 2)), Of((StatKeys.BestScore, 100)), unlocked: 2);
 
-        Assert.Equal(14 + 2 * CoinRules.PerAchievement + CoinRules.Daily, earned.Earned);
+        Assert.Equal(14 + 2 * RuleDefaults.Coins.PerAchievement + RuleDefaults.Coins.Daily, earned.Earned);
         Assert.Equal(earned.Earned, earned.Balance);
         Assert.Equal(earned.Balance, Service().WalletOf(_player.Id).Coins);
     }
@@ -162,7 +162,7 @@ public sealed class CosmeticsServiceTests
     {
         var earned = Service().Earn(_player, Of((StatKeys.Kills, 2)), Of((StatKeys.BestScore, 100)), unlocked: 2);
 
-        Assert.Equal((14L, 2L * CoinRules.PerAchievement, (long)CoinRules.Daily), (earned.Life, earned.Achievements, earned.Daily));
+        Assert.Equal((14L, 2L * RuleDefaults.Coins.PerAchievement, (long)RuleDefaults.Coins.Daily), (earned.Life, earned.Achievements, earned.Daily));
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public sealed class CosmeticsServiceTests
         var later = service.Earn(_player, null, Of((StatKeys.BestScore, 10)), 0);
 
         Assert.Equal(0, nothing.Earned);
-        Assert.Equal(1 + CoinRules.Daily, later.Earned);
+        Assert.Equal(1 + RuleDefaults.Coins.Daily, later.Earned);
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public sealed class CosmeticsServiceTests
     {
         var earned = Service().Earn(_player, Of((StatKeys.Deaths, 1)), null, unlocked: 1);
 
-        Assert.Equal((0L, (long)CoinRules.PerAchievement, 0L, (long)CoinRules.PerAchievement), (earned.Life, earned.Achievements, earned.Daily, earned.Earned));
+        Assert.Equal((0L, (long)RuleDefaults.Coins.PerAchievement, 0L, (long)RuleDefaults.Coins.PerAchievement), (earned.Life, earned.Achievements, earned.Daily, earned.Earned));
     }
 
     [Fact]
@@ -196,8 +196,8 @@ public sealed class CosmeticsServiceTests
         var nextDay = service.Earn(_player, null, Of((StatKeys.BestScore, 10)), 0);
 
         Assert.Equal(1, sameDay.Earned);
-        Assert.Equal(1 + CoinRules.Daily, nextDay.Earned);
-        Assert.Equal(2 * CoinRules.Daily + 3, nextDay.Balance);
+        Assert.Equal(1 + RuleDefaults.Coins.Daily, nextDay.Earned);
+        Assert.Equal(2 * RuleDefaults.Coins.Daily + 3, nextDay.Balance);
     }
 
     [Fact]
@@ -289,7 +289,7 @@ public sealed class CosmeticsServiceTests
         var wallet = Service().WalletOf(_bot.Id);
         Assert.Equal(["skin-red"], wallet.Owned);
         Assert.Equal("skin-red", wallet.Equipped[CosmeticKinds.Skin]);
-        Assert.Equal(120 + 10 + CoinRules.Daily - 100, wallet.Coins);
+        Assert.Equal(120 + 10 + RuleDefaults.Coins.Daily - 100, wallet.Coins);
     }
 
     [Fact]

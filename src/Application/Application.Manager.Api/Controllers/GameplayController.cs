@@ -13,9 +13,10 @@ namespace Application.Manager.Api.Controllers;
 [ApiController]
 public class GameplayController(IGameplayConfigStore store) : Controller
 {
+    /// <summary>The config in force, without the owner-only groups (bot careers): a game server has no use for them (docs/GAME_SETTINGS.md).</summary>
     [HttpGet]
     [ApiKeyAuth]
-    public IActionResult Get() => Json(store.Current);
+    public IActionResult Get() => Json(GameplaySections.WithoutOwnerOnly(store.Current));
 
     /// <summary>What the perks are and do, so the site can show a snake's perks as icons with tooltips. Nothing secret.</summary>
     [HttpGet("perks")]
@@ -82,14 +83,20 @@ public class GameplayController(IGameplayConfigStore store) : Controller
 [AdminAuth]
 public class AdminGameplayController(IGameplayConfigStore store, CustomEventsAdmin? customEvents = null) : Controller
 {
-    /// <summary>The current config, the defaults to go back to, and the effects a perk can have.</summary>
+    /// <summary>The current config, the defaults to go back to, and the effects a perk can have. The owner-only groups are there for the owner only.</summary>
     [HttpGet]
     public IActionResult Get() => Json(new
     {
-        current = store.Current,
-        defaults = GameplayConfig.Defaults,
+        current = Shown(store.Current),
+        defaults = IsOwner ? (object)GameplayConfig.Defaults : GameplaySections.WithoutOwnerOnly(GameplayConfig.Defaults),
         effects = Enum.GetNames<PerkEffect>(),
     });
+
+    /// <summary>Whether the caller is the owner (the site admin key, or an account with the owner role); a controller called outside a request is.</summary>
+    private bool IsOwner => HttpContext is null || AdminAuth.IsOwner(HttpContext);
+
+    /// <summary>The document as this caller may see it: whole for the owner, without the owner-only groups for anyone else.</summary>
+    private object Shown(GameplayDocument document) => IsOwner ? document : GameplaySections.WithoutOwnerOnly(document);
 
     /// <summary>Whether a script would be accepted: the editor asks while the administrator writes. Nothing is saved.</summary>
     [HttpPost("check-script")]
@@ -124,11 +131,14 @@ public class AdminGameplayController(IGameplayConfigStore store, CustomEventsAdm
         if (!hasCustomEvents) config = config with { CustomEvents = stored.CustomEvents };
         else if (customEvents is not null && !customEvents.MaySave(config.CustomEvents, new CustomEventActor(AdminAuth.IsOwner(HttpContext))))
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "ownerOnly", message = "Only the owner (with the admin key) can put an event Live or change a Live one." });
-        // Nor of a settings group (snakeRules, massDamage: the Rules tab edits them key by key): the stored one stays.
-        config = GameplaySections.Keep(config, stored, GameplaySections.All.Where(section => !sent.Contains(section.Name)));
+        // Nor of a settings group (snakeRules, massDamage: the Rules tab edits them key by key): the stored one stays. An owner-only group (botCareer)
+        // stays as stored whatever anyone but the owner sends.
+        var isOwner = IsOwner;
+        config = GameplaySections.Keep(config, stored,
+            GameplaySections.All.Where(section => !sent.Contains(section.Name) || (!isOwner && GameplaySections.OwnerOnly.Contains(section))));
         try
         {
-            return Json(store.Update(config));
+            return Json(Shown(store.Update(config)));
         }
         catch (ArgumentException exception)
         {

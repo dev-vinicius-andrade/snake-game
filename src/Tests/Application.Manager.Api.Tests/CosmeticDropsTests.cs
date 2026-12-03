@@ -1,3 +1,4 @@
+using Domain.Game.Accounts;
 using System.Text.Json;
 using Application.Manager.Api.Accounts;
 using Application.Manager.Api.Controllers;
@@ -117,9 +118,9 @@ public sealed class CosmeticDropsTests
 
     public CosmeticDropsTests() => _catalog.Save(new CosmeticItem("skin-red", CosmeticKinds.Skin, 100, ["#ff0000"]));
 
-    private CosmeticDrops Drops(bool enabled = true, ICosmeticCatalog? catalog = null) => new(catalog ?? _catalog, _time, new CosmeticDropOptions { Enabled = enabled });
+    private CosmeticDrops Drops(bool enabled = true, ICosmeticCatalog? catalog = null) => new(catalog ?? _catalog, _time, RuleDefaults.Drops(new CosmeticDropOptions { Enabled = enabled }));
 
-    private CosmeticsService Service(int offerPercent = 0, double roll = 0.99) => new(_wallets, _catalog, _time, () => roll, offerPercent: offerPercent);
+    private CosmeticsService Service(int offerPercent = 0, double roll = 0.99) => new(_wallets, _catalog, _time, () => roll, settings: RuleDefaults.Offer(offerPercent));
 
     private void Give(Guid account, long coins) => _wallets.Change(account, wallet => wallet with { Coins = wallet.Coins + coins });
 
@@ -275,7 +276,7 @@ public sealed class CosmeticDropsTests
     {
         Drops().Make();
         var unique = Unique();
-        var admin = new AdminCosmeticsController(_catalog, new CosmeticDropOptions { Enabled = false }, _time);
+        var admin = new AdminCosmeticsController(_catalog, RuleDefaults.Drops(new CosmeticDropOptions { Enabled = false }), _time);
 
         var samples = JsonSerializer.SerializeToElement(Assert.IsAssignableFrom<ObjectResult>(admin.Samples(3)).Value, WebJson).GetProperty("days").EnumerateArray().ToList();
         var listed = JsonSerializer.SerializeToElement(Assert.IsAssignableFrom<ObjectResult>(admin.List()).Value, WebJson);

@@ -126,7 +126,9 @@ public sealed class McpGameSettingsTests
         var unknown = await client.CallToolAsync("game_settings", Args(("key", "snakeRules.nope")));
 
         Assert.All(schema.GetProperty("settings").EnumerateArray(), setting => Assert.Equal("Damage", setting.GetProperty("category").GetString()));
-        Assert.Equal(GameSettings.Schema.Count, all.GetProperty("settings").GetArrayLength());
+        // An MCP key is never the owner: the owner-only settings (bot careers) are not among them.
+        Assert.Equal(GameSettings.Schema.Count(setting => !setting.OwnerOnly), all.GetProperty("settings").GetArrayLength());
+        Assert.DoesNotContain(all.GetProperty("settings").EnumerateArray(), setting => setting.GetProperty("key").GetString()!.StartsWith("botCareer.", StringComparison.Ordinal));
         Assert.Equal(host.Store.Current.Revision, all.GetProperty("revision").GetString());
         var only = changed.GetProperty("settings").EnumerateArray().Single();
         Assert.Equal(("massDamage.bodyShare", 0.1, 0.08), (only.GetProperty("key").GetString(), only.GetProperty("value").GetDouble(), only.GetProperty("default").GetDouble()));

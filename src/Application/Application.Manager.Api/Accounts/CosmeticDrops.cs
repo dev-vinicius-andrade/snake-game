@@ -1,24 +1,7 @@
 using System.Globalization;
+using Domain.Game.Accounts;
 
 namespace Application.Manager.Api.Accounts;
-
-/// <summary>The cosmetics the manager makes by itself every day (docs/COSMETICS.md, "Drops and uniques").</summary>
-public sealed record CosmeticDropOptions
-{
-    public const string SectionName = "CosmeticDrops";
-
-    /// <summary>Off: nothing is made. What was made before stays.</summary>
-    public bool Enabled { get; init; }
-
-    /// <summary>Cosmetics made each UTC day that anyone can buy while they are in the shop.</summary>
-    public int PerDay { get; init; } = 3;
-
-    /// <summary>How long what was made stays in the shop, from the start of its day.</summary>
-    public int Hours { get; init; } = 48;
-
-    /// <summary>Whether each day also has one cosmetic that only one account can ever own.</summary>
-    public bool Unique { get; init; } = true;
-}
 
 /// <summary>
 /// A look of the game that made cosmetics are drawn from: colours chosen by hand to go together and with the floor and the signals of
@@ -83,7 +66,7 @@ public static class CosmeticGenerator
     public const string UniquePrefix = "unique-";
 
     /// <summary>The most made for one day, whatever the settings say.</summary>
-    public const int MaxPerDay = 12;
+    public const int MaxPerDay = CosmeticDropOptions.MaxPerDay;
 
     /// <summary>
     /// What is made for the day: <see cref="CosmeticDropOptions.PerDay"/> drops, then the unique one when there is one. Each leaves the
@@ -159,15 +142,18 @@ public static class CosmeticGenerator
 
 /// <summary>
 /// Puts the cosmetics of today in the catalogue when they are not there yet. Safe to run any number of times and on every manager: the
-/// ids follow from the day. Does nothing when making is off or the catalogue is the code's.
+/// ids follow from the day. Does nothing when making is off or the catalogue is the code's. The settings (the group <c>cosmeticDrops</c> of the
+/// gameplay config) are read at each call, so switching making on or off counts from the next look.
 /// </summary>
-public sealed class CosmeticDrops(ICosmeticCatalog catalog, TimeProvider time, CosmeticDropOptions options, ILogger<CosmeticDrops>? logger = null)
+public sealed class CosmeticDrops(ICosmeticCatalog catalog, TimeProvider time, AccountSettings settings, ILogger<CosmeticDrops>? logger = null)
 {
-    public CosmeticDropOptions Options => options;
+    /// <summary>The settings in force now.</summary>
+    public CosmeticDropOptions Options => settings.CosmeticDrops;
 
     /// <summary>How many were added now.</summary>
     public int Make()
     {
+        var options = Options;
         if (!options.Enabled || !catalog.IsWritable) return 0;
         var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
         var known = catalog.All().Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
@@ -186,14 +172,16 @@ public sealed class CosmeticDrops(ICosmeticCatalog catalog, TimeProvider time, C
     }
 }
 
-/// <summary>Makes the cosmetics of the day when the manager starts and when a new day begins.</summary>
+/// <summary>
+/// Makes the cosmetics of the day when the manager starts and when a new day begins. It looks every few minutes even while making is off, so switching it
+/// on from the Rules tab counts within <see cref="Every"/>; while off, a look does nothing.
+/// </summary>
 public sealed class CosmeticDropService(CosmeticDrops drops, ILogger<CosmeticDropService> logger) : BackgroundService
 {
-    private static readonly TimeSpan Every = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan Every = TimeSpan.FromMinutes(5);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!drops.Options.Enabled) return;
         // After the migrations and the seed of the built-in cosmetics, which run as the manager starts.
         await Task.Yield();
         using var timer = new PeriodicTimer(Every);
@@ -218,9 +206,9 @@ public static class CosmeticDropsServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
-        services.AddSingleton(configuration.GetSection(CosmeticDropOptions.SectionName).Get<CosmeticDropOptions>() ?? new CosmeticDropOptions());
+        services.AddAccountSettings();
         services.AddSingleton(provider => new CosmeticDrops(provider.GetRequiredService<ICosmeticCatalog>(), provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<CosmeticDropOptions>(), provider.GetService<ILogger<CosmeticDrops>>()));
+            provider.GetRequiredService<AccountSettings>(), provider.GetService<ILogger<CosmeticDrops>>()));
         services.AddHostedService<CosmeticDropService>();
         return services;
     }

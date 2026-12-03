@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Domain.Game.Rules;
 using Domain.Game.Settings;
 
@@ -52,6 +53,41 @@ public static class GameplaySections
         .Select(name => new Section(name, typeof(GameplayConfig).GetProperty(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase)
                                           ?? throw new InvalidOperationException($"GameplayConfig has no property for the settings group {name}.")))
         .ToArray();
+
+    /// <summary>
+    /// The groups with a setting only the owner may see (<c>botCareer</c>): left out, whole, of every config handed to anyone else (the admin page of a
+    /// plain admin, the game servers), and never changed by a whole-config save of anyone else.
+    /// </summary>
+    public static IReadOnlyList<Section> OwnerOnly { get; } = All
+        .Where(section => GameSettings.Schema.Any(setting => setting.OwnerOnly && setting.Key.StartsWith(section.Name + ".", StringComparison.Ordinal)))
+        .ToArray();
+
+    /// <summary><paramref name="document"/> as JSON, the way the config is written, with the <see cref="OwnerOnly"/> groups left out of its config.</summary>
+    public static JsonNode WithoutOwnerOnly(GameplayDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var node = JsonSerializer.SerializeToNode(document, GameplayConfig.Json)!;
+        if (node["config"] is JsonObject config) Strip(config);
+        return node;
+    }
+
+    /// <summary><paramref name="config"/> as JSON, the way it is written, with the <see cref="OwnerOnly"/> groups left out.</summary>
+    public static JsonNode WithoutOwnerOnly(GameplayConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        var node = JsonSerializer.SerializeToNode(config, GameplayConfig.Json)!;
+        if (node is JsonObject json) Strip(json);
+        return node;
+    }
+
+    private static void Strip(JsonObject config)
+    {
+        foreach (var section in OwnerOnly)
+        {
+            var name = config.Select(property => property.Key).FirstOrDefault(key => string.Equals(key, section.Name, StringComparison.OrdinalIgnoreCase));
+            if (name is not null) config.Remove(name);
+        }
+    }
 
     /// <summary><paramref name="config"/> with each group in <paramref name="keep"/> taken from <paramref name="from"/>.</summary>
     public static GameplayConfig Keep(GameplayConfig config, GameplayConfig from, IEnumerable<Section> keep)

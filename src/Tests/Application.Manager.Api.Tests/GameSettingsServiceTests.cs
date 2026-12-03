@@ -39,11 +39,12 @@ public sealed class GameSettingsServiceTests : IDisposable
         var schema = service.Schema(isOwner: false);
         var state = service.Current(isOwner: false);
 
-        Assert.Equal(GameSettings.Schema.Select(setting => setting.Key), schema.Settings.Select(setting => setting.Key));
-        Assert.Equal(GameSettings.Categories, schema.Categories);
+        var visible = GameSettings.Schema.Where(setting => !setting.OwnerOnly).ToList();
+        Assert.Equal(visible.Select(setting => setting.Key), schema.Settings.Select(setting => setting.Key));
+        Assert.Equal(GameSettings.Categories.Where(category => visible.Any(setting => setting.Category == category)), schema.Categories);
         Assert.Equal(_store.Current.Revision, state.Revision);
         Assert.Equal(1L, state.Values["snakeRules.shotCostMass"]);
-        Assert.Equal(GameSettings.Defaults.Keys.Order(), state.Defaults.Keys.Order());
+        Assert.Equal(visible.Select(setting => setting.Key).Order(), state.Defaults.Keys.Order());
     }
 
     [Fact]
@@ -279,6 +280,38 @@ public sealed class GameSettingsServiceTests : IDisposable
     }
 
     [Fact]
-    public void NoSettingIsOwnerOnlyYet_SoEveryoneSeesTheWholeSchema()
-        => Assert.Equal(Service().Schema(isOwner: true).Settings.Count, Service().Schema(isOwner: false).Settings.Count);
+    public void BotCareers_AreTheOwnersOnly_TheRestIsSeenByEveryone()
+    {
+        var service = Service();
+
+        var owner = service.Schema(isOwner: true);
+        var other = service.Schema(isOwner: false);
+
+        Assert.Equal(GameSettings.Schema.Select(setting => setting.Key), owner.Settings.Select(setting => setting.Key));
+        Assert.Equal(GameSettings.Schema.Where(setting => !setting.Key.StartsWith("botCareer.", StringComparison.Ordinal)).Select(setting => setting.Key),
+            other.Settings.Select(setting => setting.Key));
+        Assert.Contains(owner.Settings, setting => setting.Key == "botCareer.maxGames");
+        Assert.Contains(SettingCategories.Bots, owner.Categories);
+        Assert.DoesNotContain(SettingCategories.Bots, other.Categories);
+        Assert.DoesNotContain(service.Current(isOwner: false).Values.Keys, key => key.StartsWith("botCareer.", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(service.Current(isOwner: false).Defaults.Keys, key => key.StartsWith("botCareer.", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(300L, service.Current(isOwner: true).Values["botCareer.maxGames"]);
+        foreach (var prefix in new[] { "progression.", "coins.", "keptLives.", "cosmeticDrops." })
+            Assert.Contains(other.Settings, setting => setting.Key.StartsWith(prefix, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BotCareers_ChangedByAnyoneButTheOwner_AreAnUnknownSetting()
+    {
+        var service = Service();
+
+        var refused = service.Change([Change("botCareer.maxGames", 50)], Revision, Admin, isOwner: false);
+        var reset = service.Reset(new GameSettingsReset(Category: "Bots"), Revision, Admin, isOwner: false);
+        var saved = service.Change([Change("botCareer.maxGames", 50)], Revision, Admin, isOwner: true);
+
+        Assert.Equal(("botCareer.maxGames", GameSettingsService.UnknownSetting), (refused.Errors.Single().Key, refused.Errors.Single().Message));
+        Assert.Equal(GameSettingsStatus.Invalid, reset.Status);
+        Assert.Equal(GameSettingsStatus.Saved, saved.Status);
+        Assert.Equal(50, _store.Current.Config.BotCareer.MaxGames);
+    }
 }

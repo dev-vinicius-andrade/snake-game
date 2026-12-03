@@ -23,7 +23,7 @@ public sealed class XpRulesTests
 
     [Fact]
     public void ALife_NeverGivesMoreThanTheCap()
-        => Assert.Equal(XpRules.MaxPerLife, XpRules.ForLife(Of((StatKeys.Kills, 500), (StatKeys.Foods, 100_000))));
+        => Assert.Equal(RuleDefaults.Xp.MaxPerLife, XpRules.ForLife(Of((StatKeys.Kills, 500), (StatKeys.Foods, 100_000))));
 
     [Fact]
     public void ALife_WithNothingReported_OrNegativeNumbers_GivesNothing()
@@ -51,7 +51,7 @@ public sealed class XpRulesTests
 
     [Fact]
     public void AStanding_AtTheHighestLevel_HasNoNext()
-        => Assert.Equal(new Standing(50_000, XpRules.MaxLevel, 0, 0), XpRules.StandingOf(50_000));
+        => Assert.Equal(new Standing(50_000, RuleDefaults.Xp.MaxLevel, 0, 0), XpRules.StandingOf(50_000));
 }
 
 public sealed class ProgressionServiceTests
@@ -76,7 +76,7 @@ public sealed class ProgressionServiceTests
         var first = service.Earn(_account, Kills(1), 0);
         var second = service.Earn(_account, Kills(1), 0);
 
-        Assert.Equal((15 + XpRules.Daily, 15), (first.Earned, second.Earned));
+        Assert.Equal((15 + RuleDefaults.Xp.Daily, 15), (first.Earned, second.Earned));
         Assert.Equal(130, second.Standing.Xp);
     }
 
@@ -87,7 +87,7 @@ public sealed class ProgressionServiceTests
         service.Earn(_account, Kills(1), 0);
         _time.Advance(TimeSpan.FromDays(1));
 
-        Assert.Equal(15 + XpRules.Daily, service.Earn(_account, Kills(1), 0).Earned);
+        Assert.Equal(15 + RuleDefaults.Xp.Daily, service.Earn(_account, Kills(1), 0).Earned);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class ProgressionServiceTests
         var service = Service();
         service.Earn(_account, null, 0);
 
-        Assert.Equal(2 * XpRules.PerAchievement, service.Earn(_account, null, 2).Earned);
+        Assert.Equal(2 * RuleDefaults.Xp.PerAchievement, service.Earn(_account, null, 2).Earned);
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public sealed class ProgressionOfALifeTests
         var xp = _achievements.Report(account.Id, Guid.NewGuid(), Life(kills: 2), Best(50)).Value!.Xp;
 
         Assert.NotNull(xp);
-        Assert.Equal(30 + XpRules.PerAchievement + XpRules.Daily, xp.Earned);
+        Assert.Equal(30 + RuleDefaults.Xp.PerAchievement + RuleDefaults.Xp.Daily, xp.Earned);
         Assert.Equal((230L, 2, true), (xp.Standing.Xp, xp.Standing.Level, xp.LeveledUp));
     }
 
@@ -202,8 +202,8 @@ public sealed class ProgressionOfALifeTests
         var ofPerson = _achievements.Report(person.Id, Guid.NewGuid(), Life(seconds: 600), Best(10)).Value!;
         var ofBot = _achievements.Report(bot.Id, Guid.NewGuid(), Life(seconds: 600), Best(10)).Value!;
 
-        Assert.Equal(50 + XpRules.Daily + XpRules.PerAchievement * ofPerson.Ids.Count, ofPerson.Xp!.Earned);
-        Assert.Equal(50 + XpRules.Daily + XpRules.PerAchievement * ofBot.Ids.Count, ofBot.Xp!.Earned);
+        Assert.Equal(50 + RuleDefaults.Xp.Daily + RuleDefaults.Xp.PerAchievement * ofPerson.Ids.Count, ofPerson.Xp!.Earned);
+        Assert.Equal(50 + RuleDefaults.Xp.Daily + RuleDefaults.Xp.PerAchievement * ofBot.Ids.Count, ofBot.Xp!.Earned);
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public sealed class ProgressionOfALifeTests
         var list = JsonSerializer.SerializeToElement(Assert.IsType<OkObjectResult>(controller.List()).Value, WebJson).GetProperty("players");
         var one = JsonSerializer.SerializeToElement(Assert.IsType<OkObjectResult>(controller.One(PlayerDirectory.KeyOf(bot.Id))).Value, WebJson);
 
-        var expected = XpRules.LevelOf(300 + XpRules.PerAchievement + XpRules.Daily);
+        var expected = XpRules.LevelOf(300 + RuleDefaults.Xp.PerAchievement + RuleDefaults.Xp.Daily);
         Assert.Equal(new[] { expected, expected }, list.EnumerateArray().Select(player => player.GetProperty("level").GetInt32()));
         Assert.Equal(expected, one.GetProperty("level").GetInt32());
         Assert.DoesNotContain("bot", one.GetRawText(), StringComparison.OrdinalIgnoreCase);

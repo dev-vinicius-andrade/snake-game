@@ -39,7 +39,7 @@ public sealed class KeptLivesTests : IDisposable
 
     private IKeptLifeStore Store(string kind) => kind == "memory" ? new MemoryKeptLifeStore() : new EfKeptLifeStore(_database.Factory);
 
-    private KeptLifeService Service(IKeptLifeStore store) => new(store, new KeptLifeOptions(), _achievements, _time);
+    private KeptLifeService Service(IKeptLifeStore store) => new(store, null, _achievements, _time);
 
     private static readonly string Device = "d:" + KeptLifeRules.HashKey("Abc_def-0123456789ABCDEFGHIJKLMNOPQRSTUVWXY");
     private string AccountOwner => KeptLifeRules.OwnerOf(_account.Id, null)!;
@@ -234,7 +234,7 @@ public sealed class PausedLivesTests
     public PausedLivesTests()
     {
         _accounts = new AccountService(_store, AccountThrottles.Create(_time), null, new RecoveryPhrase(), new SecretHasher(1), _time);
-        _kept = new KeptLifeService(new MemoryKeptLifeStore(), new KeptLifeOptions(), new AchievementService(_store, _stats, _time), _time);
+        _kept = new KeptLifeService(new MemoryKeptLifeStore(), null, new AchievementService(_store, _stats, _time), _time);
     }
 
     private static string Life() => KeptLifeCodec.Write(new KeptLife { Score = 240, PerkCount = 3, Paused = true });

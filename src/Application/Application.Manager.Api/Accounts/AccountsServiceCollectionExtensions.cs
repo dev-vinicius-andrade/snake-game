@@ -16,6 +16,19 @@ public static class AccountsServiceCollectionExtensions
     /// <summary>The JSON file stats and unlocked achievements are kept in. Empty or missing: memory only, gone at restart.</summary>
     public const string StatsPathKey = "AccountsConfiguration:StatsPath";
 
+    /// <summary>
+    /// The manager-side settings groups (<see cref="AccountSettings"/>), read live from the gameplay config store when there is one, else the defaults.
+    /// Added once, by whichever of the accounts and the cosmetic drops is wired first.
+    /// </summary>
+    public static IServiceCollection AddAccountSettings(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddSingleton(provider => provider.GetService<Gameplay.IGameplayConfigStore>() is { } store
+            ? new AccountSettings(store)
+            : AccountSettings.Defaults);
+        return services;
+    }
+
     /// <summary>Everything <see cref="AccountService"/> and <see cref="AchievementService"/> need, as singletons.</summary>
     public static IServiceCollection AddAccounts(this IServiceCollection services, IConfiguration configuration)
     {
@@ -23,6 +36,7 @@ public static class AccountsServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
         services.TryAddSingleton(TimeProvider.System);
         services.AddDatabase(configuration);
+        services.AddAccountSettings();
         if (configuration.HasDatabase())
             services.AddSingleton<IAccountStore, EfAccountStore>();
         else
@@ -78,7 +92,8 @@ public static class AccountsServiceCollectionExtensions
             services.AddSingleton<IProgressStore, EfProgressStore>();
         else
             services.AddSingleton<IProgressStore, MemoryProgressStore>();
-        services.AddSingleton(provider => new ProgressionService(provider.GetRequiredService<IProgressStore>(), provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(provider => new ProgressionService(provider.GetRequiredService<IProgressStore>(), provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<AccountSettings>()));
         if (configuration.HasDatabase())
             services.AddSingleton<ISkillStore, EfSkillStore>();
         else
@@ -92,14 +107,14 @@ public static class AccountsServiceCollectionExtensions
             provider.GetRequiredService<TimeProvider>(), provider.GetService<ILogger<ControlPreferenceService>>()));
         services.AddSingleton(provider => new CosmeticsService(
             provider.GetRequiredService<IWalletStore>(), provider.GetRequiredService<ICosmeticCatalog>(), provider.GetRequiredService<TimeProvider>(),
-            stats: provider.GetRequiredService<IStatsStore>(), offerPercent: CoinRules.OfferPercent));
+            stats: provider.GetRequiredService<IStatsStore>(), settings: provider.GetRequiredService<AccountSettings>()));
         services.AddSingleton(provider => new AchievementService(
             provider.GetRequiredService<IAccountStore>(),
             provider.GetRequiredService<IStatsStore>(),
             provider.GetRequiredService<TimeProvider>(),
             logger: provider.GetService<ILogger<AchievementService>>(),
             catalog: provider.GetRequiredService<IAchievementCatalog>(),
-            career: new BotCareer(configuration.GetSection(BotCareerOptions.SectionName).Get<BotCareerOptions>() ?? new BotCareerOptions()),
+            career: new BotCareer(provider.GetRequiredService<AccountSettings>()),
             cosmetics: provider.GetRequiredService<CosmeticsService>(),
             progression: provider.GetRequiredService<ProgressionService>()));
         if (configuration.HasDatabase())
@@ -108,7 +123,7 @@ public static class AccountsServiceCollectionExtensions
             services.AddSingleton<IKeptLifeStore, MemoryKeptLifeStore>();
         services.AddSingleton(provider => new KeptLifeService(
             provider.GetRequiredService<IKeptLifeStore>(),
-            configuration.GetSection(KeptLifeOptions.SectionName).Get<KeptLifeOptions>() ?? new KeptLifeOptions(),
+            provider.GetRequiredService<AccountSettings>(),
             provider.GetRequiredService<AchievementService>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetService<ILogger<KeptLifeService>>()));

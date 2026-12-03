@@ -38,7 +38,7 @@ public sealed class CosmeticsApiTests
         _catalog.Save(new CosmeticItem("glow-white", CosmeticKinds.Glow, 30, ["#ffffff"]));
         _catalog.Save(new CosmeticItem("skin-off", CosmeticKinds.Skin, 5, ["#00ff00"], Enabled: false));
         _accounts = new AccountService(_store, AccountThrottles.Create(_time), null, new RecoveryPhrase(), new SecretHasher(1), _time);
-        _cosmetics = new CosmeticsService(_wallets, _catalog, _time, () => 0.99);
+        _cosmetics = new CosmeticsService(_wallets, _catalog, _time, () => 0.99, settings: RuleDefaults.NoOffer);
         _achievements = new AchievementService(_store, new FileStatsStore(null), _time, cosmetics: _cosmetics);
     }
 
@@ -74,9 +74,9 @@ public sealed class CosmeticsApiTests
 
         var result = _achievements.Report(account.Id, Guid.NewGuid(), Of(StatKeys.Kills, 1), Of(StatKeys.BestScore, 50));
 
-        var achievements = result.Value!.Ids.Count * CoinRules.PerAchievement;
-        var expected = 5 + CoinRules.PerKill + CoinRules.Daily + achievements;
-        Assert.Equal(new CoinsEarned(expected, expected, 5 + CoinRules.PerKill, achievements, CoinRules.Daily), result.Value.Coins);
+        var achievements = result.Value!.Ids.Count * RuleDefaults.Coins.PerAchievement;
+        var expected = 5 + RuleDefaults.Coins.PerKill + RuleDefaults.Coins.Daily + achievements;
+        Assert.Equal(new CoinsEarned(expected, expected, 5 + RuleDefaults.Coins.PerKill, achievements, RuleDefaults.Coins.Daily), result.Value.Coins);
         Assert.Equal(expected, _wallets.Get(account.Id).Coins);
     }
 
@@ -100,7 +100,7 @@ public sealed class CosmeticsApiTests
         var wallets = Substitute.For<IWalletStore>();
         wallets.Change(default, default!).ReturnsForAnyArgs(_ => throw new InvalidOperationException("no such table"));
         var stats = new FileStatsStore(null);
-        var service = new AchievementService(_store, stats, _time, cosmetics: new CosmeticsService(wallets, _catalog, _time));
+        var service = new AchievementService(_store, stats, _time, cosmetics: new CosmeticsService(wallets, _catalog, _time, settings: RuleDefaults.NoOffer));
 
         var result = service.Report(account.Id, Guid.NewGuid(), Of(StatKeys.Kills, 2), null);
 
@@ -118,8 +118,8 @@ public sealed class CosmeticsApiTests
         var (status, body) = Read(controller.Report(account.Id, new StatsReportRequest { ReportId = Guid.NewGuid(), Maxima = Of(StatKeys.BestScore, 100) }));
 
         Assert.Equal(StatusCodes.Status200OK, status);
-        Assert.Equal(10 + CoinRules.Daily, body.GetProperty("coins").GetProperty("earned").GetInt64());
-        Assert.Equal(10 + CoinRules.Daily, body.GetProperty("coins").GetProperty("balance").GetInt64());
+        Assert.Equal(10 + RuleDefaults.Coins.Daily, body.GetProperty("coins").GetProperty("earned").GetInt64());
+        Assert.Equal(10 + RuleDefaults.Coins.Daily, body.GetProperty("coins").GetProperty("balance").GetInt64());
     }
 
     [Fact]

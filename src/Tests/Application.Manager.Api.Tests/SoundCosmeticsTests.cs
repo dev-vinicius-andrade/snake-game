@@ -25,7 +25,7 @@ public sealed class SoundCosmeticsTests
         foreach (var item in Cosmetics.Defaults) _catalog.Save(item);
     }
 
-    private CosmeticsService Service(double roll = 0.0) => new(_wallets, _catalog, _time, () => roll);
+    private CosmeticsService Service(double roll = 0.0) => new(_wallets, _catalog, _time, () => roll, settings: RuleDefaults.NoOffer);
 
     private void Give(Account account, long coins) => _wallets.Change(account.Id, wallet => wallet with { Coins = wallet.Coins + coins });
 

@@ -1,3 +1,4 @@
+using Domain.Game.Accounts;
 using Application.Manager.Api.Accounts;
 using Application.Manager.Api.Controllers;
 using Library.Commons.Api.Attributes.Filters;

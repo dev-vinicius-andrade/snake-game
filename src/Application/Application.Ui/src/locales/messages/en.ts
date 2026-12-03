@@ -775,7 +775,7 @@ export const messages = {
       samplesTitle: "What would be made in the days to come",
       samplesHint: "Nothing here is in the shop: it is what the manager would make. Each day has its drops and, last, the one with a single copy.",
       dropsOn: "The manager makes {perDay} cosmetics a day, in the shop for {hours} hours.",
-      dropsOff: "The manager makes no cosmetics by itself (setting CosmeticDrops:Enabled). The samples show what it would make.",
+      dropsOff: "The manager makes no cosmetics by itself (setting cosmeticDrops.enabled, Rules tab). The samples show what it would make.",
       close: "Close",
       step: "Segments per colour",
       enabled: "In the shop",

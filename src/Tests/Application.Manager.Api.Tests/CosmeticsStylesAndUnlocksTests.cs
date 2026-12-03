@@ -32,7 +32,7 @@ public sealed class CosmeticsStylesAndUnlocksTests
         _catalog.Save(new CosmeticItem("skin-slayer", CosmeticKinds.Skin, 0, ["#ff4d4d"], UnlockedBy: "slayer"));
     }
 
-    private CosmeticsService Service(int offerPercent = 0, double roll = 0.99) => new(_wallets, _catalog, _time, () => roll, _stats, offerPercent);
+    private CosmeticsService Service(int offerPercent = 0, double roll = 0.99) => new(_wallets, _catalog, _time, () => roll, _stats, RuleDefaults.Offer(offerPercent));
 
     private void Give(Account account, long coins) => _wallets.Change(account.Id, wallet => wallet with { Coins = wallet.Coins + coins });
 
@@ -133,7 +133,7 @@ public sealed class CosmeticsStylesAndUnlocksTests
     public void WithoutStats_NothingIsEverGiven_AndASwitchedOffOneIsNotGiven()
     {
         Unlock(_player);
-        Assert.DoesNotContain("skin-slayer", new CosmeticsService(_wallets, _catalog, _time).WalletOf(_player.Id).Owned);
+        Assert.DoesNotContain("skin-slayer", new CosmeticsService(_wallets, _catalog, _time, settings: RuleDefaults.NoOffer).WalletOf(_player.Id).Owned);
 
         _catalog.Save(new CosmeticItem("skin-slayer", CosmeticKinds.Skin, 0, ["#ff4d4d"], Enabled: false, UnlockedBy: "slayer"));
 

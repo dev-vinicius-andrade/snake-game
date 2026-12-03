@@ -774,7 +774,7 @@ export const messages = {
       samplesTitle: "O que seria feito nos próximos dias",
       samplesHint: "Nada aqui está na loja: é o que o gerenciador faria. Cada dia tem suas novidades e, por último, a de cópia única.",
       dropsOn: "O gerenciador faz {perDay} cosméticos por dia, na loja por {hours} horas.",
-      dropsOff: "O gerenciador não faz cosméticos sozinho (configuração CosmeticDrops:Enabled). As amostras mostram o que ele faria.",
+      dropsOff: "O gerenciador não faz cosméticos sozinho (configuração cosmeticDrops.enabled, aba Regras). As amostras mostram o que ele faria.",
       close: "Fechar",
       step: "Segmentos por cor",
       enabled: "Na loja",

@@ -1,67 +1,50 @@
+using Domain.Game.Accounts;
 using Library.Commons.Game.Domain.Entities;
 
 namespace Application.Manager.Api.Accounts;
 
 /// <summary>
-/// How much experience playing gives and what level it makes (docs/PROGRESSION.md). Everything is whole numbers of what a game server
-/// reports of a life, so what an account had before experience existed can be worked out from its stats by the same rule.
+/// How much experience playing gives and what level it makes (docs/PROGRESSION.md), by the numbers of <see cref="ProgressionOptions"/> (the settings group
+/// <c>progression</c> of the gameplay config; the defaults when none is given). Everything is whole numbers of what a game server reports of a life, so what
+/// an account had before experience existed can be worked out from its stats by the same rule.
 /// </summary>
 public static class XpRules
 {
-    /// <summary>The most one life gives, whatever happened in it.</summary>
-    public const int MaxPerLife = 400;
-
-    /// <summary>Foods eaten for one experience.</summary>
-    public const int FoodsPerXp = 2;
-    public const int PerKill = 15;
-    public const int PerFeat = 30;
-
-    /// <summary>Seconds played for one experience: 5 a minute.</summary>
-    public const int SecondsPerXp = 12;
-    public const int PerAchievement = 100;
-
-    /// <summary>For the first life reported in a UTC day.</summary>
-    public const int Daily = 100;
-
-    /// <summary>The highest level. Experience is still counted beyond what it takes.</summary>
-    public const int MaxLevel = 30;
-
-    /// <summary>Going from a level to the next takes this much times the level.</summary>
-    public const int XpPerLevelStep = 100;
-
     /// <summary>The counters that are feats of an event: the same as for coins.</summary>
     public static IReadOnlyList<string> Feats => CoinRules.Feats;
 
+    private static readonly ProgressionOptions Defaults = new();
+
     /// <summary>The experience of one life, from what a game server reported of it.</summary>
-    public static int ForLife(IReadOnlyDictionary<string, long>? counters)
+    public static int ForLife(IReadOnlyDictionary<string, long>? counters, ProgressionOptions? rules = null)
     {
+        rules ??= Defaults;
         long Of(string key) => Math.Max(0, counters?.GetValueOrDefault(key) ?? 0);
-        var xp = Of(StatKeys.Foods) / FoodsPerXp + Of(StatKeys.Kills) * PerKill + Feats.Sum(Of) * PerFeat + Of(StatKeys.PlaySeconds) / SecondsPerXp;
-        return (int)Math.Min(MaxPerLife, xp);
+        var xp = Of(StatKeys.Foods) / Math.Max(1, rules.FoodsPerXp) + Of(StatKeys.Kills) * rules.PerKill + Feats.Sum(Of) * rules.PerFeat
+                 + Of(StatKeys.PlaySeconds) / Math.Max(1, rules.SecondsPerXp);
+        return (int)Math.Min(rules.MaxPerLife, xp);
     }
 
-    /// <summary>The experience an account has at the moment it reaches a level: 0 for the first, then 100, 300, 600...</summary>
-    public static long XpToReach(int level)
-    {
-        var reached = Math.Clamp(level, 1, MaxLevel);
-        return (long)XpPerLevelStep * reached * (reached - 1) / 2;
-    }
+    /// <summary>The experience an account has at the moment it reaches a level: 0 for the first, then 100, 300, 600... with the defaults.</summary>
+    public static long XpToReach(int level, ProgressionOptions? rules = null) => (rules ?? Defaults).XpToReach(level);
 
-    /// <summary>The level of an account with this much experience, 1 to <see cref="MaxLevel"/>.</summary>
-    public static int LevelOf(long xp)
+    /// <summary>The level of an account with this much experience, 1 to the highest.</summary>
+    public static int LevelOf(long xp, ProgressionOptions? rules = null)
     {
+        rules ??= Defaults;
         var level = 1;
-        while (level < MaxLevel && xp >= XpToReach(level + 1)) level++;
+        while (level < rules.MaxLevel && xp >= rules.XpToReach(level + 1)) level++;
         return level;
     }
 
     /// <summary>Where an account with this much experience stands.</summary>
-    public static Standing StandingOf(long xp)
+    public static Standing StandingOf(long xp, ProgressionOptions? rules = null)
     {
+        rules ??= Defaults;
         var total = Math.Max(0, xp);
-        var level = LevelOf(total);
-        var from = XpToReach(level);
-        return level >= MaxLevel ? new Standing(total, level, 0, 0) : new Standing(total, level, total - from, XpToReach(level + 1) - from);
+        var level = LevelOf(total, rules);
+        var from = rules.XpToReach(level);
+        return level >= rules.MaxLevel ? new Standing(total, level, 0, 0) : new Standing(total, level, total - from, rules.XpToReach(level + 1) - from);
     }
 }
 
@@ -134,24 +117,31 @@ public sealed class ProgressionService
 {
     private readonly IProgressStore _progress;
     private readonly TimeProvider _time;
+    private readonly AccountSettings _settings;
 
-    public ProgressionService(IProgressStore progress, TimeProvider time)
+    /// <param name="settings">Where the numbers of experience and levels are read, at each call; the defaults when left out.</param>
+    public ProgressionService(IProgressStore progress, TimeProvider time, AccountSettings? settings = null)
     {
         ArgumentNullException.ThrowIfNull(progress);
         ArgumentNullException.ThrowIfNull(time);
         _progress = progress;
         _time = time;
+        _settings = settings ?? AccountSettings.Defaults;
     }
 
+    /// <summary>The numbers of experience and levels in force now.</summary>
+    public ProgressionOptions Rules => _settings.Progression;
+
     /// <summary>Where the account stands.</summary>
-    public Standing StandingOf(Guid accountId) => XpRules.StandingOf(_progress.Get(accountId).Xp);
+    public Standing StandingOf(Guid accountId) => XpRules.StandingOf(_progress.Get(accountId).Xp, Rules);
 
     /// <summary>The level of each of the accounts; one that never earned experience is at the first.</summary>
     public IReadOnlyDictionary<Guid, int> LevelsOf(IReadOnlyCollection<Guid> accountIds)
     {
         ArgumentNullException.ThrowIfNull(accountIds);
         var xp = _progress.XpOf(accountIds);
-        return accountIds.Distinct().ToDictionary(id => id, id => XpRules.LevelOf(xp.GetValueOrDefault(id)));
+        var rules = Rules;
+        return accountIds.Distinct().ToDictionary(id => id, id => XpRules.LevelOf(xp.GetValueOrDefault(id), rules));
     }
 
     /// <summary>
@@ -161,16 +151,17 @@ public sealed class ProgressionService
     public XpEarned Earn(Guid accountId, IReadOnlyDictionary<string, long>? counters, int unlocked)
     {
         var today = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
-        var played = XpRules.ForLife(counters) + Math.Max(0, unlocked) * XpRules.PerAchievement;
+        var rules = Rules;
+        var played = XpRules.ForLife(counters, rules) + (long)Math.Max(0, unlocked) * rules.PerAchievement;
         long earned = 0;
         var before = 1;
         var progress = _progress.Change(accountId, kept =>
         {
-            earned = played + (kept.LastDailyOn == today ? 0 : XpRules.Daily);
-            before = XpRules.LevelOf(kept.Xp);
+            earned = played + (kept.LastDailyOn == today ? 0 : rules.Daily);
+            before = XpRules.LevelOf(kept.Xp, rules);
             return new Progress(kept.Xp + earned, today);
         });
-        var standing = XpRules.StandingOf(progress.Xp);
+        var standing = XpRules.StandingOf(progress.Xp, rules);
         return new XpEarned(earned, standing, standing.Level > before);
     }
 }

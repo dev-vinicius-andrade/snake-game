@@ -1,3 +1,4 @@
+using Domain.Game.Accounts;
 using Application.Manager.Api.Accounts;
 using Application.Manager.Api.Rooms;
 using Microsoft.AspNetCore.Mvc;
@@ -35,9 +36,10 @@ public sealed class CosmeticRequest
 [ApiController]
 [AdminAuth]
 [Produces("application/json")]
-public sealed class AdminCosmeticsController(ICosmeticCatalog catalog, CosmeticDropOptions? drops = null, TimeProvider? time = null) : Controller
+public sealed class AdminCosmeticsController(ICosmeticCatalog catalog, AccountSettings? settings = null, TimeProvider? time = null) : Controller
 {
-    private readonly CosmeticDropOptions _drops = drops ?? new CosmeticDropOptions();
+    /// <summary>The cosmetic drop settings in force now (the group <c>cosmeticDrops</c> of the gameplay config).</summary>
+    private CosmeticDropOptions Drops => (settings ?? AccountSettings.Defaults).CosmeticDrops;
 
     private static object Listed(CosmeticItem item) => new
     {
@@ -65,26 +67,31 @@ public sealed class AdminCosmeticsController(ICosmeticCatalog catalog, CosmeticD
     public IActionResult Samples([FromQuery] int days = 7)
     {
         var today = DateOnly.FromDateTime((time ?? TimeProvider.System).GetUtcNow().UtcDateTime);
+        var drops = Drops;
         return Ok(new
         {
             days = Enumerable.Range(0, Math.Clamp(days, 1, MaxSampleDays)).Select(ahead => today.AddDays(ahead)).Select(day => new
             {
                 day = day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-                cosmetics = CosmeticGenerator.ForDay(day, _drops).Select(Listed),
+                cosmetics = CosmeticGenerator.ForDay(day, drops).Select(Listed),
             }),
         });
     }
 
     /// <summary>Every cosmetic (the switched off ones too), the kinds there are, and whether they can be changed at all.</summary>
     [HttpGet]
-    public IActionResult List() => Ok(new
+    public IActionResult List()
     {
-        cosmetics = catalog.All().Select(Listed),
-        kinds = CosmeticKinds.All,
-        styles = CosmeticStyles.All,
-        drops = new { enabled = _drops.Enabled, perDay = _drops.PerDay, hours = _drops.Hours, unique = _drops.Unique },
-        writable = catalog.IsWritable,
-    });
+        var drops = Drops;
+        return Ok(new
+        {
+            cosmetics = catalog.All().Select(Listed),
+            kinds = CosmeticKinds.All,
+            styles = CosmeticStyles.All,
+            drops = new { enabled = drops.Enabled, perDay = drops.PerDay, hours = drops.Hours, unique = drops.Unique },
+            writable = catalog.IsWritable,
+        });
+    }
 
     /// <summary>Adds the cosmetic, or changes the one with this id.</summary>
     [HttpPut("{id}")]
