@@ -187,6 +187,12 @@ The Snake Configuration is used to define the snake configurations of the game s
 
 The computer players that fill a room (`BotConfiguration` section): see [BOTS.md](../BOTS.md#settings).
 
+# Kept lives
+
+The grace a dropped snake stays in the world and the time between steps away are not appsettings any more (the `LifeKeeping` section is gone):
+they are the game settings `keptLives.graceSeconds` (10) and `keptLives.pauseCooldownMinutes` (3), which the game server takes from the gameplay
+config the manager serves ([GAME_SETTINGS.md](../GAME_SETTINGS.md)); until it has fetched one, the defaults.
+
 # Notes
 
 Normally the **SnakeConfiguration.HeadSize** should be equals to the **FoodConfiguration.FoodSize** to avoid any collision issues between the snake head and the food.

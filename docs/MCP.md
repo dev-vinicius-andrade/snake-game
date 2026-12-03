@@ -301,10 +301,10 @@ that lists who has any. The only tool is the aggregate `control_preferences_summ
 
 ## Lives in keeping through MCP
 
-One read tool, `kept_lives` (read and admin key), and no write tool: nothing about keeping is in the gameplay config. How long the manager keeps a
-life is the manager's setting (`KeptLives__KeepMinutes`, `KeptLives__PausedHours`), read by the tool; the grace a dropped snake stays in the world
-(`LifeKeeping__GraceSeconds`) and the time between steps away are settings of each game server, which the manager cannot know, and the tool says
-that rather than a number. Owners (account ids, hashes of device keys) are never in the answer, and a bot keeps no life, so the counts say nothing
+One read tool, `kept_lives` (read and admin key), with the counts and the settings in force. The settings are game settings, category Kept lives
+([GAME_SETTINGS.md](GAME_SETTINGS.md)): how long a life is kept (`keptLives.keepMinutes`, `keptLives.pausedHours`), the grace a dropped snake stays
+in the world (`keptLives.graceSeconds`) and the time between steps away (`keptLives.pauseCooldownMinutes`); they are changed with the game settings
+tools, not here. Owners (account ids, hashes of device keys) are never in the answer, and a bot keeps no life, so the counts say nothing
 of bots. `McpNeverExposeTests` calls it with the others.
 
 ## What it never tells

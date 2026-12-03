@@ -9,7 +9,7 @@ the game reads it.
 Coins are given by the manager when a game server reports a life (`POST /accounts/{id}/stats`, [ACHIEVEMENTS.md](ACHIEVEMENTS.md)). The game
 server counts nothing new and a client never says what it earned.
 
-| For | Coins (`CoinRules`) |
+| For | Coins (`CoinRules`, settings `coins.*`) |
 |---|---|
 | A life | a mix of what it did: its best score / 10, plus 2 per kill, plus 5 per feat of an event (a bounty claimed, a vault opened or a maze prize taken, a zone survived, a turret brought down), plus 1 per 20 foods eaten, plus 1 per 30 seconds alive; at most 60 for one life. A life that dies at once with nothing done gives 0 |
 | An achievement the life unlocked | 25 each |
@@ -26,6 +26,9 @@ server counts nothing new and a client never says what it earned.
 - Achievements unlocked before coins existed gave none.
 - The balance is private: only `GET /accounts/me/wallet` tells it. What a player wears is seen by everyone in its room.
 - There is no way to buy coins.
+- The numbers are **game settings**, category Coins ([GAME_SETTINGS.md](GAME_SETTINGS.md)): `coins.maxPerLife` (60), `scorePerCoin` (10),
+  `perKill` (2), `perFeat` (5), `foodsPerCoin` (20), `secondsPerCoin` (30), `perAchievement` (25), `daily` (20) and `offerPercent` (30). The
+  manager reads them from the gameplay config at each report and each look at the shop, so a change counts from the next one.
 
 ## Cosmetics
 
@@ -117,7 +120,7 @@ life counted), so an achievement unlocked before the cosmetic existed counts too
 
 ### The offer of the day
 
-One cosmetic that is sold for a price is 30% cheaper each UTC day (`CoinRules.OfferPercent`, rounded down): the next one of the shop
+One cosmetic that is sold for a price is 30% cheaper each UTC day (setting `coins.offerPercent`, 0 for no offer; rounded down): the next one of the shop
 every day, worked out from the date, so nothing is stored and every manager agrees. `GET /cosmetics` says it with the cheaper `price` and
 the usual one in `was`; buying takes the cheaper price.
 
@@ -125,13 +128,17 @@ the usual one in `was`; buying takes the cheaper price.
 
 The manager makes cosmetics by itself (`CosmeticGenerator`, `CosmeticDrops`), every UTC day:
 
-- **Drops**: 3 a day (`CosmeticDrops:PerDay`), id `drop-20261201-1`. Anyone buys them while they are in the shop.
-- **The unique one**: one a day (`CosmeticDrops:Unique`), id `unique-20261201`. It has **one copy in the whole game**: the first account
+- **Drops**: 3 a day (setting `cosmeticDrops.perDay`, at most 12), id `drop-20261201-1`. Anyone buys them while they are in the shop.
+- **The unique one**: one a day (setting `cosmeticDrops.unique`), id `unique-20261201`. It has **one copy in the whole game**: the first account
   that buys it is the only one that ever has it, and for everyone else it is sold out (`409 soldOut`). It is always a skin, a glow or a
   trail, shows three colours of its theme at least, and costs four times what the same drop would.
-- Both leave the shop 48 hours after their day began (`CosmeticDrops:Hours`). Who owns one keeps it and can wear it. A unique one
+- Both leave the shop 48 hours after their day began (setting `cosmeticDrops.hours`). Who owns one keeps it and can wear it. A unique one
   nobody bought is gone for good.
-- Off by default (`CosmeticDrops:Enabled`). Nothing is made without a database: the catalogue is then the code's.
+- Off by default (setting `cosmeticDrops.enabled`). Nothing is made without a database: the catalogue is then the code's.
+- These are **game settings** in the category Coins ([GAME_SETTINGS.md](GAME_SETTINGS.md)), changed on the Rules tab or by MCP and read at each
+  look: the manager looks every 5 minutes, also while making is off, so switching it on makes the cosmetics of the day within 5 minutes. Raising
+  `perDay` in the middle of a day adds the drops that were missing (the ids follow from the day); lowering it takes nothing away. The samples on
+  the admin page follow the settings in force. (They were the `CosmeticDrops` section of the manager's appsettings before; that section is gone.)
 
 What is made looks like it belongs to the game, because chance does not make colours. It only **picks**:
 

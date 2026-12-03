@@ -6,16 +6,28 @@ changed by key from the admin page (the Rules tab), the HTTP API and the MCP ser
 
 ## What is tunable
 
-These groups of `GameplayConfig`, each a record in `Domain.Game` whose properties carry `[Setting]`:
+Groups of `GameplayConfig`, each a record in `Domain.Game` whose properties carry `[Setting]`:
 
-| Group (key prefix) | Record | Categories | Examples |
-|---|---|---|---|
-| `snakeRules` | `SnakeRulesOptions` | Movement, Size, Boost, Shots, Food, Spawn | `snakeRules.shotCostMass`, `snakeRules.shotCooldownMilliseconds`, `snakeRules.boostSpeedMultiplier`, `snakeRules.turnRateDegreesPerSecond`, `snakeRules.maxLength`, `snakeRules.spawnProtectionSeconds` |
-| `massDamage` | `MassDamageOptions` | Damage, Healing | `massDamage.bodyShare`, `massDamage.headMinimum`, `massDamage.sizeRatioExponent`, `massDamage.healMost` |
-| `food` | `FoodOptions` | Food | `food.foodValue` (1), `food.refillIntervalMilliseconds` (1000), `food.foodsHeldPerFoodAPass` (50), `food.refillFormula` |
-| `roomMap` | `RoomMapOptions` | Rooms and map | `roomMap.minShare` (0.4, new rooms), `roomMap.unit` (120, new rooms, advanced), `roomMap.shotRangeShare` (0.4), `roomMap.snakeLengthShare` (0.5) |
-| `spawn` | `SpawnOptions` | Spawn | `spawn.idealSnakeClearanceHeads` (20), `spawn.leastSnakeClearanceHeads` (4), `spawn.zoneMarginHeads` (10), `spawn.hazardMarginExtraHeads` (2), `spawn.lookAheadHeads` (24), `spawn.candidateCount` (32), `spawn.zoneCandidateCount` (8) |
-| `survival` | `SurvivalOptions` | Survival | `survival.cap` (300, new rooms), `survival.startMass` (60, next life), `survival.miteSpeed` (180), `survival.miteBiteBody` / `miteBiteHead` (2 / 4), `survival.targetStart` (12), every number of the swarm |
+| Group (key prefix) | Record | Categories | Read by | Examples |
+|---|---|---|---|---|
+| `snakeRules` | `SnakeRulesOptions` | Movement, Size, Boost, Shots, Food, Spawn | game servers | `snakeRules.shotCostMass`, `snakeRules.shotCooldownMilliseconds`, `snakeRules.boostSpeedMultiplier`, `snakeRules.turnRateDegreesPerSecond`, `snakeRules.maxLength`, `snakeRules.spawnProtectionSeconds` |
+| `massDamage` | `MassDamageOptions` | Damage, Healing | game servers | `massDamage.bodyShare`, `massDamage.headMinimum`, `massDamage.sizeRatioExponent`, `massDamage.healMost` |
+| `food` | `FoodOptions` | Food | game servers | `food.foodValue` (1), `food.refillIntervalMilliseconds` (1000), `food.foodsHeldPerFoodAPass` (50), `food.refillFormula` |
+| `roomMap` | `RoomMapOptions` | Rooms and map | game servers | `roomMap.minShare` (0.4, new rooms), `roomMap.unit` (120, new rooms, advanced), `roomMap.shotRangeShare` (0.4), `roomMap.snakeLengthShare` (0.5) |
+| `spawn` | `SpawnOptions` | Spawn | game servers | `spawn.idealSnakeClearanceHeads` (20), `spawn.leastSnakeClearanceHeads` (4), `spawn.zoneMarginHeads` (10), `spawn.hazardMarginExtraHeads` (2), `spawn.lookAheadHeads` (24), `spawn.candidateCount` (32), `spawn.zoneCandidateCount` (8) |
+| `survival` | `SurvivalOptions` | Survival | game servers | `survival.cap` (300, new rooms), `survival.startMass` (60, next life), `survival.miteSpeed` (180), `survival.miteBiteBody` / `miteBiteHead` (2 / 4), `survival.targetStart` (12), every number of the swarm |
+| `progression` | `ProgressionOptions` (`Domain.Game/Accounts`) | Progression | manager | `progression.maxPerLife`, `progression.daily`, `progression.maxLevel`, the formula `progression.xpToReachFormula` ([PROGRESSION.md](PROGRESSION.md)) |
+| `coins` | `CoinOptions` | Coins | manager | `coins.maxPerLife`, `coins.perKill`, `coins.daily`, `coins.offerPercent` ([COSMETICS.md](COSMETICS.md)) |
+| `keptLives` | `LifeKeepingOptions` (`Domain.Game/Keeping`) | Kept lives | game servers (grace, time between steps away) and manager (how long a life is kept) | `keptLives.graceSeconds`, `keptLives.pauseCooldownMinutes`, `keptLives.keepMinutes`, `keptLives.pausedHours` |
+| `botCareer` | `BotCareerOptions` | Bots, **owner only** | manager | `botCareer.enabled`, `botCareer.maxGames`, `botCareer.spread` ([BOTS.md](BOTS.md)) |
+| `cosmeticDrops` | `CosmeticDropOptions` | Coins | manager | `cosmeticDrops.enabled`, `cosmeticDrops.perDay`, `cosmeticDrops.hours`, `cosmeticDrops.unique` ([COSMETICS.md](COSMETICS.md)) |
+
+The manager-side groups live in `Domain.Game` with the others so the schema stays one (`GameSettings.Schema`) and they are stored, checked,
+logged and served like any group. The manager reads them through `AccountSettings`, which looks at the config in force at each request (the store
+keeps it in memory and looks for a newer revision every few seconds), so a change counts from the next report, look at the shop or kept life;
+nothing is copied at startup. They replace the appsettings sections `BotCareer`, `CosmeticDrops` and `KeptLives` of the manager and `LifeKeeping`
+of the game server, which are gone; each default is the value those sections had (tests compare them), and a variable that still sets one is
+ignored. A game server takes `keptLives` from the config it fetches like the rules; it never needs the others.
 
 What each of the four later groups reaches:
 
@@ -81,6 +93,7 @@ pellets than mass.
 | `massDamage.headDamageFormula` | same | the same with `head*` | 0..1e9 | mass a head hit takes; a mend is it at even sizes |
 | `massDamage.healFormula` | `points` (0..1e6, 40), `mass` (0..1e6, 100), `bodyHit` (0..1e9, 8) | `min(healMost, round(points / healPointsPerBodyHit * bodyHit))` | 0..1e9, whole | mass a heal gives; `bodyHit` is the body formula at even sizes |
 | `food.refillFormula` | `maxFoods` (0..1e6, 450), `inRoom` (0..1e6, 400) | `max(1, ceil(maxFoods / foodsHeldPerFoodAPass))` | 1..1e6, whole | foods a room is given in one pass (never more than it is missing) |
+| `progression.xpToReachFormula` | `level` (1..100, 10) | `xpPerLevelStep * level * (level - 1) / 2` | 0..1e12, whole | experience an account has when it reaches a level (0, 100, 300, 600...); the first level always takes 0, and a change is refused when a level up to `maxLevel` would not take more than the one before |
 
 The input ranges are wide enough that play never reaches their ends (the length formula's `mass` stops at 90000 so that the default stays
 inside 1..1e6 even with `massPerSegment` at its least, 0.1).
@@ -112,7 +125,11 @@ them in declaration order). The rule runs it through `FormulaDefinitions<TGroup>
   old and new value, and the revisions. A change to the values in force saves nothing and logs nothing.
 - **Owner only.** A setting marked `OwnerOnly` is left out of the schema and the values for anyone but the owner (the site admin key, or
   an account with the owner role: [ROLES.md](ROLES.md)) and refused to them as an unknown key. An MCP key is never the owner. None is
-  marked yet; the bot groups will be (CONFIG_ENGINE.md, section 4).
+  marked: `botCareer` (and, later, the bot groups of CONFIG_ENGINE.md, section 4).
+- **Owner-only groups never leave the manager but to the owner.** A group with an owner-only setting is also left out, whole, of every whole
+  config the manager hands out to anyone else: `GET /admin/gameplay` for a plain admin (`current` and `defaults`), the answer of its `PUT`, and
+  `GET /gameplay` for the game servers (which never need it). A whole-config `PUT /admin/gameplay` by anyone but the owner keeps the stored group
+  whatever it carries (`GameplaySections.OwnerOnly`).
 
 ## HTTP (admin auth, as `/admin/gameplay`)
 
@@ -163,8 +180,9 @@ setting, or a new group, needs no migration.
 ## Adding a setting
 
 1. Add a property with `[Setting("Label", Category = ..., Description = ..., Min = ..., Max = ..., Step = ..., Unit = ...)]` to a
-   registered group (`SnakeRulesOptions`, `MassDamageOptions`, `FoodOptions`, `RoomMapOptions`, `SpawnOptions`, `SurvivalOptions`), with its
-   default as the initializer; keep `EnsureValid` checking it.
+   registered group (`SnakeRulesOptions`, `MassDamageOptions`, `FoodOptions`, `RoomMapOptions`, `SpawnOptions`, `SurvivalOptions`,
+   `ProgressionOptions`, ...), with its default as the initializer; keep `EnsureValid` checking it (`SettingRanges.EnsureWithin`
+   checks every range of a group whose only rule is its ranges).
 2. Make the rule that uses it read it from the group's live settings, as the others do.
 
 That is all: the schema, the Rules tab, the HTTP routes, the MCP tools, the storage and the change log pick it up by themselves.

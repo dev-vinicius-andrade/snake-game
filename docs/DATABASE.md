@@ -278,8 +278,8 @@ The endpoints are for game servers only (`[ApiKeyAuth]`, the key they already us
 `accountId`, `abandonReport`; `204`, `400 invalidKeptLife`, `413 keptLifeTooLarge` past 8 KiB, `503`) and `POST /kept-lives/take` (`owner`,
 `origin`; `200 { document }` once, then `204`). A life is checked on the way in with the game's own reader (`KeptLifeCodec`: version, every
 number), the owner and origin by their shape, and an account's report only with the account that owns the life. Expired lives are ended once a
-minute (`KeptLifeCleanupService`), which applies their reports. Settings: `KeptLives__KeepMinutes` (10) and `KeptLives__PausedHours` (24,
-a life put away on purpose, [GAME_DESIGN.md](GAME_DESIGN.md#5d-stepping-away-on-purpose-a-pause)).
+minute (`KeptLifeCleanupService`), which applies their reports. Settings: the game settings `keptLives.keepMinutes` (10) and `keptLives.pausedHours` (24,
+a life put away on purpose, [GAME_DESIGN.md](GAME_DESIGN.md#5d-stepping-away-on-purpose-a-pause)), [GAME_SETTINGS.md](GAME_SETTINGS.md).
 
 For the step away: `POST /kept-lives/peek` (`owner`; game servers only) says whether a life is waiting; `GET /kept-lives/mine` tells the player asking
 (the bearer device token's account, else the device of `X-Keep-Key`) the score, perks, kind, until when and, for a private room's life, its room;

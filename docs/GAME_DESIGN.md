@@ -245,7 +245,7 @@ leaves ends the bounty, paid to nobody), the scripts' memory. A kept life of a v
 have, is dropped and the player starts fresh.
 
 **A dropped link: the grace.** Unfairness lurks here: if a snake vanished when its player unplugged and came back whole, everyone about to die
-would pull the plug. So when a link drops the snake **stays in the world for `LifeKeeping:GraceSeconds` (10)**, going straight on (no
+would pull the plug. So when a link drops the snake **stays in the world for `keptLives.graceSeconds` (10)**, going straight on (no
 steering, no boost), and can be shot and die like any other snake; nobody sees anything special. If it dies, it is dead: the life ends and is
 reported as any death. If the page comes back in time (SignalR's own retry, or a fresh join through the manager) it takes **the same snake over
 where it is**. Once the grace is over a snake still alive **leaves the world without dropping its mass** (it is not dead) and its life goes
@@ -264,7 +264,7 @@ lost. The app waits up to 25 s for this (`HostOptions.ShutdownTimeout`); the pod
 nothing; every life already at the manager is a whole row, never half of one.
 
 **Whose it is, for how long, held where.** A kept life belongs to the account when the snake is signed in, otherwise to the device (`d:` and the
-hash of its key). The manager holds it (`kept_lives`, [DATABASE.md](DATABASE.md)) for `KeptLives:KeepMinutes` (10); one owner has at most one
+hash of its key). The manager holds it (`kept_lives`, [DATABASE.md](DATABASE.md)) for `keptLives.keepMinutes` (10); one owner has at most one
 (a newer one ends the older); it is taken once. Bots have no link to lose and keep no life.
 
 **Coming back.** When its owner joins a room again, the game server takes the kept life that may come back there and gives it to the snake
@@ -296,18 +296,18 @@ wouldn't like to lose my progress." It is the third way a life goes into keeping
   hit, then is kept until tomorrow; Leave would end it), or the **P** key (P again calls it off). On a phone the button is there too. The hub
   call is `StepAway` (answer `{ started, reason, seconds }`), `CancelStepAway` calls it off.
 - **The countdown, and why it exists.** A pause must not be an escape from a fight. So after asking, the snake **stays in the world for the same
-  grace** (`LifeKeeping:GraceSeconds`, 10; 10 also when the grace is 0), **steered as before, still able to be shot and to die**; the player's own HUD
+  grace** (`keptLives.graceSeconds`, 10; 10 also when the grace is 0), **steered as before, still able to be shot and to die**; the player's own HUD
   says "Stepping away in 7... keep clear" with a **Stay** button. **Shooting and boosting do not call it off** (decided): the snake is exposed for the
   whole countdown whatever it does, so the countdown is no free dodge, and there is no button that makes a snake vanish under fire. If the snake dies
   meanwhile, it is dead as usual. The countdown is only in the player's own snapshot (`aw`, milliseconds left), never about another snake.
 - **Refused, with a plain reason**: while the snake is the bounty's **wanted** snake ("no stepping away while the bounty is on you"; a snake that
-  becomes wanted during its countdown stays and plays on); within **`LifeKeeping:PauseCooldownMinutes` (3)** of its last return from a step away
+  becomes wanted during its countdown stays and plays on); within **`keptLives.pauseCooldownMinutes` (3)** of its last return from a step away
   (kept across a restart), so nobody blinks in and out of the room to shake off pursuers; when its life cannot be kept (a survival run, a guest whose
   browser keeps nothing); and when its owner **already has a life waiting** ("stepping away now would replace it"). The last one cannot happen in
   practice, since coming back takes the kept life; if one appears between the check and the end of the countdown, the newer replaces the older and
   the older's report is applied (nothing is lost silently; tested).
-- **Kept longer.** A life put away on purpose is kept **`KeptLives:PausedHours` (24)**; one lost to a dropped link or a restart
-  `KeptLives:KeepMinutes` (10). Still one kept life per owner (the account, or the device for a guest), taken once.
+- **Kept longer.** A life put away on purpose is kept **`keptLives.pausedHours` (24)**; one lost to a dropped link or a restart
+  `keptLives.keepMinutes` (10). These four are game settings, category Kept lives ([GAME_SETTINGS.md](GAME_SETTINGS.md)). Still one kept life per owner (the account, or the device for a guest), taken once.
 - **Once away** the page says "You stepped away: your snake is waiting for you" (`SteppedAway { kept }`) with **Continue** (joins again and takes it
   back) and Back. The snake has left the world: it is in no snapshot, on no minimap and not counted in its room's players.
 - **Coming back from the lobby.** The lobby shows its owner "You have a snake waiting: 240 points, 3 perks, kept until Thu 14:00" (`GET

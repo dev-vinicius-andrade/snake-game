@@ -10,7 +10,7 @@ are at the end.
 Experience is given by the manager when a game server reports a life (`POST /accounts/{id}/stats`, [ACHIEVEMENTS.md](ACHIEVEMENTS.md)),
 the same way as coins ([COSMETICS.md](COSMETICS.md)). The game server counts nothing new and a client never says what it earned.
 
-| For | Experience (`XpRules`) |
+| For | Experience (`XpRules`, settings `progression.*`) |
 |---|---|
 | A life | 1 for every 2 foods eaten, 15 per kill, 30 per feat of an event (a bounty claimed, a vault opened or a maze prize taken, a zone survived, a turret brought down), 1 for every 12 seconds played (5 a minute); at most 400 for one life |
 | An achievement the life unlocked | 100 each |
@@ -21,14 +21,24 @@ the same way as coins ([COSMETICS.md](COSMETICS.md)). The game server counts not
   give it is logged and never fails the report. Reading is not as forgiving: the profile, the players pages and the rankings ask for
   levels, so the table (the migration below) must be there before a manager with experience starts.
 - **Guests earn nothing**: nothing is kept for a snake without an account.
-- The numbers are a first guess from a life of about 3 minutes, 70 foods and 1 kill (about 65 experience). They are constants of
-  `XpRules`, not yet settings.
+- The numbers are a first guess from a life of about 3 minutes, 70 foods and 1 kill (about 65 experience). They are **game settings**,
+  category Progression ([GAME_SETTINGS.md](GAME_SETTINGS.md)): `progression.maxPerLife` (400), `foodsPerXp` (2), `perKill` (15), `perFeat` (30),
+  `secondsPerXp` (12), `perAchievement` (100), `daily` (100), `maxLevel` (30), `xpPerLevelStep` (100) and the formula `xpToReachFormula`.
+  The manager reads them from the gameplay config at each report and each look at a level, so a change counts from the next one; the game
+  servers never use them.
 
 ## Levels
 
 Going from level `n` to `n + 1` takes `100 × n` experience, so a level is reached at 0, 100, 300, 600, 1000... (`XpRules.XpToReach`).
 The highest level is 30 (43 500 experience); experience is still counted beyond it. At about 65 a life: level 5 in under an hour,
 level 10 in about 3.5 hours, level 30 in about 33 hours.
+
+The experience a level takes is the formula `progression.xpToReachFormula` (input `level`, 1 to 100), by default
+`xpPerLevelStep * level * (level - 1) / 2`, which gives exactly the table above (a test compares levels 1 to 30). The first level always takes
+0, whatever the formula says, and a change is refused when a level up to the highest would not take more than the one before. A level is
+worked out from the experience an account has, so **changing the formula, the step or the highest level moves every account to the level its
+experience now makes** at its next look; nothing stored changes. An account left with more ranks spent than its new level gives plays
+without skills until it takes some back or levels up again ([Skill tree](#skill-tree), how skills reach a game server).
 
 ## Bot snakes
 
@@ -69,7 +79,8 @@ left out). People and bots alike. It changes nothing else. **Ready, not applied;
 
 Without a database: memory only, gone at restart.
 
-Code: `Accounts/Progression.cs` (`XpRules`, `ProgressionService`, `IProgressStore`), `Persistence/EfProgress.cs`.
+Code: `Accounts/Progression.cs` (`XpRules`, `ProgressionService`, `IProgressStore`), `Persistence/EfProgress.cs`; the settings record
+`ProgressionOptions` (`Domain.Game/Accounts`).
 
 ## Skill tree
 
@@ -154,7 +165,7 @@ any account but the caller's own, so skills tell nothing of who is who.
 `401 invalidToken` for a bearer that is no account, as everywhere. Every addition is a new field: a game server that does not know
 `skills` ignores it (and plays without skills), and a site that is not told offers nothing. Skills that cannot be read when a player joins
 never keep it out: it plays without them. The ranks are only sent once checked against the level of the account (none at all when they are
-more than the level gives, which only a tree changed by hand could leave).
+more than the level gives, which only a tree changed by hand, or a change of the experience levels take, could leave).
 
 The game server keeps the ranks on the player (`IPlayer.Skills`, never sent to any client) and adds them to the effects of its perks,
 scaled by the cap of its room (`GameStateService.WithSkills`).

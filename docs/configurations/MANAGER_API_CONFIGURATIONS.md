@@ -138,6 +138,18 @@ If the ApiKeys is not set, the manager api will not require any api key to authe
 
 With no McpReadKeys and no McpAdminKeys, the MCP server is off and `/mcp` answers 404.
 
+## Moved to the game settings
+
+These sections are gone from the appsettings; their numbers are game settings, stored with the gameplay config, changed on the Rules tab or by MCP
+and read at each request ([GAME_SETTINGS.md](../GAME_SETTINGS.md)). The defaults are the values the sections had, so a deploy that set none of
+them plays the same. An environment variable that still sets one (`BotCareer__...`, `CosmeticDrops__...`, `KeptLives__...`) is ignored.
+
+| Old section | Now |
+| --- | --- |
+| `BotCareer` | `botCareer.*` (owner only) |
+| `CosmeticDrops` | `cosmeticDrops.*` |
+| `KeptLives` | `keptLives.keepMinutes`, `keptLives.pausedHours` |
+
 ## Accounts Configuration
 Where the player accounts are kept (see [ACCOUNTS.md](../ACCOUNTS.md)). Like `AuthConfiguration`, this section is at the root of the
 appsettings, not inside `AppSettings`.

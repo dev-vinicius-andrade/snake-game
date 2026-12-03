@@ -80,8 +80,10 @@ have no account.
   has, which gives it away. Once it did enough it stops playing for good (`BotCareer`, checked by the manager at each report of its
   lives): past about 12 achievements, a best score of about 600, or about 300 lives, whichever comes first. Each bot has its own limits,
   between 60% and 140% of those, so they do not all stop at the same numbers. Its account stays, with what it earned and its place on
-  the rankings, like a player that quit (`accounts.bot_retired_at`), and nothing says it was a bot. Settings: section `BotCareer` of the
-  manager (`Enabled`, `MaxAchievements`, `MaxBestScore`, `MaxGames`, `Spread`).
+  the rankings, like a player that quit (`accounts.bot_retired_at`), and nothing says it was a bot. Settings: the owner-only game settings
+  `botCareer.enabled`, `maxAchievements`, `maxBestScore`, `maxGames` and `spread` (category Bots, [GAME_SETTINGS.md](GAME_SETTINGS.md)),
+  read at each report, so a change counts from the next one; nobody but the owner sees or changes them, and they never leave the manager but to
+  the owner (not even to the game servers). They were the `BotCareer` section of the manager's appsettings before.
 - **Nothing above rare.** A bot unlocks no achievement of the epic tier or above, and never a unique one
   ([ACHIEVEMENTS.md](ACHIEVEMENTS.md), Tiers): those are for people.
 - **Each plays since a day of its own.** Bot accounts are made many at once, so the same "playing since" day on all of them would give
