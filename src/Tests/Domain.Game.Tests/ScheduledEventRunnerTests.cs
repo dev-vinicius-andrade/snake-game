@@ -464,7 +464,7 @@ public sealed class ScheduledEventRunnerTests
         runner.Update(_state);
         foreach (var _ in Enumerable.Range(0, 5)) Pass(runner.Update, 30);
 
-        Assert.Equal(WorldEventRules.MaxActiveMines, _state.Mines.Count);
+        Assert.Equal(WorldEventTuningOptions.Defaults.MaxActiveMines, _state.Mines.Count);
     }
 
     [Fact]

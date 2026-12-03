@@ -127,7 +127,8 @@ namespace Application.Game.Server
                 roomMap: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<RoomMapOptions>>(),
                 spawn: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SpawnOptions>>(),
                 survival: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SurvivalOptions>>(),
-                keptLives: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<Domain.Game.Keeping.LifeKeepingOptions>>()));
+                keptLives: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<Domain.Game.Keeping.LifeKeepingOptions>>(),
+                skillTree: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SkillTreeSettings>>()));
             services.AddSingleton<IEventTriggers, EventTriggers>();
             services.AddSingleton<RoomGameplayService>();
             services.AddHostedService<GameplaySyncWorkerService>();

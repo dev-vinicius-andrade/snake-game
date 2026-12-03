@@ -77,7 +77,7 @@ public sealed class ScheduledEventOptionsTests
         { "bounty blank excluded room", o => o with { Bounty = o.Bounty with { ExcludedRooms = [""] } } },
         { "mines none", o => o with { Mines = o.Mines with { MinMines = 0 } } },
         { "mines inverted", o => o with { Mines = o.Mines with { MinMines = 9, MaxMines = 3 } } },
-        { "mines too many", o => o with { Mines = o.Mines with { MaxMines = WorldEventRules.MaxActiveMines + 1 } } },
+        { "mines too many", o => o with { Mines = o.Mines with { MaxMines = WorldEventTuningOptions.Defaults.MaxActiveMines + 1 } } },
         { "mines no blast", o => o with { Mines = o.Mines with { Radius = 0 } } },
         { "mines no trigger", o => o with { Mines = o.Mines with { TriggerRadius = 0 } } },
         { "mines arm too long", o => o with { Mines = o.Mines with { ArmMilliseconds = 60001 } } },

@@ -61,6 +61,14 @@ public sealed record GameplayConfig
 
     /// <summary>The cosmetics the manager makes every day (<see cref="Accounts.CosmeticDropOptions"/>), read by the manager only.</summary>
     public Accounts.CosmeticDropOptions CosmeticDrops { get; init; } = new();
+    /// <summary>The side numbers of the perks (<see cref="PerkTuningOptions"/>); a config written before them reads with the defaults.</summary>
+    public PerkTuningOptions PerkTuning { get; init; } = new();
+
+    /// <summary>The fixed parts of the world events (<see cref="WorldEventTuningOptions"/>); a config written before them reads with the defaults.</summary>
+    public WorldEventTuningOptions WorldEventTuning { get; init; } = new();
+
+    /// <summary>The numbers of the skill tree (<see cref="SkillTreeSettings"/>); a config written before them reads with the defaults.</summary>
+    public SkillTreeSettings SkillTree { get; init; } = new();
 
     /// <summary>How the config is written and read: camel case names, and effects by name.</summary>
     public static JsonSerializerOptions Json { get; } = new()
@@ -157,12 +165,13 @@ public sealed record GameplayConfig
         (KeptLives ?? throw new ArgumentException("The kept lives settings are missing.", nameof(KeptLives))).EnsureValid();
         (BotCareer ?? throw new ArgumentException("The bot career settings are missing.", nameof(BotCareer))).EnsureValid();
         (CosmeticDrops ?? throw new ArgumentException("The cosmetic drop settings are missing.", nameof(CosmeticDrops))).EnsureValid();
-        _ = new PerkRules(Perks);
+        (SkillTree ?? throw new ArgumentException("The skill tree is missing.", nameof(SkillTree))).EnsureValid();
+        _ = new PerkRules(Perks, PerkTuning ?? throw new ArgumentException("The perk side numbers are missing.", nameof(PerkTuning)));
         _ = new PrizeRules(Prize);
         EnsurePerksGrantedExist();
         EnsureRewardCatalogValid();
         _ = new RoomLifetimeSettings(Rooms);
-        _ = new WorldEventRules(WorldEvents);
+        _ = new WorldEventRules(WorldEvents, tuning: WorldEventTuning ?? throw new ArgumentException("The fixed parts of the world events are missing.", nameof(WorldEventTuning)));
         CustomEventRules.EnsureValid(CustomEvents ?? []);
     }
 

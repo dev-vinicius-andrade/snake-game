@@ -49,7 +49,7 @@ public sealed record LifeKeepingOptions : ISettingsGroup
         : TimeSpan.FromMinutes(Math.Clamp(KeepMinutes, 1, 120));
 
     /// <summary>Throws an <see cref="ArgumentOutOfRangeException"/> naming the first setting out of its range.</summary>
-    public void EnsureValid() => SettingRanges.EnsureWithin(this);
+    public void EnsureValid() => SettingRanges.EnsureInRange(this);
 }
 
 /// <summary>

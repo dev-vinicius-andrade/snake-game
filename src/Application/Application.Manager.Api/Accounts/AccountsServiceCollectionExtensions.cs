@@ -1,3 +1,5 @@
+using Domain.Game.Rules;
+using Application.Manager.Api.Gameplay;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using Application.Manager.Api.Accounts.OAuth;
@@ -98,7 +100,13 @@ public static class AccountsServiceCollectionExtensions
             services.AddSingleton<ISkillStore, EfSkillStore>();
         else
             services.AddSingleton<ISkillStore, MemorySkillStore>();
-        services.AddSingleton(provider => new SkillService(provider.GetRequiredService<ISkillStore>(), provider.GetRequiredService<ProgressionService>()));
+        services.AddSingleton(provider =>
+        {
+            // The tree of the gameplay config in force (skillTree.*, docs/GAME_SETTINGS.md): the game servers read the same numbers.
+            var gameplay = provider.GetService<IGameplayConfigStore>();
+            return new SkillService(provider.GetRequiredService<ISkillStore>(), provider.GetRequiredService<ProgressionService>(),
+                () => gameplay is null ? SkillTree.Default : SkillTree.Of(gameplay.Current.Config.SkillTree ?? SkillTreeSettings.Defaults));
+        });
         if (configuration.HasDatabase())
             services.AddSingleton<IControlPreferenceStore, EfControlPreferenceStore>();
         else

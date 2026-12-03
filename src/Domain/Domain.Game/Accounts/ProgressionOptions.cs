@@ -51,7 +51,7 @@ public sealed record ProgressionOptions : ISettingsGroup
     /// <summary>Throws an <see cref="ArgumentException"/> naming the first setting out of its range, or when a level does not take more than the one before.</summary>
     public void EnsureValid()
     {
-        SettingRanges.EnsureWithin(this);
+        SettingRanges.EnsureInRange(this);
         FormulaDefinitions<ProgressionOptions>.EnsureParsed(this);
         for (var level = 1; level < MaxLevel; level++)
         {

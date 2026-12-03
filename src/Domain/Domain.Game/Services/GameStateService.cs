@@ -23,9 +23,6 @@ public partial class GameStateService : IGameStateService
     /// <summary>The colour of the food a boss drops.</summary>
     private const string BossRewardColor = "#ffd23f";
 
-    /// <summary>World units a magnet pulls food closer to the head each tick.</summary>
-    private const double MagnetPullPerTick = 6;
-
     private readonly IPlayerService _playerService;
     private readonly IPlayerRoomService _playerRoomService;
     private readonly IRoomsService _roomsService;
@@ -52,14 +49,10 @@ public partial class GameStateService : IGameStateService
     private readonly SpawnRules _spawnRules;
     private readonly LiveSettings<FoodOptions> _food;
     private readonly LiveSettings<RoomMapOptions> _roomMap;
+    /// <summary>The numbers of the skill tree in force (<see cref="SkillTree.Of"/>), changed live with the gameplay config.</summary>
+    private readonly LiveSettings<SkillTreeSettings> _skillTree;
     private readonly TimeProvider _clock;
     private readonly Random _random = Random.Shared;
-
-    /// <summary>A shot closer to the head than this sets off a shield burst of a snake that uses its abilities by itself.</summary>
-    private const double ShieldTriggerDistance = 120;
-
-    /// <summary>Food in reach for a vacuum burst to be worth using by itself.</summary>
-    private const int VacuumTriggerFoods = 3;
 
     /// <summary>What a player's perks did when last worked out, kept for a moment: scripts are not asked 60 times a second.</summary>
     private readonly ConcurrentDictionary<Guid, (DateTimeOffset At, PerkEffects Effects)> _scriptedEffects = new();
@@ -124,13 +117,15 @@ public partial class GameStateService : IGameStateService
         ShotCostRules? shotCost = null,
         LiveSettings<FoodOptions>? food = null,
         LiveSettings<RoomMapOptions>? roomMap = null,
-        LiveSettings<SpawnOptions>? spawn = null)
+        LiveSettings<SpawnOptions>? spawn = null,
+        LiveSettings<SkillTreeSettings>? skillTree = null)
     {
         _shotCost = shotCost ?? new ShotCostRules(rulesOptions);
         _food = food ?? new LiveSettings<FoodOptions>(new FoodOptions());
         _roomMap = roomMap ?? new LiveSettings<RoomMapOptions>(new RoomMapOptions());
         _spawnRules = new SpawnRules(spawn ?? new LiveSettings<SpawnOptions>(new SpawnOptions()));
         _swarmRules = new SwarmRules(survival ?? new LiveSettings<SurvivalOptions>(new SurvivalOptions()), Random.Shared.NextDouble);
+        _skillTree = skillTree ?? new LiveSettings<SkillTreeSettings>(SkillTreeSettings.Defaults);
         _swarmDropColor = new Color(_swarmRules.Options.DropColor, _swarmRules.Options.DropColor);
         _perkRules = perkRules;
         _clock = clock ?? TimeProvider.System;
@@ -289,11 +284,12 @@ public partial class GameStateService : IGameStateService
     private bool WouldHelp(IGameState gameState, IPlayer player, AbilitySpec spec)
     {
         var head = player.CurrentPosition;
+        var tuning = _perkRules.Tuning;
         switch (spec.Effect)
         {
             case PerkEffect.ShieldBurst:
                 return gameState.Obstacles.Values.Any(shot => !IsOwnShot(shot, player)
-                    && Math.Sqrt(Math.Pow(shot.CurrentPosition.X - head.X, 2) + Math.Pow(shot.CurrentPosition.Y - head.Y, 2)) < ShieldTriggerDistance);
+                    && Math.Sqrt(Math.Pow(shot.CurrentPosition.X - head.X, 2) + Math.Pow(shot.CurrentPosition.Y - head.Y, 2)) < tuning.ShieldTriggerDistance);
             case PerkEffect.Dash:
                 return player.IsBoosting;
             case PerkEffect.HealPulse:
@@ -301,7 +297,7 @@ public partial class GameStateService : IGameStateService
                 return true;
             case PerkEffect.VacuumBurst:
                 return gameState.Foods.Values.Count(food => food.Kind != FoodKind.Prize
-                    && Math.Sqrt(Math.Pow(food.Position.X - head.X, 2) + Math.Pow(food.Position.Y - head.Y, 2)) <= spec.Amount) >= VacuumTriggerFoods;
+                    && Math.Sqrt(Math.Pow(food.Position.X - head.X, 2) + Math.Pow(food.Position.Y - head.Y, 2)) <= spec.Amount) >= tuning.VacuumTriggerFoods;
             default:
                 return false;
         }
@@ -730,7 +726,7 @@ public partial class GameStateService : IGameStateService
         var dy = head.Y - food.Position.Y;
         var distance = Math.Sqrt(dx * dx + dy * dy);
         if (distance > radius || distance < 1e-9) return false;
-        var step = Math.Min(MagnetPullPerTick, distance);
+        var step = Math.Min(_perkRules.Tuning.MagnetPullPerTick, distance);
         food.Position = _pointAxisServices.Create(
             (int)Math.Round(food.Position.X + dx / distance * step),
             (int)Math.Round(food.Position.Y + dy / distance * step));
@@ -1322,7 +1318,7 @@ public partial class GameStateService : IGameStateService
     /// changes when the snake eats, is given a perk or a tier, or the room or the perks themselves are changed. The skills of its account are
     /// in it, as much as the room counts them (docs/PROGRESSION.md).
     /// </summary>
-    private sealed record KeptEffects(int FoodsEaten, int Granted, int Surges, object? Gameplay, object Settings, object Skills, bool HasScripts, PerkEffects Effects);
+    private sealed record KeptEffects(int FoodsEaten, int Granted, int Surges, object? Gameplay, object Settings, object Skills, object Tree, bool HasScripts, PerkEffects Effects);
 
     private readonly ConcurrentDictionary<Guid, KeptEffects> _keptEffects = new();
 
@@ -1332,14 +1328,15 @@ public partial class GameStateService : IGameStateService
         foreach (var (_, surge) in player.TierSurges) surges += surge;
         var gameplay = gameState.Room.Gameplay;
         var settings = _perkRules.SettingsToken;
+        var tree = _skillTree.Current;
         if (_keptEffects.TryGetValue(player.Guid, out var kept) && kept.FoodsEaten == player.FoodsEaten && kept.Granted == player.GrantedPerks.Count
             && kept.Surges == surges && ReferenceEquals(kept.Gameplay, gameplay) && ReferenceEquals(kept.Settings, settings)
-            && ReferenceEquals(kept.Skills, player.Skills))
+            && ReferenceEquals(kept.Skills, player.Skills) && ReferenceEquals(kept.Tree, tree))
             return kept;
         var hasScripts = _perkRules.HasScripts(player.FoodsEaten, gameState.Room, GrantedOf(player));
         // With scripts the effects depend on the moment, so only the fact is kept here.
-        var effects = hasScripts ? PerkEffects.None : WithSkills(gameState, player, _perkRules.EffectsFor(player.FoodsEaten, gameState.Room, GrantedOf(player), SurgesOf(player)));
-        kept = new KeptEffects(player.FoodsEaten, player.GrantedPerks.Count, surges, gameplay, settings, player.Skills, hasScripts, effects);
+        var effects = hasScripts ? PerkEffects.None : WithSkills(gameState, player, _perkRules.EffectsFor(player.FoodsEaten, gameState.Room, GrantedOf(player), SurgesOf(player)), tree);
+        kept = new KeptEffects(player.FoodsEaten, player.GrantedPerks.Count, surges, gameplay, settings, player.Skills, tree, hasScripts, effects);
         _keptEffects[player.Guid] = kept;
         return kept;
     }
@@ -1350,7 +1347,7 @@ public partial class GameStateService : IGameStateService
         if (!plain.HasScripts) return plain.Effects;
         var now = _clock.GetUtcNow();
         if (_scriptedEffects.TryGetValue(player.Guid, out var kept) && now - kept.At < ScriptedEffectsLifetime) return kept.Effects;
-        var effects = WithSkills(gameState, player, _perkRules.EffectsFor(player.FoodsEaten, gameState.Room, ContextOf(gameState, player), GrantedOf(player), SurgesOf(player)));
+        var effects = WithSkills(gameState, player, _perkRules.EffectsFor(player.FoodsEaten, gameState.Room, ContextOf(gameState, player), GrantedOf(player), SurgesOf(player)), _skillTree.Current);
         _scriptedEffects[player.Guid] = (now, effects);
         return effects;
     }
@@ -1359,8 +1356,8 @@ public partial class GameStateService : IGameStateService
     /// The effects with what the skills of the snake's account add, scaled by how much the room counts them (<see cref="SkillTree.CapOf"/>):
     /// nothing in a room that does not, which is every room unless its host chose otherwise (docs/PROGRESSION.md).
     /// </summary>
-    private static PerkEffects WithSkills(IGameState gameState, IPlayer player, PerkEffects effects)
-        => player.Skills.Count == 0 ? effects : SkillTree.Default.Apply(effects, player.Skills, SkillTree.CapOf(gameState.Room));
+    private PerkEffects WithSkills(IGameState gameState, IPlayer player, PerkEffects effects, SkillTreeSettings tree)
+        => player.Skills.Count == 0 ? effects : SkillTree.Of(tree).Apply(effects, player.Skills, SkillTree.CapOf(gameState.Room), _perkRules.Tuning);
 
     /// <summary>What lasts for a moment on top of the perks: the protection after an extra life, the power-ups, and the cooldown abilities that are on.</summary>
     private PerkEffects WithTemporaryEffects(IGameState gameState, IPlayer player, PerkEffects effects)
@@ -1388,7 +1385,7 @@ public partial class GameStateService : IGameStateService
 
     /// <summary>The effects with what the snake's power-ups that are on add to them.</summary>
     private PerkEffects WithPowerUps(IPlayer player, PerkEffects effects)
-        => player.PowerUps.Count == 0 ? effects : PowerUpRules.Apply(effects, player.PowerUps, _clock.GetUtcNow());
+        => player.PowerUps.Count == 0 ? effects : PowerUpRules.Apply(effects, player.PowerUps, _clock.GetUtcNow(), _perkRules.Tuning);
 
     private static IReadOnlyCollection<string> GrantedOf(IPlayer player) => player.GrantedPerks.ToArray();
 

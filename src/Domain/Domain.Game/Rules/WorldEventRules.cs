@@ -109,32 +109,27 @@ public readonly record struct StrikeHit(bool HeadHit, IReadOnlyList<int> Reached
 /// </summary>
 public sealed class WorldEventRules
 {
-    /// <summary>At most this many strikes in a storm, so a room never has more than this many marked at once.</summary>
-    public const int MaxStrikesPerStorm = 40;
-
-    /// <summary>At most this many mines lie on the map of a room at once, so snapshots stay small.</summary>
-    public const int MaxActiveMines = 40;
-
-    /// <summary>A strike aimed at a snake lands within this share of its radius from the head: near enough to be felt, not always a hit.</summary>
-    private const double AimSpread = 0.6;
-
-    /// <summary>How long a turret sits quiet after it appears, so players can see it and get ready before the first volley.</summary>
-    public static readonly TimeSpan TurretWarmUp = TimeSpan.FromSeconds(3);
+    /// <summary>The options and the fixed parts of the events in force, swapped together so a step sees one consistent set.</summary>
+    private sealed record InForce(WorldEventOptions Options, WorldEventTuningOptions Tuning);
 
     private readonly Func<double> _random;
-    private volatile WorldEventOptions _options;
+    private volatile InForce _inForce;
 
     /// <param name="random">Gives numbers from 0 up to 1, to draw intervals, counts and spots. Defaults to the shared generator.</param>
-    public WorldEventRules(WorldEventOptions options, Func<double>? random = null)
+    /// <param name="tuning">The fixed parts of the events (caps, the turret's warm-up, the presets' factors); the defaults when left out.</param>
+    public WorldEventRules(WorldEventOptions options, Func<double>? random = null, WorldEventTuningOptions? tuning = null)
     {
-        _options = Validated(options);
+        _inForce = Validated(options, tuning ?? WorldEventTuningOptions.Defaults);
         _random = random ?? Random.Shared.NextDouble;
     }
 
     /// <summary>The options in use: what the administrator set for every room.</summary>
-    public WorldEventOptions Options => _options;
+    public WorldEventOptions Options => _inForce.Options;
 
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<RoomGameplay, Tuple<WorldEventOptions, WorldEventOptions>> _perRoom = new();
+    /// <summary>The fixed parts of the events in use: caps, the turret's warm-up, how near an aimed strike lands, the presets' factors.</summary>
+    public WorldEventTuningOptions Tuning => _inForce.Tuning;
+
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<RoomGameplay, Tuple<object, WorldEventOptions>> _perRoom = new();
 
     /// <summary>
     /// The options for one room: the administrator's, with what whoever made the room picked put over them (see
@@ -142,33 +137,42 @@ public sealed class WorldEventRules
     /// </summary>
     public WorldEventOptions OptionsFor(Library.Commons.Game.Domain.Interfaces.Entities.IRoom? room)
     {
-        var admin = _options;
+        var inForce = _inForce;
+        var admin = inForce.Options;
         var gameplay = room.GameplayOf();
         if (gameplay.IsDefault) return admin;
-        if (_perRoom.TryGetValue(gameplay, out var cached) && ReferenceEquals(cached.Item1, admin)) return cached.Item2;
-        var resolved = WorldEventPresets.Apply(admin, gameplay);
-        _perRoom.AddOrUpdate(gameplay, Tuple.Create(admin, resolved));
+        if (_perRoom.TryGetValue(gameplay, out var cached) && ReferenceEquals(cached.Item1, inForce)) return cached.Item2;
+        var resolved = WorldEventPresets.Apply(admin, gameplay, inForce.Tuning);
+        _perRoom.AddOrUpdate(gameplay, Tuple.Create<object, WorldEventOptions>(inForce, resolved));
         return resolved;
     }
 
-    /// <summary>Switches to other options while the game runs. Options that do not hold up are refused and the old ones stay.</summary>
-    public void Reconfigure(WorldEventOptions options) => _options = Validated(options);
+    /// <summary>Switches to other options while the game runs, keeping the fixed parts. Options that do not hold up are refused and the old ones stay.</summary>
+    public void Reconfigure(WorldEventOptions options) => _inForce = Validated(options, _inForce.Tuning);
 
-    private static WorldEventOptions Validated(WorldEventOptions options)
+    /// <summary>
+    /// Switches to other options and fixed parts while the game runs, both at once. Options that do not hold up together (a storm with more
+    /// strikes than the cap) are refused and the old ones stay.
+    /// </summary>
+    public void Reconfigure(WorldEventOptions options, WorldEventTuningOptions tuning) => _inForce = Validated(options, tuning);
+
+    private static InForce Validated(WorldEventOptions options, WorldEventTuningOptions tuning)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(tuning);
+        tuning.EnsureValid();
         if (options.Lightning is null || options.Meteors is null) throw new ArgumentException("World event options are missing.", nameof(options));
-        Validate("Lightning", options.Lightning);
-        Validate("Meteors", options.Meteors);
+        Validate("Lightning", options.Lightning, tuning.MaxStrikesPerStorm);
+        Validate("Meteors", options.Meteors, tuning.MaxStrikesPerStorm);
         ValidateTurret(options.Turret ?? throw new ArgumentException("World event options are missing.", nameof(options)));
         ValidateZone(options.Zone ?? throw new ArgumentException("World event options are missing.", nameof(options)));
         ValidateFruitShower(options.FruitShower ?? throw new ArgumentException("World event options are missing.", nameof(options)));
         ValidateBounty(options.Bounty ?? throw new ArgumentException("World event options are missing.", nameof(options)));
-        ValidateMines(options.Mines ?? throw new ArgumentException("World event options are missing.", nameof(options)));
+        ValidateMines(options.Mines ?? throw new ArgumentException("World event options are missing.", nameof(options)), tuning.MaxActiveMines);
         ValidateSugarRush(options.SugarRush ?? throw new ArgumentException("World event options are missing.", nameof(options)));
         ValidateMaze(options.Maze ?? throw new ArgumentException("World event options are missing.", nameof(options)));
         ValidateVault(options.Vault ?? throw new ArgumentException("World event options are missing.", nameof(options)));
-        return options;
+        return new InForce(options, tuning);
     }
 
     private static void ValidateVault(VaultOptions vault)
@@ -209,12 +213,12 @@ public sealed class WorldEventRules
         if (bounty.FoodsCredit is < 0 or > 1000) throw OutOfRange("Bounty", bounty.FoodsCredit, "the foods credit must be 0 to 1000");
     }
 
-    private static void ValidateMines(MineFieldOptions mines)
+    private static void ValidateMines(MineFieldOptions mines, int maxActiveMines)
     {
         ValidateSchedule("Mines", mines, mines.Rooms.Concat(mines.ExcludedRooms));
-        if (mines.MinMines is < 1 or > MaxActiveMines) throw OutOfRange("Mines", mines.MinMines, $"the fewest mines must be 1 to {MaxActiveMines}");
-        if (mines.MaxMines < mines.MinMines || mines.MaxMines > MaxActiveMines)
-            throw OutOfRange("Mines", mines.MaxMines, $"the most mines must be from the fewest up to {MaxActiveMines}");
+        if (mines.MinMines < 1 || mines.MinMines > maxActiveMines) throw OutOfRange("Mines", mines.MinMines, $"the fewest mines must be 1 to {maxActiveMines}");
+        if (mines.MaxMines < mines.MinMines || mines.MaxMines > maxActiveMines)
+            throw OutOfRange("Mines", mines.MaxMines, $"the most mines must be from the fewest up to {maxActiveMines}");
         if (mines.Radius is < 1 or > 1000) throw OutOfRange("Mines", mines.Radius, "the blast radius must be 1 to 1000");
         if (mines.TriggerRadius is < 1 or > 200) throw OutOfRange("Mines", mines.TriggerRadius, "the trigger radius must be 1 to 200");
         if (mines.ArmMilliseconds is < 0 or > 60000) throw OutOfRange("Mines", mines.ArmMilliseconds, "arming must take 0 to 60000 milliseconds");
@@ -278,7 +282,7 @@ public sealed class WorldEventRules
         if (turret.Rooms.Concat(turret.ExcludedRooms).Any(string.IsNullOrWhiteSpace)) throw new ArgumentException("Turret has a blank room.", nameof(turret));
     }
 
-    private static void Validate(string name, IStormSettings settings)
+    private static void Validate(string name, IStormSettings settings, int maxStrikesPerStorm)
     {
         if (settings.MinIntervalSeconds < 1)
             throw OutOfRange(name, settings.MinIntervalSeconds, "the shortest interval must be at least 1 second");
@@ -287,10 +291,10 @@ public sealed class WorldEventRules
         if (settings.Radius is < 1 or > 1000) throw OutOfRange(name, settings.Radius, "the radius must be 1 to 1000");
         if (settings.TelegraphMilliseconds is < 100 or > 10000)
             throw OutOfRange(name, settings.TelegraphMilliseconds, "the warning must last 100 to 10000 milliseconds");
-        if (settings.MinCount is < 1 or > MaxStrikesPerStorm)
-            throw OutOfRange(name, settings.MinCount, $"the fewest strikes must be 1 to {MaxStrikesPerStorm}");
-        if (settings.MaxCount < settings.MinCount || settings.MaxCount > MaxStrikesPerStorm)
-            throw OutOfRange(name, settings.MaxCount, $"the most strikes must be from the fewest up to {MaxStrikesPerStorm}");
+        if (settings.MinCount < 1 || settings.MinCount > maxStrikesPerStorm)
+            throw OutOfRange(name, settings.MinCount, $"the fewest strikes must be 1 to {maxStrikesPerStorm}");
+        if (settings.MaxCount < settings.MinCount || settings.MaxCount > maxStrikesPerStorm)
+            throw OutOfRange(name, settings.MaxCount, $"the most strikes must be from the fewest up to {maxStrikesPerStorm}");
         if (settings.DurationSeconds is < 1 or > 120) throw OutOfRange(name, settings.DurationSeconds, "the storm must last 1 to 120 seconds");
         if (!(settings.AimedShare >= 0 && settings.AimedShare <= 1)) throw OutOfRange(name, settings.AimedShare, "the aimed share must be 0 to 1");
         if (settings.Rooms.Concat(settings.ExcludedRooms).Any(string.IsNullOrWhiteSpace))
@@ -308,7 +312,8 @@ public sealed class WorldEventRules
     /// <param name="forRoom">The options of the room (see <see cref="OptionsFor"/>); the administrator's when left out.</param>
     public StormStep Step(WorldEventKind kind, StormState state, DateTimeOffset now, double roomWidth, double roomHeight, IReadOnlyList<Point> heads, WorldEventOptions? forRoom = null)
     {
-        var options = forRoom ?? _options;
+        var inForce = _inForce;
+        var options = forRoom ?? inForce.Options;
         var settings = options.Of(kind);
         if (!options.Enabled || !settings.Enabled) return new StormStep(StormState.None, [], []);
         if (!state.InProgress)
@@ -321,7 +326,7 @@ public sealed class WorldEventRules
         var fired = state.Pending.Where(strike => strike.StrikesAt <= now).ToList();
         var pending = state.Pending.Where(strike => strike.StrikesAt > now).ToList();
         var due = state.Waiting.TakeWhile(moment => moment <= now).Count();
-        var started = Enumerable.Range(0, due).Select(_ => Spot(settings, now, roomWidth, roomHeight, heads)).ToList();
+        var started = Enumerable.Range(0, due).Select(_ => Spot(settings, now, roomWidth, roomHeight, heads, inForce.Tuning.StrikeAimSpread)).ToList();
         pending.AddRange(started);
         var waiting = state.Waiting.Skip(due).ToList();
         return waiting.Count == 0 && pending.Count == 0
@@ -340,14 +345,15 @@ public sealed class WorldEventRules
         return new StormState(null, moments, []);
     }
 
-    private StormStrike Spot(IStormSettings settings, DateTimeOffset now, double width, double height, IReadOnlyList<Point> heads)
+    /// <param name="aimSpread">An aimed strike lands within this share of its radius from the head: near enough to be felt, not always a hit.</param>
+    private StormStrike Spot(IStormSettings settings, DateTimeOffset now, double width, double height, IReadOnlyList<Point> heads, double aimSpread)
     {
         var strikesAt = now.AddMilliseconds(settings.TelegraphMilliseconds);
         if (heads.Count > 0 && _random() < settings.AimedShare)
         {
             var head = heads[Math.Min((int)(_random() * heads.Count), heads.Count - 1)];
             var angle = _random() * 2 * Math.PI;
-            var distance = _random() * settings.Radius * AimSpread;
+            var distance = _random() * settings.Radius * aimSpread;
             return new StormStrike(
                 Math.Clamp(head.X + Math.Cos(angle) * distance, 0, width), Math.Clamp(head.Y + Math.Sin(angle) * distance, 0, height),
                 settings.Radius, strikesAt);
@@ -362,10 +368,11 @@ public sealed class WorldEventRules
     /// </summary>
     public TurretStep TurretStep(TurretState state, DateTimeOffset now, double roomWidth, double roomHeight, int players, WorldEventOptions? forRoom = null)
     {
-        var options = forRoom ?? _options;
+        var inForce = _inForce;
+        var options = forRoom ?? inForce.Options;
         var turret = options.Turret;
         if (!options.Enabled || !turret.Enabled) return new TurretStep(TurretState.None, TurretAction.None, []);
-        if (!state.IsActive) return TurretWaiting(turret, state, now, roomWidth, roomHeight, players);
+        if (!state.IsActive) return TurretWaiting(turret, state, now, roomWidth, roomHeight, players, TimeSpan.FromSeconds(inForce.Tuning.TurretWarmUpSeconds));
         if (now >= state.ExpiresAt) return new TurretStep(TurretScheduled(turret, now), TurretAction.Expire, []);
         if (now < state.NextFireAt) return new TurretStep(state, TurretAction.None, []);
 
@@ -378,20 +385,21 @@ public sealed class WorldEventRules
         return new TurretStep(next, TurretAction.Fire, angles);
     }
 
-    private TurretStep TurretWaiting(TurretOptions turret, TurretState state, DateTimeOffset now, double width, double height, int players)
+    /// <param name="warmUp">How long the turret sits quiet after it appears, so players can see it and get ready before the first volley.</param>
+    private TurretStep TurretWaiting(TurretOptions turret, TurretState state, DateTimeOffset now, double width, double height, int players, TimeSpan warmUp)
     {
         if (state.NextSpawnAt is not { } due) return new TurretStep(TurretScheduled(turret, now), TurretAction.None, []);
         if (now < due || players < turret.MinPlayers) return new TurretStep(state, TurretAction.None, []);
 
         var margin = turret.Size / 2.0;
         var spawned = new TurretState(
-            null, now.AddSeconds(turret.LifetimeSeconds), now.Add(TurretWarmUp), _random() * 2 * Math.PI,
+            null, now.AddSeconds(turret.LifetimeSeconds), now.Add(warmUp), _random() * 2 * Math.PI,
             margin + _random() * Math.Max(0, width - turret.Size), margin + _random() * Math.Max(0, height - turret.Size));
         return new TurretStep(spawned, TurretAction.Spawn, []);
     }
 
     /// <summary>What the room is left with when its turret was brought down: the next one scheduled.</summary>
-    public TurretState TurretKilled(DateTimeOffset now, WorldEventOptions? forRoom = null) => TurretScheduled((forRoom ?? _options).Turret, now);
+    public TurretState TurretKilled(DateTimeOffset now, WorldEventOptions? forRoom = null) => TurretScheduled((forRoom ?? Options).Turret, now);
 
     private TurretState TurretScheduled(TurretOptions turret, DateTimeOffset now)
         => TurretState.None with { NextSpawnAt = now.AddSeconds(turret.MinIntervalSeconds + (turret.MaxIntervalSeconds - turret.MinIntervalSeconds) * _random()) };
@@ -407,7 +415,7 @@ public sealed class WorldEventRules
     /// </summary>
     public VaultStep VaultStep(VaultState state, DateTimeOffset now, double roomWidth, double roomHeight, int players, WorldEventOptions? forRoom = null)
     {
-        var options = forRoom ?? _options;
+        var options = forRoom ?? Options;
         var vault = options.Vault;
         if (!options.Enabled || !vault.Enabled) return new VaultStep(VaultState.None, VaultAction.None);
         if (state.IsActive)
@@ -424,7 +432,7 @@ public sealed class WorldEventRules
     }
 
     /// <summary>What the room is left with when its vault was opened: the next one scheduled.</summary>
-    public VaultState VaultOpened(DateTimeOffset now, WorldEventOptions? forRoom = null) => VaultScheduled((forRoom ?? _options).Vault, now);
+    public VaultState VaultOpened(DateTimeOffset now, WorldEventOptions? forRoom = null) => VaultScheduled((forRoom ?? Options).Vault, now);
 
     private VaultState VaultScheduled(VaultOptions vault, DateTimeOffset now)
         => VaultState.None with { NextSpawnAt = now.AddSeconds(vault.MinIntervalSeconds + (vault.MaxIntervalSeconds - vault.MinIntervalSeconds) * _random()) };
@@ -438,7 +446,7 @@ public sealed class WorldEventRules
     /// </summary>
     public ZoneStep ZoneStep(ZoneState state, DateTimeOffset now, double roomWidth, double roomHeight, int players, WorldEventOptions? forRoom = null)
     {
-        var options = forRoom ?? _options;
+        var options = forRoom ?? Options;
         var zone = options.Zone;
         if (!options.Enabled || !zone.Enabled) return new ZoneStep(ZoneState.None, ZoneAction.None, 0);
         if (!state.IsActive) return ZoneWaiting(zone, state, now, roomWidth, roomHeight, players);
@@ -482,7 +490,7 @@ public sealed class WorldEventRules
     /// <summary>How far from its middle the zone reaches: all of the room while warning, closing evenly, then the final radius.</summary>
     public double RadiusAt(ZoneState state, DateTimeOffset now, WorldEventOptions? forRoom = null)
     {
-        var final = (forRoom ?? _options).Zone.FinalRadius;
+        var final = (forRoom ?? Options).Zone.FinalRadius;
         return PhaseOf(state, now) switch
         {
             ZonePhase.Warning => state.StartRadius,

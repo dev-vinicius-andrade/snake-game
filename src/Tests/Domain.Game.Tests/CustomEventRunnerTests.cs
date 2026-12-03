@@ -270,12 +270,12 @@ public sealed class CustomEventRunnerTests
     [Fact]
     public void Update_StrikesPastTheCapOfTheRoom_AreDropped()
     {
-        for (var index = 0; index < WorldEventRunner.MaxActiveStrikes; index++)
+        for (var index = 0; index < WorldEventTuningOptions.Defaults.MaxActiveStrikes; index++)
             _state.Strikes[Guid.NewGuid()] = new WorldStrike(0, 0, 10, _time.Now.AddHours(1));
         var runner = Begun();
         PassInSteps(runner, 45, 0.5);
 
-        Assert.Equal(WorldEventRunner.MaxActiveStrikes, _state.Strikes.Count);
+        Assert.Equal(WorldEventTuningOptions.Defaults.MaxActiveStrikes, _state.Strikes.Count);
         _gameStates.DidNotReceiveWithAnyArgs().StrikeArea(default!, default, default, default, default, default);
     }
 

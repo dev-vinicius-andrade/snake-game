@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddSingleton(new LiveSettings<RoomMapOptions>(new RoomMapOptions()));
         services.AddSingleton(new LiveSettings<SpawnOptions>(new SpawnOptions()));
         services.AddSingleton(new LiveSettings<SurvivalOptions>(new SurvivalOptions()));
+        services.AddSingleton(new LiveSettings<SkillTreeSettings>(new SkillTreeSettings()));
         services.AddSingleton(perkOptions ?? new PerkOptions());
         services.AddSingleton(prizeOptions ?? new PrizeOptions());
         services.AddSingleton(worldEventOptions ?? new WorldEventOptions());

@@ -18,6 +18,23 @@ public sealed class GameplayApplierTests
         _applier = new GameplayApplier(_perks, _prize, _lifetime, _worldEvents);
     }
 
+    [Fact]
+    public void Apply_PutsThePerkSideNumbersTheEventsFixedPartsAndTheSkillTreeOnTheRules()
+    {
+        var skillTree = new LiveSettings<SkillTreeSettings>(SkillTreeSettings.Defaults);
+        var applier = new GameplayApplier(_perks, _prize, _lifetime, _worldEvents, skillTree: skillTree);
+        var config = GameSettings.Apply(Config(), [
+            new SettingChange("perkTuning.magnetPullPerTick", 9), new SettingChange("worldEventTuning.turretWarmUpSeconds", 5),
+            new SettingChange("skillTree.pointsPerLevel", 2)]);
+
+        Assert.True(applier.Apply(Document("r9", config)));
+
+        Assert.Equal(9, _perks.Tuning.MagnetPullPerTick);
+        Assert.Equal(5, _worldEvents.Tuning.TurretWarmUpSeconds);
+        Assert.Equal(2, skillTree.Current.PointsPerLevel);
+        Assert.Equal("a", Assert.Single(_perks.Options.Perks).Id);
+    }
+
     private static string Document(string revision, GameplayConfig config)
         => JsonSerializer.Serialize(new GameplayDocument(revision, config), GameplayConfig.Json);
 

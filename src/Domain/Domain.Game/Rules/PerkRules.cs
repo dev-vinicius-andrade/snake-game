@@ -73,31 +73,32 @@ public sealed class PerkRules
     /// <summary>The world events a resistance can be limited to.</summary>
     public static IReadOnlyList<string> EventKinds { get; } = [Lightning, Meteors, Mines, Zone];
 
-    /// <summary>The tightest a volley can be made: precision never folds the fan into one line.</summary>
-    internal const double MinSpreadFactor = 0.1;
-
-    private const int MaxExtraLives = 5;
-
-    /// <summary>The least share of the shot cooldown and of shot damage that is left, whatever reduces them.</summary>
-    internal const double MinReloadFactor = 0.2;
-    internal const double MinDamageFactor = 0.2;
-
     /// <summary>Everything the rules read, kept together so a change of options swaps it all at once.</summary>
     private sealed record Settings(
-        PerkOptions Options, bool Enabled, double SpreadRadians, IReadOnlyList<PerkDefinition> Perks,
+        PerkOptions Options, PerkTuningOptions Tuning, bool Enabled, double SpreadRadians, IReadOnlyList<PerkDefinition> Perks,
         IReadOnlyDictionary<string, PerkScript> Scripts);
 
     private volatile Settings _settings;
 
-    public PerkRules(PerkOptions options)
+    /// <param name="tuning">The side numbers (floors, caps, the magnet's pull); the defaults when left out.</param>
+    public PerkRules(PerkOptions options, PerkTuningOptions? tuning = null)
     {
-        _settings = Build(options);
+        _settings = Build(options, tuning ?? PerkTuningOptions.Defaults);
     }
 
     /// <summary>
-    /// Switches to other options while the game runs. Options that do not hold up are refused and the old ones stay.
+    /// Switches to other options while the game runs, keeping the side numbers. Options that do not hold up are refused and the old ones stay.
     /// </summary>
-    public void Reconfigure(PerkOptions options) => _settings = Build(options);
+    public void Reconfigure(PerkOptions options) => _settings = Build(options, _settings.Tuning);
+
+    /// <summary>
+    /// Switches to other options and side numbers while the game runs, both at once. Options that do not hold up together are refused and the
+    /// old ones stay.
+    /// </summary>
+    public void Reconfigure(PerkOptions options, PerkTuningOptions tuning) => _settings = Build(options, tuning);
+
+    /// <summary>The side numbers in use: floors, caps, the magnet's pull and when abilities go off by themselves.</summary>
+    public PerkTuningOptions Tuning => _settings.Tuning;
 
     /// <summary>Changes whenever the perks are configured again: what was worked out from the perks before is then out of date.</summary>
     public object SettingsToken => _settings;
@@ -117,9 +118,11 @@ public sealed class PerkRules
     /// <summary>Seconds a snake that an extra life saved cannot be hurt.</summary>
     public int ExtraLifeProtectSeconds => _settings.Options.ExtraLifeProtectSeconds;
 
-    private static Settings Build(PerkOptions options)
+    private static Settings Build(PerkOptions options, PerkTuningOptions tuning)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(tuning);
+        tuning.EnsureValid();
         if (options.ShotSpreadDegrees is <= 0 or >= 90)
             throw new ArgumentOutOfRangeException(nameof(options), options.ShotSpreadDegrees, "Shot spread must be in (0, 90).");
         if (options.KillFoodsCredit is < 0 or > 1000)
@@ -130,10 +133,10 @@ public sealed class PerkRules
             throw new ArgumentOutOfRangeException(nameof(options), options.ExtraLifeProtectSeconds, "The protection after an extra life must be 0 to 60 seconds.");
         if (options.BurstIntervalMilliseconds < 1)
             throw new ArgumentOutOfRangeException(nameof(options), options.BurstIntervalMilliseconds, "Burst interval must be at least 1 ms.");
-        var perks = Validated(options.Perks.Count == 0 ? PerkOptions.BuiltIn : options.Perks)
+        var perks = Validated(options.Perks.Count == 0 ? PerkOptions.BuiltIn : options.Perks, tuning)
             .OrderBy(perk => perk.FoodsRequired)
             .ToArray();
-        return new Settings(options, options.Enabled, options.ShotSpreadDegrees * Math.PI / 180, perks, CompileScripts(perks));
+        return new Settings(options, tuning, options.Enabled, options.ShotSpreadDegrees * Math.PI / 180, perks, CompileScripts(perks));
     }
 
     /// <summary>Reads and checks every script. A script that cannot be used refuses the whole config, naming its perk.</summary>
@@ -174,9 +177,10 @@ public sealed class PerkRules
     public PerkEffects EffectsFor(int foodsEaten, IRoom? room, ScriptContext context, IReadOnlyCollection<string>? granted = null, IReadOnlyDictionary<string, int>? surges = null)
     {
         var effects = EffectsFor(foodsEaten, room, granted, surges);
+        var tuning = _settings.Tuning;
         foreach (var (perk, script) in ScriptedPerks(foodsEaten, room, granted))
             if (script.Modify(context.Snake, context.Room, context.SnakeStates?.Of(perk.Id)) is { } added)
-                effects = Merge(effects, added);
+                effects = Merge(effects, added, tuning);
         return effects;
     }
 
@@ -218,7 +222,7 @@ public sealed class PerkRules
     }
 
     /// <summary>Adds what a script returned: sums add, factors multiply (kept in range), switches are on when either says so.</summary>
-    private static PerkEffects Merge(PerkEffects effects, ScriptEffects added) => effects with
+    private static PerkEffects Merge(PerkEffects effects, ScriptEffects added, PerkTuningOptions tuning) => effects with
     {
         ExtraShots = effects.ExtraShots + (added.ExtraShots ?? 0),
         BurstExtraShots = effects.BurstExtraShots + (added.BurstExtraShots ?? 0),
@@ -227,8 +231,8 @@ public sealed class PerkRules
         MagnetRadius = effects.MagnetRadius + (added.MagnetRadius ?? 0),
         BoostLengthFactor = effects.BoostLengthFactor * (added.BoostLengthFactor ?? 1),
         ShotSpeedFactor = effects.ShotSpeedFactor * (added.ShotSpeedFactor ?? 1),
-        ReloadFactor = Math.Max(MinReloadFactor, effects.ReloadFactor * (added.ReloadFactor ?? 1)),
-        DamageFactor = Math.Max(MinDamageFactor, effects.DamageFactor * (added.DamageFactor ?? 1)),
+        ReloadFactor = Math.Max(tuning.MinReloadFactor, effects.ReloadFactor * (added.ReloadFactor ?? 1)),
+        DamageFactor = Math.Max(tuning.MinDamageFactor, effects.DamageFactor * (added.DamageFactor ?? 1)),
         AutoFire = effects.AutoFire || added.AutoFire == true,
         Piercing = effects.Piercing || added.Piercing == true,
         Invulnerable = effects.Invulnerable || added.Invulnerable == true,
@@ -279,32 +283,36 @@ public sealed class PerkRules
 
     /// <summary>The cooldown abilities of the perks a snake has, each at the strength its tier gives.</summary>
     public IReadOnlyList<AbilitySpec> AbilitiesFor(int foodsEaten, IRoom? room = null, IReadOnlyCollection<string>? granted = null, IReadOnlyDictionary<string, int>? surges = null)
-        => Unlocked(foodsEaten, room, granted)
-            .SelectMany(perk => Scaled(perk, TierOf(perk, foodsEaten, SurgeOf(surges, perk)).Multiplier)
+    {
+        var tuning = _settings.Tuning;
+        return Unlocked(foodsEaten, room, granted)
+            .SelectMany(perk => Scaled(perk, TierOf(perk, foodsEaten, SurgeOf(surges, perk)).Multiplier, tuning)
                 .Where(entry => entry.Effect.IsAbility())
                 .Select(entry => new AbilitySpec(perk.Id, entry.Effect, entry.Amount, perk.CooldownSeconds * 1000, perk.DurationSeconds * 1000)))
             .ToArray();
+    }
 
     /// <summary>What the perks a snake has do, in the room it plays in.</summary>
     public PerkEffects EffectsFor(int foodsEaten, IRoom? room = null, IReadOnlyCollection<string>? granted = null, IReadOnlyDictionary<string, int>? surges = null)
     {
-        var unlocked = Entries(Unlocked(foodsEaten, room, granted), foodsEaten, surges);
+        var tuning = _settings.Tuning;
+        var unlocked = Entries(Unlocked(foodsEaten, room, granted), foodsEaten, tuning, surges);
         if (unlocked.Length == 0) return PerkEffects.None;
         return new PerkEffects
         {
             ExtraShots = (int)Math.Round(Sum(unlocked, PerkEffect.ExtraShots)),
             BoostSpeedBonus = Sum(unlocked, PerkEffect.BoostSpeed),
-            ReloadFactor = Math.Max(MinReloadFactor, Product(unlocked, PerkEffect.FasterReload)),
+            ReloadFactor = Math.Max(tuning.MinReloadFactor, Product(unlocked, PerkEffect.FasterReload)),
             BoostLengthFactor = 1.0 + Sum(unlocked, PerkEffect.EfficientBoost),
             BurstExtraShots = (int)Math.Round(Sum(unlocked, PerkEffect.BurstShot)),
             ShotSpeedFactor = 1.0 + Sum(unlocked, PerkEffect.ShotSpeed),
             AutoFire = Has(unlocked, PerkEffect.AutoFire),
             Piercing = Has(unlocked, PerkEffect.PiercingShot),
-            DamageFactor = Math.Max(MinDamageFactor, Product(unlocked, PerkEffect.Armor)),
+            DamageFactor = Math.Max(tuning.MinDamageFactor, Product(unlocked, PerkEffect.Armor)),
             RegenPerSecond = Sum(unlocked, PerkEffect.Regeneration),
             MagnetRadius = Sum(unlocked, PerkEffect.Magnet),
-            SpreadFactor = Math.Max(MinSpreadFactor, Product(unlocked, PerkEffect.Precision)),
-            ExtraLives = Math.Min(MaxExtraLives, (int)Math.Round(Sum(unlocked, PerkEffect.ExtraLife))),
+            SpreadFactor = Math.Max(tuning.MinSpreadFactor, Product(unlocked, PerkEffect.Precision)),
+            ExtraLives = Math.Min(tuning.MaxExtraLives, (int)Math.Round(Sum(unlocked, PerkEffect.ExtraLife))),
             PlunderShare = Sum(unlocked, PerkEffect.Plunder),
             LightningResistance = Resistance(unlocked, Lightning),
             MeteorResistance = Resistance(unlocked, Meteors),
@@ -348,21 +356,22 @@ public sealed class PerkRules
             : [];
     }
 
-    /// <summary>Most a ratio effect (armor, reload, deep lungs) can be after a tier scaled it: a perk can never make a snake immune.</summary>
-    private const double MaxScaledRatio = 0.95;
-
     /// <summary>The effects of the perks, each scaled by the tier its perk is at. Switches have no strength to scale.</summary>
-    private static PerkEffectEntry[] Entries(IEnumerable<PerkDefinition> perks, int foodsEaten, IReadOnlyDictionary<string, int>? surges = null)
-        => perks.SelectMany(perk => Scaled(perk, TierOf(perk, foodsEaten, SurgeOf(surges, perk)).Multiplier)).ToArray();
+    private static PerkEffectEntry[] Entries(IEnumerable<PerkDefinition> perks, int foodsEaten, PerkTuningOptions tuning, IReadOnlyDictionary<string, int>? surges = null)
+        => perks.SelectMany(perk => Scaled(perk, TierOf(perk, foodsEaten, SurgeOf(surges, perk)).Multiplier, tuning)).ToArray();
 
-    private static IEnumerable<PerkEffectEntry> Scaled(PerkDefinition perk, double multiplier)
+    /// <summary>
+    /// A perk's effects at a tier's multiplier. A ratio effect (armor, reload, deep lungs) stays at most <see cref="PerkTuningOptions.MaxScaledRatio"/>,
+    /// so a perk can never make a snake immune; extra lives at most <see cref="PerkTuningOptions.MaxExtraLives"/>.
+    /// </summary>
+    private static IEnumerable<PerkEffectEntry> Scaled(PerkDefinition perk, double multiplier, PerkTuningOptions tuning)
     {
         if (multiplier == 1) return perk.AllEffects();
         return perk.AllEffects().Select(entry => entry.Effect switch
         {
             var effect when effect.IsSwitch() => entry,
-            var effect when effect.IsRatio() => entry with { Amount = Math.Min(MaxScaledRatio, entry.Amount * multiplier) },
-            PerkEffect.ExtraLife => entry with { Amount = Math.Min(MaxExtraLives, Math.Round(entry.Amount * multiplier)) },
+            var effect when effect.IsRatio() => entry with { Amount = Math.Min(tuning.MaxScaledRatio, entry.Amount * multiplier) },
+            PerkEffect.ExtraLife => entry with { Amount = Math.Min(tuning.MaxExtraLives, Math.Round(entry.Amount * multiplier)) },
             _ => entry with { Amount = entry.Amount * multiplier }
         });
     }
@@ -376,10 +385,10 @@ public sealed class PerkRules
     private static double Product(IEnumerable<PerkEffectEntry> entries, PerkEffect effect)
         => entries.Where(entry => entry.Effect == effect).Aggregate(1.0, (factor, entry) => factor * (1 - entry.Amount));
 
-    private static IReadOnlyList<PerkDefinition> Validated(IReadOnlyList<PerkDefinition> perks)
+    private static IReadOnlyList<PerkDefinition> Validated(IReadOnlyList<PerkDefinition> perks, PerkTuningOptions tuning)
     {
         EnsureUniqueIds(perks);
-        foreach (var perk in perks) EnsureValid(perk);
+        foreach (var perk in perks) EnsureValid(perk, tuning);
         return perks;
     }
 
@@ -389,7 +398,7 @@ public sealed class PerkRules
         if (repeated is not null) throw new ArgumentException($"Perk id '{repeated.Key}' is used twice.", nameof(perks));
     }
 
-    private static void EnsureValid(PerkDefinition perk)
+    private static void EnsureValid(PerkDefinition perk, PerkTuningOptions tuning)
     {
         if (string.IsNullOrWhiteSpace(perk.Id))
             throw new ArgumentException("A perk needs an id.", nameof(perk));
@@ -398,7 +407,7 @@ public sealed class PerkRules
         var effects = perk.AllEffects();
         if (effects.Count == 0 && !perk.HasScript)
             throw new ArgumentException($"Perk '{perk.Id}' needs at least one effect, or a script.", nameof(perk));
-        foreach (var entry in effects) EnsureValid(perk, entry);
+        foreach (var entry in effects) EnsureValid(perk, entry, tuning);
         EnsureValidAbilities(perk, effects);
         EnsureValidTiers(perk);
         if (perk.Rooms.Concat(perk.ExcludedRooms).Any(string.IsNullOrWhiteSpace))
@@ -428,14 +437,14 @@ public sealed class PerkRules
             throw new ArgumentException($"Perk '{perk.Id}': each tier must ask for more foods than the one before.", nameof(perk));
     }
 
-    private static void EnsureValid(PerkDefinition perk, PerkEffectEntry entry)
+    private static void EnsureValid(PerkDefinition perk, PerkEffectEntry entry, PerkTuningOptions tuning)
     {
         if (entry.Amount <= 0)
             throw new ArgumentOutOfRangeException(nameof(perk), entry.Amount, $"Perk '{perk.Id}' needs an amount above zero.");
         if (entry.Effect.IsRatio() && entry.Amount >= 1)
             throw new ArgumentOutOfRangeException(nameof(perk), entry.Amount, $"Perk '{perk.Id}' needs an amount below 1.");
-        if (entry.Effect == PerkEffect.ExtraLife && entry.Amount > MaxExtraLives)
-            throw new ArgumentOutOfRangeException(nameof(perk), entry.Amount, $"Perk '{perk.Id}': an extra life perk gives at most {MaxExtraLives} lives.");
+        if (entry.Effect == PerkEffect.ExtraLife && entry.Amount > tuning.MaxExtraLives)
+            throw new ArgumentOutOfRangeException(nameof(perk), entry.Amount, $"Perk '{perk.Id}': an extra life perk gives at most {tuning.MaxExtraLives} lives.");
         if (!string.IsNullOrWhiteSpace(entry.Target) && (entry.Effect != PerkEffect.EventResistance || !EventKinds.Contains(entry.Target)))
             throw new ArgumentException($"Perk '{perk.Id}': a target is only for event resistance, and is one of {string.Join(", ", EventKinds)}.", nameof(perk));
     }

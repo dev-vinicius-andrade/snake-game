@@ -27,5 +27,5 @@ public sealed record BotCareerOptions : ISettingsGroup
     public double Spread { get; init; } = 0.4;
 
     /// <summary>Throws an <see cref="ArgumentOutOfRangeException"/> naming the first setting out of its range.</summary>
-    public void EnsureValid() => SettingRanges.EnsureWithin(this);
+    public void EnsureValid() => SettingRanges.EnsureInRange(this);
 }

@@ -2,6 +2,7 @@
 using Domain.Game.Entities;
 using Domain.Game.Rules;
 using Domain.Game.Services;
+using Domain.Game.Settings;
 using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Entities.Configurations;
 using Library.Commons.Game.Domain.Enums;
@@ -49,6 +50,7 @@ public sealed partial class GameStateServiceTests
     private readonly ConcurrentDictionary<Guid, IGameState> _states;
     private readonly ITickRateService _tickRate = Substitute.For<ITickRateService>();
     private readonly SnakeRulesOptions _rules = new();
+    private readonly LiveSettings<SkillTreeSettings> _skillTree = new(SkillTreeSettings.Defaults);
     private readonly FakeClock _clock = new();
 
     private sealed class FakeClock : TimeProvider
@@ -111,7 +113,8 @@ public sealed partial class GameStateServiceTests
             perks,
             _clock,
             statsReporter,
-            scoreReporter);
+            scoreReporter,
+            skillTree: _skillTree);
     }
 
     private IPointAxis At(double x, double y)

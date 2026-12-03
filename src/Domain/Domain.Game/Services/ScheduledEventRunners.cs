@@ -100,7 +100,7 @@ public sealed class MineFieldRunner(WorldEventRules rules, EventSchedule schedul
     {
         var mines = options.Mines;
         var count = Math.Min(mines.MinMines + (int)(Schedule.Next() * (mines.MaxMines - mines.MinMines + 1)), mines.MaxMines);
-        count = Math.Min(count, WorldEventRules.MaxActiveMines - gameState.Mines.Count);
+        count = Math.Min(count, Rules.Tuning.MaxActiveMines - gameState.Mines.Count);
         var room = gameState.Room;
         for (var index = 0; index < count; index++)
         {

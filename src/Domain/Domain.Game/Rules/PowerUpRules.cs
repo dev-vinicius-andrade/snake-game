@@ -25,10 +25,11 @@ public static class PowerUpRules
 
     /// <summary>
     /// The effects of the perks with what the power-ups that are on at <paramref name="now"/> add. Strengths add up, shares take their part of
-    /// what is left and never go past the floors of the perks, switches turn on.
+    /// what is left and never go past the floors of the perks (<paramref name="floors"/>, the defaults when left out), switches turn on.
     /// </summary>
-    public static PerkEffects Apply(PerkEffects effects, IEnumerable<ActivePowerUp> powerUps, DateTimeOffset now)
+    public static PerkEffects Apply(PerkEffects effects, IEnumerable<ActivePowerUp> powerUps, DateTimeOffset now, PerkTuningOptions? floors = null)
     {
+        floors ??= PerkTuningOptions.Defaults;
         foreach (var powerUp in powerUps)
         {
             if (powerUp.EndsAt <= now) continue;
@@ -40,9 +41,9 @@ public static class PowerUpRules
                 nameof(PerkEffect.ShotSpeed) => effects with { ShotSpeedFactor = effects.ShotSpeedFactor + amount },
                 nameof(PerkEffect.Regeneration) => effects with { RegenPerSecond = effects.RegenPerSecond + amount },
                 nameof(PerkEffect.Magnet) => effects with { MagnetRadius = effects.MagnetRadius + amount },
-                nameof(PerkEffect.FasterReload) => effects with { ReloadFactor = Math.Max(PerkRules.MinReloadFactor, effects.ReloadFactor * (1 - amount)) },
-                nameof(PerkEffect.Armor) => effects with { DamageFactor = Math.Max(PerkRules.MinDamageFactor, effects.DamageFactor * (1 - amount)) },
-                nameof(PerkEffect.Precision) => effects with { SpreadFactor = Math.Max(PerkRules.MinSpreadFactor, effects.SpreadFactor * (1 - amount)) },
+                nameof(PerkEffect.FasterReload) => effects with { ReloadFactor = Math.Max(floors.MinReloadFactor, effects.ReloadFactor * (1 - amount)) },
+                nameof(PerkEffect.Armor) => effects with { DamageFactor = Math.Max(floors.MinDamageFactor, effects.DamageFactor * (1 - amount)) },
+                nameof(PerkEffect.Precision) => effects with { SpreadFactor = Math.Max(floors.MinSpreadFactor, effects.SpreadFactor * (1 - amount)) },
                 nameof(PerkEffect.AutoFire) => effects with { AutoFire = true },
                 nameof(PerkEffect.PiercingShot) => effects with { Piercing = true },
                 PowerUpKind.Invulnerable => effects with { Invulnerable = true },

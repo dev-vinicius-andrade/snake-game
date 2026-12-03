@@ -14,8 +14,6 @@ namespace Domain.Game.Services;
 /// </summary>
 public sealed class WorldEventRunner
 {
-    /// <summary>The most spots marked at once in a room, whatever is going on, so a snapshot stays small.</summary>
-    public const int MaxActiveStrikes = 40;
 
     private readonly WorldEventRules _rules;
     private readonly IGameStateService _gameStates;
@@ -78,7 +76,8 @@ public sealed class WorldEventRunner
         var heads = gameState.Players.Values.Where(player => player.IsAlive).Select(player => new Point(player.CurrentPosition.X, player.CurrentPosition.Y)).ToArray();
         var step = _rules.Step(kind, storm.State, _time.GetUtcNow(), room.Width, room.Height, heads, options);
         storm.State = step.State;
-        foreach (var strike in step.Started) Mark(gameState, storm, strike, kind);
+        var mostMarked = _rules.Tuning.MaxActiveStrikes;
+        foreach (var strike in step.Started) Mark(gameState, storm, strike, kind, mostMarked);
         return step.Fired.SelectMany(strike => Strike(gameState, storm, strike, kind)).ToList();
     }
 
@@ -86,10 +85,11 @@ public sealed class WorldEventRunner
     private static bool CanHappen(IRoom room, WorldEventOptions options, WorldEventKind kind)
         => options.Enabled && options.Of(kind).AppliesTo(room) && RoomSizeRules.Holds(room.Width, room.Height, options.Of(kind).Radius);
 
-    private static void Mark(IGameState gameState, Storm storm, StormStrike strike, WorldEventKind kind)
+    /// <param name="mostMarked">The most spots marked at once in a room, whatever is going on, so a snapshot stays small.</param>
+    private static void Mark(IGameState gameState, Storm storm, StormStrike strike, WorldEventKind kind, int mostMarked)
     {
         // Past the cap the strike is dropped: it is never shown, so it never falls.
-        if (gameState.Strikes.Count >= MaxActiveStrikes) return;
+        if (gameState.Strikes.Count >= mostMarked) return;
         var id = Guid.NewGuid();
         storm.Marked.Add((strike, id));
         gameState.Strikes[id] = new WorldStrike(strike.X, strike.Y, strike.Radius, strike.StrikesAt, ToStrikeKind(kind));

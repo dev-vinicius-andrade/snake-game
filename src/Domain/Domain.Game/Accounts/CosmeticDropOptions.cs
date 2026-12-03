@@ -24,5 +24,5 @@ public sealed record CosmeticDropOptions : ISettingsGroup
     public bool Unique { get; init; } = true;
 
     /// <summary>Throws an <see cref="ArgumentOutOfRangeException"/> naming the first setting out of its range.</summary>
-    public void EnsureValid() => SettingRanges.EnsureWithin(this);
+    public void EnsureValid() => SettingRanges.EnsureInRange(this);
 }

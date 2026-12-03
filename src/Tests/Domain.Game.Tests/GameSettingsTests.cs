@@ -20,6 +20,9 @@ public sealed class GameSettingsTests
     [Theory]
     [InlineData(typeof(SnakeRulesOptions), "snakeRules")]
     [InlineData(typeof(MassDamageOptions), "massDamage")]
+    [InlineData(typeof(PerkTuningOptions), "perkTuning")]
+    [InlineData(typeof(WorldEventTuningOptions), "worldEventTuning")]
+    [InlineData(typeof(SkillTreeSettings), "skillTree")]
     public void Schema_ListsEveryPropertyOfTheGroup_WithACategoryAndARange(Type group, string prefix)
     {
         var properties = group.GetProperties(BindingFlags.Public | BindingFlags.Instance).OrderBy(property => property.MetadataToken).ToArray();

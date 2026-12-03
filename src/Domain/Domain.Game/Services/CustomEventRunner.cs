@@ -228,7 +228,7 @@ public sealed class CustomEventRunner
         while (run.Moments.TryPeek(out var moment) && moment <= now)
         {
             run.Moments.Dequeue();
-            if (gameState.Strikes.Count >= WorldEventRunner.MaxActiveStrikes) continue;
+            if (gameState.Strikes.Count >= _rules.Tuning.MaxActiveStrikes) continue;
             var spot = CustomEventRules.StrikeSpot(effect, running.Area, room.Width, room.Height, HeadsOf(gameState), _random);
             var strike = new WorldStrike(spot.X, spot.Y, effect.StrikeRadius, now.AddMilliseconds(effect.WarningMilliseconds), effect.Look, running.Id);
             var id = Guid.NewGuid();

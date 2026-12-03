@@ -1,3 +1,4 @@
+using Domain.Game.Rules;
 using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Interfaces.Entities;
 using NSubstitute;
@@ -40,4 +41,26 @@ public sealed partial class GameStateServiceTests
     [Fact]
     public async Task Shoot_ASnakeWithoutSkills_IsAsAnyone_WhateverTheRoom()
         => Assert.Equal(900, await RangeOfAShot(1, new Dictionary<string, int>()), 6);
+
+    [Fact]
+    public async Task Shoot_AfterTheSkillNumbersChanged_TheSameSnakesNextShotHasTheNewRange()
+    {
+        SizeRoom(5760, 3240);
+        _room.Gameplay = new RoomGameplay { Skills = 1 };
+        var player = AddPlayer("shooter", 500, 500, score: 50);
+        player.Skills = RangeSkills;
+        var ranges = new List<double>();
+        _obstacleService.When(service => service.Create(
+                Arg.Any<ITrackableId>(), Arg.Any<IRoom>(), Arg.Any<IPointAxis>(), Arg.Any<IMovementDirection>(), Arg.Any<int>(), Arg.Any<ITrackableId>(), Arg.Any<double>()))
+            .Do(call => ranges.Add(call.ArgAt<double>(6)));
+        await _service.Shoot(_state, _room, player);
+
+        _skillTree.Reconfigure(SkillTreeSettings.Defaults with { RangePerRank = 0.05 });
+        player.ShotCooldownTicks = 0;
+        await _service.Shoot(_state, _room, player);
+
+        Assert.Equal(2, ranges.Count);
+        Assert.Equal(900 * 1.15, ranges[0], 6);
+        Assert.Equal(900 * 1.25, ranges[1], 6);
+    }
 }

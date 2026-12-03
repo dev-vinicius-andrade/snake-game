@@ -28,6 +28,9 @@ public static class GameSettings
         ("keptLives", nameof(GameplayConfig.KeptLives)),
         ("botCareer", nameof(GameplayConfig.BotCareer)),
         ("cosmeticDrops", nameof(GameplayConfig.CosmeticDrops)),
+        ("perkTuning", nameof(GameplayConfig.PerkTuning)),
+        ("worldEventTuning", nameof(GameplayConfig.WorldEventTuning)),
+        ("skillTree", nameof(GameplayConfig.SkillTree)),
     ];
 
     /// <summary>The most points a sweep of <see cref="Evaluate"/> gives.</summary>
@@ -257,6 +260,17 @@ public static class GameSettings
             }
             var formulaErrors = FormulaErrors(group, record, changedKeys).ToArray();
             if (formulaErrors.Length > 0) return formulaErrors;
+            if (record is ISettingsGroupWithin within)
+            {
+                try
+                {
+                    within.EnsureValidWithin(changed);
+                }
+                catch (ArgumentException exception)
+                {
+                    return ErrorsOf(exception, group, changedKeys);
+                }
+            }
             group.Property.SetValue(changed, record);
             return [];
         }

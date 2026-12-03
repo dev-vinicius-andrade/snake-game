@@ -69,7 +69,7 @@ public sealed class TurretRulesTests
         Assert.Equal(TurretAction.Spawn, step.Action);
         Assert.True(step.State.IsActive);
         Assert.Equal(Start.AddSeconds(160), step.State.ExpiresAt);
-        Assert.Equal(Start.AddSeconds(100).Add(WorldEventRules.TurretWarmUp), step.State.NextFireAt);
+        Assert.Equal(Start.AddSeconds(100).Add(TimeSpan.FromSeconds(WorldEventTuningOptions.Defaults.TurretWarmUpSeconds)), step.State.NextFireAt);
         Assert.Equal((500.0, 250.0), (step.State.X, step.State.Y));
         Assert.Null(step.State.NextSpawnAt);
     }

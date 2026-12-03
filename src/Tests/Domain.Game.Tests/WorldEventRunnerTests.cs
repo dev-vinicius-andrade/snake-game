@@ -297,10 +297,10 @@ public sealed class WorldEventRunnerTests
 
         Pass(runner, 30);
 
-        Assert.Equal(WorldEventRunner.MaxActiveStrikes, _state.Strikes.Count);
+        Assert.Equal(WorldEventTuningOptions.Defaults.MaxActiveStrikes, _state.Strikes.Count);
         Pass(runner, 2);
         Assert.Empty(_state.Strikes);
-        _gameStates.Received(WorldEventRunner.MaxActiveStrikes).StrikeArea(Arg.Any<IGameState>(), Arg.Any<double>(), Arg.Any<double>(), Arg.Any<double>());
+        _gameStates.Received(WorldEventTuningOptions.Defaults.MaxActiveStrikes).StrikeArea(Arg.Any<IGameState>(), Arg.Any<double>(), Arg.Any<double>(), Arg.Any<double>());
     }
 
     [Fact]

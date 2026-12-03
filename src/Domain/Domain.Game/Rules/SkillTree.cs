@@ -58,24 +58,20 @@ public sealed record SkillTreeOptions
     /// <summary>The most ranks a skill can have.</summary>
     public const int MaxRanksOfASkill = 10;
 
+    /// <summary>How far over a ceiling a skill's total may land from rounding of its per-rank number.</summary>
+    public const double CeilingTolerance = 1e-9;
+
     /// <summary>Points an account gets for each level past the first.</summary>
-    public int PointsPerLevel { get; init; } = 1;
+    public int PointsPerLevel { get; init; } = SkillTreeSettings.Defaults.PointsPerLevel;
 
     /// <summary>The skills, in the order they are shown. The first of each branch needs nothing; the others need two ranks of it.</summary>
     public IReadOnlyList<SkillDefinition> Skills { get; init; } = BuiltIn;
 
-    public static IReadOnlyList<SkillDefinition> BuiltIn { get; } =
-    [
-        new("aim", "shooting", SkillEffect.Precision, 0.04, 5),
-        new("reload", "shooting", SkillEffect.FasterReload, 0.02, 5, "aim", 2),
-        new("range", "shooting", SkillEffect.ShotRange, 0.03, 5, "aim", 2),
-        new("armor", "body", SkillEffect.Armor, 0.02, 5),
-        new("regeneration", "body", SkillEffect.Regeneration, 0.2, 5, "armor", 2),
-        new("resistance", "body", SkillEffect.EventResistance, 0.04, 5, "armor", 2),
-        new("magnet", "harvest", SkillEffect.Magnet, 6, 5),
-        new("boost", "harvest", SkillEffect.EfficientBoost, 0.03, 5, "magnet", 2),
-        new("plunder", "harvest", SkillEffect.Plunder, 0.01, 5, "magnet", 2),
-    ];
+    /// <summary>The most share of an event's damage that perks and the resistance skill together spare a snake.</summary>
+    public double MostEventResistance { get; init; } = SkillTreeSettings.Defaults.MostEventResistance;
+
+    /// <summary>The skills of the tree with the numbers the game always had (<see cref="SkillTreeSettings.Defaults"/>).</summary>
+    public static IReadOnlyList<SkillDefinition> BuiltIn { get; } = SkillTreeSettings.Defaults.Skills();
 
     private static readonly Regex IdShape = new("^[a-z][a-z0-9]{0,31}$", RegexOptions.CultureInvariant);
 
@@ -98,7 +94,7 @@ public sealed record SkillTreeOptions
                 throw new ArgumentOutOfRangeException(nameof(Skills), skill.PerRank, $"Skill '{skill.Id}' must add something with each rank.");
             var most = skill.PerRank * skill.MaxRanks;
             var ceiling = CeilingOf(skill.Effect);
-            if (most > ceiling + 1e-9)
+            if (most > ceiling + CeilingTolerance)
                 throw new ArgumentOutOfRangeException(nameof(Skills), most, $"Skill '{skill.Id}' gives {most} at its cap, more than {ceiling}.");
         }
         foreach (var skill in Skills.Where(skill => skill.Requires is not null))
@@ -142,8 +138,20 @@ public sealed class SkillTree
     private readonly SkillTreeOptions _options;
     private readonly Dictionary<string, SkillDefinition> _byId;
 
-    /// <summary>The built-in tree, which the manager and the game servers both use.</summary>
-    public static SkillTree Default { get; } = new(new SkillTreeOptions());
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SkillTreeSettings, SkillTree> Built = new();
+
+    /// <summary>The built-in tree: the numbers the game always had.</summary>
+    public static SkillTree Default { get; } = Of(SkillTreeSettings.Defaults);
+
+    /// <summary>
+    /// The tree of these settings (<see cref="Rules.GameplayConfig.SkillTree"/>), built once for as long as the settings live: the manager and the
+    /// game servers both ask for the tree of the config in force, so a change of the numbers reaches both. Throws when they do not hold up.
+    /// </summary>
+    public static SkillTree Of(SkillTreeSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return Built.GetValue(settings, built => new SkillTree(built.ToOptions()));
+    }
 
     public SkillTree(SkillTreeOptions options)
     {
@@ -214,22 +222,24 @@ public sealed class SkillTree
 
     /// <summary>
     /// The effects of the perks with what the skills add, each scaled by <paramref name="cap"/> (0 to 1). Strengths add up, shares take
-    /// their part of what is left and never go past the floors of the perks, as perks of the same effect combine.
+    /// their part of what is left and never go past the floors of the perks (<paramref name="floors"/>, the defaults when left out), as perks of
+    /// the same effect combine.
     /// </summary>
-    public PerkEffects Apply(PerkEffects effects, IReadOnlyDictionary<string, int>? ranks, double cap)
+    public PerkEffects Apply(PerkEffects effects, IReadOnlyDictionary<string, int>? ranks, double cap, PerkTuningOptions? floors = null)
     {
         var scale = double.IsNaN(cap) ? 0 : Math.Clamp(cap, 0, 1);
         if (scale <= 0 || ranks is null || ranks.Count == 0) return effects;
+        floors ??= PerkTuningOptions.Defaults;
         foreach (var (id, rank) in Counted(ranks))
         {
             var skill = _byId[id];
             var amount = AmountAt(skill, rank) * scale;
             effects = skill.Effect switch
             {
-                SkillEffect.Precision => effects with { SpreadFactor = Math.Max(PerkRules.MinSpreadFactor, effects.SpreadFactor * (1 - amount)) },
-                SkillEffect.FasterReload => effects with { ReloadFactor = Math.Max(PerkRules.MinReloadFactor, effects.ReloadFactor * (1 - amount)) },
+                SkillEffect.Precision => effects with { SpreadFactor = Math.Max(floors.MinSpreadFactor, effects.SpreadFactor * (1 - amount)) },
+                SkillEffect.FasterReload => effects with { ReloadFactor = Math.Max(floors.MinReloadFactor, effects.ReloadFactor * (1 - amount)) },
                 SkillEffect.ShotRange => effects with { ShotRangeFactor = effects.ShotRangeFactor + amount },
-                SkillEffect.Armor => effects with { DamageFactor = Math.Max(PerkRules.MinDamageFactor, effects.DamageFactor * (1 - amount)) },
+                SkillEffect.Armor => effects with { DamageFactor = Math.Max(floors.MinDamageFactor, effects.DamageFactor * (1 - amount)) },
                 SkillEffect.Regeneration => effects with { RegenPerSecond = effects.RegenPerSecond + amount },
                 SkillEffect.EventResistance => effects with
                 {
@@ -247,10 +257,8 @@ public sealed class SkillTree
         return effects;
     }
 
-    /// <summary>A resistance with one more share of what is left, never past what perks can reach.</summary>
-    private static double Resisted(double resistance, double amount) => Math.Min(MaxResistance, 1 - (1 - resistance) * (1 - amount));
-
-    private const double MaxResistance = 0.95;
+    /// <summary>A resistance with one more share of what is left, never past <see cref="SkillTreeOptions.MostEventResistance"/>.</summary>
+    private double Resisted(double resistance, double amount) => Math.Min(_options.MostEventResistance, 1 - (1 - resistance) * (1 - amount));
 
     /// <summary>
     /// Every point an account of this level has, spent the way a player might: one at a time, on a skill it can take, more often on the

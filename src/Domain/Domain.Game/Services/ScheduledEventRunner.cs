@@ -30,6 +30,9 @@ public abstract class ScheduledEventRunner
 
     protected EventSchedule Schedule { get; }
 
+    /// <summary>The rules of the world events: the options in force and their fixed parts (<see cref="WorldEventRules.Tuning"/>).</summary>
+    protected WorldEventRules Rules => _rules;
+
     protected abstract IScheduledEvent SettingsOf(WorldEventOptions options);
 
     /// <summary>Seconds it lasts once begun. 0: it is over at once, what it did stays (mines).</summary>

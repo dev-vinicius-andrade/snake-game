@@ -62,24 +62,32 @@ public sealed class SkillService
 {
     private readonly ISkillStore _store;
     private readonly ProgressionService _progression;
-    private readonly SkillTree _tree;
+    private readonly Func<SkillTree> _treeInForce;
 
     public SkillService(ISkillStore store, ProgressionService progression, SkillTree? tree = null)
+        : this(store, progression, () => tree ?? SkillTree.Default)
+    {
+    }
+
+    /// <param name="treeInForce">The tree now, asked on every call: the one of the gameplay config in force, so a change of its numbers counts at once.</param>
+    public SkillService(ISkillStore store, ProgressionService progression, Func<SkillTree> treeInForce)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(progression);
+        ArgumentNullException.ThrowIfNull(treeInForce);
         _store = store;
         _progression = progression;
-        _tree = tree ?? SkillTree.Default;
+        _treeInForce = treeInForce;
     }
 
-    public SkillTree Tree => _tree;
+    /// <summary>The tree in force.</summary>
+    public SkillTree Tree => _treeInForce();
 
     /// <summary>Where the account stands in the tree.</summary>
     public SkillSheet SheetOf(Guid accountId)
     {
         var standing = _progression.StandingOf(accountId);
-        return new SkillSheet(standing, _tree.PointsAt(standing.Level), _store.Get(accountId));
+        return new SkillSheet(standing, Tree.PointsAt(standing.Level), _store.Get(accountId));
     }
 
     /// <summary>Puts one point in the skill. Fails with one of <see cref="SkillErrors"/>, and then nothing changed.</summary>
@@ -89,12 +97,12 @@ public sealed class SkillService
         string? refused = null;
         var ranks = _store.Change(accountId, kept =>
         {
-            var spent = _tree.Spend(kept, skillId ?? "", standing.Level);
+            var spent = Tree.Spend(kept, skillId ?? "", standing.Level);
             refused = spent.Error;
             return spent.Error is null ? spent.Ranks : null;
         });
         return refused is null
-            ? AccountResult<SkillSheet>.Success(new SkillSheet(standing, _tree.PointsAt(standing.Level), ranks))
+            ? AccountResult<SkillSheet>.Success(new SkillSheet(standing, Tree.PointsAt(standing.Level), ranks))
             : AccountResult<SkillSheet>.Failure(refused);
     }
 
@@ -103,7 +111,7 @@ public sealed class SkillService
     {
         var standing = _progression.StandingOf(accountId);
         var ranks = _store.Change(accountId, kept => kept.Count == 0 ? null : new Dictionary<string, int>());
-        return new SkillSheet(standing, _tree.PointsAt(standing.Level), ranks);
+        return new SkillSheet(standing, Tree.PointsAt(standing.Level), ranks);
     }
 
     /// <summary>
@@ -113,7 +121,7 @@ public sealed class SkillService
     public string? RanksToPlayWith(Guid accountId)
     {
         var sheet = SheetOf(accountId);
-        var counted = _tree.Counted(sheet.Ranks);
+        var counted = Tree.Counted(sheet.Ranks);
         return SkillTree.Spent(counted) > sheet.Points ? null : SkillRanks.Format(counted);
     }
 
@@ -121,7 +129,7 @@ public sealed class SkillService
     /// The ranks of a bot snake's account (docs/BOTS.md): every point its level gives, spent the way a player might, always the same for
     /// the account. A bot has the skills of a person of its level who spends them all, and nothing of it is stored.
     /// </summary>
-    public string? BotRanks(Guid accountId, int level) => SkillRanks.Format(_tree.AutoSpend(level, SeedOf(accountId)));
+    public string? BotRanks(Guid accountId, int level) => SkillRanks.Format(Tree.AutoSpend(level, SeedOf(accountId)));
 
     private static int SeedOf(Guid accountId)
     {

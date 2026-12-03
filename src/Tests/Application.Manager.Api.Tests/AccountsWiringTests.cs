@@ -1,6 +1,7 @@
 using Application.Manager.Api.Accounts;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
 
 namespace Application.Manager.Api.Tests;
 
@@ -41,6 +42,33 @@ public sealed class AccountsWiringTests : IDisposable
 
         Assert.IsType<MemorySkillStore>(provider.GetRequiredService<ISkillStore>());
         Assert.NotNull(provider.GetRequiredService<SkillService>());
+    }
+
+    [Fact]
+    public void AddAccounts_TheSkillTree_IsTheOneOfTheGameplayConfigInForce()
+    {
+        var gameplay = NSubstitute.Substitute.For<Application.Manager.Api.Gameplay.IGameplayConfigStore>();
+        var config = new Domain.Game.Rules.GameplayConfig();
+        gameplay.Current.Returns(_ => new Domain.Game.Rules.GameplayDocument("r1", config));
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [AccountsServiceCollectionExtensions.StorePathKey] = string.Empty })
+            .Build();
+        using var provider = new ServiceCollection().AddLogging().AddSingleton(gameplay).AddAccounts(configuration).BuildServiceProvider();
+        var skills = provider.GetRequiredService<SkillService>();
+        Assert.Equal(1, skills.Tree.PointsPerLevel);
+
+        config = Domain.Game.Settings.GameSettings.Apply(config, [new Domain.Game.Settings.SettingChange("skillTree.pointsPerLevel", 3)]);
+
+        Assert.Equal(3, skills.Tree.PointsPerLevel);
+        Assert.Equal(6, skills.Tree.PointsAt(3));
+    }
+
+    [Fact]
+    public void AddAccounts_WithoutAGameplayStore_TheSkillTreeIsTheBuiltIn()
+    {
+        using var provider = Provider(string.Empty);
+
+        Assert.Same(Domain.Game.Rules.SkillTree.Default, provider.GetRequiredService<SkillService>().Tree);
     }
 
     [Fact]
