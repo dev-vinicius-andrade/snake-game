@@ -13,7 +13,7 @@ RUN npm run build
 
 # nginx-unprivileged: runs as user 101 and listens on 8080, so it fits a non-root, read-only pod.
 FROM docker.io/nginxinc/nginx-unprivileged:1.27-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY proxy_common.inc /etc/nginx/conf.d/proxy_common.inc
-COPY --from=build /app/dist /usr/share/nginx/html
+COPY --chown=101:101 nginx.conf /etc/nginx/conf.d/default.conf
+COPY --chown=101:101 proxy_common.inc /etc/nginx/conf.d/proxy_common.inc
+COPY --chown=101:101 --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080
