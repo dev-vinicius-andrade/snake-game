@@ -1,37 +1,27 @@
 # Config engine: every rule tunable from the admin page and the MCP (RFC)
 
-Status: **approved design; phase 2 domain, game-server and manager parts built** (`Domain.Game/Settings`: `[Setting]`, `GameSettings`
-schema, read, check and apply by key; `SnakeRulesOptions` and `MassDamageOptions` in `GameplayConfig`, their rules reconfigured live by
-`GameplayApplier` through `LiveSettings<T>`; manager: `gameplay_sections` table and migration `GameplaySections`,
-`GameSettingsService`, the routes and MCP tools of 3a, see [GAME_SETTINGS.md](../GAME_SETTINGS.md); migration applied 2026-12-03,
-live in v1.0.74); **phase 3 built** (domain, manager and the admin page's formula field with calculator and curve); **phase 3 domain part built**
-(`Domain.Game/Settings/Formulas`: the expression language, closures compiler and cache, `[Formula]`, the eight formulas of 3b in
-`SnakeRulesOptions` and `MassDamageOptions` used by their rules, formulas in `GameSettings` schema, check and apply, and the domain API
-`GameSettings.Samples` / `GameSettings.Evaluate` for the check samples and the evaluate route); **phase 3 manager part built** (formulas
-in the schema and the values as text, error `position`, check `samples`, `POST /admin/gameplay/settings/evaluate` and the MCP read tool
-`evaluate_game_formula`, see [GAME_SETTINGS.md](../GAME_SETTINGS.md)); **generated MCP tools built** (2.5, decision 6: the mechanism
-that serves tools made from data next to the attribute tools, `IMcpGeneratedToolSource`, and its first source, the `rules_<category>` /
-`change_rules_<category>` pair of every settings category; see [MCP.md](../MCP.md), "Generated tools"; the per-rule pairs of phase 7 are a
-later source); **phase 4: food, rooms, spawn, survival built** (groups `food` with the food refill formula, `roomMap`, `spawn` and
-`survival` in `GameplayConfig`, their rules reconfigured live, map sizing for new rooms); **phase 4 manager-side groups built** (`progression`, `coins`, `keptLives`, `botCareer` (owner only), `cosmeticDrops` in `GameplayConfig`,
-read live by the manager through `AccountSettings`, `keptLives` also by the game servers; the XP per level formula `progression.xpToReachFormula`;
-the appsettings sections `BotCareer`, `CosmeticDrops`, `KeptLives` and `LifeKeeping` removed, see [GAME_SETTINGS.md](../GAME_SETTINGS.md));
-**phase 5 presets, import/export, change log and revision push built, server
-side** (table `gameplay_presets` and migration `GameplayPresets`, not applied; routes of 2.4 and MCP tools `game_presets`, `save_game_preset`,
-`apply_game_preset`, `delete_game_preset`, `export_game_settings`, `import_game_settings`, `game_setting_changes`; the revision pushed by a held
-`GET /gameplay/revision` the game servers wait on, the 5 s poll kept as fallback, and `GameplayRevisionChanged` on the manager's hub for admin pages; the
-Rules tab's UI for them is not built); **phase 5 bots built** (groups `bots` from `BotOptions` and `botBrain` from the constants of the bot brain,
-Advanced, both category Bots and owner only as decision 1 says; read live by the game servers through `LiveSettings<T>`, the personality from the next
-bot born; `GET /gameplay` keeps them for the game servers and still leaves out `botCareer`; the appsettings section `BotConfiguration` removed; the
-bot entries of the magic-number allow-list gone but the algorithm internals; see [BOTS.md](../BOTS.md#settings)); **phase 7 (rule mechanics, 3c) answered by the owner (decisions 6 and 7);
-domain and game server built** (model, checks, triggers, effects, runner, coins and XP in the report, see [RULE_MECHANICS.md](../RULE_MECHANICS.md));
-manager storage, routes, MCP tools and the payout of coins and XP with the caps per account and UTC day built; admin page not built. Phase 1 of the "unified game
-configuration engine" request (2026-12-02); the owner's decisions are in section 4.
+Status (2026-12-03): **all phases built and live** since release v1.0.76. The owner's decisions are in section 4; this was phase 1 of the
+"unified game configuration engine" request (2026-12-02).
 
-Phase 4, built so far: **perk side numbers** (`perkTuning`, category Perks), **fixed parts of events** (`worldEventTuning`, World events,
-the preset factors Advanced), **skill tree** (`skillTree`, Progression; one tree for the manager and the game servers, `SkillTree.Of`),
-the **dead settings** `FoodConfiguration` and `ServerConfiguration.TickRateTimeSpan` removed, and the **magic-number sweep test** of 2.7
-(`MagicNumberSweepTests` with the allow-list `MagicNumbers.allow`, [GAME_SETTINGS.md](../GAME_SETTINGS.md#magic-numbers)).
+- **Phase 2**: `[Setting]`, the `GameSettings` schema, read, check and apply by key; `SnakeRulesOptions` and `MassDamageOptions` in
+  `GameplayConfig`, reconfigured live by `GameplayApplier` through `LiveSettings<T>`; the manager's `GameSettingsService`, routes and MCP tools
+  ([GAME_SETTINGS.md](../GAME_SETTINGS.md)).
+- **Phase 3**: formulas (`Domain.Game/Settings/Formulas`, the eight formulas of 3b), check samples, the evaluate route and `evaluate_game_formula`,
+  the admin page's formula field with calculator and curve.
+- **Phase 4**: the groups `food`, `roomMap`, `spawn`, `survival`, `perkTuning`, `worldEventTuning`, `skillTree`, and the manager-side `progression`,
+  `coins`, `keptLives`, `botCareer` (owner only), `cosmeticDrops`; the old appsettings sections removed; the magic-number sweep of 2.7
+  (`MagicNumberSweepTests`, `MagicNumbers.allow`, [GAME_SETTINGS.md](../GAME_SETTINGS.md#magic-numbers)).
+- **Phase 5**: presets, import/export, the change log and the revision push (held `GET /gameplay/revision`, 5 s poll as fallback,
+  `GameplayRevisionChanged` on the manager's hub), with their MCP tools and the Rules tab's presets, import and export; the owner-only groups `bots`
+  and `botBrain` ([BOTS.md](../BOTS.md#settings)).
+- **Phase 6**: review and end-to-end tests done (`ConfigEngineEndToEndTests` in the manager and game server test projects).
+- **Phase 7** (rule mechanics, 3c): domain, game server, manager storage, routes, MCP tools (generated pair per rule), the payout of coins and XP
+  with caps per life and per account and UTC day, and the admin page's Mechanics tab ([RULE_MECHANICS.md](../RULE_MECHANICS.md)).
+- **Generated MCP tools** (2.5, decision 6): `rules_<category>` / `change_rules_<category>` per settings category and `rule_<id>` /
+  `change_rule_<id>` per rule ([MCP.md](../MCP.md), "Generated tools"); the private-room lifetimes and the global prize switch have
+  `change_private_rooms` and `switch_prizes`.
+- **Migrations** `GameplaySections`, `GameplayPresets`, `McpOwnerKeys` and `RuleRewardsPerDay`: all applied, live since v1.0.76
+  ([DATABASE.md](../DATABASE.md)).
 
 Goal: every number and formula that decides how the game plays (movement, size, boost, shots, damage, healing, food, rooms and map,
 spawn, world events, perks, bots, survival, experience, coins, kept lives) lives in one place, has a schema, changes while the game
@@ -182,8 +172,8 @@ Same service, same validation, the existing two-call pattern (plan, then confirm
 | `reset_game_settings` | write: keys, a group or everything |
 | `game_presets`, `save_game_preset`, `apply_game_preset`, `delete_game_preset` | read / write |
 
-The specific tools that exist (`change_turret`, `change_perk`, ...) stay and become thin wrappers over the same service. Missing writes
-found by the audit get covered by the generic tool: rooms lifetimes, global `Prize.Enabled`.
+The specific tools that exist (`change_turret`, `change_perk`, ...) stay and become thin wrappers over the same service. The missing writes
+found by the audit are covered: rooms lifetimes by `change_private_rooms`, global `Prize.Enabled` by `switch_prizes`.
 
 **One tool per rule** (owner, 2026-12-03, decision 6): besides the generic tools, every rule has tools of its own, so an assistant
 finds a rule by name and changes it with typed arguments instead of guessing keys.
@@ -346,14 +336,14 @@ a calculator (one number field per input, starting at its example, and the outpu
 `shooterSize` with `targetSize` at its example for the damage formulas; 41 points from the evaluate route; small inline SVG, axis ends
 labelled). Reset to default as any setting.
 
-## 3c. Phase 7: rule mechanics (owner's answers in; domain, game server and manager built)
+## 3c. Phase 7: rule mechanics (owner's answers in; built)
 
 **Status**: domain and game server built ([RULE_MECHANICS.md](../RULE_MECHANICS.md): the JSON shape, where each trigger is hooked, the caps);
 the example below passes as a game-server test (`RuleMechanicsTests`). Manager built: storage as a row of `gameplay_sections` (no table, no migration),
 `RuleMechanicsAdmin`, the routes (plus `POST .../evaluate` for the calculator), the generic MCP tools and one pair per rule; `version` now counts a rule's
 saves, so a stale edit is refused (409). **Payout built**: the manager pays `ruleCoins` / `ruleXp` once per report with the caps per life and per
 account and UTC day, kept in new columns of `wallets` and `progress` (migration `RuleRewardsPerDay`), a part `rules` in the answer and on the death
-screen, the MCP read tool `rule_rewards`. Not built: the Mechanics tab. Choices made while building: names are optional (the id stands in);
+screen, the MCP read tool `rule_rewards`. The admin page's Mechanics tab is built too. Choices made while building: names are optional (the id stands in);
 the language has no `and`/`or` (a product of comparisons is "both"); `EnterEvent` counts the circles of custom events and the maze;
 `Tick`'s `distanceToEdge` is from the safe zone's rim; `livesKept` is 1 when the snake came back with a kept life; expressions may also read the
 number settings of the game by name.
