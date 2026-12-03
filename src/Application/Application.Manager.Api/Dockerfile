@@ -28,5 +28,5 @@ RUN dotnet publish "./Application.Manager.Api.csproj" -c $BUILD_CONFIGURATION -o
 
 FROM --platform=$BUILDPLATFORM base AS final
 WORKDIR /app
-COPY --from=publish /app/publish .
+COPY --from=publish --chown=app:app /app/publish .
 ENTRYPOINT ["dotnet", "Application.Manager.Api.dll"]
