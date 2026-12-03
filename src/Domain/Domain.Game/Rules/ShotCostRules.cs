@@ -1,3 +1,5 @@
+using Domain.Game.Settings;
+
 namespace Domain.Game.Rules;
 
 /// <summary>
@@ -11,20 +13,29 @@ public sealed class ShotCostRules
     /// <summary>Added before rounding down, so a share that is a whole number of mass on paper is one in the double's arithmetic.</summary>
     private const double Slack = 1e-9;
 
-    private readonly SnakeRulesOptions _options;
+    private readonly LiveSettings<SnakeRulesOptions> _settings;
 
-    public ShotCostRules(SnakeRulesOptions options)
+    /// <summary>Reads the options in force in <paramref name="settings"/> on every call, so a change applies from the next tick.</summary>
+    public ShotCostRules(LiveSettings<SnakeRulesOptions> settings)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        options.EnsureValid();
-        _options = options;
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings;
     }
+
+    /// <summary>Keeps these options for good; throws when they do not hold up.</summary>
+    public ShotCostRules(SnakeRulesOptions options) : this(new LiveSettings<SnakeRulesOptions>(options))
+    {
+    }
+
+    /// <summary>The options in force now.</summary>
+    private SnakeRulesOptions Options => _settings.Current;
 
     /// <summary>What one shot costs a snake with this mass, worked out before the volley fires. A snake with no mass is asked the least.</summary>
     public long CostPerShot(long mass)
     {
-        var share = (long)Math.Floor(Math.Max(0, mass) * _options.ShotCostShare + Slack);
-        return Math.Max(_options.ShotCostMass, share);
+        var options = Options;
+        var share = (long)Math.Floor(Math.Max(0, mass) * options.ShotCostShare + Slack);
+        return Math.Max(options.ShotCostMass, share);
     }
 
     /// <summary>How many of <paramref name="shots"/> a snake with this mass can pay for, from none to all of them.</summary>

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Domain.Game.Rules;
+using Domain.Game.Settings;
 using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Entities.Configurations;
 using Library.Commons.Game.Domain.Interfaces.Entities;
@@ -33,7 +34,7 @@ public sealed class BotRunner
     private readonly IGameStateService _gameStates;
     private readonly IPlayerRoomService _playerRooms;
     private readonly IOptions<SnakeConfiguration> _snake;
-    private readonly SnakeRulesOptions _rules;
+    private readonly LiveSettings<SnakeRulesOptions> _rules;
     private readonly PerkRules? _perks;
     private readonly ShotCostRules _shotCost;
     private readonly TimeProvider _time;
@@ -104,11 +105,11 @@ public sealed class BotRunner
     /// <param name="random">Numbers in [0, 1) for names, the seed of each bot and the mass of the ones that fill a room; the shared random generator when left out.</param>
     /// <param name="reserved">Names no bot plays under (the ones accounts have); none when left out.</param>
     /// <param name="accounts">The account each bot name plays on; none when left out, and then bots play as guests do.</param>
-    /// <param name="rules">The rules of the snakes, for the range of a shot; the defaults when left out.</param>
+    /// <param name="rules">The rules of the snakes in force, for the range of a shot and the boost speed; the defaults when left out.</param>
     /// <param name="perks">The perks, for the cooldown perks a bot has; none when left out, and then bots never use them.</param>
     public BotRunner(BotOptions options, BotBrain brain, IGameStateService gameStates, IPlayerRoomService playerRooms,
         IOptions<SnakeConfiguration> snake, TimeProvider time, Func<double>? random = null, ReservedNames? reserved = null, BotAccounts? accounts = null,
-        SnakeRulesOptions? rules = null, PerkRules? perks = null)
+        LiveSettings<SnakeRulesOptions>? rules = null, PerkRules? perks = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(brain);
@@ -121,7 +122,7 @@ public sealed class BotRunner
         _gameStates = gameStates;
         _playerRooms = playerRooms;
         _snake = snake;
-        _rules = rules ?? new SnakeRulesOptions();
+        _rules = rules ?? new LiveSettings<SnakeRulesOptions>(new SnakeRulesOptions());
         _perks = perks;
         _shotCost = new ShotCostRules(_rules);
         _time = time;
@@ -357,6 +358,7 @@ public sealed class BotRunner
         var skill = mind.Skill;
         var head = ToPoint(bot.CurrentPosition);
         var room = gameState.Room;
+        var rules = _rules.Current;
         var speed = _snake.Value.Speed * (double)_snake.Value.HeadSize;
         return new BotView(
             head, bot.Heading, bot.Score, WidthOf(bot), room.Width, room.Height,
@@ -367,7 +369,8 @@ public sealed class BotRunner
         {
             Now = now,
             Rivals = RivalsNear(gameState, bot, head, skill.SenseRadius, now),
-            ShotRange = Math.Min(_rules.ShotRange, RoomSizeRules.ShotRangeLimit(room.Width, room.Height)),
+            ShotRange = Math.Min(rules.ShotRange, RoomSizeRules.ShotRangeLimit(room.Width, room.Height)),
+            BoostSpeed = rules.BoostSpeedMultiplier,
             Speed = speed,
             ShotSpeed = 2 * speed,
             Boosting = bot.IsBoosting,

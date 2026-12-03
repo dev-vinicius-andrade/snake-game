@@ -1,3 +1,5 @@
+using Domain.Game.Settings;
+
 namespace Domain.Game.Rules;
 
 public readonly record struct BoostResult(bool Active, int BoostTicks, long MassSpent, double SpeedMultiplier);
@@ -11,14 +13,22 @@ public readonly record struct BoostTrail(long Drop, double Owed);
 /// </summary>
 public sealed class BoostRules
 {
-    private readonly SnakeRulesOptions _options;
+    private readonly LiveSettings<SnakeRulesOptions> _settings;
 
-    public BoostRules(SnakeRulesOptions options)
+    /// <summary>Reads the options in force in <paramref name="settings"/> on every call, so a change applies from the next tick.</summary>
+    public BoostRules(LiveSettings<SnakeRulesOptions> settings)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        options.EnsureValid();
-        _options = options;
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings;
     }
+
+    /// <summary>Keeps these options for good; throws when they do not hold up.</summary>
+    public BoostRules(SnakeRulesOptions options) : this(new LiveSettings<SnakeRulesOptions>(options))
+    {
+    }
+
+    /// <summary>The options in force now.</summary>
+    private SnakeRulesOptions Options => _settings.Current;
 
     /// <summary>Added before rounding down, so a fraction that adds up to a whole one on paper does in the double's arithmetic.</summary>
     private const double Slack = 1e-9;
@@ -31,7 +41,7 @@ public sealed class BoostRules
     {
         if (owed < 0) throw new ArgumentOutOfRangeException(nameof(owed), owed, "Must not be negative.");
         if (massSpent < 0) throw new ArgumentOutOfRangeException(nameof(massSpent), massSpent, "Must not be negative.");
-        var total = owed + massSpent * _options.BoostTrailShare;
+        var total = owed + massSpent * Options.BoostTrailShare;
         var whole = Math.Floor(total + Slack);
         return new BoostTrail((long)whole, Math.Max(0, total - whole));
     }
@@ -47,9 +57,10 @@ public sealed class BoostRules
         if (boostTicks < 0) throw new ArgumentOutOfRangeException(nameof(boostTicks), boostTicks, "Must not be negative.");
         if (!requested || (!free && mass < 1)) return new BoostResult(false, 0, 0, 1.0);
 
+        var options = Options;
         var ticks = boostTicks + 1;
-        var ticksPerMass = (int)Math.Ceiling(_options.BoostTicksPerMass * Math.Max(1.0, boostLengthFactor));
-        var speed = _options.BoostSpeedMultiplier + Math.Max(0, speedBonus);
+        var ticksPerMass = (int)Math.Ceiling(options.BoostTicksPerMass * Math.Max(1.0, boostLengthFactor));
+        var speed = options.BoostSpeedMultiplier + Math.Max(0, speedBonus);
         if (free) return new BoostResult(true, 0, 0, speed);
         return ticks >= ticksPerMass
             ? new BoostResult(true, 0, 1, speed)

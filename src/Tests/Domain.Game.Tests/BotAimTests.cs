@@ -71,4 +71,15 @@ public sealed class BotAimTests
 
         Assert.True(boosting > calm + 0.2);
     }
+
+    [Fact]
+    public void AngleAt_ABoostingSnake_IsLedByTheBoostSpeedInForce()
+    {
+        var dice = new BotDice(1);
+        var usual = _aim.AngleAt(View(), Crossing with { Boosting = true }, 0, Sharp, ref dice);
+        dice = new BotDice(1);
+        var faster = _aim.AngleAt(View() with { BoostSpeed = 3 }, Crossing with { Boosting = true }, 0, Sharp, ref dice);
+
+        Assert.True(faster > usual + 0.1);
+    }
 }

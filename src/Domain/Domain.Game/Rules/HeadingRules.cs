@@ -1,3 +1,5 @@
+using Domain.Game.Settings;
+
 namespace Domain.Game.Rules;
 
 /// <summary>
@@ -8,14 +10,22 @@ public sealed class HeadingRules
 {
     private const double Epsilon = 1e-12;
 
-    private readonly SnakeRulesOptions _options;
+    private readonly LiveSettings<SnakeRulesOptions> _settings;
 
-    public HeadingRules(SnakeRulesOptions options)
+    /// <summary>Reads the options in force in <paramref name="settings"/> on every call, so a change applies from the next tick.</summary>
+    public HeadingRules(LiveSettings<SnakeRulesOptions> settings)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        options.EnsureValid();
-        _options = options;
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings;
     }
+
+    /// <summary>Keeps these options for good; throws when they do not hold up.</summary>
+    public HeadingRules(SnakeRulesOptions options) : this(new LiveSettings<SnakeRulesOptions>(options))
+    {
+    }
+
+    /// <summary>The options in force now.</summary>
+    private SnakeRulesOptions Options => _settings.Current;
 
     /// <summary>Wraps an angle into (-PI, PI].</summary>
     public double Normalize(double angle)
@@ -46,7 +56,7 @@ public sealed class HeadingRules
     {
         if (tickRate <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(tickRate), tickRate, "Must be greater than zero.");
-        return _options.TurnRateDegreesPerSecond * Math.PI / 180 * tickRate.TotalSeconds;
+        return Options.TurnRateDegreesPerSecond * Math.PI / 180 * tickRate.TotalSeconds;
     }
 
     /// <summary>Unit vector for a heading.</summary>

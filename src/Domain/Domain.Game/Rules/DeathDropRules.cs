@@ -1,3 +1,5 @@
+using Domain.Game.Settings;
+
 namespace Domain.Game.Rules;
 
 public readonly record struct PelletDrop(Point Position, long Value);
@@ -5,14 +7,22 @@ public readonly record struct PelletDrop(Point Position, long Value);
 /// <summary>Turns the mass of a dead snake into a bounded number of pellets along its body.</summary>
 public sealed class DeathDropRules
 {
-    private readonly SnakeRulesOptions _options;
+    private readonly LiveSettings<SnakeRulesOptions> _settings;
 
-    public DeathDropRules(SnakeRulesOptions options)
+    /// <summary>Reads the options in force in <paramref name="settings"/> on every call, so a change applies from the next tick.</summary>
+    public DeathDropRules(LiveSettings<SnakeRulesOptions> settings)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        options.EnsureValid();
-        _options = options;
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings;
     }
+
+    /// <summary>Keeps these options for good; throws when they do not hold up.</summary>
+    public DeathDropRules(SnakeRulesOptions options) : this(new LiveSettings<SnakeRulesOptions>(options))
+    {
+    }
+
+    /// <summary>The options in force now.</summary>
+    private SnakeRulesOptions Options => _settings.Current;
 
     /// <summary>
     /// Pellet count is min(mass, max pellets); values are split evenly, the remainder goes one by one to the first
@@ -23,7 +33,7 @@ public sealed class DeathDropRules
         ArgumentNullException.ThrowIfNull(body);
         if (mass <= 0 || body.Count == 0) return Array.Empty<PelletDrop>();
 
-        var count = (int)Math.Min(mass, _options.MaxDeathPellets);
+        var count = (int)Math.Min(mass, Options.MaxDeathPellets);
         return Enumerable.Range(0, count)
             .Select(index => new PelletDrop(body[index * body.Count / count], ValueOf(index, mass, count)))
             .ToArray();

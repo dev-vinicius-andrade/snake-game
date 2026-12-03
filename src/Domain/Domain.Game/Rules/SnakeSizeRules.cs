@@ -1,3 +1,5 @@
+using Domain.Game.Settings;
+
 namespace Domain.Game.Rules;
 
 /// <summary>
@@ -7,14 +9,22 @@ namespace Domain.Game.Rules;
 /// </summary>
 public sealed class SnakeSizeRules
 {
-    private readonly SnakeRulesOptions _options;
+    private readonly LiveSettings<SnakeRulesOptions> _settings;
 
-    public SnakeSizeRules(SnakeRulesOptions options)
+    /// <summary>Reads the options in force in <paramref name="settings"/> on every call, so a change applies from the next tick.</summary>
+    public SnakeSizeRules(LiveSettings<SnakeRulesOptions> settings)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        options.EnsureValid();
-        _options = options;
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings;
     }
+
+    /// <summary>Keeps these options for good; throws when they do not hold up.</summary>
+    public SnakeSizeRules(SnakeRulesOptions options) : this(new LiveSettings<SnakeRulesOptions>(options))
+    {
+    }
+
+    /// <summary>The options in force now.</summary>
+    private SnakeRulesOptions Options => _settings.Current;
 
     /// <summary>The segments a snake of this mass has: its <see cref="Size"/>, but never more than the longest a snake gets.</summary>
     public int TargetLength(int initialLength, long mass, int longest = int.MaxValue)
@@ -28,14 +38,14 @@ public sealed class SnakeSizeRules
     public int Size(int initialLength, long mass)
     {
         EnsureAtLeastOne(initialLength, nameof(initialLength));
-        return (int)Math.Min(int.MaxValue, initialLength + Math.Floor(Math.Max(mass, 0) / _options.MassPerSegment));
+        return (int)Math.Min(int.MaxValue, initialLength + Math.Floor(Math.Max(mass, 0) / Options.MassPerSegment));
     }
 
     /// <summary>
     /// The longest a snake gets: <see cref="SnakeRulesOptions.MaxLength"/>, or the limit of its room when that is shorter, but never
     /// shorter than a new snake.
     /// </summary>
-    public int FullLength(int initialLength, int longest = int.MaxValue) => Math.Max(initialLength, Math.Min(_options.MaxLength, longest));
+    public int FullLength(int initialLength, int longest = int.MaxValue) => Math.Max(initialLength, Math.Min(Options.MaxLength, longest));
 
     /// <summary>
     /// How big a snake with this many segments and this mass counts for: its segments while it can still get longer, and from its full
@@ -50,15 +60,15 @@ public sealed class SnakeSizeRules
     /// </summary>
     public double SegmentMass(int initialLength, int length, long mass, int longest = int.MaxValue)
         => length >= FullLength(initialLength, longest) && length > initialLength
-            ? Math.Max(_options.MassPerSegment, (double)Math.Max(mass, 0) / (length - initialLength))
-            : _options.MassPerSegment;
+            ? Math.Max(Options.MassPerSegment, (double)Math.Max(mass, 0) / (length - initialLength))
+            : Options.MassPerSegment;
 
     /// <summary>
     /// How many times wider than a new snake a snake of this mass is: 1 + sqrt(mass / widthDoublesAtMass), up to the limit. The root makes
     /// the first fruits show and a huge snake stop short of filling the screen.
     /// </summary>
     public double WidthScale(long mass)
-        => Math.Min(_options.MaxWidthScale, 1 + Math.Sqrt(Math.Max(mass, 0) / _options.WidthDoublesAtMass));
+        => Math.Min(Options.MaxWidthScale, 1 + Math.Sqrt(Math.Max(mass, 0) / Options.WidthDoublesAtMass));
 
     private static void EnsureAtLeastOne(int value, string name)
     {

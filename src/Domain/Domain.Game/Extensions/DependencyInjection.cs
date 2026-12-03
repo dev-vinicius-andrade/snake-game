@@ -1,6 +1,7 @@
 using Domain.Game.Constants;
 using Domain.Game.Rules;
 using Domain.Game.Services;
+using Domain.Game.Settings;
 using Domain.Game.Simulation;
 using Library.Commons.Game.Domain.Enums;
 using Library.Commons.Game.Domain.Interfaces.Entities;
@@ -34,8 +35,8 @@ public static class DependencyInjection
         services.AddSingleton<IPointAxisServices, PointAxisServices>();
         services.AddSingleton<ITickRateService, TickRateService>();
         services.AddSingleton<IObstacleService, ObstacleService>();
-        services.AddSingleton(new SnakeRulesOptions());
-        services.AddSingleton(new MassDamageOptions());
+        services.AddSingleton(new LiveSettings<SnakeRulesOptions>(new SnakeRulesOptions()));
+        services.AddSingleton(new LiveSettings<MassDamageOptions>(new MassDamageOptions()));
         services.AddSingleton(new SurvivalOptions());
         services.AddSingleton(perkOptions ?? new PerkOptions());
         services.AddSingleton(prizeOptions ?? new PrizeOptions());
@@ -69,7 +70,7 @@ public static class DependencyInjection
             provider.GetRequiredService<IPlayerRoomService>(),
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Library.Commons.Game.Domain.Entities.Configurations.SnakeConfiguration>>(),
             provider.GetService<TimeProvider>() ?? TimeProvider.System, reserved: provider.GetRequiredService<ReservedNames>(), accounts: provider.GetRequiredService<BotAccounts>(),
-            rules: provider.GetRequiredService<SnakeRulesOptions>(), perks: provider.GetRequiredService<PerkRules>()));
+            rules: provider.GetRequiredService<LiveSettings<SnakeRulesOptions>>(), perks: provider.GetRequiredService<PerkRules>()));
         services.AddSingleton<MassDamageRules>();
         services.AddSingleton<SnakeBodyRules>();
         services.AddSingleton<BodyShotRules>();

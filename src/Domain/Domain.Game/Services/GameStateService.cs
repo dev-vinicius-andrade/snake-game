@@ -4,6 +4,7 @@ using Domain.Game.Extensions;
 using Domain.Game.Helpers;
 using Domain.Game.Rules;
 using Domain.Game.Scripting;
+using Domain.Game.Settings;
 using Domain.Game.Stats;
 using Library.Commons.Game.Domain.Constants;
 using Library.Commons.Game.Domain.Entities;
@@ -44,7 +45,7 @@ public partial class GameStateService : IGameStateService
     private readonly BoostRules _boostRules;
     private readonly ShotCostRules _shotCost;
     private readonly MassDamageRules _massDamage;
-    private readonly SnakeRulesOptions _rulesOptions;
+    private readonly LiveSettings<SnakeRulesOptions> _rulesOptions;
     private readonly ShotCooldownRules _shotCooldownRules;
     private readonly HeadingRules _headingRules;
     private readonly PerkRules _perkRules;
@@ -112,7 +113,7 @@ public partial class GameStateService : IGameStateService
         ITickRateService tickRateService, IObstacleService obstacleService,
         SnakeSizeRules snakeSizeRules, SnakeCollisionRules snakeCollisionRules, DeathDropRules deathDropRules,
         SnakeBodyRules snakeBodyRules, BodyShotRules bodyShotRules,
-        BoostRules boostRules, MassDamageRules massDamage, SnakeRulesOptions rulesOptions,
+        BoostRules boostRules, MassDamageRules massDamage, LiveSettings<SnakeRulesOptions> rulesOptions,
         ShotCooldownRules shotCooldownRules, HeadingRules headingRules, PerkRules perkRules,
         TimeProvider? clock = null,
         IStatsReporter? statsReporter = null,
@@ -733,7 +734,10 @@ public partial class GameStateService : IGameStateService
     /// (<see cref="RoomSizeRules.ShotRangeLimit"/>), so in a small room a shot does not come round the world at its shooter.
     /// </summary>
     private double ShotRangeOf(IRoom room, double factor)
-        => Math.Min(ShotRangeRules.Range(_rulesOptions.ShotRange, factor, _rulesOptions.MaxShotRangeFactor), RoomSizeRules.ShotRangeLimit(room.Width, room.Height));
+    {
+        var rules = _rulesOptions.Current;
+        return Math.Min(ShotRangeRules.Range(rules.ShotRange, factor, rules.MaxShotRangeFactor), RoomSizeRules.ShotRangeLimit(room.Width, room.Height));
+    }
 
     private int ReloadTicks(PerkEffects perks)
         => Math.Max(1, (int)Math.Ceiling(_shotCooldownRules.CooldownTicks(_tickRateService.TickRate) * perks.ReloadFactor));
@@ -1745,8 +1749,9 @@ public partial class GameStateService : IGameStateService
     /// <summary>A new snake cannot be hurt for <see cref="SnakeRulesOptions.SpawnProtectionSeconds"/>, and passes through the others meanwhile.</summary>
     private void ProtectNewborn(IPlayer player)
     {
-        if (_rulesOptions.SpawnProtectionSeconds <= 0) return;
-        var until = _clock.GetUtcNow().AddSeconds(_rulesOptions.SpawnProtectionSeconds);
+        var seconds = _rulesOptions.Current.SpawnProtectionSeconds;
+        if (seconds <= 0) return;
+        var until = _clock.GetUtcNow().AddSeconds(seconds);
         player.ProtectedUntil = player.SpawnProtectedUntil = until;
     }
 

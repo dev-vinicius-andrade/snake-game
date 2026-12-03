@@ -9,8 +9,6 @@ namespace Domain.Game.Rules;
 /// </summary>
 public sealed class BotAim
 {
-    /// <summary>How much faster a boosting snake goes (docs/GAME_DESIGN.md, section 2).</summary>
-    private const double BoostFactor = 1.8;
     /// <summary>The share of the error the sharpest aim keeps.</summary>
     private const double SharpestShare = 0.15;
     /// <summary>The share of the right lead the clumsiest aim takes; the sharpest takes all of it.</summary>
@@ -51,7 +49,7 @@ public sealed class BotAim
         var aim = Math.Clamp(skill.Aim, 0, 1);
         var lead = ClumsiestLead + (1 - ClumsiestLead) * aim + dice.Bell() * LeadWobble * (1 - aim);
         var flight = view.ShotSpeed > 0 ? distance / view.ShotSpeed : 0;
-        var travel = view.Speed * (target.Boosting ? BoostFactor : 1) * flight * lead;
+        var travel = view.Speed * (target.Boosting ? view.BoostSpeed : 1) * flight * lead;
         var aimX = delta.X + Math.Cos(target.Heading) * travel;
         var aimY = delta.Y + Math.Sin(target.Heading) * travel;
         return Normalize(Math.Atan2(aimY, aimX) + dice.Bell() * Error(skill, distance, view.ShotRange, turnRate));

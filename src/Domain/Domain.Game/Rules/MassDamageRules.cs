@@ -1,3 +1,5 @@
+using Domain.Game.Settings;
+
 namespace Domain.Game.Rules;
 
 /// <summary>Where a hit lands on a snake.</summary>
@@ -14,22 +16,32 @@ public enum HitPart
 /// </summary>
 public sealed class MassDamageRules
 {
-    private readonly MassDamageOptions _options;
+    private readonly LiveSettings<MassDamageOptions> _settings;
 
-    public MassDamageRules(MassDamageOptions options)
+    /// <summary>Reads the options in force in <paramref name="settings"/> on every call, so a change applies from the next tick.</summary>
+    public MassDamageRules(LiveSettings<MassDamageOptions> settings)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        options.EnsureValid();
-        _options = options;
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings;
     }
 
+    /// <summary>Keeps these options for good; throws when they do not hold up.</summary>
+    public MassDamageRules(MassDamageOptions options) : this(new LiveSettings<MassDamageOptions>(options))
+    {
+    }
+
+    /// <summary>The options in force now.</summary>
+    private MassDamageOptions Options => _settings.Current;
+
     /// <summary>The share of its mass a hit takes: base * (Ls / Lt)^exponent, never more than the part's most.</summary>
-    public double Share(HitPart part, int shooterSize, int targetSize)
+    public double Share(HitPart part, int shooterSize, int targetSize) => Share(Options, part, shooterSize, targetSize);
+
+    private static double Share(MassDamageOptions options, HitPart part, int shooterSize, int targetSize)
     {
         EnsureValidSize(shooterSize, nameof(shooterSize));
         EnsureValidSize(targetSize, nameof(targetSize));
-        var (share, _, most) = NumbersOf(part);
-        return Math.Min(most, share * Math.Pow((double)shooterSize / targetSize, _options.SizeRatioExponent));
+        var (share, _, most) = NumbersOf(options, part);
+        return Math.Min(most, share * Math.Pow((double)shooterSize / targetSize, options.SizeRatioExponent));
     }
 
     /// <summary>
@@ -40,9 +52,10 @@ public sealed class MassDamageRules
     public long MassLost(HitPart part, int shooterSize, int targetSize, long mass, double factor = 1)
     {
         if (factor < 0) throw new ArgumentOutOfRangeException(nameof(factor), factor, "Must not be negative.");
-        var share = Share(part, shooterSize, targetSize);
+        var options = Options;
+        var share = Share(options, part, shooterSize, targetSize);
         if (mass <= 0) return 0;
-        var (_, minimum, _) = NumbersOf(part);
+        var (_, minimum, _) = NumbersOf(options, part);
         var taken = Math.Max(minimum, share * mass) * factor;
         if (taken <= 0) return 0;
         return Math.Min(mass, Math.Max(1, (long)Math.Round(taken, MidpointRounding.AwayFromZero)));
@@ -53,7 +66,7 @@ public sealed class MassDamageRules
         => mass <= 0 || MassLost(part, shooterSize, targetSize, mass, factor) >= mass;
 
     /// <summary>The mass a second a regeneration of this many points gives: a flat little, far less than eating.</summary>
-    public double RegenerationPerSecond(double points) => Math.Max(0, points) * _options.RegenerationMassPerPoint;
+    public double RegenerationPerSecond(double points) => Math.Max(0, points) * Options.RegenerationMassPerPoint;
 
     /// <summary>
     /// The mass a heal of this many points gives a snake that has <paramref name="mass"/>: what a hit on its body by a snake of its own size
@@ -63,18 +76,22 @@ public sealed class MassDamageRules
     public long HealMass(double points, long mass)
     {
         if (points < 0) throw new ArgumentOutOfRangeException(nameof(points), points, "Must not be negative.");
-        var bodyHit = Math.Max(_options.BodyMinimum, _options.BodyShare * Math.Max(mass, 0));
-        var healed = (long)Math.Round(points / _options.HealPointsPerBodyHit * bodyHit, MidpointRounding.AwayFromZero);
-        return Math.Min(healed, _options.HealMost);
+        var options = Options;
+        var bodyHit = Math.Max(options.BodyMinimum, options.BodyShare * Math.Max(mass, 0));
+        var healed = (long)Math.Round(points / options.HealPointsPerBodyHit * bodyHit, MidpointRounding.AwayFromZero);
+        return Math.Min(healed, options.HealMost);
     }
 
     /// <summary>The mass a mend gives a snake that has <paramref name="mass"/>: what a hit on its head by a snake of its own size would take.</summary>
     public long MendMass(long mass)
-        => (long)Math.Round(Math.Max(_options.HeadMinimum, _options.HeadShare * Math.Max(mass, 0)), MidpointRounding.AwayFromZero);
+    {
+        var options = Options;
+        return (long)Math.Round(Math.Max(options.HeadMinimum, options.HeadShare * Math.Max(mass, 0)), MidpointRounding.AwayFromZero);
+    }
 
-    private (double Share, long Minimum, double Most) NumbersOf(HitPart part) => part == HitPart.Head
-        ? (_options.HeadShare, _options.HeadMinimum, _options.HeadMaxShare)
-        : (_options.BodyShare, _options.BodyMinimum, _options.BodyMaxShare);
+    private static (double Share, long Minimum, double Most) NumbersOf(MassDamageOptions options, HitPart part) => part == HitPart.Head
+        ? (options.HeadShare, options.HeadMinimum, options.HeadMaxShare)
+        : (options.BodyShare, options.BodyMinimum, options.BodyMaxShare);
 
     private static void EnsureValidSize(int size, string name)
     {

@@ -101,8 +101,11 @@ public sealed record BotView(
     /// <summary>How fast a shot flies, in world units a second.</summary>
     public double ShotSpeed { get; init; } = 450;
 
-    /// <summary>Whether it is boosting itself, and so going 1.8 times as fast.</summary>
+    /// <summary>Whether it is boosting itself, and so going <see cref="BoostSpeed"/> times as fast.</summary>
     public bool Boosting { get; init; }
+
+    /// <summary>How many times faster a boosting snake goes (<see cref="SnakeRulesOptions.BoostSpeedMultiplier"/> in force).</summary>
+    public double BoostSpeed { get; init; } = 1.8;
 
     /// <summary>How many times faster than a snake's speed a dash of its own makes it go now; 1 while none is on.</summary>
     public double DashFactor { get; init; } = 1;
@@ -201,8 +204,6 @@ public sealed class BotBrain
     private const double ChaseAggression = 0.5;
     /// <summary>How far to either side of its heading a bot looks for a head to turn to, in radians (30 degrees).</summary>
     private const double AimCone = Math.PI / 6;
-    /// <summary>How much faster a boosting snake goes.</summary>
-    private const double BoostFactor = 1.8;
     /// <summary>How much the way a bot wanders drifts at each thought, either way, in radians.</summary>
     private const double WanderTurn = 0.3;
     /// <summary>How much of the width of a head a bot lets its aim be off by before it holds fire.</summary>
@@ -697,7 +698,7 @@ public sealed class BotBrain
     private static double Danger(BotView view, BotSkill skill, double angle, bool? boosting = null, double? lookahead = null)
     {
         var danger = 0.0;
-        var speed = view.Speed * ((boosting ?? view.Boosting) ? BoostFactor : 1) * Math.Max(1, view.DashFactor);
+        var speed = view.Speed * ((boosting ?? view.Boosting) ? view.BoostSpeed : 1) * Math.Max(1, view.DashFactor);
         var far = lookahead ?? skill.Lookahead + speed * skill.ReactionMilliseconds / 1000 * (1 + Math.Clamp(skill.Composure, 0, 1));
         for (var index = 0; index < view.Snakes.Count; index++) danger = Math.Max(danger, Closeness(view, view.Snakes[index], angle, far));
         for (var index = 0; index < view.Hazards.Count; index++) danger = Math.Max(danger, Closeness(view, view.Hazards[index], angle, far));
