@@ -44,6 +44,7 @@ public sealed class RuleRunner
     private readonly TimeProvider _time;
     private readonly Func<double> _random;
     private readonly CustomEventRunner? _customEvents;
+    private readonly WorldEventRules? _worldEvents;
     private readonly Action<RuleFailure>? _failed;
     private readonly ConcurrentDictionary<Guid, RoomRules> _rooms = new();
 
@@ -108,8 +109,9 @@ public sealed class RuleRunner
     /// <param name="random">Gives numbers from 0 up to 1: chances, where food falls. Defaults to the shared generator.</param>
     /// <param name="customEvents">Tells whether a custom event marks strikes, for the EnterEvent rules; without it none does.</param>
     /// <param name="failed">Told of every rule ended in a room.</param>
+    /// <param name="worldEvents">The world events in force, for the most strikes a room holds at once; the defaults without them.</param>
     public RuleRunner(RuleMechanicCatalog catalog, RuleMoments moments, IGameStateService gameStates, IRuleWorld world, EventMassLedger ledger,
-        TimeProvider time, Func<double>? random = null, CustomEventRunner? customEvents = null, Action<RuleFailure>? failed = null)
+        TimeProvider time, Func<double>? random = null, CustomEventRunner? customEvents = null, Action<RuleFailure>? failed = null, WorldEventRules? worldEvents = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(moments);
@@ -126,6 +128,7 @@ public sealed class RuleRunner
         _random = random ?? Random.Shared.NextDouble;
         _customEvents = customEvents;
         _failed = failed;
+        _worldEvents = worldEvents;
     }
 
     /// <summary>Answers the moments of the room since the last frame and moves its rules on. Returns the snakes the effects killed, to be told and removed with the others.</summary>
@@ -430,7 +433,7 @@ public sealed class RuleRunner
             }
             case RuleEffectKind.Strike:
             {
-                if (gameState.Strikes.Count >= WorldEventRunner.MaxActiveStrikes) return;
+                if (gameState.Strikes.Count >= (_worldEvents?.Tuning ?? WorldEventTuningOptions.Defaults).MaxActiveStrikes) return;
                 var head = _world.HeadOf(target);
                 var strike = new WorldStrike(head.X, head.Y, numbers[0].Evaluate(slots), now.AddMilliseconds(numbers[1].Evaluate(slots)));
                 var id = Guid.NewGuid();

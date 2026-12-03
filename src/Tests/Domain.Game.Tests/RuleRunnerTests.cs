@@ -443,12 +443,12 @@ public sealed class RuleRunnerTests
     public void AStrike_IsDropped_WhenTheRoomHasItsCapOfMarkedStrikes()
     {
         var (runner, _, moments) = Runner(Rule("bolt", RuleTrigger.Eat, null, new RuleMechanicEffect { Effect = RuleEffectKind.Strike, Radius = "50" }));
-        for (var index = 0; index < WorldEventRunner.MaxActiveStrikes; index++) _state.Strikes[Guid.NewGuid()] = new WorldStrike(0, 0, 10, _time.Now.AddHours(1));
+        for (var index = 0; index < WorldEventTuningOptions.Defaults.MaxActiveStrikes; index++) _state.Strikes[Guid.NewGuid()] = new WorldStrike(0, 0, 10, _time.Now.AddHours(1));
 
         Tell(moments, RuleTrigger.Eat, _ana);
         Pass(runner);
 
-        Assert.Equal(WorldEventRunner.MaxActiveStrikes, _state.Strikes.Count);
+        Assert.Equal(WorldEventTuningOptions.Defaults.MaxActiveStrikes, _state.Strikes.Count);
     }
 
     /// <summary>An expression can pass the sample grid and still give more somewhere between its points: the cap holds at run time anyway.</summary>

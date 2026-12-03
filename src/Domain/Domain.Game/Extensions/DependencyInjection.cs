@@ -107,7 +107,7 @@ public static class DependencyInjection
             return new RuleRunner(provider.GetRequiredService<RuleMechanicCatalog>(), provider.GetRequiredService<RuleMoments>(), gameStates,
                 gameStates as IRuleWorld ?? throw new InvalidOperationException("The game state service does not run rule mechanics."),
                 provider.GetRequiredService<EventMassLedger>(), provider.GetService<TimeProvider>() ?? TimeProvider.System,
-                customEvents: provider.GetRequiredService<CustomEventRunner>(), failed: provider.GetService<Action<RuleFailure>>());
+                customEvents: provider.GetRequiredService<CustomEventRunner>(), failed: provider.GetService<Action<RuleFailure>>(), worldEvents: provider.GetService<WorldEventRules>());
         });
     }
 

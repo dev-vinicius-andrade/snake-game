@@ -144,3 +144,11 @@ Domain/Domain.Game/Rules/BotGoals.cs | 500 | phase 5 (bots, Advanced)
 Domain/Domain.Game/Rules/BotGoals.cs | 1500 | phase 5 (bots, Advanced)
 Domain/Domain.Game/Rules/BotGoals.cs | 2000 | phase 5 (bots, Advanced)
 Domain/Domain.Game/Rules/BotGoals.cs | 3600 | phase 5 (bots, Advanced)
+# Rule mechanics (phase 7, docs/RULE_MECHANICS.md): wire values of the enums, the safety limits of admin-made rules and the ranges of their inputs.
+Domain/Domain.Game/Rules/RuleMechanicDefinition.cs | /^\s*\w+ = \d+,?$/ | enum values written to stored configs
+Domain/Domain.Game/Rules/RuleMechanicLimits.cs | /public const / | safety limits of admin-made rules: sizes, caps, failure handling
+Domain/Domain.Game/Rules/RuleMechanicInputs.cs | /new\("", "", / | range and sample value of a rule expression input, for checking expressions
+Domain/Domain.Game/Rules/RuleMechanicInputs.cs | /public const int MostOfTrigger/ | most inputs a trigger offers
+Domain/Domain.Game/Rules/RuleMechanicRules.cs | /const int (MostGridEvaluations|MostValuesPerInput) = / | cost bounds of checking an expression over its input grid
+Domain/Domain.Game/Rules/RuleMechanicRules.cs | /new RuleEffectField\("", "", 0, 0\.99/ | validation range of a take share
+Domain/Domain.Game/Rules/RuleMechanicRules.cs | /count - 3\)|, 3\)\);/ | input grid spacing: ends plus cubic steps between
