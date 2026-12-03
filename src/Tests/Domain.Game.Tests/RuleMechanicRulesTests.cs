@@ -46,6 +46,13 @@ public sealed class RuleMechanicRulesTests
     }
 
     [Fact]
+    public void TheVersion_CountsTheSaves_FromOne()
+    {
+        Assert.Empty(ErrorsOf(rule => rule with { Version = 7 }));
+        Assert.Equal("version", Single(rule => rule with { Version = 0 }).Field);
+    }
+
+    [Fact]
     public void TheJsonShape_IsCamelCase_WithEnumsByName_AndExpressionsAsText()
     {
         var json = JsonSerializer.SerializeToElement(GiantSlayer() with { NameEn = "Giant slayer" }, GameplayConfig.Json);

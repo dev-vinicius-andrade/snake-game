@@ -115,7 +115,7 @@ public sealed record RuleMechanicEffect
 /// </summary>
 public sealed record RuleMechanicDefinition
 {
-    /// <summary>The shape of a rule this code reads; stored with it so a later shape can read an older one.</summary>
+    /// <summary>The version of a rule never saved: the first.</summary>
     public const int CurrentVersion = 1;
 
     /// <summary><c>[a-z0-9-]</c>, 2 to 40. A room switches it as <c>rule:&lt;id&gt;</c>.</summary>
@@ -123,6 +123,10 @@ public sealed record RuleMechanicDefinition
 
     public RuleMechanicStatus Status { get; init; } = RuleMechanicStatus.Off;
 
+    /// <summary>
+    /// Counts the saves of the rule, from 1: the manager raises it on every change and refuses a save sent with another than the stored one (an editor
+    /// that read the rule before someone else changed it). The game reads nothing from it.
+    /// </summary>
     public int Version { get; init; } = CurrentVersion;
 
     /// <summary>A name for the administrators, in English; left out, the id. Plain text.</summary>

@@ -146,7 +146,7 @@ public static partial class RuleMechanicRules
         void Add(string field, string message, int? position = null) => errors.Add(new RuleMechanicError(id, field, message) { Position = position });
 
         IdErrors(id, Add);
-        if (rule.Version is < 1 or > RuleMechanicDefinition.CurrentVersion) Add("version", $"Version {rule.Version} is not known.");
+        if (rule.Version < RuleMechanicDefinition.CurrentVersion) Add("version", $"The version counts the saves of the rule, from {RuleMechanicDefinition.CurrentVersion}.");
         if (!Enum.IsDefined(rule.Status)) Add("status", "The status must be Off, Trial or Live.");
         TextErrors("nameEn", rule.NameEn, RuleMechanicLimits.MaxNameLength, Add);
         TextErrors("namePt", rule.NamePt, RuleMechanicLimits.MaxNameLength, Add);
