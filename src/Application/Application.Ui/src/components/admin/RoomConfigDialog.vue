@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import RoomConfigPanel from "@/components/rooms/RoomConfigPanel.vue";
+import ToggleRow from "@/components/rooms/ToggleRow.vue";
 import type { useAdminGameplay } from "@/composables/useAdminGameplay";
 import { WORLD_EVENT_TRIGGERS, type AdminRoom, type TriggerResult, type useAdminRooms } from "@/composables/useAdminRooms";
-import { defaultChoices, parseChoices, type RoomGameplayChoices } from "@/game/roomGameplay";
+import type { useRuleMechanics } from "@/composables/useRuleMechanics";
+import { defaultChoices, parseChoices, toggleOf, withToggle, type RoomGameplayChoices, type ToggleState } from "@/game/roomGameplay";
+import { ruleLabel, trialRules } from "@/game/ruleMechanics";
 import { useLocale } from "@/composables/useLocale";
 import { catalogFromConfig, customEventLabel, customEventTrigger, emptyCatalog } from "@/game/roomToggles";
 import { getText } from "@/helpers";
@@ -11,9 +14,14 @@ import { getText } from "@/helpers";
 /**
  * The configuration of one room: which of the perks, prizes, rewards and world events the administrator made are on there, and how strong
  * the storms and the boss are. It is the one place a room is configured. There is also a way to start a world event in the room right
- * now, to try it or to liven the room up.
+ * now, to try it or to liven the room up. The rule mechanics in Trial are switched on here, one room at a time (`rule:<id>`).
  */
-const props = defineProps<{ target: AdminRoom | null; admin: ReturnType<typeof useAdminRooms>; gameplay: ReturnType<typeof useAdminGameplay> }>();
+const props = defineProps<{
+  target: AdminRoom | null;
+  admin: ReturnType<typeof useAdminRooms>;
+  gameplay: ReturnType<typeof useAdminGameplay>;
+  mechanics: ReturnType<typeof useRuleMechanics>;
+}>();
 const emit = defineEmits<{ (event: "close"): void }>();
 
 const choices = ref<RoomGameplayChoices>(defaultChoices());
@@ -28,6 +36,7 @@ watch(
     choices.value = { ...saved.value };
     failed.value = false;
     triggered.value = null;
+    if (next && props.mechanics.status.value === "idle") void props.mechanics.load();
   },
   { immediate: true }
 );
@@ -53,6 +62,13 @@ const customTriggers = computed(() =>
   catalog.value.events.filter((event) => event.custom).map((event) => ({ kind: customEventTrigger(event.id), label: customEventLabel(event, locale.value) }))
 );
 
+/** The rule mechanics in Trial: off in a room until it switches them on. Their names are the admin's own, shown as text. */
+const trialMechanics = computed(() => trialRules(props.mechanics.rules.value).map((rule) => ({ id: rule.id, label: ruleLabel(rule, locale.value) })));
+
+function toggleMechanic(id: string, state: ToggleState) {
+  choices.value = withToggle(choices.value, "rule", id, state);
+}
+
 const triggerLabel = (kind: string) =>
   customTriggers.value.find((entry) => entry.kind === kind)?.label ?? getText({ key: `gameplayPicker.features.${kind}` });
 
@@ -71,6 +87,20 @@ const triggerText = computed(() => {
       <VCardText>
         <p class="mb-3">{{ getText({ key: "gameplayPicker.roomHint" }) }}</p>
         <RoomConfigPanel v-model="choices" :catalog="catalog" />
+        <section class="mt-4" data-section="rule">
+          <h3 class="section-title">{{ getText({ key: "admin.mechanics.roomTrial" }) }}</h3>
+          <p class="section-hint">{{ getText({ key: "admin.mechanics.roomTrialHint" }) }}</p>
+          <p v-if="trialMechanics.length === 0" class="section-hint">{{ getText({ key: "admin.mechanics.roomTrialEmpty" }) }}</p>
+          <ToggleRow
+            v-for="rule in trialMechanics"
+            :key="rule.id"
+            :label="rule.label"
+            :state="toggleOf(choices, 'rule', rule.id)"
+            :on-by-default="false"
+            :data-item="`rule:${rule.id}`"
+            @update:state="(state: ToggleState) => toggleMechanic(rule.id, state)"
+          />
+        </section>
         <div v-if="failed" class="text-error mt-2" role="alert">{{ getText({ key: `admin.${admin.error.value ?? "unavailable"}` }) }}</div>
 
         <p class="mt-5 mb-2">{{ getText({ key: "gameplayPicker.triggerHint" }) }}</p>
@@ -96,3 +126,15 @@ const triggerText = computed(() => {
     </VCard>
   </VDialog>
 </template>
+
+<style scoped>
+.section-title {
+  margin: 0;
+  font-size: 1rem;
+}
+.section-hint {
+  margin: 6px 0;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+</style>
