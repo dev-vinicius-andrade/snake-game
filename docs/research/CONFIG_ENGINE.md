@@ -9,7 +9,7 @@ live in v1.0.74); **phase 3 built** (domain, manager and the admin page's formul
 `SnakeRulesOptions` and `MassDamageOptions` used by their rules, formulas in `GameSettings` schema, check and apply, and the domain API
 `GameSettings.Samples` / `GameSettings.Evaluate` for the check samples and the evaluate route); **phase 3 manager part built** (formulas
 in the schema and the values as text, error `position`, check `samples`, `POST /admin/gameplay/settings/evaluate` and the MCP read tool
-`evaluate_game_formula`, see [GAME_SETTINGS.md](../GAME_SETTINGS.md)); **phase 7 (rule mechanics, 3c) designed, not approved**. Phase 1 of the "unified game
+`evaluate_game_formula`, see [GAME_SETTINGS.md](../GAME_SETTINGS.md)); **phase 7 (rule mechanics, 3c) designed and answered by the owner (decisions 6 and 7), not built**. Phase 1 of the "unified game
 configuration engine" request (2026-12-02); the owner's decisions are in section 4.
 
 Goal: every number and formula that decides how the game plays (movement, size, boost, shots, damage, healing, food, rooms and map,
@@ -212,7 +212,7 @@ numbers fail the build.
 | 4 | The other groups: food, rooms and map, spawn, perk side numbers, fixed parts of events, survival, skill tree, progression, coins, kept lives, bot careers, cosmetic drops; dead settings removed; the generated per-category MCP tools of 2.5 (`rules_<category>`, `change_rules_<category>`) for every group, those of phases 2 and 3 included | magic-number sweep test passes; every category lists its two tools |
 | 5 | Bots (owner only, section 4), presets, import/export, push of revisions | |
 | 6 | Review (architecture/parity, security/performance) and end-to-end check: change by MCP, see it on the page, prove it in a game-server test, revert on the page, read the revert by MCP; then deploy | sign-off report |
-| 7 | Rule mechanics: new mechanics made by an admin as trigger + condition + effects, no deploy (section 3c). Designed, not approved | the example rule of 3c, made by MCP in Trial, proven in a game-server test; bad rules refused; a failing rule ends itself |
+| 7 | Rule mechanics: new mechanics made by an admin as trigger + condition + effects, no deploy (section 3c), with coins and XP effects and a pair of MCP tools per rule | the example rule of 3c, made by MCP in Trial, proven in a game-server test; bad rules refused; a failing rule ends itself |
 
 Each phase is its own commits, tested, deployed after the owner says so. Migrations applied only when the owner says so.
 
@@ -323,7 +323,7 @@ a calculator (one number field per input, starting at its example, and the outpu
 `shooterSize` with `targetSize` at its example for the damage formulas; 41 points from the evaluate route; small inline SVG, axis ends
 labelled). Reset to default as any setting.
 
-## 3c. Phase 7: rule mechanics (designed, not approved)
+## 3c. Phase 7: rule mechanics (designed, owner's answers in, not built)
 
 **The need** (owner, 2026-12-03): configurable expressions for other kinds of mechanics, and new mechanics added the same way. Phases
 2 to 4 tune rules that exist; this phase lets an admin **add** a mechanic with no deploy ("a kill of a much bigger snake gives 3 s of
@@ -355,6 +355,9 @@ schedules, and it reuses their safety pieces.
 | `Spawn` | the snake is born | `livesKept` |
 | `Tick` | every `everySeconds` (1 to 600) of a living snake | `inZone` (1/0), `distanceToEdge` |
 | `Boost` | a boost spends mass | `massSpent` |
+| `EnterEvent` | the head enters the area of a running world event or custom event | `strikes` (1/0: the event marks strikes), `secondsLeft` |
+| `PickPerk` | the snake takes a perk or a reward | `tier`, `perksHeld` |
+| `LevelUp` | the first spawn after a life whose report raised the account's level (the manager's `xp.leveledUp`, kept by the game server per account until then; lost on a restart, and guests never level) | `level` |
 
 Inputs never tell a bot from a person: no `isBot`, no id, no name. A rule acts on bots and people alike, so it never shows which is which.
 
@@ -368,8 +371,14 @@ Inputs never tell a bot from a person: no `isBot`, no id, no name. A rule acts o
 | `DropFood` | `count`, `value` | the food field (`RainFood`), around the snake's head | at most 20 a firing; the room's food ceiling (1.5 × normal) |
 | `Strike` | `radius`, `warningMilliseconds`, `headsToo` (off) | `StrikeArea`, at the snake's head | the room's cap of 40 marked strikes |
 
-No effect writes coins, XP, achievements or anything the manager stores (a later step, and owner only if ever). No effect names a
-player or shows text: what happens shows through what the client already draws (mass, power-up, food, strikes).
+| `GiveCoins` | `amount` | added to the life's report (`ruleCoins`); the manager pays it with the life's other coins (`CoinRules`), a part `rules` in `coins` and on the death screen | at most 50 a firing, 200 a life, 1000 an account a UTC day |
+| `GiveXp` | `amount` | the same, `ruleXp`, paid by `XpRules` | at most 100 a firing, 400 a life, 2000 an account a UTC day |
+
+Coins and XP (decision 7): the game server only counts them in the life; the manager pays them when the life is reported, once per report
+like the rest, and enforces the caps (per life and per account a day), so a game server cannot be made to mint more. A guest gets
+nothing, as for the other coins. A bot's account is paid by exactly the same rule (it passes for a person, [BOTS.md](../BOTS.md)).
+Achievements stay out of reach of rules. No effect names a player or shows text: what happens shows through what the client already draws
+(mass, power-up, food, strikes) and the death screen's coins and XP.
 
 ### Running and safety (the custom events' rules)
 
@@ -377,8 +386,9 @@ player or shows text: what happens shows through what the client already draws (
   Conditions and amounts are compiled formulas (3b cache), evaluated without allocating.
 - Order: rules of a trigger run in id order; an effect never fires a trigger in the same tick (a `GiveMass` does not fire `Eat`), so no
   chain and no loop.
-- **Off** never runs; **Trial** only in rooms switched on (`rule:<id>`); **Live** in every room unless switched off there. Any admin
-  makes, edits and tries rules; putting one Live or changing a Live one is **owner only** (as custom events).
+- **Off** never runs; **Trial** only in rooms switched on (`rule:<id>`); **Live** in every room unless switched off there. **Any admin**
+  makes, edits, tries and puts rules Live (decision 7; unlike custom events, where Live is owner only). Every change is in the change log
+  with who made it, and the caps above hold whoever wrote the rule.
 - **Fails safe**: each firing inside its own `try` and timed; an exception, or all rules of a room above 0.5 ms a tick for 30 ticks,
   ends that rule in the room; three failures in a row switch it off on the server until the revision changes (logged).
 - Validation on save (`RuleMechanicRules`): known trigger, inputs and effect kinds; every expression parses and, on the 3b sample grid of
@@ -391,7 +401,7 @@ player or shows text: what happens shows through what the client already draws (
 - Routes under the admin auth: `GET /admin/rule-mechanics`, `GET /admin/rule-mechanics/options` (triggers, inputs, effects and caps),
   `POST .../check` (errors with position, sample outputs per expression), `PUT .../{id}`, `PUT .../{id}/status`, `DELETE .../{id}`.
 - MCP: `rule_mechanics`, `rule_mechanic_options`, `check_rule_mechanic` (read); `save_rule_mechanic`, `set_rule_mechanic_status`,
-  `delete_rule_mechanic` (two calls each, owner-only where the HTTP route is); and for **each stored rule its own pair**,
+  `delete_rule_mechanic` (two calls each, for any admin's write key); and for **each stored rule its own pair**,
   `rule_<id>` and `change_rule_<id>` (2.5, decision 6), listed again when a rule is made or deleted.
 - Admin page: a **Mechanics** tab: list with status, an editor (trigger select, condition and amount fields reusing `RuleFormulaField`
   with the trigger's inputs as chips and the calculator, effect rows), Trial switch per room from **Configure** as custom events.
@@ -405,11 +415,11 @@ player or shows text: what happens shows through what the client already draws (
 
 A game-server test kills a snake twice the killer's mass and sees the `BoostSpeed` power-up for 3 s; a kill of a smaller one gives nothing.
 
-### Open questions for the owner
+### Owner's answers (2026-12-03, decision 7)
 
-1. Live owner only (as custom events), or any admin?
-2. Effects on coins or XP: never, or a later owner-only step?
-3. More triggers wanted now (enter a world event's area, pick a perk, level up)?
+1. Live: **any admin**.
+2. Coins and XP: **yes**, as `GiveCoins` and `GiveXp`, paid by the manager with caps.
+3. More triggers: **yes**, `EnterEvent`, `PickPerk` and `LevelUp`.
 
 ## 4. Decisions (owner, 2026-12-02)
 
@@ -422,3 +432,5 @@ A game-server test kills a snake twice the killer's mass and sees the `BoostSpee
 5. **Live games: next tick.** Settings marked `NewRooms` or `Restart` still wait for that.
 6. **Every rule has its own MCP tools** (2026-12-03): a read and a write tool per settings category and per rule mechanic, generated
    from the schema and the stored rules (2.5), on top of the generic tools. A rule without its tools is not done.
+7. **Rule mechanics (3c)** (2026-12-03): any admin puts a rule Live; rules may give coins and XP, paid by the manager with caps;
+   the triggers include `EnterEvent`, `PickPerk` and `LevelUp`.
