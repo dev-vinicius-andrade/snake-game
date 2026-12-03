@@ -114,7 +114,8 @@ public sealed class McpServerTests
 
         var tools = await client.ListToolsAsync();
 
-        Assert.Equal(ReadTools, tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
+        // the attribute tools pinned, and the generated read tools of every settings category (McpGeneratedToolsTests)
+        Assert.Equal(ReadTools.Concat(McpGeneratedToolsTests.GeneratedNames().Read).Order(StringComparer.Ordinal), tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -125,10 +126,11 @@ public sealed class McpServerTests
 
         var tools = await client.ListToolsAsync();
 
-        Assert.Equal(ReadTools.Concat(WriteTools).Order(StringComparer.Ordinal), tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
+        var (generatedRead, generatedWrite) = McpGeneratedToolsTests.GeneratedNames();
+        Assert.Equal(ReadTools.Concat(WriteTools).Concat(generatedRead).Concat(generatedWrite).Order(StringComparer.Ordinal), tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
         Assert.Equal(WriteTools, McpToolGate.WriteToolNames.Order(StringComparer.Ordinal));
-        Assert.All(tools.Where(tool => WriteTools.Contains(tool.Name)), tool => Assert.Contains("two calls", tool.Description, StringComparison.OrdinalIgnoreCase));
-        Assert.All(tools.Where(tool => ReadTools.Contains(tool.Name)), tool => Assert.True(tool.ProtocolTool.Annotations?.ReadOnlyHint));
+        Assert.All(tools.Where(tool => WriteTools.Contains(tool.Name) || generatedWrite.Contains(tool.Name)), tool => Assert.Contains("two calls", tool.Description, StringComparison.OrdinalIgnoreCase));
+        Assert.All(tools.Where(tool => ReadTools.Contains(tool.Name) || generatedRead.Contains(tool.Name)), tool => Assert.True(tool.ProtocolTool.Annotations?.ReadOnlyHint));
     }
 
     [Fact]

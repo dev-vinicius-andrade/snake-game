@@ -11,7 +11,7 @@ namespace Application.Manager.Api.Controllers;
 [Route("admin/mcp")]
 [ApiController]
 [AdminAuth]
-public class AdminMcpController(McpOverview overview, McpChangeLog history, McpKeys keys) : Controller
+public class AdminMcpController(McpOverview overview, McpChangeLog history, McpKeys keys, Mcp.Generated.McpGeneratedTools? generated = null) : Controller
 {
     /// <summary>The public path of the server on the site (the site passes <c>/api</c> on to the manager without it).</summary>
     public const string PublicPath = "/api" + McpServiceCollectionExtensions.Path;
@@ -33,7 +33,7 @@ public class AdminMcpController(McpOverview overview, McpChangeLog history, McpK
                 notes = overview.Notes,
             },
             address = PublicPath,
-            tools = McpToolCatalog.Tools,
+            tools = McpToolCatalog.With(generated),
             guarantees = McpDescriptions.Guarantees,
             history = history.Page(skip, take),
         });

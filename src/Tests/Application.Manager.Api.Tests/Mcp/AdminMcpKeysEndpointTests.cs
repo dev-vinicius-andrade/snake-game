@@ -271,7 +271,8 @@ public sealed partial class AdminMcpKeysEndpointTests
 
         var tools = await client.ListToolsAsync();
 
-        Assert.Equal(McpToolGate.AllToolNames.Order(StringComparer.Ordinal), tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
+        var (generatedRead, generatedWrite) = McpGeneratedToolsTests.GeneratedNames();
+        Assert.Equal(McpToolGate.AllToolNames.Concat(generatedRead).Concat(generatedWrite).Order(StringComparer.Ordinal), tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
         Assert.All(tools, tool =>
         {
             Assert.DoesNotContain("key", tool.Name, StringComparison.OrdinalIgnoreCase);

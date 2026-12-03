@@ -19,31 +19,38 @@ public sealed class McpGameSettingsWrites(IGameSettingsService settings, McpConf
     /// <summary>What the confirm saves: on the revision the summary was made on, so it saves exactly what the summary said or nothing.</summary>
     private sealed record Pending(string Revision, IReadOnlyList<string> Lines, Func<string, GameSettingsActor, GameSettingsOutcome> Save);
 
-    /// <summary>Changes the given keys.</summary>
-    public CallToolResult Change(McpAccess? caller, object arguments, IReadOnlyList<GameSettingChange> changes, string? confirm)
-        => Run(caller, GameSettingsService.ChangeTool, arguments, confirm, () => (changes, []),
-            (revision, actor) => settings.Change(changes, revision, actor, IsOwner));
+    /// <summary>
+    /// Changes the given keys. <paramref name="tool"/> is the tool that asks (a generated one, <c>change_rules_shots</c>; left out,
+    /// <c>change_game_settings</c>): the confirm token is bound to it and the change log names it. <paramref name="isOwner"/> is true only for the owner's
+    /// key (<see cref="McpToolGate.IsOwner"/>); otherwise owner-only settings are unknown.
+    /// </summary>
+    public CallToolResult Change(McpAccess? caller, object arguments, IReadOnlyList<GameSettingChange> changes, string? confirm, string? tool = null, bool isOwner = IsOwner)
+    {
+        var name = string.IsNullOrWhiteSpace(tool) ? GameSettingsService.ChangeTool : tool;
+        return Run(caller, name, arguments, confirm, isOwner, () => (changes, []),
+            (revision, actor) => settings.Change(changes, revision, actor, isOwner, name));
+    }
 
     /// <summary>Puts the settings <paramref name="reset"/> names back to their defaults.</summary>
     public CallToolResult Reset(McpAccess? caller, object arguments, GameSettingsReset reset, string? confirm)
-        => Run(caller, GameSettingsService.ResetTool, arguments, confirm, () => settings.ResetChanges(reset, IsOwner),
+        => Run(caller, GameSettingsService.ResetTool, arguments, confirm, IsOwner, () => settings.ResetChanges(reset, IsOwner),
             (revision, actor) => settings.Reset(reset, revision, actor, IsOwner));
 
-    private CallToolResult Run(McpAccess? caller, string tool, object arguments, string? confirm,
+    private CallToolResult Run(McpAccess? caller, string tool, object arguments, string? confirm, bool isOwner,
         Func<(IReadOnlyList<GameSettingChange> Changes, IReadOnlyList<SettingError> Errors)> plan, Func<string, GameSettingsActor, GameSettingsOutcome> save)
     {
         if (caller is not { IsAdmin: true }) return McpResults.Error(McpResults.NeedsAdmin);
         var fingerprint = McpConfirmTokens.Fingerprint(caller.Identity, tool, JsonSerializer.Serialize(arguments, McpResults.Json));
-        return string.IsNullOrWhiteSpace(confirm) ? Propose(tool, fingerprint, plan, save) : Apply(caller, tool, fingerprint, confirm);
+        return string.IsNullOrWhiteSpace(confirm) ? Propose(tool, fingerprint, isOwner, plan, save) : Apply(caller, tool, fingerprint, confirm);
     }
 
-    private CallToolResult Propose(string tool, string fingerprint, Func<(IReadOnlyList<GameSettingChange> Changes, IReadOnlyList<SettingError> Errors)> plan,
+    private CallToolResult Propose(string tool, string fingerprint, bool isOwner, Func<(IReadOnlyList<GameSettingChange> Changes, IReadOnlyList<SettingError> Errors)> plan,
         Func<string, GameSettingsActor, GameSettingsOutcome> save)
     {
         var (changes, errors) = plan();
         if (errors.Count > 0) return Refused(errors);
         if (changes.Count == 0) return McpResults.Error("No changes were given. Nothing was changed.");
-        var preview = settings.Preview(changes, IsOwner);
+        var preview = settings.Preview(changes, isOwner);
         if (preview.Errors.Count > 0) return Refused(preview.Errors);
         var lines = preview.Differences.Select(GameSettingsService.Line).ToList();
         if (lines.Count == 0) return McpResults.Ok(new { status = "unchanged", summary = new[] { "Nothing would change: every setting already has that value." } });

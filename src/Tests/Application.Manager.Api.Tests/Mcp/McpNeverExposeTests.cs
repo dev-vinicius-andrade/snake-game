@@ -114,6 +114,8 @@ public sealed class McpNeverExposeTests
         };
         calls.AddRange(new[] { "overview", "perks", "perk_options", "prizes", "world_events" }.Select(part => ("gameplay_config", new Dictionary<string, object?> { ["part"] = part })));
         calls.AddRange(host.Store.Current.Config.Perks.Perks.Select(perk => ("gameplay_config", new Dictionary<string, object?> { ["part"] = "perk", ["id"] = perk.Id })));
+        // the generated read tools, one per settings category
+        calls.AddRange(McpGeneratedToolsTests.GeneratedNames().Read.Select(tool => (tool, new Dictionary<string, object?>())));
         var answers = new List<string>();
         foreach (var (tool, arguments) in calls)
         {

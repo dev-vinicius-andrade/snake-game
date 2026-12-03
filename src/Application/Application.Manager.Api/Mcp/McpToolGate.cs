@@ -39,6 +39,16 @@ public static class McpToolGate
 
     public static IReadOnlySet<string> AllToolNames { get; } = NamesOf(ToolTypes);
 
+    /// <summary>Whether the caller is the owner: an admin-level key that speaks for the owner (<see cref="McpAccess.IsOwner"/>). No key does today.</summary>
+    public static bool IsOwner(McpAccess? caller) => caller is { IsAdmin: true, IsOwner: true };
+
+    /// <summary>
+    /// Who sees a generated tool (<see cref="Generated.McpGeneratedTools"/>), by the same rule as the attribute tools: a read tool any key, a write tool the admin
+    /// level only, and an owner-only one the owner's admin keys only.
+    /// </summary>
+    public static bool MaySee(McpAccess? caller, bool write, bool ownerOnly)
+        => caller is not null && (!write || caller.IsAdmin) && (!ownerOnly || IsOwner(caller));
+
     public static McpRequestHandler<ListToolsRequestParams, ListToolsResult> ListFilter(McpRequestHandler<ListToolsRequestParams, ListToolsResult> next)
         => async (context, cancellationToken) =>
         {

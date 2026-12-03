@@ -23,6 +23,12 @@ public sealed record McpAccess(McpLevel Level, string KeyId)
     /// label may be reused once it is revoked). Never the key.
     /// </summary>
     public string Identity { get; init; } = KeyId;
+
+    /// <summary>
+    /// Whether the key speaks for the owner (docs/research/CONFIG_ENGINE.md, decision 1): only then, and only with the admin level, does it see the owner-only
+    /// generated tools (<see cref="McpToolGate.IsOwner"/>). No key is the owner's today: neither the keys of the settings nor the ones made on the page set it.
+    /// </summary>
+    public bool IsOwner { get; init; }
 }
 
 /// <summary>

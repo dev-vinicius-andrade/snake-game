@@ -61,7 +61,7 @@ internal sealed class McpTestHost : IAsyncDisposable
     };
 
     public static async Task<McpTestHost> StartAsync(Dictionary<string, string?>? settings = null, IDbContextFactory<SnakeDbContext>? database = null,
-        IAchievementCatalog? achievements = null, ICosmeticCatalog? cosmetics = null)
+        IAchievementCatalog? achievements = null, ICosmeticCatalog? cosmetics = null, Action<IServiceCollection>? configure = null)
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
         var logs = new LogCapture();
@@ -88,6 +88,8 @@ internal sealed class McpTestHost : IAsyncDisposable
         if (achievements is not null) services.AddSingleton(achievements);
         if (cosmetics is not null) services.AddSingleton(cosmetics);
         services.AddControllers().AddApplicationPart(typeof(AdminMcpController).Assembly);
+        // A test's own services, before the server's, so they win where the server only adds what is missing (a game settings service with its own schema).
+        configure?.Invoke(services);
         services.AddSnakeMcp(builder.Configuration);
         var app = builder.Build();
         app.UseRouting();

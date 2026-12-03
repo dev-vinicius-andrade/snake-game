@@ -21,7 +21,23 @@ public sealed record McpToolInfo(string Name, string? Description, string Kind, 
 /// </summary>
 public static class McpToolCatalog
 {
+    /// <summary>The attribute tools only.</summary>
     public static IReadOnlyList<McpToolInfo> Tools { get; } = Build();
+
+    /// <summary>
+    /// The attribute tools and the generated ones (<see cref="Generated.McpGeneratedTools.Catalog"/>: what an admin-level key that is not the owner's is offered),
+    /// in the same order: by kind, then name. The generated ones are described from the very definitions <c>tools/list</c> serves.
+    /// </summary>
+    public static IReadOnlyList<McpToolInfo> With(Generated.McpGeneratedTools? generated)
+    {
+        if (generated is null) return Tools;
+        var made = generated.Catalog().Select(tool =>
+        {
+            var inputs = InputsOf(tool.InputSchema);
+            return new McpToolInfo(tool.Name, tool.Description, tool.Write ? "write" : "read", tool.Write ? "admin" : "read", tool.TwoCalls, inputs);
+        });
+        return Tools.Concat(made).OrderBy(tool => tool.Kind, StringComparer.Ordinal).ThenBy(tool => tool.Name, StringComparer.Ordinal).ToList();
+    }
 
     private static List<McpToolInfo> Build()
     {

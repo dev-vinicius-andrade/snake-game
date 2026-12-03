@@ -75,8 +75,11 @@ public interface IGameSettingsService
     /// <summary>Works out a formula against the config in force (<see cref="GameSettings.Evaluate"/>); a key the caller may not see is an unknown setting. Saves nothing.</summary>
     FormulaEvaluation Evaluate(FormulaEvaluationRequest request, bool isOwner);
 
-    /// <summary>Saves <paramref name="changes"/>, all or nothing, provided the config is still at <paramref name="expectedRevision"/>.</summary>
-    GameSettingsOutcome Change(IReadOnlyCollection<SettingChange> changes, string? expectedRevision, GameSettingsActor actor, bool isOwner);
+    /// <summary>
+    /// Saves <paramref name="changes"/>, all or nothing, provided the config is still at <paramref name="expectedRevision"/>. <paramref name="tool"/> names
+    /// the change in the change log (a generated MCP tool, <c>change_rules_shots</c>); left out, <see cref="GameSettingsService.ChangeTool"/>.
+    /// </summary>
+    GameSettingsOutcome Change(IReadOnlyCollection<SettingChange> changes, string? expectedRevision, GameSettingsActor actor, bool isOwner, string? tool = null);
 
     /// <summary>The changes that put back what <paramref name="reset"/> names, or why it names nothing a caller may reset.</summary>
     (IReadOnlyList<SettingChange> Changes, IReadOnlyList<SettingError> Errors) ResetChanges(GameSettingsReset reset, bool isOwner);
@@ -132,8 +135,8 @@ public sealed class GameSettingsService(IGameplayConfigStore store, McpChangeLog
             : GameSettings.Evaluate(store.Current.Config, request);
     }
 
-    public GameSettingsOutcome Change(IReadOnlyCollection<SettingChange> changes, string? expectedRevision, GameSettingsActor actor, bool isOwner)
-        => Save(ChangeTool, changes, expectedRevision, actor, isOwner);
+    public GameSettingsOutcome Change(IReadOnlyCollection<SettingChange> changes, string? expectedRevision, GameSettingsActor actor, bool isOwner, string? tool = null)
+        => Save(string.IsNullOrWhiteSpace(tool) ? ChangeTool : tool, changes, expectedRevision, actor, isOwner);
 
     public (IReadOnlyList<SettingChange> Changes, IReadOnlyList<SettingError> Errors) ResetChanges(GameSettingsReset reset, bool isOwner)
     {

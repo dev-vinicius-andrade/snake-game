@@ -1,9 +1,11 @@
 using System.Reflection;
 using Application.Manager.Api.Gameplay;
+using Application.Manager.Api.Mcp.Generated;
 using Application.Manager.Api.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 
 namespace Application.Manager.Api.Mcp;
 
@@ -41,6 +43,23 @@ public static class McpServiceCollectionExtensions
         services.AddSingleton<McpCosmeticWrites>();
         services.AddSingleton<McpGameSettingsWrites>();
         services.AddGameSettings();
+        // Generated tools (docs/MCP.md, "Generated tools"): the sources, the registry that serves them next to the attribute tools, the watcher of the config
+        // revision that tells the sources, and the tool collection through which the SDK tells connected clients the list changed.
+        services.TryAddSingleton<McpToolCollection>();
+        services.TryAddSingleton(provider => new McpConfigRevisionWatcher(provider.GetRequiredService<IGameplayConfigStore>(),
+            provider.GetRequiredService<TimeProvider>(), provider.GetService<ILogger<McpConfigRevisionWatcher>>()));
+        services.AddHostedService(provider => provider.GetRequiredService<McpConfigRevisionWatcher>());
+        services.AddSingleton<IMcpGeneratedToolSource>(provider => new GameSettingsToolSource(provider.GetRequiredService<IGameSettingsService>(),
+            provider.GetRequiredService<McpGameSettingsWrites>(), provider.GetRequiredService<McpConfigRevisionWatcher>()));
+        services.TryAddSingleton(provider => new McpGeneratedTools(provider.GetServices<IMcpGeneratedToolSource>(), provider.GetRequiredService<McpToolCollection>(),
+            provider.GetService<ILogger<McpGeneratedTools>>()));
+        // The SDK fills the server's tool collection with the attribute tools; they are moved into ours, which can say the list changed.
+        services.AddOptions<McpServerOptions>().PostConfigure<McpToolCollection>((options, collection) =>
+        {
+            if (ReferenceEquals(options.ToolCollection, collection)) return;
+            foreach (var tool in options.ToolCollection ?? []) collection.TryAdd(tool);
+            options.ToolCollection = collection;
+        });
         var version = typeof(McpServiceCollectionExtensions).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "1.0.0";
         services.AddMcpServer(options =>
             {
@@ -54,7 +73,10 @@ public static class McpServiceCollectionExtensions
                 filters.AddCallToolFilter(McpToolGate.CallFilter);
             })
             // Typed as IEnumerable<Type> on purpose: a list would bind to the generic WithTools<T>(target) overload and register no tool at all.
-            .WithTools((IEnumerable<Type>)McpToolGate.ToolTypes, McpResults.Json);
+            .WithTools((IEnumerable<Type>)McpToolGate.ToolTypes, McpResults.Json)
+            // The generated tools: listed after the attribute tools, and called when the name is not an attribute tool's.
+            .WithListToolsHandler(McpGeneratedTools.ListHandler)
+            .WithCallToolHandler(McpGeneratedTools.CallHandler);
         return services;
     }
 
