@@ -672,7 +672,12 @@ export const messages = {
         spawn: "Spawn",
         food: "Food",
         roomsAndMap: "Rooms and map",
+        worldEvents: "World events",
+        perks: "Perks",
         survival: "Survival",
+        progression: "Progression",
+        coins: "Coins",
+        keptLives: "Kept lives",
       },
       labels: {
         snakeRules: {

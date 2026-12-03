@@ -671,7 +671,12 @@ export const messages = {
         spawn: "Nascimento",
         food: "Comida",
         roomsAndMap: "Salas e mapa",
+        worldEvents: "Eventos do mundo",
+        perks: "Poderes",
         survival: "Sobrevivência",
+        progression: "Progressão",
+        coins: "Moedas",
+        keptLives: "Vidas guardadas",
       },
       labels: {
         snakeRules: {

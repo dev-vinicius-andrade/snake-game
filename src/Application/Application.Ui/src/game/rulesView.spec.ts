@@ -82,6 +82,17 @@ describe("labels", () => {
     expect(categoryLabel("World events", () => null)).toBe("World events");
   });
 
+  it("name every category of the schema in English and Portuguese", () => {
+    // The categories the manager lists (SettingCategories in Domain.Game), but the owner-only one: its name is the server's and is never in a locale.
+    const fixture = ["Movement", "Size", "Boost", "Shots", "Damage", "Healing", "Food", "Rooms and map", "Spawn", "World events", "Perks", "Survival", "Progression", "Coins", "Kept lives"];
+    for (const messages of [en, pt]) {
+      const names = messages.admin.rules.categoryNames as Record<string, string>;
+      const missing = fixture.filter((category) => !names[categoryKey(category)]);
+      expect(missing).toEqual([]);
+    }
+    expect(Object.keys(pt.admin.rules.categoryNames)).toEqual(Object.keys(en.admin.rules.categoryNames));
+  });
+
   it("have a Portuguese label for every snake rule and mass damage setting the English locale names", () => {
     expect(Object.keys(pt.admin.rules.labels.snakeRules)).toEqual(Object.keys(en.admin.rules.labels.snakeRules));
     expect(Object.keys(pt.admin.rules.labels.massDamage)).toEqual(Object.keys(en.admin.rules.labels.massDamage));
