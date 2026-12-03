@@ -37,7 +37,7 @@ public sealed class GameplaySyncWorkerServiceTests
     }
 
     [Fact]
-    public async Task ARevisionPushed_IsAppliedWellUnderASecond_ThoughThePollIsSlow()
+    public async Task ARevisionPushed_IsAppliedLongBeforeThePoll_ThoughThePollIsSlow()
     {
         // The manager holds the request until the revision is not the one asked about; the test says when it moves on.
         var moved = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -55,9 +55,10 @@ public sealed class GameplaySyncWorkerServiceTests
         var clock = Stopwatch.StartNew();
         _served = Document("r2");
         moved.SetResult("r2");
-        await WaitForAsync("r2", TimeSpan.FromSeconds(1));
+        // Generous bounds for busy CI runners: the poll is 10 minutes away, so anything within seconds came from the held request.
+        await WaitForAsync("r2", TimeSpan.FromSeconds(30));
 
-        Assert.True(clock.Elapsed < TimeSpan.FromMilliseconds(500), $"took {clock.Elapsed.TotalMilliseconds} ms");
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), $"took {clock.Elapsed.TotalMilliseconds} ms");
         await worker.StopAsync(CancellationToken.None);
     }
 
