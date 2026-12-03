@@ -164,6 +164,26 @@ Same service, same validation, the existing two-call pattern (plan, then confirm
 The specific tools that exist (`change_turret`, `change_perk`, ...) stay and become thin wrappers over the same service. Missing writes
 found by the audit get covered by the generic tool: rooms lifetimes, global `Prize.Enabled`.
 
+**One tool per rule** (owner, 2026-12-03, decision 6): besides the generic tools, every rule has tools of its own, so an assistant
+finds a rule by name and changes it with typed arguments instead of guessing keys.
+
+- **Settings, one pair per category**, generated from the schema at startup: `rules_<category>` (read: values, defaults, ranges, units,
+  formulas with their inputs) and `change_rules_<category>` (write, two calls, one optional typed argument per key of the category,
+  camel case as the key's property: `change_rules_shots { shotCostMass: 2, shotCostFormula: "..." }`). Category names in snake case
+  (`rules_shots`, `rules_damage`, `rules_kept_lives`). A setting added to a record shows up in its category's tools with no tool code.
+- **Rule mechanics (phase 7), one pair per rule**, generated from the stored rules: `rule_<id>` (read) and `change_rule_<id>` (write,
+  two calls, typed arguments for its condition, chance, pace, status and each effect's amounts); dashes in the id become underscores
+  (`change_rule_giant_slayer`). Making or deleting a rule stays with the generic tools; the pair appears or goes away with it.
+- Both go through `GameSettingsService` / the rule service, the same validation, change log and confirm token as the generic tools; a
+  generated tool is a typed front, never a second path.
+- Who sees them: `McpToolGate` as for every tool: read keys see the read tools, write keys the write tools; owner-only categories
+  (Bots) and their tools exist only for the owner's write keys, so nothing a read key lists tells they exist.
+- Delivery: the generated tools are served by the server's own `tools/list` / `tools/call` handlers next to the attribute tools; when
+  the config revision changes (a rule made, renamed or deleted), connected clients get `notifications/tools/list_changed`. Tool names
+  stay inside MCP's 64 characters (rule ids are at most 40).
+- Tests: every category and every stored rule has its pair, the arguments match the schema, a change through a generated tool equals the
+  same change through the generic one, and a read key never lists an owner-only tool.
+
 ### 2.6 Admin page
 
 New tab **Rules**, drawn from the schema: categories on the left, search, each setting with its control (slider + number for ranges,
@@ -189,7 +209,7 @@ numbers fail the build.
 | 1 | This RFC, approved | owner says go, questions answered |
 | 2 | Foundation: attributes, schema builder, validator, `gameplay_sections` table + migration, `GameSettingsService`, HTTP routes, MCP tools, Rules tab. First groups: **Shots, Boost, Movement, Size, Damage, Healing** (so `SnakeRulesOptions` and `MassDamageOptions`), with the rule classes made reconfigurable | shot cost changed by MCP shows on the admin page and a game-server test fires a shot at the new cost |
 | 3 | Formula engine and the ten formulas, calculator in the UI | defaults give today's numbers exactly; bad formulas refused |
-| 4 | The other groups: food, rooms and map, spawn, perk side numbers, fixed parts of events, survival, skill tree, progression, coins, kept lives, bot careers, cosmetic drops; dead settings removed | magic-number sweep test passes |
+| 4 | The other groups: food, rooms and map, spawn, perk side numbers, fixed parts of events, survival, skill tree, progression, coins, kept lives, bot careers, cosmetic drops; dead settings removed; the generated per-category MCP tools of 2.5 (`rules_<category>`, `change_rules_<category>`) for every group, those of phases 2 and 3 included | magic-number sweep test passes; every category lists its two tools |
 | 5 | Bots (owner only, section 4), presets, import/export, push of revisions | |
 | 6 | Review (architecture/parity, security/performance) and end-to-end check: change by MCP, see it on the page, prove it in a game-server test, revert on the page, read the revert by MCP; then deploy | sign-off report |
 | 7 | Rule mechanics: new mechanics made by an admin as trigger + condition + effects, no deploy (section 3c). Designed, not approved | the example rule of 3c, made by MCP in Trial, proven in a game-server test; bad rules refused; a failing rule ends itself |
@@ -371,7 +391,8 @@ player or shows text: what happens shows through what the client already draws (
 - Routes under the admin auth: `GET /admin/rule-mechanics`, `GET /admin/rule-mechanics/options` (triggers, inputs, effects and caps),
   `POST .../check` (errors with position, sample outputs per expression), `PUT .../{id}`, `PUT .../{id}/status`, `DELETE .../{id}`.
 - MCP: `rule_mechanics`, `rule_mechanic_options`, `check_rule_mechanic` (read); `save_rule_mechanic`, `set_rule_mechanic_status`,
-  `delete_rule_mechanic` (two calls each, owner-only where the HTTP route is).
+  `delete_rule_mechanic` (two calls each, owner-only where the HTTP route is); and for **each stored rule its own pair**,
+  `rule_<id>` and `change_rule_<id>` (2.5, decision 6), listed again when a rule is made or deleted.
 - Admin page: a **Mechanics** tab: list with status, an editor (trigger select, condition and amount fields reusing `RuleFormulaField`
   with the trigger's inputs as chips and the calculator, effect rows), Trial switch per room from **Configure** as custom events.
 
@@ -399,3 +420,5 @@ A game-server test kills a snake twice the killer's mass and sees the `BoostSpee
 3. **Who changes rules: any admin**, as gameplay today (bots excepted, see 1).
 4. **Per-room overrides of any key: later.** The existing per-room overrides stay as they are.
 5. **Live games: next tick.** Settings marked `NewRooms` or `Restart` still wait for that.
+6. **Every rule has its own MCP tools** (2026-12-03): a read and a write tool per settings category and per rule mechanic, generated
+   from the schema and the stored rules (2.5), on top of the generic tools. A rule without its tools is not done.
