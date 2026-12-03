@@ -36,7 +36,38 @@ export const categoryKey = (category: string): string =>
 export const categoryLabel = (category: string, translate: (path: string) => string | null): string =>
   translate(`admin.rules.categoryNames.${categoryKey(category)}`) ?? category;
 
-export const formatValue = (value: SettingValue | undefined): string => (value === undefined ? "" : String(value));
+/** The unit codes a setting may have (SettingUnits in Domain.Game), each with its locale key under `admin.rules.units`. */
+const UNIT_KEYS: Readonly<Record<string, string>> = {
+  mass: "mass",
+  share: "share",
+  ms: "ms",
+  s: "s",
+  "deg/s": "degPerSecond",
+  units: "units",
+  x: "times",
+  count: "count",
+  min: "min",
+  h: "h",
+  "%": "percent",
+  xp: "xp",
+  coins: "coins",
+  deg: "deg",
+  rad: "rad",
+};
+
+export const SETTING_UNITS: readonly string[] = Object.keys(UNIT_KEYS);
+
+/** The locale key of a unit code (`deg/s` is `degPerSecond`); null for a code the page does not know. */
+export const unitKey = (unit: string): string | null => UNIT_KEYS[unit] ?? null;
+
+/** A setting's unit in words of the locale; the server's code when the locale has none, empty when there is no unit. */
+export function unitLabel(unit: string | undefined, translate: (path: string) => string | null): string {
+  if (!unit) return "";
+  const key = unitKey(unit);
+  return (key ? translate(`admin.rules.units.${key}`) : null) ?? unit;
+}
+
+export const formatValue =(value: SettingValue | undefined): string => (value === undefined ? "" : String(value));
 
 export interface RuleFilter {
   query: string;

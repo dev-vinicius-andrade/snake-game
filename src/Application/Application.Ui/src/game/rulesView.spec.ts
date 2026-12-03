@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SettingSchema } from "@/composables/useGameSettings";
 import en from "@/locales/messages/en";
 import pt from "@/locales/messages/pt";
-import { appliesKey, categoryKey, categoryLabel, changedCounts, controlOf, isShown, listedCategories, parseNumber, pendingText, ruleLabel, visibleGroups } from "./rulesView";
+import { appliesKey, categoryKey, categoryLabel, changedCounts, controlOf, isShown, listedCategories, parseNumber, pendingText, ruleLabel, SETTING_UNITS, unitKey, unitLabel, visibleGroups } from "./rulesView";
 
 const setting = (key: string, extra: Partial<SettingSchema> = {}): SettingSchema => ({
   key,
@@ -83,8 +83,8 @@ describe("labels", () => {
   });
 
   it("name every category of the schema in English and Portuguese", () => {
-    // The categories the manager lists (SettingCategories in Domain.Game), but the owner-only one: its name is the server's and is never in a locale.
-    const fixture = ["Movement", "Size", "Boost", "Shots", "Damage", "Healing", "Food", "Rooms and map", "Spawn", "World events", "Perks", "Survival", "Progression", "Coins", "Kept lives"];
+    // The categories the manager lists (SettingCategories in Domain.Game). The owner-only one is named in the admin texts only, never in a public one.
+    const fixture = ["Movement", "Size", "Boost", "Shots", "Damage", "Healing", "Food", "Rooms and map", "Spawn", "World events", "Perks", "Bots", "Survival", "Progression", "Coins", "Kept lives"];
     for (const messages of [en, pt]) {
       const names = messages.admin.rules.categoryNames as Record<string, string>;
       const missing = fixture.filter((category) => !names[categoryKey(category)]);
@@ -99,6 +99,19 @@ describe("labels", () => {
     // Numbers and formulas (docs/research/CONFIG_ENGINE.md, 3b): 15 + 5 snake rules, 10 + 3 mass damage.
     expect(Object.keys(en.admin.rules.labels.snakeRules)).toHaveLength(20);
     expect(Object.keys(en.admin.rules.labels.massDamage)).toHaveLength(13);
+  });
+
+  it("say every unit of the schema in words of the locale, falling back to the server's code", () => {
+    // The units a [Setting] may name (SettingUnits in Domain.Game).
+    expect([...SETTING_UNITS].sort()).toEqual(["%", "coins", "count", "deg", "deg/s", "h", "mass", "min", "ms", "rad", "s", "share", "units", "x", "xp"]);
+    for (const messages of [en, pt]) {
+      const units = messages.admin.rules.units as Record<string, string>;
+      expect(SETTING_UNITS.filter((unit) => !units[unitKey(unit) ?? ""])).toEqual([]);
+    }
+    expect(Object.keys(pt.admin.rules.units)).toEqual(Object.keys(en.admin.rules.units));
+    expect(unitLabel("deg/s", (path) => (path === "admin.rules.units.degPerSecond" ? "°/s" : null))).toBe("°/s");
+    expect(unitLabel("furlongs", () => "x")).toBe("furlongs");
+    expect(unitLabel(undefined, () => "x")).toBe("");
   });
 
   it("have a Portuguese label for every formula input and formula text", () => {
