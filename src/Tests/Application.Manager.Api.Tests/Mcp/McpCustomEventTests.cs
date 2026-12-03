@@ -561,7 +561,7 @@ public sealed class McpCustomEventTests
     [Theory]
     [InlineData(McpTestHost.ReadKey)]
     [InlineData(McpTestHost.AdminKey)]
-    public async Task SurvivalSettings_GivesTheDefaultsOfTheModeClearlyLabelled_ForBothKeys(string key)
+    public async Task SurvivalSettings_GivesTheNumbersInForceClearlyLabelled_ForBothKeys(string key)
     {
         await using var host = await McpTestHost.StartAsync();
         await using var client = await host.ClientAsync(key);
@@ -569,8 +569,8 @@ public sealed class McpCustomEventTests
 
         var answer = Json(await client.CallToolAsync("survival_settings", Args()));
 
-        Assert.Equal("defaults", answer.GetProperty("valuesAre").GetString());
-        Assert.Contains("not a setting", answer.GetProperty("note").GetString());
+        Assert.Equal("inForce", answer.GetProperty("valuesAre").GetString());
+        Assert.Contains("survival.*", answer.GetProperty("note").GetString());
         var settings = answer.GetProperty("settings");
         Assert.Equal(defaults.Cap, settings.GetProperty("cap").GetInt32());
         Assert.Equal(defaults.MiteSpeed, settings.GetProperty("miteSpeed").GetDouble());

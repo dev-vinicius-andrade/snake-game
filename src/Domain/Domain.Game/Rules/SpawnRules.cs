@@ -1,3 +1,5 @@
+using Domain.Game.Settings;
+
 namespace Domain.Game.Rules;
 
 /// <summary>A living snake as the spawn rule sees it: where its segments are and how wide it is.</summary>
@@ -30,65 +32,62 @@ public sealed record SpawnWorld(double Width, double Height, double HeadSize, in
 /// <summary>
 /// Where a new snake is born and which way it first goes, so that it is not born into its death: clear of the other snakes, inside the
 /// safe zone, out of what is about to strike or blow up, away from the turret, the vault and a maze. Pure: the random numbers are passed
-/// in. Run once per snake that joins, never per tick.
+/// in. Run once per snake that joins, never per tick. Its numbers are the <see cref="SpawnOptions"/> in force, read once per call.
 /// </summary>
 public sealed class SpawnRules
 {
-    /// <summary>Spots drawn over the whole room, one in each cell of a grid laid over it, so no part of the room is missed.</summary>
-    public const int CandidateCount = 32;
+    private readonly LiveSettings<SpawnOptions> _settings;
 
-    /// <summary>Spots drawn inside the circle the safe zone will end at, on top of the others, while a zone is on.</summary>
-    public const int ZoneCandidateCount = 8;
+    /// <summary>Reads the options in force in <paramref name="settings"/> on every call; the defaults when left out.</summary>
+    public SpawnRules(LiveSettings<SpawnOptions>? settings = null)
+    {
+        _settings = settings ?? new LiveSettings<SpawnOptions>(new SpawnOptions());
+    }
 
-    /// <summary>The room kept between a new head and any other snake when there is space for it: 20 heads, over a second of travel.</summary>
-    public const double IdealSnakeClearanceHeads = 20;
-
-    /// <summary>The least room kept from other snakes however crowded the room is: 4 heads.</summary>
-    public const double LeastSnakeClearanceHeads = 4;
-
-    /// <summary>How far inside the edge of the safe zone a new snake is born: 10 heads, or half the radius of a small circle.</summary>
-    public const double ZoneMarginHeads = 10;
-
-    /// <summary>Room kept around a strike, a mine, the turret, the vault or a maze on top of its reach: the new body and two heads more.</summary>
-    public const int HazardMarginExtraHeads = 2;
-
-    /// <summary>How far ahead the first heading looks for a free way: 24 heads.</summary>
-    public const double LookAheadHeads = 24;
+    /// <summary>The options in force now.</summary>
+    private SpawnOptions Options => _settings.Current;
 
     /// <summary>
     /// The room kept between a new head and another snake (plus half the width of each): a quarter of the side of the square each snake
-    /// would have if the room were shared out evenly, between <see cref="LeastSnakeClearanceHeads"/> and
-    /// <see cref="IdealSnakeClearanceHeads"/> heads. A big room with few snakes keeps the ideal; a small crowded one keeps less.
+    /// would have if the room were shared out evenly, between <see cref="SpawnOptions.LeastSnakeClearanceHeads"/> and
+    /// <see cref="SpawnOptions.IdealSnakeClearanceHeads"/> heads. A big room with few snakes keeps the ideal; a small crowded one keeps less.
     /// </summary>
-    public double SnakeClearance(SpawnWorld world)
+    public double SnakeClearance(SpawnWorld world) => SnakeClearance(world, Options);
+
+    private static double SnakeClearance(SpawnWorld world, SpawnOptions options)
     {
         ArgumentNullException.ThrowIfNull(world);
         var share = Math.Sqrt(world.Width * world.Height / (world.Snakes.Count + 1)) / 2;
-        return Math.Clamp(share, LeastSnakeClearanceHeads * world.HeadSize, IdealSnakeClearanceHeads * world.HeadSize);
+        return Math.Clamp(share, options.LeastSnakeClearanceHeads * world.HeadSize, options.IdealSnakeClearanceHeads * world.HeadSize);
     }
 
     /// <summary>The best spot for a new head of the candidates drawn with <paramref name="random"/> (see <see cref="Choose"/>).</summary>
     public Point PickSpot(SpawnWorld world, Func<double> random)
-        => Choose(world, Candidates(world, random), random);
+    {
+        var options = Options;
+        return Choose(world, Candidates(world, random, options), random, options);
+    }
 
     /// <summary>
-    /// The spots to choose from: one at a random place in each cell of a grid over the room (at least <see cref="CandidateCount"/>
-    /// cells, about square), and while a zone is on <see cref="ZoneCandidateCount"/> more inside the circle it will end at.
+    /// The spots to choose from: one at a random place in each cell of a grid over the room (at least <see cref="SpawnOptions.CandidateCount"/>
+    /// cells, about square), and while a zone is on <see cref="SpawnOptions.ZoneCandidateCount"/> more inside the circle it will end at.
     /// </summary>
-    public IReadOnlyList<Point> Candidates(SpawnWorld world, Func<double> random)
+    public IReadOnlyList<Point> Candidates(SpawnWorld world, Func<double> random) => Candidates(world, random, Options);
+
+    private static IReadOnlyList<Point> Candidates(SpawnWorld world, Func<double> random, SpawnOptions options)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(random);
-        var columns = Math.Max(1, (int)Math.Round(Math.Sqrt(CandidateCount * world.Width / world.Height)));
-        var rows = (int)Math.Ceiling(CandidateCount / (double)columns);
+        var columns = Math.Max(1, (int)Math.Round(Math.Sqrt(options.CandidateCount * world.Width / world.Height)));
+        var rows = (int)Math.Ceiling(options.CandidateCount / (double)columns);
         var (cellWidth, cellHeight) = (world.Width / columns, world.Height / rows);
-        var candidates = new List<Point>(columns * rows + ZoneCandidateCount);
+        var candidates = new List<Point>(columns * rows + options.ZoneCandidateCount);
         for (var row = 0; row < rows; row++)
             for (var column = 0; column < columns; column++)
                 candidates.Add(Wrap(new Point((column + random()) * cellWidth, (row + random()) * cellHeight), world));
         if (world.Zone is not { } zone) return candidates;
-        var reach = Math.Max(0, zone.FinalRadius - ZoneMargin(world, zone.FinalRadius));
-        for (var index = 0; index < ZoneCandidateCount; index++)
+        var reach = Math.Max(0, zone.FinalRadius - ZoneMargin(world, zone.FinalRadius, options));
+        for (var index = 0; index < options.ZoneCandidateCount; index++)
         {
             var distance = reach * Math.Sqrt(random());
             var angle = 2 * Math.PI * random();
@@ -104,17 +103,19 @@ public sealed class SpawnRules
     /// the one farthest from the nearest snake. When none is clear it takes the least bad: inside the zone if it can, then the one with
     /// the most room to spare from its nearest danger. Ties are broken by the draw: one number of <paramref name="random"/> per candidate.
     /// </summary>
-    public Point Choose(SpawnWorld world, IReadOnlyList<Point> candidates, Func<double> random)
+    public Point Choose(SpawnWorld world, IReadOnlyList<Point> candidates, Func<double> random) => Choose(world, candidates, random, Options);
+
+    private static Point Choose(SpawnWorld world, IReadOnlyList<Point> candidates, Func<double> random, SpawnOptions options)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(candidates);
         ArgumentNullException.ThrowIfNull(random);
         if (candidates.Count == 0) throw new ArgumentException("There must be a spot to choose from.", nameof(candidates));
-        var clearance = SnakeClearance(world);
+        var clearance = SnakeClearance(world, options);
         Look? best = null;
         foreach (var candidate in candidates)
         {
-            var look = LookAt(world, candidate, clearance, random());
+            var look = LookAt(world, candidate, clearance, random(), options);
             if (best is null || Better(look, best.Value)) best = look;
         }
         return best!.Value.Spot;
@@ -123,7 +124,7 @@ public sealed class SpawnRules
     /// <summary>
     /// Which of <paramref name="directions"/> (unit vectors) a snake born at <paramref name="head"/> goes first: never one that lays its
     /// body, behind the head, on another snake (unless every one would); then the one with the most free way ahead, up to
-    /// <see cref="LookAheadHeads"/> heads, where a snake, a hazard, an area or the edge of the zone ends the way; then the one most
+    /// <see cref="SpawnOptions.LookAheadHeads"/> heads, where a snake, a hazard, an area or the edge of the zone ends the way; then the one most
     /// towards the middle of the zone; then the draw. Returns the index of the direction.
     /// </summary>
     public int PickHeading(SpawnWorld world, Point head, IReadOnlyList<Point> directions, Func<double> random)
@@ -132,7 +133,7 @@ public sealed class SpawnRules
         ArgumentNullException.ThrowIfNull(directions);
         ArgumentNullException.ThrowIfNull(random);
         if (directions.Count == 0) throw new ArgumentException("There must be a direction to choose from.", nameof(directions));
-        var lookAhead = LookAheadHeads * world.HeadSize;
+        var lookAhead = Options.LookAheadHeads * world.HeadSize;
         var near = SegmentsNear(world, head, lookAhead + world.HeadSize * world.Length);
         var toZone = world.Zone is { } zone ? Toward(head, zone.Center, world) : new Point(0, 0);
         var bestIndex = 0;
@@ -178,7 +179,7 @@ public sealed class SpawnRules
         return way.Draw > than.Draw;
     }
 
-    private static Look LookAt(SpawnWorld world, Point spot, double clearance, double draw)
+    private static Look LookAt(SpawnWorld world, Point spot, double clearance, double draw, SpawnOptions options)
     {
         var slack = double.PositiveInfinity;
         var nearestSnake = double.PositiveInfinity;
@@ -193,7 +194,7 @@ public sealed class SpawnRules
                 if (distance - owed < slack) slack = distance - owed;
             }
         }
-        var margin = HazardMargin(world);
+        var margin = HazardMargin(world, options);
         foreach (var hazard in world.Hazards)
             slack = Math.Min(slack, Distance(spot, hazard.Center, world) - hazard.Radius - margin);
         foreach (var area in world.Areas)
@@ -203,8 +204,8 @@ public sealed class SpawnRules
         if (world.Zone is { } zone)
         {
             var fromMiddle = Distance(spot, zone.Center, world);
-            inZone = fromMiddle <= zone.Radius - ZoneMargin(world, zone.Radius);
-            inFinal = fromMiddle <= zone.FinalRadius - ZoneMargin(world, zone.FinalRadius);
+            inZone = fromMiddle <= zone.Radius - ZoneMargin(world, zone.Radius, options);
+            inFinal = fromMiddle <= zone.FinalRadius - ZoneMargin(world, zone.FinalRadius, options);
         }
         return new Look(spot, inZone, inFinal, slack, nearestSnake, draw);
     }
@@ -276,9 +277,9 @@ public sealed class SpawnRules
         return length < 1e-9 ? new Point(0, 0) : new Point(dx / length, dy / length);
     }
 
-    private static double HazardMargin(SpawnWorld world) => (world.Length + HazardMarginExtraHeads) * world.HeadSize;
+    private static double HazardMargin(SpawnWorld world, SpawnOptions options) => (world.Length + options.HazardMarginExtraHeads) * world.HeadSize;
 
-    private static double ZoneMargin(SpawnWorld world, double radius) => Math.Min(ZoneMarginHeads * world.HeadSize, radius / 2);
+    private static double ZoneMargin(SpawnWorld world, double radius, SpawnOptions options) => Math.Min(options.ZoneMarginHeads * world.HeadSize, radius / 2);
 
     /// <summary>How far a point is from a rectangle: 0 on its edge, less than 0 inside it (minus the way to its nearest edge).</summary>
     private static double DistanceTo(SpawnArea area, Point point)

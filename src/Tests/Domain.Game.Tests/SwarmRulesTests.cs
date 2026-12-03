@@ -67,6 +67,23 @@ public sealed class SwarmRulesTests
     public void Options_ThatDoNotHoldUp_AreRefused(SurvivalOptions options)
         => Assert.ThrowsAny<ArgumentException>(() => new SwarmRules(options));
 
+    [Fact]
+    public void Options_ChangedLive_ApplyOnTheNextCall_AndASwarmKeepsItsCap()
+    {
+        var settings = new Domain.Game.Settings.LiveSettings<SurvivalOptions>(new SurvivalOptions());
+        var rules = new SwarmRules(settings, Seeded());
+        var swarm = Swarm(rules);
+        Assert.Equal(12, rules.AliveTarget(0, 1));
+        Assert.Equal(1, rules.RamDamage(boosting: false));
+
+        settings.Reconfigure(new SurvivalOptions { TargetStart = 20, RamDamage = 2, Cap = 50 });
+
+        Assert.Equal(20, rules.AliveTarget(0, 1));
+        Assert.Equal(2, rules.RamDamage(boosting: false));
+        Assert.Equal(300, swarm.Capacity);
+        Assert.Equal(50, Swarm(rules).Capacity);
+    }
+
     // ---- the curve
 
     [Theory]

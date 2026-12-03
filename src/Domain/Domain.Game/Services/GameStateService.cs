@@ -49,7 +49,9 @@ public partial class GameStateService : IGameStateService
     private readonly ShotCooldownRules _shotCooldownRules;
     private readonly HeadingRules _headingRules;
     private readonly PerkRules _perkRules;
-    private readonly SpawnRules _spawnRules = new();
+    private readonly SpawnRules _spawnRules;
+    private readonly LiveSettings<FoodOptions> _food;
+    private readonly LiveSettings<RoomMapOptions> _roomMap;
     private readonly TimeProvider _clock;
     private readonly Random _random = Random.Shared;
 
@@ -118,11 +120,17 @@ public partial class GameStateService : IGameStateService
         TimeProvider? clock = null,
         IStatsReporter? statsReporter = null,
         IScoreReporter? scoreReporter = null,
-        SurvivalOptions? survival = null,
-        ShotCostRules? shotCost = null)
+        LiveSettings<SurvivalOptions>? survival = null,
+        ShotCostRules? shotCost = null,
+        LiveSettings<FoodOptions>? food = null,
+        LiveSettings<RoomMapOptions>? roomMap = null,
+        LiveSettings<SpawnOptions>? spawn = null)
     {
         _shotCost = shotCost ?? new ShotCostRules(rulesOptions);
-        _swarmRules = new SwarmRules(survival ?? new SurvivalOptions(), Random.Shared.NextDouble);
+        _food = food ?? new LiveSettings<FoodOptions>(new FoodOptions());
+        _roomMap = roomMap ?? new LiveSettings<RoomMapOptions>(new RoomMapOptions());
+        _spawnRules = new SpawnRules(spawn ?? new LiveSettings<SpawnOptions>(new SpawnOptions()));
+        _swarmRules = new SwarmRules(survival ?? new LiveSettings<SurvivalOptions>(new SurvivalOptions()), Random.Shared.NextDouble);
         _swarmDropColor = new Color(_swarmRules.Options.DropColor, _swarmRules.Options.DropColor);
         _perkRules = perkRules;
         _clock = clock ?? TimeProvider.System;
@@ -422,7 +430,7 @@ public partial class GameStateService : IGameStateService
     }
 
     public int FoodsToGenerate(IGameState gameState)
-        => FoodSupplyRules.FoodsToAdd(MaxFoodsOf(gameState.Room), gameState.Foods.Count);
+        => FoodSupplyRules.FoodsToAdd(MaxFoodsOf(gameState.Room), gameState.Foods.Count, _food.Current);
 
     /// <summary>The foods a room keeps on its map: the configured number on the full map, fewer on a smaller one (<see cref="RoomSizeRules.FoodsFor"/>).</summary>
     private int MaxFoodsOf(IRoom room)
@@ -736,7 +744,7 @@ public partial class GameStateService : IGameStateService
     private double ShotRangeOf(IRoom room, double factor)
     {
         var rules = _rulesOptions.Current;
-        return Math.Min(ShotRangeRules.Range(rules.ShotRange, factor, rules.MaxShotRangeFactor), RoomSizeRules.ShotRangeLimit(room.Width, room.Height));
+        return Math.Min(ShotRangeRules.Range(rules.ShotRange, factor, rules.MaxShotRangeFactor), RoomSizeRules.ShotRangeLimit(room.Width, room.Height, _roomMap.Current));
     }
 
     private int ReloadTicks(PerkEffects perks)
@@ -875,7 +883,7 @@ public partial class GameStateService : IGameStateService
     private double SegmentMassOf(IRoom room, IPlayer player) => _snakeSizeRules.SegmentMass(InitialLength, player.Path.Count, player.Score, LongestIn(room));
 
     /// <summary>The most segments a snake has in the room: half its width (<see cref="RoomSizeRules.SnakeLengthLimit"/>), never past the options' longest.</summary>
-    private int LongestIn(IRoom room) => RoomSizeRules.SnakeLengthLimit(room.Width, _snakeConfiguration.Value.HeadSize);
+    private int LongestIn(IRoom room) => RoomSizeRules.SnakeLengthLimit(room.Width, _snakeConfiguration.Value.HeadSize, _roomMap.Current);
 
     /// <summary>The first shot that hits the snake. The path is only copied once there is a shot to test: most ticks there is none.</summary>
     private ShotImpact? FindShotImpact(IGameState gameState, IPlayer player)
@@ -1834,8 +1842,8 @@ public partial class GameStateService : IGameStateService
         var food = new Food(Guid.NewGuid())
         {
             Position = position,
-            Color = new Color(color, color)
-
+            Color = new Color(color, color),
+            Value = _food.Current.FoodValue,
         };
 
         game.Foods.Add(food.Guid, food);

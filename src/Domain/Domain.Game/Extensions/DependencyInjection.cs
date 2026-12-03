@@ -37,7 +37,10 @@ public static class DependencyInjection
         services.AddSingleton<IObstacleService, ObstacleService>();
         services.AddSingleton(new LiveSettings<SnakeRulesOptions>(new SnakeRulesOptions()));
         services.AddSingleton(new LiveSettings<MassDamageOptions>(new MassDamageOptions()));
-        services.AddSingleton(new SurvivalOptions());
+        services.AddSingleton(new LiveSettings<FoodOptions>(new FoodOptions()));
+        services.AddSingleton(new LiveSettings<RoomMapOptions>(new RoomMapOptions()));
+        services.AddSingleton(new LiveSettings<SpawnOptions>(new SpawnOptions()));
+        services.AddSingleton(new LiveSettings<SurvivalOptions>(new SurvivalOptions()));
         services.AddSingleton(perkOptions ?? new PerkOptions());
         services.AddSingleton(prizeOptions ?? new PrizeOptions());
         services.AddSingleton(worldEventOptions ?? new WorldEventOptions());
@@ -70,7 +73,8 @@ public static class DependencyInjection
             provider.GetRequiredService<IPlayerRoomService>(),
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Library.Commons.Game.Domain.Entities.Configurations.SnakeConfiguration>>(),
             provider.GetService<TimeProvider>() ?? TimeProvider.System, reserved: provider.GetRequiredService<ReservedNames>(), accounts: provider.GetRequiredService<BotAccounts>(),
-            rules: provider.GetRequiredService<LiveSettings<SnakeRulesOptions>>(), perks: provider.GetRequiredService<PerkRules>()));
+            rules: provider.GetRequiredService<LiveSettings<SnakeRulesOptions>>(), perks: provider.GetRequiredService<PerkRules>(),
+            roomMap: provider.GetRequiredService<LiveSettings<RoomMapOptions>>()));
         services.AddSingleton<MassDamageRules>();
         services.AddSingleton<SnakeBodyRules>();
         services.AddSingleton<BodyShotRules>();

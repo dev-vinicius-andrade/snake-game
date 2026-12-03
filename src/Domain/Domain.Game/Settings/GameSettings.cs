@@ -18,6 +18,10 @@ public static class GameSettings
     [
         ("snakeRules", nameof(GameplayConfig.SnakeRules)),
         ("massDamage", nameof(GameplayConfig.MassDamage)),
+        ("food", nameof(GameplayConfig.Food)),
+        ("roomMap", nameof(GameplayConfig.RoomMap)),
+        ("spawn", nameof(GameplayConfig.Spawn)),
+        ("survival", nameof(GameplayConfig.Survival)),
     ];
 
     /// <summary>The most points a sweep of <see cref="Evaluate"/> gives.</summary>

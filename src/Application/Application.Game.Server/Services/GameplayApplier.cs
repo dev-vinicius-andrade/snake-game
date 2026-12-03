@@ -6,12 +6,14 @@ namespace Application.Game.Server.Services;
 
 /// <summary>
 /// Puts the gameplay config the manager serves onto the running rules. A revision is applied once; a config that does not
-/// hold up is refused whole, so the rules never end up half changed. The snake and damage rules are read by the game loop on every
-/// tick, so a revision changes them from the next one.
+/// hold up is refused whole, so the rules never end up half changed. The snake, damage, food, map, spawn and survival rules are read by
+/// the game on every call, so a revision changes them from the next one (the size of a map from the next room made).
 /// </summary>
 public sealed class GameplayApplier(PerkRules perks, PrizeRules prize, RoomLifetimeSettings roomLifetime, WorldEventRules worldEvents, Serilog.ILogger? logger = null,
     Domain.Game.Services.CustomEventCatalog? customEvents = null, LiveSettings<SnakeRulesOptions>? snakeRules = null,
-    LiveSettings<MassDamageOptions>? massDamage = null)
+    LiveSettings<MassDamageOptions>? massDamage = null,
+    LiveSettings<FoodOptions>? food = null, LiveSettings<RoomMapOptions>? roomMap = null, LiveSettings<SpawnOptions>? spawn = null,
+    LiveSettings<SurvivalOptions>? survival = null)
 {
     /// <summary>The revision now in force, or null while the server runs on its own settings.</summary>
     public string? Revision { get; private set; }
@@ -33,6 +35,10 @@ public sealed class GameplayApplier(PerkRules perks, PrizeRules prize, RoomLifet
             customEvents?.Reconfigure(config.CustomEvents ?? []);
             snakeRules?.Reconfigure(config.SnakeRules);
             massDamage?.Reconfigure(config.MassDamage);
+            food?.Reconfigure(config.Food);
+            roomMap?.Reconfigure(config.RoomMap);
+            spawn?.Reconfigure(config.Spawn);
+            survival?.Reconfigure(config.Survival);
         }
         catch (ArgumentException exception)
         {

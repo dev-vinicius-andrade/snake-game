@@ -95,8 +95,8 @@ public sealed class GameplayReadTools(IGameplayConfigStore store, SkillService s
                 return McpResults.Ok(new
                 {
                     privateRooms = SettingsPatch.Describe(config.Rooms),
-                    mapSize = $"A room's map follows how many people it is for, from {RoomSizeRules.MinShare:P0} of the full map up, in steps of {RoomSizeRules.Unit} world units "
-                              + "(docs/ROOMS.md). The full map is a setting of the game servers, not of this config.",
+                    mapSize = $"A room's map follows how many people it is for, from {config.RoomMap.MinShare:P0} of the full map up, in steps of {config.RoomMap.Unit} world units "
+                              + "(docs/ROOMS.md; the game settings roomMap.*). The full map is a setting of the game servers, not of this config.",
                 });
             default:
                 return McpResults.Error($"part is one of {string.Join(", ", Parts)}.");

@@ -13,6 +13,7 @@ public sealed class GameSettingsFormulaTests
     [
         "snakeRules.shotCostFormula", "snakeRules.lengthFormula", "snakeRules.widthFormula", "snakeRules.deathPelletsFormula",
         "snakeRules.boostTicksPerMassFormula", "massDamage.bodyDamageFormula", "massDamage.headDamageFormula", "massDamage.healFormula",
+        "food.refillFormula",
     ];
 
     private static IReadOnlyList<SettingError> Check(GameplayConfig config, params (string Key, object? Value)[] changes)
@@ -39,6 +40,7 @@ public sealed class GameSettingsFormulaTests
         AssertFormula("massDamage.headDamageFormula", "max(headMinimum, min(headMaxShare, headShare * (shooterSize / targetSize) ^ sizeRatioExponent) * mass)", 0, 1e9, false,
             ["mass", "shooterSize", "targetSize"]);
         AssertFormula("massDamage.healFormula", "min(healMost, round(points / healPointsPerBodyHit * bodyHit))", 0, 1e9, true, ["points", "mass", "bodyHit"]);
+        AssertFormula("food.refillFormula", "max(1, ceil(maxFoods / foodsHeldPerFoodAPass))", 1, 1e6, true, ["maxFoods", "inRoom"]);
     }
 
     private static void AssertFormula(string key, string text, double min, double max, bool integer, string[] inputs)

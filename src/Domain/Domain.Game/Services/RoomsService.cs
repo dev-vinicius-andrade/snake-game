@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Domain.Game.Entities;
 using Domain.Game.Rules;
+using Domain.Game.Settings;
 using Library.Commons.Game.Domain.Constants;
 using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Entities.Configurations;
@@ -17,9 +18,13 @@ public class RoomsService : IRoomsService
     private readonly ConcurrentDictionary<Guid, IRoom> _rooms;
     private readonly IPlayerRoomService _playerRoomService;
     private readonly IOptions<ServerConfiguration> _serverConfiguration;
+    private readonly LiveSettings<RoomMapOptions> _roomMap;
 
-    public RoomsService(IOptions<ServerConfiguration> serverConfiguration, ConcurrentDictionary<Guid, IRoom> rooms, IPlayerRoomService playerRoomService)
+    /// <param name="roomMap">The map rules in force, read when a room is made; the defaults when left out.</param>
+    public RoomsService(IOptions<ServerConfiguration> serverConfiguration, ConcurrentDictionary<Guid, IRoom> rooms, IPlayerRoomService playerRoomService,
+        LiveSettings<RoomMapOptions>? roomMap = null)
     {
+        _roomMap = roomMap ?? new LiveSettings<RoomMapOptions>(new RoomMapOptions());
         _rooms = rooms;
         _playerRoomService = playerRoomService;
         _serverConfiguration = serverConfiguration;
@@ -68,7 +73,7 @@ public class RoomsService : IRoomsService
     {
         var settings = _serverConfiguration.Value.RoomsConfiguration;
         return RoomSizeRules.For(maxPlayers, settings?.Width ?? RoomDefaultValues.Width, settings?.Height ?? RoomDefaultValues.Height,
-            settings?.MaxPlayersPerRoom ?? 0);
+            settings?.MaxPlayersPerRoom ?? 0, _roomMap.Current);
     }
 
     /// <summary>

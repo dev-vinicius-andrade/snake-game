@@ -1,3 +1,4 @@
+using Domain.Game.Settings;
 using Library.Commons.Game.Domain.Entities;
 
 namespace Domain.Game.Rules;
@@ -11,20 +12,32 @@ namespace Domain.Game.Rules;
 public sealed class SwarmRules
 {
     private readonly Func<double> _random;
+    private readonly LiveSettings<SurvivalOptions> _settings;
 
+    /// <summary>Keeps these options for good; throws when they do not hold up.</summary>
     /// <param name="random">Numbers from 0 up to 1, for where enemies are born. Defaults to the shared generator.</param>
-    public SwarmRules(SurvivalOptions options, Func<double>? random = null)
+    public SwarmRules(SurvivalOptions options, Func<double>? random = null) : this(new LiveSettings<SurvivalOptions>(options), random)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        options.EnsureValid();
-        Options = options;
+    }
+
+    /// <summary>Reads the options in force in <paramref name="settings"/>, so a change reaches the next tick (and a new room for its size).</summary>
+    /// <param name="random">Numbers from 0 up to 1, for where enemies are born. Defaults to the shared generator.</param>
+    public SwarmRules(LiveSettings<SurvivalOptions> settings, Func<double>? random = null)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings;
         _random = random ?? Random.Shared.NextDouble;
     }
 
-    public SurvivalOptions Options { get; }
+    /// <summary>The options in force now.</summary>
+    public SurvivalOptions Options => _settings.Current;
 
-    /// <summary>A swarm for a room of this size, made once for the room.</summary>
-    public SwarmState NewSwarm(double width, double height) => new(Options.Cap, width, height, Options.GridCell);
+    /// <summary>A swarm for a room of this size, made once for the room: its cap and grid stay for the room's life.</summary>
+    public SwarmState NewSwarm(double width, double height)
+    {
+        var options = Options;
+        return new(options.Cap, width, height, options.GridCell);
+    }
 
     /// <summary>
     /// The enemies alive the swarm aims at, <paramref name="minutes"/> into the run with this many people: <c>12 + 6t + 0.9t^2</c> for one,
@@ -35,15 +48,19 @@ public sealed class SwarmRules
     /// <summary>The target of the curve before the cap.</summary>
     private double Wanted(double minutes, int people)
     {
+        var options = Options;
         var t = Math.Max(0, minutes);
-        var one = Options.TargetStart + Options.TargetPerMinute * t + Options.TargetPerMinuteSquared * t * t;
-        var party = 1 + Options.PartyShare * (Math.Max(1, people) - 1);
+        var one = options.TargetStart + options.TargetPerMinute * t + options.TargetPerMinuteSquared * t * t;
+        var party = 1 + options.PartyShare * (Math.Max(1, people) - 1);
         return Math.Min(int.MaxValue, Math.Round(one * party, MidpointRounding.AwayFromZero));
     }
 
     /// <summary>The most enemies born a second, <paramref name="minutes"/> into the run: <c>1.5 + 0.4t</c>.</summary>
     public double SpawnsPerSecond(double minutes)
-        => Options.SpawnsPerSecondStart + Options.SpawnsPerSecondPerMinute * Math.Max(0, minutes);
+    {
+        var options = Options;
+        return options.SpawnsPerSecondStart + options.SpawnsPerSecondPerMinute * Math.Max(0, minutes);
+    }
 
     /// <summary>
     /// How many enemies to make now, after <paramref name="seconds"/> more of the run: the rate of now, owed in whole enemies, never more
@@ -72,6 +89,7 @@ public sealed class SwarmRules
     public int Spawn(SwarmState swarm, int count)
     {
         ArgumentNullException.ThrowIfNull(swarm);
+        var hitPoints = (short)Options.MiteHitPoints;
         var made = 0;
         for (var index = 0; index < count; index++)
         {
@@ -79,7 +97,7 @@ public sealed class SwarmRules
             var nearest = NearestTarget(swarm, x, y, out var dx, out var dy);
             var length = (float)Math.Sqrt(dx * dx + dy * dy);
             var (dirX, dirY) = nearest < 0 || length <= 0 ? (1f, 0f) : (dx / length, dy / length);
-            if (swarm.Add(EnemyKind.Mite, x, y, (short)Options.MiteHitPoints, dirX, dirY) < 0) break;
+            if (swarm.Add(EnemyKind.Mite, x, y, hitPoints, dirX, dirY) < 0) break;
             made++;
         }
         return made;
@@ -96,10 +114,11 @@ public sealed class SwarmRules
         ArgumentNullException.ThrowIfNull(swarm);
         x = y = 0;
         if (swarm.TargetCount == 0) return false;
-        var halfWidth = Options.ViewHalfWidth + Options.ViewMargin + Options.MiteRadius;
-        var halfHeight = Options.ViewHalfHeight + Options.ViewMargin + Options.MiteRadius;
+        var options = Options;
+        var halfWidth = options.ViewHalfWidth + options.ViewMargin + options.MiteRadius;
+        var halfHeight = options.ViewHalfHeight + options.ViewMargin + options.MiteRadius;
         var best = -1.0;
-        for (var attempt = 0; attempt < Options.SpawnTries; attempt++)
+        for (var attempt = 0; attempt < options.SpawnTries; attempt++)
         {
             var target = Math.Min(swarm.TargetCount - 1, (int)(_random() * swarm.TargetCount));
             var angle = _random() * Math.PI * 2;
@@ -108,7 +127,7 @@ public sealed class SwarmRules
             var candidateX = (float)Wrap(swarm.TargetX[target] + cos * reach, swarm.Width);
             var candidateY = (float)Wrap(swarm.TargetY[target] + sin * reach, swarm.Height);
             var nearest = NearestHeadDistance(swarm, candidateX, candidateY);
-            if (nearest < Options.MinSpawnDistance) continue;
+            if (nearest < options.MinSpawnDistance) continue;
             if (!InAnyView(swarm, candidateX, candidateY, halfWidth, halfHeight))
             {
                 (x, y) = (candidateX, candidateY);
@@ -131,15 +150,16 @@ public sealed class SwarmRules
         ArgumentNullException.ThrowIfNull(swarm);
         if (swarm.TargetCount == 0 || seconds <= 0) return;
         Index(swarm);
-        var turn = (float)Math.Min(1, Options.TurnRate * seconds);
-        var step = (float)(Options.MiteSpeed * seconds);
-        var apart = (float)(Options.MiteRadius * 2);
+        var options = Options;
+        var turn = (float)Math.Min(1, options.TurnRate * seconds);
+        var step = (float)(options.MiteSpeed * seconds);
+        var apart = (float)(options.MiteRadius * 2);
+        var weight = (float)options.SeparationWeight;
         for (var index = 0; index < swarm.Count; index++)
         {
             if (swarm.Hp[index] <= 0) continue;
             Steer(swarm, index, turn);
             var (pushX, pushY) = Separation(swarm, index, apart);
-            var weight = (float)Options.SeparationWeight;
             swarm.X[index] = (float)Wrap(swarm.X[index] + (swarm.DirX[index] + pushX * weight) * step, swarm.Width);
             swarm.Y[index] = (float)Wrap(swarm.Y[index] + (swarm.DirY[index] + pushY * weight) * step, swarm.Height);
         }
@@ -153,10 +173,11 @@ public sealed class SwarmRules
     {
         ArgumentNullException.ThrowIfNull(swarm);
         if (swarm.TargetCount == 0) return 0;
+        var recycleDistance = Options.RecycleDistance;
         var moved = 0;
         for (var index = 0; index < swarm.Count; index++)
         {
-            if (swarm.Hp[index] <= 0 || NearestHeadDistance(swarm, swarm.X[index], swarm.Y[index]) <= Options.RecycleDistance) continue;
+            if (swarm.Hp[index] <= 0 || NearestHeadDistance(swarm, swarm.X[index], swarm.Y[index]) <= recycleDistance) continue;
             if (!TrySpawnPoint(swarm, out var x, out var y)) continue;
             (swarm.X[index], swarm.Y[index]) = (x, y);
             moved++;
@@ -200,7 +221,11 @@ public sealed class SwarmRules
     }
 
     /// <summary>What a head running into an enemy takes from it: more when it boosts through.</summary>
-    public int RamDamage(bool boosting) => boosting ? Options.BoostRamDamage : Options.RamDamage;
+    public int RamDamage(bool boosting)
+    {
+        var options = Options;
+        return boosting ? options.BoostRamDamage : options.RamDamage;
+    }
 
     /// <summary>
     /// The mass a bite of a Mite takes: its bite on the body or the head times what the snake's armor leaves of it (<paramref name="damageFactor"/>),
@@ -209,7 +234,8 @@ public sealed class SwarmRules
     public long BiteMass(HitPart part, double damageFactor)
     {
         if (damageFactor < 0 || double.IsNaN(damageFactor)) throw new ArgumentOutOfRangeException(nameof(damageFactor), damageFactor, "Must not be negative.");
-        var bite = part == HitPart.Head ? Options.MiteBiteHead : Options.MiteBiteBody;
+        var options = Options;
+        var bite = part == HitPart.Head ? options.MiteBiteHead : options.MiteBiteBody;
         return Math.Max(1, (long)Math.Round(bite * damageFactor, MidpointRounding.AwayFromZero));
     }
 

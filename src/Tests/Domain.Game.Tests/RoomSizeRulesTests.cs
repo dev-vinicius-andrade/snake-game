@@ -61,8 +61,8 @@ public sealed class RoomSizeRulesTests
     {
         var size = RoomSizeRules.For(capacity, FullWidth, FullHeight, FullCapacity);
 
-        Assert.Equal(0, size.Width % RoomSizeRules.Unit);
-        Assert.Equal(0, size.Height % RoomSizeRules.Unit);
+        Assert.Equal(0, size.Width % Defaults.Unit);
+        Assert.Equal(0, size.Height % Defaults.Unit);
     }
 
     [Theory]
@@ -73,8 +73,99 @@ public sealed class RoomSizeRulesTests
     {
         var size = RoomSizeRules.For(capacity, FullWidth, FullHeight, FullCapacity);
 
-        Assert.InRange(size.Width, FullWidth * RoomSizeRules.MinShare - RoomSizeRules.Unit / 2.0, FullWidth);
-        Assert.InRange(size.Height, FullHeight * RoomSizeRules.MinShare - RoomSizeRules.Unit / 2.0, FullHeight);
+        Assert.InRange(size.Width, FullWidth * Defaults.MinShare - Defaults.Unit / 2.0, FullWidth);
+        Assert.InRange(size.Height, FullHeight * Defaults.MinShare - Defaults.Unit / 2.0, FullHeight);
+    }
+
+    [Fact]
+    public void Options_DefaultsAreTheNumbersTheRulesAlwaysHad()
+    {
+        Assert.Equal(0.4, Defaults.MinShare);
+        Assert.Equal(120, Defaults.Unit);
+        Assert.Equal(0.4, Defaults.ShotRangeShare);
+        Assert.Equal(0.5, Defaults.SnakeLengthShare);
+    }
+
+    [Fact]
+    public void For_WithTheDefaults_IsWhatTheOldCodeGave()
+    {
+        foreach (var (fullWidth, fullHeight) in new[] { (5760, 3240), (1920, 1080), (1000, 700), (4000, 4000) })
+            foreach (var fullCapacity in new[] { 0, 1, 8, 30, 64 })
+                for (var capacity = -1; capacity <= 70; capacity++)
+                {
+                    var expected = OldFor(capacity, fullWidth, fullHeight, fullCapacity);
+                    Assert.Equal(expected, RoomSizeRules.For(capacity, fullWidth, fullHeight, fullCapacity));
+                    Assert.Equal(expected, RoomSizeRules.For(capacity, fullWidth, fullHeight, fullCapacity, new RoomMapOptions()));
+                }
+    }
+
+    [Fact]
+    public void LimitsWithTheDefaults_AreWhatTheOldCodeGave()
+    {
+        foreach (var width in new[] { 0, 1, 15, 29, 30, 1000, 2280, 3000, 4200, 5760, 9999 })
+            foreach (var height in new[] { 0, 1, 1320, 3240, 7777 })
+            {
+                Assert.Equal(width <= 0 ? int.MaxValue : (int)Math.Floor(width / 2.0 / 15), RoomSizeRules.SnakeLengthLimit(width, 15, new RoomMapOptions()));
+                Assert.Equal(width <= 0 || height <= 0 ? double.PositiveInfinity : 0.4 * Math.Min(width, height), RoomSizeRules.ShotRangeLimit(width, height, new RoomMapOptions()));
+            }
+    }
+
+    [Fact]
+    public void For_ALargerLeastShare_MakesARoomForAFewBigger()
+    {
+        var size = RoomSizeRules.For(2, FullWidth, FullHeight, FullCapacity, new RoomMapOptions { MinShare = 0.6 });
+
+        Assert.Equal(new RoomSize(3480, 1920), size);
+    }
+
+    [Fact]
+    public void For_AnotherUnit_RoundsToIt()
+    {
+        var size = RoomSizeRules.For(8, FullWidth, FullHeight, FullCapacity, new RoomMapOptions { Unit = 15 });
+
+        Assert.Equal(0, size.Width % 15);
+        Assert.Equal(0, size.Height % 15);
+        Assert.NotEqual(RoomSizeRules.For(8, FullWidth, FullHeight, FullCapacity), size);
+    }
+
+    [Fact]
+    public void Limits_FollowTheirShares()
+    {
+        var options = new RoomMapOptions { ShotRangeShare = 0.25, SnakeLengthShare = 0.25 };
+
+        Assert.Equal(810, RoomSizeRules.ShotRangeLimit(5760, 3240, options), 9);
+        Assert.Equal(96, RoomSizeRules.SnakeLengthLimit(5760, 15, options));
+    }
+
+    [Theory]
+    [InlineData(0.0, 120, 0.4, 0.5)]
+    [InlineData(1.5, 120, 0.4, 0.5)]
+    [InlineData(0.4, -1, 0.4, 0.5)]
+    [InlineData(0.4, 120, 0.0, 0.5)]
+    [InlineData(0.4, 120, 0.4, 0.0)]
+    [InlineData(double.NaN, 120, 0.4, 0.5)]
+    public void Options_ThatDoNotHoldUp_AreRefused(double minShare, int unit, double shotRangeShare, double snakeLengthShare)
+        => Assert.ThrowsAny<ArgumentException>(() => new RoomMapOptions
+        {
+            MinShare = minShare, Unit = unit, ShotRangeShare = shotRangeShare, SnakeLengthShare = snakeLengthShare
+        }.EnsureValid());
+
+    private static readonly RoomMapOptions Defaults = new();
+
+    /// <summary>The code of <see cref="RoomSizeRules.For"/> before its numbers were settings, as the reference.</summary>
+    private static RoomSize OldFor(int capacity, int fullWidth, int fullHeight, int fullCapacity)
+    {
+        const double minShare = 0.4;
+        const int unit = 120;
+        if (capacity <= 0 || fullCapacity <= 0 || capacity >= fullCapacity || fullWidth <= 0 || fullHeight <= 0)
+            return new RoomSize(fullWidth, fullHeight);
+        var share = Math.Max(minShare, Math.Sqrt((double)capacity / fullCapacity));
+        int Rounded(double size, int full)
+        {
+            var units = (int)Math.Round(size / unit, MidpointRounding.AwayFromZero);
+            return Math.Clamp(units * unit, Math.Min(unit, full), full);
+        }
+        return new RoomSize(Rounded(fullWidth * share, fullWidth), Rounded(fullHeight * share, fullHeight));
     }
 
     [Theory]

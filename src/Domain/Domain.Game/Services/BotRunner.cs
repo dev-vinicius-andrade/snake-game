@@ -35,6 +35,7 @@ public sealed class BotRunner
     private readonly IPlayerRoomService _playerRooms;
     private readonly IOptions<SnakeConfiguration> _snake;
     private readonly LiveSettings<SnakeRulesOptions> _rules;
+    private readonly LiveSettings<RoomMapOptions> _roomMap;
     private readonly PerkRules? _perks;
     private readonly ShotCostRules _shotCost;
     private readonly TimeProvider _time;
@@ -107,10 +108,12 @@ public sealed class BotRunner
     /// <param name="accounts">The account each bot name plays on; none when left out, and then bots play as guests do.</param>
     /// <param name="rules">The rules of the snakes in force, for the range of a shot and the boost speed; the defaults when left out.</param>
     /// <param name="perks">The perks, for the cooldown perks a bot has; none when left out, and then bots never use them.</param>
+    /// <param name="roomMap">The map rules in force, for how far a shot flies in a room; the defaults when left out.</param>
     public BotRunner(BotOptions options, BotBrain brain, IGameStateService gameStates, IPlayerRoomService playerRooms,
         IOptions<SnakeConfiguration> snake, TimeProvider time, Func<double>? random = null, ReservedNames? reserved = null, BotAccounts? accounts = null,
-        LiveSettings<SnakeRulesOptions>? rules = null, PerkRules? perks = null)
+        LiveSettings<SnakeRulesOptions>? rules = null, PerkRules? perks = null, LiveSettings<RoomMapOptions>? roomMap = null)
     {
+        _roomMap = roomMap ?? new LiveSettings<RoomMapOptions>(new RoomMapOptions());
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(brain);
         ArgumentNullException.ThrowIfNull(gameStates);
@@ -369,7 +372,7 @@ public sealed class BotRunner
         {
             Now = now,
             Rivals = RivalsNear(gameState, bot, head, skill.SenseRadius, now),
-            ShotRange = Math.Min(rules.ShotRange, RoomSizeRules.ShotRangeLimit(room.Width, room.Height)),
+            ShotRange = Math.Min(rules.ShotRange, RoomSizeRules.ShotRangeLimit(room.Width, room.Height, _roomMap.Current)),
             BoostSpeed = rules.BoostSpeedMultiplier,
             Speed = speed,
             ShotSpeed = 2 * speed,

@@ -36,6 +36,18 @@ public sealed record GameplayConfig
     /// <summary>The damage and healing numbers (<see cref="MassDamageOptions"/>); a config written before them reads with the defaults.</summary>
     public MassDamageOptions MassDamage { get; init; } = new();
 
+    /// <summary>How rooms are given food (<see cref="FoodOptions"/>); a config written before it reads with the defaults.</summary>
+    public FoodOptions Food { get; init; } = new();
+
+    /// <summary>How big the map of a room is and what follows from it (<see cref="RoomMapOptions"/>); a config written before it reads with the defaults.</summary>
+    public RoomMapOptions RoomMap { get; init; } = new();
+
+    /// <summary>Where a new snake is born (<see cref="SpawnOptions"/>); a config written before it reads with the defaults.</summary>
+    public SpawnOptions Spawn { get; init; } = new();
+
+    /// <summary>The swarm and the Mite of survival rooms (<see cref="SurvivalOptions"/>); a config written before it reads with the defaults.</summary>
+    public SurvivalOptions Survival { get; init; } = new();
+
     /// <summary>How the config is written and read: camel case names, and effects by name.</summary>
     public static JsonSerializerOptions Json { get; } = new()
     {
@@ -122,6 +134,10 @@ public sealed record GameplayConfig
     {
         (SnakeRules ?? throw new ArgumentException("The snake rules are missing.", nameof(SnakeRules))).EnsureValid();
         (MassDamage ?? throw new ArgumentException("The damage rules are missing.", nameof(MassDamage))).EnsureValid();
+        (Food ?? throw new ArgumentException("The food rules are missing.", nameof(Food))).EnsureValid();
+        (RoomMap ?? throw new ArgumentException("The map rules are missing.", nameof(RoomMap))).EnsureValid();
+        (Spawn ?? throw new ArgumentException("The spawn rules are missing.", nameof(Spawn))).EnsureValid();
+        (Survival ?? throw new ArgumentException("The survival rules are missing.", nameof(Survival))).EnsureValid();
         _ = new PerkRules(Perks);
         _ = new PrizeRules(Prize);
         EnsurePerksGrantedExist();

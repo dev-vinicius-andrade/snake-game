@@ -73,7 +73,7 @@ public sealed class SpawnRulesTests
     {
         var candidates = _rules.Candidates(World(), Fixed(0.5));
 
-        Assert.True(candidates.Count >= SpawnRules.CandidateCount);
+        Assert.True(candidates.Count >= new SpawnOptions().CandidateCount);
         Assert.All(candidates, candidate => Assert.True(candidate.X is >= 0 and < Width && candidate.Y is >= 0 and < Height));
         for (var x = 0.0; x < Width; x += 100)
             for (var y = 0.0; y < Height; y += 100)
@@ -90,9 +90,63 @@ public sealed class SpawnRulesTests
 
         var candidates = _rules.Candidates(world, Sequence(0.1, 0.4, 0.7, 0.95, 0.3, 0.6));
 
-        Assert.True(candidates.Count(candidate => Distance(candidate, new Point(20, 1300)) <= 160) >= SpawnRules.ZoneCandidateCount);
+        Assert.True(candidates.Count(candidate => Distance(candidate, new Point(20, 1300)) <= 160) >= new SpawnOptions().ZoneCandidateCount);
         Assert.All(candidates, candidate => Assert.True(candidate.X is >= 0 and < Width && candidate.Y is >= 0 and < Height));
     }
+
+    [Fact]
+    public void Options_DefaultsAreTheNumbersTheRuleAlwaysHad()
+    {
+        var options = new SpawnOptions();
+
+        Assert.Equal(32, options.CandidateCount);
+        Assert.Equal(8, options.ZoneCandidateCount);
+        Assert.Equal(20, options.IdealSnakeClearanceHeads);
+        Assert.Equal(4, options.LeastSnakeClearanceHeads);
+        Assert.Equal(10, options.ZoneMarginHeads);
+        Assert.Equal(2, options.HazardMarginExtraHeads);
+        Assert.Equal(24, options.LookAheadHeads);
+    }
+
+    [Fact]
+    public void AChangedOption_AppliesOnTheNextCall()
+    {
+        var settings = new Domain.Game.Settings.LiveSettings<SpawnOptions>(new SpawnOptions());
+        var rules = new SpawnRules(settings);
+        var world = World(5760, 3240) with { Snakes = [Line(100, 100, 10)], Zone = new SpawnZone(new Point(2000, 1500), 1200, 300) };
+        Assert.Equal(Clearance, rules.SnakeClearance(world), 6);
+        Assert.Equal(32 + 8, rules.Candidates(world, Fixed(0.5)).Count);
+
+        settings.Reconfigure(new SpawnOptions { IdealSnakeClearanceHeads = 30, CandidateCount = 64, ZoneCandidateCount = 2 });
+
+        Assert.Equal(30 * HeadSize, rules.SnakeClearance(world), 6);
+        Assert.Equal(11 * 6 + 2, rules.Candidates(world, Fixed(0.5)).Count);
+    }
+
+    [Fact]
+    public void AShorterLookAhead_SeesLessOfTheWay()
+    {
+        var world = World(5760, 3240) with { Snakes = [Column(1000 - 15 * HeadSize, 400, 20)] };
+        var head = new Point(1000, 500);
+        var settings = new Domain.Game.Settings.LiveSettings<SpawnOptions>(new SpawnOptions());
+        var rules = new SpawnRules(settings);
+        Assert.Equal(1, rules.PickHeading(world, head, Ways, Fixed(0.5)));
+
+        settings.Reconfigure(new SpawnOptions { LookAheadHeads = 5 });
+
+        Assert.Equal(0, rules.PickHeading(world, head, Ways, Fixed(0.5)));
+    }
+
+    [Theory]
+    [InlineData(0, 8, 20.0, 4.0)]
+    [InlineData(32, -1, 20.0, 4.0)]
+    [InlineData(32, 8, 3.0, 4.0)]
+    [InlineData(32, 8, 20.0, -1.0)]
+    public void Options_ThatDoNotHoldUp_AreRefused(int candidates, int zoneCandidates, double ideal, double least)
+        => Assert.ThrowsAny<ArgumentException>(() => new SpawnOptions
+        {
+            CandidateCount = candidates, ZoneCandidateCount = zoneCandidates, IdealSnakeClearanceHeads = ideal, LeastSnakeClearanceHeads = least
+        }.EnsureValid());
 
     [Fact]
     public void Choose_PrefersTheCandidateFarthestFromTheNearestSnake()

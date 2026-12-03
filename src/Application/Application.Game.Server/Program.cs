@@ -122,7 +122,11 @@ namespace Application.Game.Server
                 provider.GetRequiredService<WorldEventRules>(), provider.GetRequiredService<Serilog.ILogger>(),
                 provider.GetRequiredService<Domain.Game.Services.CustomEventCatalog>(),
                 provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SnakeRulesOptions>>(),
-                provider.GetRequiredService<Domain.Game.Settings.LiveSettings<MassDamageOptions>>()));
+                provider.GetRequiredService<Domain.Game.Settings.LiveSettings<MassDamageOptions>>(),
+                food: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<FoodOptions>>(),
+                roomMap: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<RoomMapOptions>>(),
+                spawn: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SpawnOptions>>(),
+                survival: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SurvivalOptions>>()));
             services.AddSingleton<IEventTriggers, EventTriggers>();
             services.AddSingleton<RoomGameplayService>();
             services.AddHostedService<GameplaySyncWorkerService>();
