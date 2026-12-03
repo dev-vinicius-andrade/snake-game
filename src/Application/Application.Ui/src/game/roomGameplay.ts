@@ -7,8 +7,11 @@ export type Preset = "inherit" | "off" | "calm" | "normal" | "wild" | "on";
 /** What a room does with one single thing the administrator made: follow the default, or be switched on or off. */
 export type ToggleState = "inherit" | "on" | "off";
 
-/** The kinds of single thing a room can switch. They are the first part of the key the server reads (`perk:magnet`). */
-export const TOGGLE_KINDS = ["perk", "prize", "reward", "event"] as const;
+/**
+ * The kinds of single thing a room can switch. They are the first part of the key the server reads (`perk:magnet`). `rule` is a rule mechanic
+ * (docs/RULE_MECHANICS.md), switched only from the admin page.
+ */
+export const TOGGLE_KINDS = ["perk", "prize", "reward", "event", "rule"] as const;
 export type ToggleKind = (typeof TOGGLE_KINDS)[number];
 
 export type RoomGameplayChoices = Record<string, Preset>;
