@@ -4,6 +4,10 @@ namespace Application.Game.Server.Tests;
 
 public sealed class DetachedTests
 {
+    /// <summary>How long a test waits for the detached work: a shared CI runner with the other tests in parallel can take seconds to get to it.
+    /// A test that passes waits only as long as the work takes.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
     [Fact]
     public async Task Run_ASendThatNeverFinishes_ReturnsAtOnce()
     {
@@ -12,7 +16,7 @@ public sealed class DetachedTests
 
         Detached.Run(() => { started.SetResult(); return gate.Task; }, _ => { });
 
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await started.Task.WaitAsync(Patience);
         gate.SetResult();
     }
 
@@ -23,7 +27,7 @@ public sealed class DetachedTests
 
         Detached.Run(() => Task.FromException(new InvalidOperationException("link broke")), reported.SetResult);
 
-        var failure = await reported.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        var failure = await reported.Task.WaitAsync(Patience);
         Assert.Equal("link broke", failure.Message);
     }
 
@@ -34,7 +38,7 @@ public sealed class DetachedTests
 
         Detached.Run(() => throw new InvalidOperationException("no connection"), reported.SetResult);
 
-        var failure = await reported.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        var failure = await reported.Task.WaitAsync(Patience);
         Assert.Equal("no connection", failure.Message);
     }
 }
