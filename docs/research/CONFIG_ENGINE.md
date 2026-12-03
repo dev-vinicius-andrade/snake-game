@@ -231,6 +231,71 @@ A `PUT /admin/gameplay` (the old whole-config save) that does not carry `snakeRu
 `check_game_settings` (read, `changes`), `change_game_settings` (write, `changes`), `reset_game_settings` (write, `keys` / `category` /
 `all`). Every change, from any channel, is written to the change log `mcp_changes` reads.
 
+## 3b. Phase 3 contract
+
+Formulas of the groups already in the engine (`snakeRules`, `massDamage`). XP per level and food refill move to phase 4, with their
+groups.
+
+### Expression language (`src/Domain/Domain.Game/Settings/Formulas/`)
+
+- Numbers (`12`, `0.5`, `1e-9`), variables, `+ - * / ^` (right associative, above unary minus: `-2^2` is `-4`), parentheses,
+  comparisons `< <= > >= == !=` (1 or 0), functions `min(a, b, ...)`, `max(a, b, ...)`, `clamp(x, lo, hi)`, `floor`, `ceil`,
+  `round` (half away from zero), `abs`, `sqrt`, `log` (natural), `exp`, `pow(a, b)`, `if(cond, a, b)` (cond ≠ 0). Names are case
+  sensitive. Nothing else: no assignment, no strings, no member access, no `eval`, no reflection.
+- `Formula.Parse(text, allowedNames)` gives a tree or errors with a position. Refused: empty, longer than 500 characters, nested deeper
+  than 32, unknown name, unknown function or wrong argument count.
+- Compiled once per text to a delegate over a fixed slot array; evaluating allocates nothing. A compiled formula is cached by
+  (key, text), so options records keep holding plain strings.
+- Division by zero, `sqrt` of a negative, `log` of 0 give NaN or infinity; the run-time result is then the formula's fallback (the
+  default formula's result for the same inputs), never NaN.
+
+### `[Formula]` attribute
+
+On a `string` property of a settings record: label, `Category`, `Description`, `Min`, `Max` (the output range; the run-time result
+is clamped to it), `Integer` (the result is rounded half away from zero after the clamp), `Advanced`, `OwnerOnly`, and
+`Inputs` (the run-time variables, each `name`, `label`, `min`, `max`, `example`; one record per formula, declared next to it).
+Every number setting of the same group can also be used by name (camel case: `shotCostMass`). The property's default is the default
+formula.
+
+Validation (in `GameSettings.Apply`/`Check`, per key error like any setting): parses, only known names, and on a grid of sample inputs
+(each input at its min, max, example and points between, at most 2000 evaluations, group settings at the values being saved) every
+result is finite and inside `[Min, Max]`.
+
+### The formulas (defaults must give today's numbers exactly; tests compare against the old code over a grid)
+
+| Key | Inputs | Default | Range | Used by |
+|---|---|---|---|---|
+| `snakeRules.shotCostFormula` | `mass` | `max(shotCostMass, floor(mass * shotCostShare + 1e-9))` | 0..1e6, integer | `ShotCostRules.CostPerShot` |
+| `snakeRules.lengthFormula` | `initialLength`, `mass` | `initialLength + floor(mass / massPerSegment)` | 1..1e6, integer | `SnakeSizeRules.Size` |
+| `snakeRules.widthFormula` | `mass` | `min(maxWidthScale, 1 + sqrt(mass / widthDoublesAtMass))` | 1..100 | `SnakeSizeRules.WidthScale` |
+| `snakeRules.deathPelletsFormula` | `mass` | `min(mass, maxDeathPellets)` | 1..10000, integer | `DeathDropRules.Plan` (count also kept ≤ mass) |
+| `snakeRules.boostTicksPerMassFormula` | `mass`, `boostLengthFactor` | `ceil(boostTicksPerMass * max(1, boostLengthFactor))` | 1..10000, integer | `BoostRules.Step` |
+| `massDamage.bodyDamageFormula` | `mass`, `shooterSize`, `targetSize` | `max(bodyMinimum, min(bodyMaxShare, bodyShare * (shooterSize / targetSize) ^ sizeRatioExponent) * mass)` | 0..1e9 | `MassDamageRules.MassLost` body, heal |
+| `massDamage.headDamageFormula` | same | same with `head*` | 0..1e9 | `MassLost` head, mend |
+| `massDamage.healFormula` | `points`, `mass`, `bodyHit` | `min(healMost, round(points / healPointsPerBodyHit * bodyHit))` | 0..1e9, integer | `MassDamageRules.HealMass` |
+
+Rules the code keeps whatever the formula says: inputs are passed already clamped (`mass ≥ 0`), a hit still takes at least 1 while it
+takes anything and never more than the mass, the factor (armor) still multiplies the damage, a death drop still adds up to the mass.
+`bodyHit` for the heal is the body formula at `shooterSize = targetSize`; a mend is the head formula the same way.
+
+### Schema, HTTP, MCP
+
+- `Setting.type` gains `"formula"`; a formula's `value`/`default` are strings; it also carries `inputs: [{ name, label, min, max,
+  example }]`, `names: string[]` (the group settings it may use), `integer`, and `min`/`max` as the output range.
+- `POST /admin/gameplay/settings/check`: for every formula change, also `samples: [{ key, points: [{ inputs: { name: value }, output }]
+  }]` (a few points, inputs at their examples and ends).
+- New `POST /admin/gameplay/settings/evaluate` `{ key, expression?, inputs: { name: value }, sweep?: { input, from, to, points } }`
+  (`expression` left out = the saved one; `points` 2..101) gives `{ errors: [{ key, message }], outputs: [{ inputs, output }] }`; the
+  admin page's calculator and curve. Changes nothing.
+- New MCP read tool `evaluate_game_formula` with the same arguments and answer.
+
+### Admin page
+
+A formula field: monospace text, the names it may use as chips (click inserts), errors from check under it with the position,
+a calculator (one number field per input, starting at its example, and the output), and a curve (output against `mass`, or against
+`shooterSize` with `targetSize` at its example for the damage formulas; 41 points from the evaluate route; small inline SVG, axis ends
+labelled). Reset to default as any setting.
+
 ## 4. Decisions (owner, 2026-12-02)
 
 1. **Bots: owner only.** The Bots and bot-brain groups are shown and changed only by the owner on the admin page, and through MCP keys
