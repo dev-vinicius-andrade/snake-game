@@ -1,5 +1,6 @@
 using Domain.Game.Rules;
 using Domain.Game.Settings;
+using Domain.Game.Settings.Formulas;
 
 namespace Domain.Game.Tests;
 
@@ -119,6 +120,30 @@ public sealed class FormulaRuntimeTests
 
         Assert.Equal(2, (long)SnakeRulesFormulas.ShotCost.Evaluate(options, new ShotCostInputs(400)));
         Assert.Equal(2, (long)SnakeRulesFormulas.ShotCost.Evaluate(options with { ShotCostFormula = null! }, new ShotCostInputs(400)));
+    }
+
+    /// <summary>Texts tried in a calculator can empty the cache; the formula the game runs is kept apart, so a tick never parses it again.</summary>
+    [Fact]
+    public void RunningAChangedFormula_AfterTheCacheEmptied_AllocatesNothing()
+    {
+        var shots = new ShotCostRules(new SnakeRulesOptions { ShotCostFormula = "max(1, floor(mass * 0.01))" });
+        var sum = Run(1_000);
+        for (var index = 0; index < FormulaCache.Most + 10; index++) FormulaCache.Get("tests.flood", $"x + {index}", ["x"]);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        sum += Run(1_000);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, allocated);
+        Assert.Equal(20, shots.CostPerShot(2000));
+        Assert.True(sum > 0);
+
+        long Run(int times)
+        {
+            long total = 0;
+            for (var index = 0; index < times; index++) total += shots.CostPerShot(index);
+            return total;
+        }
     }
 
     /// <summary>A first round warms up the runtime (tiered compilation allocates once); the measured round then allocates nothing.</summary>

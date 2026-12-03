@@ -64,7 +64,8 @@ internal sealed class FormulaDefinition<TOptions> : IFormulaDefinition where TOp
     private readonly string[] _slotNames;
     private readonly double[][] _grid;
     private readonly FormulaEntry _default;
-    private volatile FormulaEntry? _last;
+    /// <summary>The entry the game ran last; only the game's path sets it, so a calculator or a check cannot make a tick parse again.</summary>
+    private volatile FormulaEntry? _live;
 
     private FormulaDefinition(PropertyInfo property, FormulaAttribute attribute, Type inputsType, IReadOnlyList<FormulaInputDescriptor> inputs,
         IReadOnlyList<(string Name, Func<TOptions, double> Get)> settings, string defaultText)
@@ -120,7 +121,7 @@ internal sealed class FormulaDefinition<TOptions> : IFormulaDefinition where TOp
         if (typeof(TInputs) != _inputsType) throw new ArgumentException($"{_id} takes {_inputsType.Name}, not {typeof(TInputs).Name}.", nameof(inputs));
         Span<double> slots = stackalloc double[_slotNames.Length];
         inputs.Write(slots);
-        return Run(options, Entry(_text(options)), slots);
+        return Run(options, LiveEntry(_text(options)), slots);
     }
 
     /// <inheritdoc />
@@ -178,13 +179,17 @@ internal sealed class FormulaDefinition<TOptions> : IFormulaDefinition where TOp
 
     private static string Text(double value) => double.IsNaN(value) ? "NaN" : double.IsInfinity(value) ? "infinity" : value.ToString("G10", CultureInfo.InvariantCulture);
 
-    private FormulaEntry Entry(string? text)
+    private FormulaEntry Entry(string? text) => IsDefault(text) ? _default : FormulaCache.Get(_id, text!, _slotNames);
+
+    private bool IsDefault(string? text) => text is null || string.Equals(text, DefaultText, StringComparison.Ordinal);
+
+    private FormulaEntry LiveEntry(string? text)
     {
-        if (text is null) return _default;
-        var last = _last;
-        if (last is not null && string.Equals(last.Text, text, StringComparison.Ordinal)) return last;
+        if (IsDefault(text)) return _default;
+        var live = _live;
+        if (live is not null && string.Equals(live.Text, text, StringComparison.Ordinal)) return live;
         var entry = FormulaCache.Get(_id, text, _slotNames);
-        _last = entry;
+        _live = entry;
         return entry;
     }
 
