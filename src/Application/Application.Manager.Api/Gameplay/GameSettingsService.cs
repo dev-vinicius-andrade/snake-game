@@ -223,7 +223,33 @@ public sealed class GameSettingsService(IGameplayConfigStore store, McpChangeLog
         var differences = _schema.Where(setting => before.ContainsKey(setting.Key) && !Equals(before[setting.Key], after[setting.Key]))
             .Select(setting => new GameSettingsDifference(setting.Key, before[setting.Key], after[setting.Key]))
             .ToList();
-        return (changed, [], differences);
+        if (differences.Count == 0) return (changed, [], differences);
+        var whole = WholeConfigErrors(changed, differences);
+        return whole.Count > 0 ? (config, whole, []) : (changed, [], differences);
+    }
+
+    /// <summary>
+    /// What the whole config refuses once the changes are made (<see cref="GameplayConfig.EnsureValid"/>, as the save does): a rule mechanic that reads a
+    /// changed setting and now leaves its range, a perk or an event a changed bound no longer holds. Said on every key that changed, naming the rule and its
+    /// field (<c>With this change, Rule 'cost-gift', effects[0].amount: ...</c>), so the check, the preview and the MCP plan tell what the save would refuse.
+    /// </summary>
+    private static IReadOnlyList<SettingError> WholeConfigErrors(GameplayConfig changed, IReadOnlyList<GameSettingsDifference> differences)
+    {
+        string message;
+        try
+        {
+            GameplayConfigStore.Prepare(changed);
+            return [];
+        }
+        catch (RuleMechanicInvalidException invalid)
+        {
+            message = "With this change, " + string.Join(" ", invalid.Errors.Select(error => error.Describe()));
+        }
+        catch (ArgumentException exception)
+        {
+            message = McpGameplayWrites.Refusal(exception);
+        }
+        return differences.Select(difference => new SettingError(difference.Key, message)).ToList();
     }
 
     /// <summary>The keys the caller may not see, any case.</summary>

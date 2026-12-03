@@ -48,6 +48,31 @@ public sealed class McpGameSettingsTests
     }
 
     [Fact]
+    public async Task ChangeGameSettings_ThatBreaksAStoredRuleMechanic_IsRefusedAtTheFirstCall_NamingTheRule()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        host.Store.Update(host.Store.Current.Config with
+        {
+            RuleMechanics =
+            [
+                new RuleMechanicDefinition
+                {
+                    Id = "cost-gift", Status = RuleMechanicStatus.Trial, Trigger = RuleTrigger.Eat,
+                    Effects = [new RuleMechanicEffect { Effect = RuleEffectKind.GiveMass, Amount = "shotCostMass * 50" }],
+                },
+            ],
+        });
+        await using var client = await host.ClientAsync(McpTestHost.AdminKey);
+
+        var result = await client.CallToolAsync("change_game_settings", Args(("changes", Changes(("snakeRules.shotCostMass", 5)))));
+
+        Assert.True(result.IsError);
+        Assert.Contains("snakeRules.shotCostMass", McpTestHost.TextOf(result));
+        Assert.Contains("cost-gift", McpTestHost.TextOf(result));
+        Assert.Equal(1, host.Store.Current.Config.SnakeRules.ShotCostMass);
+    }
+
+    [Fact]
     public async Task ChangeGameSettings_AValueOutOfRange_IsRefusedAtTheFirstCall_WithItsKey()
     {
         await using var host = await McpTestHost.StartAsync();

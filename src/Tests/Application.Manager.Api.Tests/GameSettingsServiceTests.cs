@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Application.Manager.Api.Gameplay;
 using Application.Manager.Api.Tests.Persistence;
+using Domain.Game.Rules;
 using Domain.Game.Settings;
 using McpChangeLog = Application.Manager.Api.Mcp.McpChangeLog;
 using Microsoft.Extensions.Time.Testing;
@@ -314,5 +315,53 @@ public sealed class GameSettingsServiceTests : IDisposable
         Assert.Equal(GameSettingsStatus.Invalid, reset.Status);
         Assert.Equal(GameSettingsStatus.Saved, saved.Status);
         Assert.Equal(50, _store.Current.Config.BotCareer.MaxGames);
+    }
+
+    // A change checked against the whole config: a stored rule mechanic that reads a setting
+
+    /// <summary>Stores a rule whose gift reads the shot cost: 50 times it, inside the 200 a firing may give while the shot cost is at most 4.</summary>
+    private void StoreTheCostGift()
+        => _store.Update(_store.Current.Config with
+        {
+            RuleMechanics =
+            [
+                new RuleMechanicDefinition
+                {
+                    Id = "cost-gift", Status = RuleMechanicStatus.Trial, Trigger = RuleTrigger.Eat,
+                    Effects = [new RuleMechanicEffect { Effect = RuleEffectKind.GiveMass, Amount = "shotCostMass * 50" }],
+                },
+            ],
+        });
+
+    [Fact]
+    public void Check_AndPreview_OfAChangeThatBreaksAStoredRule_NameTheRule_OnTheKeyChanged()
+    {
+        StoreTheCostGift();
+        var service = Service();
+
+        var errors = service.Check([Change("snakeRules.shotCostMass", 5)], isOwner: false);
+        var preview = service.Preview([Change("snakeRules.shotCostMass", 5)], isOwner: false);
+
+        var error = Assert.Single(errors);
+        Assert.Equal("snakeRules.shotCostMass", error.Key);
+        Assert.Contains("cost-gift", error.Message);
+        Assert.Contains("effects[0].amount", error.Message);
+        Assert.Equal(errors, preview.Errors);
+        Assert.Empty(preview.Differences);
+        Assert.Empty(service.Check([Change("snakeRules.shotCostMass", 4)], isOwner: false));
+    }
+
+    [Fact]
+    public void Change_ThatBreaksAStoredRule_IsRefusedWithTheSameError_AndNothingIsSaved()
+    {
+        StoreTheCostGift();
+        var before = Revision;
+
+        var outcome = Service().Change([Change("snakeRules.shotCostMass", 5)], before, Admin, isOwner: false);
+
+        Assert.Equal(GameSettingsStatus.Invalid, outcome.Status);
+        Assert.Contains("cost-gift", Assert.Single(outcome.Errors).Message);
+        Assert.Equal(before, Revision);
+        Assert.Equal(1, _store.Current.Config.SnakeRules.ShotCostMass);
     }
 }

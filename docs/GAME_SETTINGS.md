@@ -135,6 +135,10 @@ them in declaration order). The rule runs it through `FormulaDefinitions<TGroup>
 
 - **All or nothing.** A change of several keys is saved whole or not at all; each refused key gets its own message (unknown key, wrong
   kind, a fraction for a whole number, out of range, or the group's own rule, such as a least above a most).
+- **Against the whole config.** A change is also checked with the rest of the config as the save checks it (`GameplayConfig.EnsureValid`): a stored rule
+  mechanic that reads a changed setting and would leave its range (a gift of `shotCostMass * 50`, at most 200, with the shot cost raised from 1 to 5), or
+  a perk or an event a changed bound no longer holds. The check, the preview and the MCP plan say so before any confirm token, on every key changed,
+  naming the rule and its field (`With this change, Rule 'cost-gift', effects[0].amount: Gives 250 ...`).
 - **On a revision.** A change says the revision it was made on (`expectedRevision`); when the config moved on meanwhile it is refused
   (`409 revisionChanged`) and nothing is saved. The revision is compared where the save happens, so two admins cannot both win.
 - **Logged.** Every saved change, from any channel, is written to the change log the MCP tool `mcp_changes` reads: the channel
