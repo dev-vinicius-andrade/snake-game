@@ -12,7 +12,9 @@ in the schema and the values as text, error `position`, check `samples`, `POST /
 `evaluate_game_formula`, see [GAME_SETTINGS.md](../GAME_SETTINGS.md)); **generated MCP tools built** (2.5, decision 6: the mechanism
 that serves tools made from data next to the attribute tools, `IMcpGeneratedToolSource`, and its first source, the `rules_<category>` /
 `change_rules_<category>` pair of every settings category; see [MCP.md](../MCP.md), "Generated tools"; the per-rule pairs of phase 7 are a
-later source); **phase 7 (rule mechanics, 3c) designed and answered by the owner (decisions 6 and 7), not built**. Phase 1 of the "unified game
+later source); **phase 4: food, rooms, spawn, survival built** (groups `food` with the food refill formula, `roomMap`, `spawn` and
+`survival` in `GameplayConfig`, their rules reconfigured live, map sizing for new rooms); **phase 7 (rule mechanics, 3c) designed and
+answered by the owner (decisions 6 and 7), not built**. Phase 1 of the "unified game
 configuration engine" request (2026-12-02); the owner's decisions are in section 4.
 
 Goal: every number and formula that decides how the game plays (movement, size, boost, shots, damage, healing, food, rooms and map,

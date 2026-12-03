@@ -6,12 +6,30 @@ changed by key from the admin page (the Rules tab), the HTTP API and the MCP ser
 
 ## What is tunable
 
-Two groups of `GameplayConfig` today, each a record in `Domain.Game` whose properties carry `[Setting]`:
+These groups of `GameplayConfig`, each a record in `Domain.Game` whose properties carry `[Setting]`:
 
 | Group (key prefix) | Record | Categories | Examples |
 |---|---|---|---|
 | `snakeRules` | `SnakeRulesOptions` | Movement, Size, Boost, Shots, Food, Spawn | `snakeRules.shotCostMass`, `snakeRules.shotCooldownMilliseconds`, `snakeRules.boostSpeedMultiplier`, `snakeRules.turnRateDegreesPerSecond`, `snakeRules.maxLength`, `snakeRules.spawnProtectionSeconds` |
 | `massDamage` | `MassDamageOptions` | Damage, Healing | `massDamage.bodyShare`, `massDamage.headMinimum`, `massDamage.sizeRatioExponent`, `massDamage.healMost` |
+| `food` | `FoodOptions` | Food | `food.foodValue` (1), `food.refillIntervalMilliseconds` (1000), `food.foodsHeldPerFoodAPass` (50), `food.refillFormula` |
+| `roomMap` | `RoomMapOptions` | Rooms and map | `roomMap.minShare` (0.4, new rooms), `roomMap.unit` (120, new rooms, advanced), `roomMap.shotRangeShare` (0.4), `roomMap.snakeLengthShare` (0.5) |
+| `spawn` | `SpawnOptions` | Spawn | `spawn.idealSnakeClearanceHeads` (20), `spawn.leastSnakeClearanceHeads` (4), `spawn.zoneMarginHeads` (10), `spawn.hazardMarginExtraHeads` (2), `spawn.lookAheadHeads` (24), `spawn.candidateCount` (32), `spawn.zoneCandidateCount` (8) |
+| `survival` | `SurvivalOptions` | Survival | `survival.cap` (300, new rooms), `survival.startMass` (60, next life), `survival.miteSpeed` (180), `survival.miteBiteBody` / `miteBiteHead` (2 / 4), `survival.targetStart` (12), every number of the swarm |
+
+What each of the four later groups reaches:
+
+- **Food** (`FoodSupplyRules`, `FoodGeneratorWorkerService`): `foodValue` is the mass of the food a room grows by itself (and of a fruit
+  shower's fruits); a death, a boost trail or an event keeps its own value. The worker makes a food pass every `refillIntervalMilliseconds`,
+  read at each wait so a change counts from the last pass; prizes and room scripts keep their own pass once a second, so at the default
+  both come together as before. A pass gives `refillFormula` foods (by default one for every `foodsHeldPerFoodAPass` the room can hold, at
+  least one), never more than the room is missing.
+- **Rooms and map** (`RoomSizeRules`): `minShare` and `unit` size the map when a room is made (`newRooms`: a room open keeps its map);
+  `shotRangeShare` (the farthest a shot flies, as a share of the smaller side) and `snakeLengthShare` (the longest snake, as a share of
+  the width) are read on every call. The full map and the number of people of a room stay in the game servers' appsettings.
+- **Spawn** (`SpawnRules`): read each time a snake is born. The protection a new snake has stays `snakeRules.spawnProtectionSeconds`.
+- **Survival** (`SwarmRules`): read every tick of a survival room, but `cap` and `gridCell` are fixed for a room when its swarm is made
+  (`newRooms`) and `startMass` counts from the next life. `dropColor` is a look, not a setting.
 
 A key is the group name, a dot and the property in camel case. Values are numbers, whole numbers, true/false or formulas (text, see
 [Formulas](#formulas)); each has a range, a unit
@@ -50,7 +68,7 @@ rounded half away from zero. The rules still keep their own guarantees whatever 
 anything and never more than the snake's mass, armor still multiplies it, a death drop always adds up to the mass and never has more
 pellets than mass.
 
-### The eight formulas
+### The formulas
 
 | Key | Inputs (range, example) | Default | Range | Used by |
 |---|---|---|---|---|
@@ -62,6 +80,7 @@ pellets than mass.
 | `massDamage.bodyDamageFormula` | `mass` (0..1e6, 100), `shooterSize`, `targetSize` (1..1e6, 20) | `max(bodyMinimum, min(bodyMaxShare, bodyShare * (shooterSize / targetSize) ^ sizeRatioExponent) * mass)` | 0..1e9 | mass a body hit takes, before armor and rounding |
 | `massDamage.headDamageFormula` | same | the same with `head*` | 0..1e9 | mass a head hit takes; a mend is it at even sizes |
 | `massDamage.healFormula` | `points` (0..1e6, 40), `mass` (0..1e6, 100), `bodyHit` (0..1e9, 8) | `min(healMost, round(points / healPointsPerBodyHit * bodyHit))` | 0..1e9, whole | mass a heal gives; `bodyHit` is the body formula at even sizes |
+| `food.refillFormula` | `maxFoods` (0..1e6, 450), `inRoom` (0..1e6, 400) | `max(1, ceil(maxFoods / foodsHeldPerFoodAPass))` | 1..1e6, whole | foods a room is given in one pass (never more than it is missing) |
 
 The input ranges are wide enough that play never reaches their ends (the length formula's `mass` stops at 90000 so that the default stays
 inside 1..1e6 even with `massPerSegment` at its least, 0.1).
@@ -144,10 +163,12 @@ setting, or a new group, needs no migration.
 ## Adding a setting
 
 1. Add a property with `[Setting("Label", Category = ..., Description = ..., Min = ..., Max = ..., Step = ..., Unit = ...)]` to a
-   registered group (`SnakeRulesOptions`, `MassDamageOptions`), with its default as the initializer; keep `EnsureValid` checking it.
+   registered group (`SnakeRulesOptions`, `MassDamageOptions`, `FoodOptions`, `RoomMapOptions`, `SpawnOptions`, `SurvivalOptions`), with its
+   default as the initializer; keep `EnsureValid` checking it.
 2. Make the rule that uses it read it from the group's live settings, as the others do.
 
 That is all: the schema, the Rules tab, the HTTP routes, the MCP tools, the storage and the change log pick it up by themselves.
 
 A **new group** is a record implementing `ISettingsGroup`, a property of `GameplayConfig` (default `new()`, checked in `EnsureValid`) and a
-line in `GameSettings`' registered groups; the manager stores and keeps it with no code of its own.
+line in `GameSettings`' registered groups; the manager stores and keeps it with no code of its own. On the game server, a `LiveSettings<T>`
+of it registered in `AddGameServices` and reconfigured by `GameplayApplier`, read by the rules once per call.
