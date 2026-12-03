@@ -41,6 +41,9 @@ public static class GameplayServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IGameSettingsService>(provider => new GameSettingsService(
             provider.GetRequiredService<IGameplayConfigStore>(), provider.GetService<Mcp.McpChangeLog>(), provider.GetService<ILogger<GameSettingsService>>()));
+        // The rule mechanics (docs/RULE_MECHANICS.md): the Mechanics tab and the MCP tools go through it, and it writes to the same change log.
+        services.TryAddSingleton(provider => new RuleMechanicsAdmin(
+            provider.GetRequiredService<IGameplayConfigStore>(), provider.GetService<Mcp.McpChangeLog>(), provider.GetService<ILogger<RuleMechanicsAdmin>>()));
         // Presets, export and import (the table gameplay_presets with a database, else memory), and the change log read by key.
         services.TryAddSingleton<IGameplayPresetStore>(provider => provider.GetService<IDbContextFactory<SnakeDbContext>>() is { } factory
             ? new EfGameplayPresetStore(factory, provider.GetService<ILogger<EfGameplayPresetStore>>())
