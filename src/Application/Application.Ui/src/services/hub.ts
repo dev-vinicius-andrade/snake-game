@@ -18,7 +18,12 @@ export interface HubClient {
   onReconnected(handler: (connectionId?: string) => void): void;
 }
 
-export type HubClientFactory = (url: string) => HubClient;
+/** How a connection signs in: a bearer token, sent as SignalR sends it (the `access_token` of a WebSocket). */
+export interface HubClientOptions {
+  accessTokenFactory?: () => string;
+}
+
+export type HubClientFactory = (url: string, options?: HubClientOptions) => HubClient;
 
 /** Structural subset of `@microsoft/signalr`'s `HubConnection`, so it can be faked in specs. */
 export interface SignalRConnectionLike {
@@ -66,7 +71,11 @@ export function adaptConnection(connection: SignalRConnectionLike): HubClient {
   };
 }
 
-export const createHubClient: HubClientFactory = (url) =>
+export const createHubClient: HubClientFactory = (url, options) =>
   adaptConnection(
-    new HubConnectionBuilder().withUrl(url).withAutomaticReconnect().configureLogging(LogLevel.Warning).build()
+    new HubConnectionBuilder()
+      .withUrl(url, options?.accessTokenFactory ? { accessTokenFactory: options.accessTokenFactory } : {})
+      .withAutomaticReconnect()
+      .configureLogging(LogLevel.Warning)
+      .build()
   );
