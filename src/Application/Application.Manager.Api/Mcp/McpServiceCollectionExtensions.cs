@@ -1,4 +1,5 @@
 using System.Reflection;
+using Application.Manager.Api.Gameplay;
 using Application.Manager.Api.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -38,6 +39,7 @@ public static class McpServiceCollectionExtensions
         services.AddSingleton<McpCustomEventWrites>();
         services.AddSingleton<McpAchievementWrites>();
         services.AddSingleton<McpCosmeticWrites>();
+        services.AddGameSettings();
         var version = typeof(McpServiceCollectionExtensions).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "1.0.0";
         services.AddMcpServer(options =>
             {

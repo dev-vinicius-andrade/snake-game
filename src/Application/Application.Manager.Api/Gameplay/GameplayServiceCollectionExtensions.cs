@@ -1,6 +1,7 @@
 using Application.Manager.Api.Persistence;
 using Domain.Game.Rules;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Application.Manager.Api.Gameplay;
 
@@ -27,6 +28,19 @@ public static class GameplayServiceCollectionExtensions
             : new GameplayConfigStore(configuration[StorePathKey], provider.GetService<ILoggerFactory>()?.CreateLogger<GameplayConfigStore>()));
         services.AddSingleton<CustomEventsAdmin>(provider => new CustomEventsAdmin(
             provider.GetRequiredService<IGameplayConfigStore>(), provider.GetService<Rooms.RoomAdminService>()));
+        services.AddGameSettings();
+        return services;
+    }
+
+    /// <summary>
+    /// The game settings service (docs/GAME_SETTINGS.md) over the gameplay config store, writing to the change log when there is one. Added once, by whichever
+    /// of the gameplay config and the MCP server is wired first.
+    /// </summary>
+    public static IServiceCollection AddGameSettings(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddSingleton<IGameSettingsService>(provider => new GameSettingsService(
+            provider.GetRequiredService<IGameplayConfigStore>(), provider.GetService<Mcp.McpChangeLog>(), provider.GetService<ILogger<GameSettingsService>>()));
         return services;
     }
 

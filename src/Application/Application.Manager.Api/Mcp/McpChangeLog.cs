@@ -42,6 +42,14 @@ public sealed class McpChangeLog(IDbContextFactory<SnakeDbContext>? factory, Tim
     /// </summary>
     public void RecordAdminPage(string who, string action, IReadOnlyList<string> lines) => Write(who, who, action, lines, true, null, null, null);
 
+    /// <summary>
+    /// Records a change of the game settings (docs/GAME_SETTINGS.md) from any channel: <paramref name="channel"/> (<c>admin</c> for the admin page, <c>mcp</c>)
+    /// is kept as the level and <paramref name="actor"/> (a key's label, or <c>owner</c> / <c>admin</c> on the page; never a key or an account) as the label,
+    /// with one line per key changed (old and new value). These are read by the MCP tool like its own changes. Never throws.
+    /// </summary>
+    public void RecordSettings(string channel, string actor, string tool, IReadOnlyList<string> lines, bool applied, string? reason, string? revisionBefore, string? revisionAfter)
+        => Write(channel, actor, tool, lines, applied, reason, revisionBefore, revisionAfter);
+
     private void Write(string level, string label, string tool, IReadOnlyList<string> lines, bool applied, string? reason, string? revisionBefore, string? revisionAfter)
     {
         try

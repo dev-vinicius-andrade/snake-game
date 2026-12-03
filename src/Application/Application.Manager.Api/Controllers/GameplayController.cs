@@ -104,23 +104,28 @@ public class AdminGameplayController(IGameplayConfigStore store, CustomEventsAdm
     public async Task<IActionResult> Put(CancellationToken cancellationToken = default)
     {
         GameplayConfig? config;
-        bool hasCustomEvents;
+        HashSet<string> sent;
         try
         {
             using var body = await JsonDocument.ParseAsync(Request.Body, cancellationToken: cancellationToken);
             config = body.RootElement.ValueKind == JsonValueKind.Object ? body.RootElement.Deserialize<GameplayConfig>(GameplayConfig.Json) : null;
-            hasCustomEvents = body.RootElement.ValueKind == JsonValueKind.Object
-                              && body.RootElement.EnumerateObject().Any(property => string.Equals(property.Name, "customEvents", StringComparison.OrdinalIgnoreCase));
+            sent = body.RootElement.ValueKind == JsonValueKind.Object
+                ? body.RootElement.EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.OrdinalIgnoreCase)
+                : [];
         }
         catch (JsonException)
         {
             return BadRequest(new { error = "That is not a valid gameplay config." });
         }
         if (config is null) return BadRequest(new { error = "The gameplay config is missing." });
+        var stored = store.Current.Config;
+        var hasCustomEvents = sent.Contains("customEvents");
         // A save that says nothing of the custom events (the Gameplay tab, an older page) keeps them; they are edited on the Events tab.
-        if (!hasCustomEvents) config = config with { CustomEvents = store.Current.Config.CustomEvents };
+        if (!hasCustomEvents) config = config with { CustomEvents = stored.CustomEvents };
         else if (customEvents is not null && !customEvents.MaySave(config.CustomEvents, new CustomEventActor(AdminAuth.IsOwner(HttpContext))))
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "ownerOnly", message = "Only the owner (with the admin key) can put an event Live or change a Live one." });
+        // Nor of a settings group (snakeRules, massDamage: the Rules tab edits them key by key): the stored one stays.
+        config = GameplaySections.Keep(config, stored, GameplaySections.All.Where(section => !sent.Contains(section.Name)));
         try
         {
             return Json(store.Update(config));
