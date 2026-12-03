@@ -24,6 +24,8 @@ Groups of `GameplayConfig`, each a record in `Domain.Game` whose properties carr
 | `perkTuning` | `PerkTuningOptions` | Perks | game servers | `perkTuning.magnetPullPerTick` (6), `perkTuning.shieldTriggerDistance` (120), `perkTuning.vacuumTriggerFoods` (3), the stacking floors `minReloadFactor` / `minDamageFactor` (0.2), `minSpreadFactor` (0.1), `maxScaledRatio` (0.95), `maxExtraLives` (5) |
 | `worldEventTuning` | `WorldEventTuningOptions` | World events | game servers | `worldEventTuning.maxStrikesPerStorm`, `maxActiveStrikes`, `maxActiveMines` (40 each), `turretWarmUpSeconds` (3), `strikeAimSpread` (0.6), and the calm and wild preset factors (`calmWait` 2, `wildStrikes` 1.6, ...; Advanced) |
 | `skillTree` | `SkillTreeSettings` | Progression | game servers and manager | `skillTree.pointsPerLevel` (1), `ranksNeeded` (2), per skill `aimPerRank` (0.04) and `aimRanks` (5), ..., `mostEventResistance` (0.95) |
+| `bots` | `BotOptions` | Bots, **owner only** | game servers | `bots.enabled`, `bots.targetSnakes` (8), `bots.maxBotsPerRoom` (8), `bots.shotChance` (0.1), `bots.goalSeconds` (6), ... ([BOTS.md](BOTS.md#settings)) |
+| `botBrain` | `BotBrainOptions` | Bots, **owner only**, Advanced | game servers (and the manager for `likedBranchWeight`) | `botBrain.sightRadius` (460), `dangerWeight` (4), `shotDistance` (420), the personality ranges and difficulty bands (`nextLife`), ... 113 constants of the brain ([BOTS.md](BOTS.md#settings)) |
 
 The manager-side groups live in `Domain.Game` with the others so the schema stays one (`GameSettings.Schema`) and they are stored, checked,
 logged and served like any group. The manager reads them through `AccountSettings`, which looks at the config in force at each request (the store
@@ -31,6 +33,11 @@ keeps it in memory and looks for a newer revision every few seconds), so a chang
 nothing is copied at startup. They replace the appsettings sections `BotCareer`, `CosmeticDrops` and `KeptLives` of the manager and `LifeKeeping`
 of the game server, which are gone; each default is the value those sections had (tests compare them), and a variable that still sets one is
 ignored. A game server takes `keptLives` from the config it fetches like the rules; it never needs the others.
+
+The bot groups `bots` and `botBrain` (phase 5) replace the game server's appsettings section `BotConfiguration` and the constants of the bot brain
+in the same way (defaults the old values, a variable that still sets the section ignored). They are owner only and read by the game servers through
+`LiveSettings<T>`, reconfigured by `GameplayApplier`: a change counts from the next tick, the personality of a bot (`botBrain.lookahead*`, `sense*`,
+`reaction*`, the difficulty bands) from the next bot born.
 
 What each of the four later groups reaches:
 
@@ -135,12 +142,14 @@ them in declaration order). The rule runs it through `FormulaDefinitions<TGroup>
   old and new value, and the revisions. A change to the values in force saves nothing and logs nothing.
 - **Owner only.** A setting marked `OwnerOnly` is left out of the schema and the values for anyone but the owner (the site admin key, or
   an account with the owner role: [ROLES.md](ROLES.md)) and refused to them as an unknown key. Through MCP only an admin key the owner made
-  on the admin page is the owner ([MCP.md](MCP.md#keys-of-the-owner)); every other MCP key is not. Marked: `botCareer` (and, later, the bot
-  groups of CONFIG_ENGINE.md, section 4).
-- **Owner-only groups never leave the manager but to the owner.** A group with an owner-only setting is also left out, whole, of every whole
-  config the manager hands out to anyone else: `GET /admin/gameplay` for a plain admin (`current` and `defaults`), the answer of its `PUT`, and
-  `GET /gameplay` for the game servers (which never need it). A whole-config `PUT /admin/gameplay` by anyone but the owner keeps the stored group
-  whatever it carries (`GameplaySections.OwnerOnly`).
+  on the admin page is the owner ([MCP.md](MCP.md#keys-of-the-owner), `McpAccess.IsOwner`); every other MCP key is not, and only an owner key
+  lists the generated tools of an owner-only category (`rules_bots`, `change_rules_bots`). Marked: every setting of `botCareer`, `bots` and
+  `botBrain` (CONFIG_ENGINE.md, section 4), so the category Bots exists for the owner only.
+- **Owner-only groups never leave the manager but to the owner, and to the game servers that play by them.** A group with an owner-only setting is
+  also left out, whole, of every whole config the manager hands out to anyone else: `GET /admin/gameplay` for a plain admin (`current` and
+  `defaults`) and the answer of its `PUT`. `GET /gameplay` (the game servers' API key, nobody else) keeps the owner-only groups the game servers play
+  by (a record marked `IGameServerSettingsGroup`: `bots`, `botBrain`) and leaves out the ones only the manager reads (`GameplaySections.ManagerOnly`:
+  `botCareer`). A whole-config `PUT /admin/gameplay` by anyone but the owner keeps the stored group whatever it carries (`GameplaySections.OwnerOnly`).
 
 ## HTTP (admin auth, as `/admin/gameplay`)
 
@@ -234,7 +243,7 @@ setting, or a new group, needs no migration. Presets are rows of `gameplay_prese
 
 1. Add a property with `[Setting("Label", Category = ..., Description = ..., Min = ..., Max = ..., Step = ..., Unit = ...)]` to a
    registered group (`SnakeRulesOptions`, `MassDamageOptions`, `FoodOptions`, `RoomMapOptions`, `SpawnOptions`, `SurvivalOptions`,
-   `ProgressionOptions`, `PerkTuningOptions`, `WorldEventTuningOptions`, `SkillTreeSettings`, ...), with its default as the initializer;
+   `ProgressionOptions`, `PerkTuningOptions`, `WorldEventTuningOptions`, `SkillTreeSettings`, `BotOptions`, `BotBrainOptions`, ...), with its default as the initializer;
    keep `EnsureValid` checking it (`SettingRanges.EnsureInRange` checks every range of a group).
 2. Make the rule that uses it read it from the group's live settings, as the others do.
 
@@ -257,11 +266,12 @@ it, one line each:
 
 ```
 Domain/Domain.Game/Rules/WorldEventRules.cs | /is < .+ or > / | validation range of an event option
-Domain/Domain.Game/Rules/BotGoals.cs | 1500 | phase 5 (bots, Advanced)
+Domain/Domain.Game/Rules/BotGoals.cs | /const int Patches = / | algorithm internal: the grid food piles are weighed on
 ```
 
 the file under `src/`, then a literal (allowed anywhere in that file, by value) or a `/regex/` (every number on a matching line), then why.
 The parts are apart by ` | `. First ask whether the number decides how the game plays: then it belongs in a settings group, not on the
 list. What stays (RFC 2.7): validation ranges and safety limits, protocol and bandwidth, look-only numbers, algorithm internals, built-in
-catalogs that have their own editor. Entries marked `phase 4` or `phase 5` are rules still to move (the food, rooms, spawn and view groups;
-the bot brain's constants, which become the owner-only Advanced bots group).
+catalogs that have their own editor. Entries marked `phase 4` are rules still to move (the food, rooms, spawn and view groups). The bot brain's
+constants moved into `botBrain` (phase 5); what stays of the bot code is the name generator, the hash of a bot's public id, the candidate headings of
+the steering search and the grid food piles are weighed on.

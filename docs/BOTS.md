@@ -92,8 +92,8 @@ have no account.
 - **A new bot takes its place, under a new name.** The name of a bot that stopped is never played under again. The game server learns
   the retired names with the accounts (`POST accounts/bots` answers `retired`), keeps them out like the names of people, and asks for one
   more name for each one used up: after the 50 built-in names come made-up ones of the same kind (`BotNames.Pool`: `dani_42`, `Hugo`,
-  `xteox`, `juca2012`...), a list without end that is the same on every server. Names given in `BotConfiguration:Names` are never added
-  to: when those run out, bots get a name with a number.
+  `xteox`, `juca2012`...), a list without end that is the same on every server. Names given in code (`BotOptions.Names`, tests
+  only) are never added to: when those run out, bots get a name with a number.
 - **A bot earns nothing for time played.** It is in a room whenever a person is, so the hours come to it for nothing, and a badge for them
   would be unfair next to a person who earned it: a bot account never unlocks an achievement on `playSeconds`
   (`AchievementService.NotEarnedByBots`). The time is still counted, like everything a bot does in a life, so the stats of a bot on its
@@ -225,7 +225,8 @@ bands, so it is often as good as a hard one, and a test would need far more duel
 
 | What | Where |
 | --- | --- |
-| Settings, names, telling a bot from a person (`BotIdentity`) | `src/Domain/Domain.Game/Rules/BotOptions.cs` |
+| Settings (`bots`, `botBrain`) | `src/Domain/Domain.Game/Rules/BotOptions.cs`, `BotBrainOptions.cs` |
+| Names, telling a bot from a person (`BotIdentity`) | `src/Domain/Domain.Game/Rules/BotNames.cs` |
 | The random numbers of a bot | `src/Domain/Domain.Game/Rules/BotDice.cs` |
 | How a bot aims | `src/Domain/Domain.Game/Rules/BotAim.cs` |
 | What a bot sets out to do, and for how long | `src/Domain/Domain.Game/Rules/BotGoals.cs` |
@@ -238,36 +239,62 @@ bands, so it is often as good as a hard one, and a test would need far more duel
 
 A bot is a player whose id (the connection id of a person) starts with `bot:`. `BotRunner` runs in the loop of the room, like the world event runners, because it reads and changes the room: a separate worker would race the simulation.
 
-Tests: `BotBrainTests`, `BotAimTests`, `BotGoalsTests`, `BotDiceTests`, `BotRunnerTests`, `OpenBotsTests`, `BotDifficultiesTests` (Domain.Game.Tests), and `BotPlayTests` (Application.Game.Server.Tests), which steps a real room with one person for two minutes and checks that the bots come, eat and mostly stay alive, a private room for four whose host asked for three hard bots, and duels of a hard bot against an easy one.
+Tests: `BotBrainTests`, `BotAimTests`, `BotGoalsTests`, `BotDiceTests`, `BotRunnerTests`, `OpenBotsTests`, `BotDifficultiesTests`, `BotSettingsTests` (Domain.Game.Tests); `BotSettingsWiringTests` (Application.Game.Server.Tests) and `BotSettingsOwnerOnlyTests` (Application.Manager.Api.Tests) for the settings groups; and `BotPlayTests` (Application.Game.Server.Tests), which steps a real room with one person for two minutes and checks that the bots come, eat and mostly stay alive, a private room for four whose host asked for three hard bots, and duels of a hard bot against an easy one.
 
 ## Settings
 
-Section `BotConfiguration` of the game server's `appsettings.json` (env vars: `BotConfiguration__TargetSnakes=12`, ...). Read at startup.
+The bots are tuned from the **Rules tab** of the admin page (category Bots), the admin HTTP routes and the MCP server, like every game setting
+([GAME_SETTINGS.md](GAME_SETTINGS.md)), and only by the **owner**: two settings groups, both owner only
+([research/CONFIG_ENGINE.md](research/CONFIG_ENGINE.md), section 4). A plain admin, an MCP key that is not the owner's write key and the
+browser never see a key, a value, a change-log line, a preset entry or a tool of them; the game servers get both in the config they fetch
+(`GET /gameplay`, their API key) and play by them from the next tick. No setting names a bot or a player.
 
-```jsonc
-"BotConfiguration": {
-  "Enabled": true,             // one switch for every bot
-  "TargetSnakes": 8,           // snakes a room is filled up to, people and bots together (never above the room capacity)
-  "MaxBotsPerRoom": 8,         // never more bots than this (the bots a host asks for are not capped by it)
-  "InPrivateRooms": false,     // bots in rooms joined by invite, without their host asking for them
-  "SpawnIntervalSeconds": 4,   // from one bot coming in to the next
-  "FillAtOnce": true,          // the first person in a room finds all of its bots there
-  "MaxStartScore": 40,         // the most mass a bot that fills a room starts with (random up to it)
-  "LingerSeconds": 60,         // how long bots stay after the last person left or died
-  "MinScoreToShoot": 6,        // mass a bot keeps before it spends any on shots
-  "ShotChance": 0.1,           // 0 to 1: how eager bots are to shoot; 0 = never
-  "HeadShotEagerness": 3,      // how many times as eager when a head is lined up, not a body (the chance never passes 1)
-  "MinScoreToBoost": 15,       // mass a bot keeps before it spends any on boosting
-  "ReactionSpread": 0.3,       // 0 to 0.9: how much its reactions and the gaps between its thoughts vary, either way; 0 = clockwork
-  "MaxAimErrorDegrees": 8,     // 0 to 45: how far off the clumsiest aim is at half the range of a shot (the sharpest: 0.15 of it)
-  "SteeringNoiseDegrees": 4,   // 0 to 30: how much the least composed hand shakes when it steers (the steadiest: none)
-  "SlipChance": 0.06,          // 0 to 1: how often the least composed bot slips (the most composed: 0.15 of it)
-  "GoalSeconds": 6,            // 1 to 60: how long a bot keeps a goal, on average (a hunt 1.5 times, a prize 4, the vault 6)
-  "MinScoreForObjectives": 25, // mass a bot keeps before it goes for the vault or the turret; under half of it, it stops shooting them
-  "ObjectiveShotChance": 0.6,  // 0 to 1: how readily a bot set on the vault or the turret fires at it when its aim is on it
-  "Names": []                  // names bots play under; empty = the built-in list
-}
-```
+**`bots`** (`BotOptions`): what was the game server's appsettings section `BotConfiguration`, which is gone (each default is the value it had;
+a variable that still sets it, `BotConfiguration__TargetSnakes=12`, is ignored).
 
-The numbers added since the first bots have defaults, so settings written before them keep working; a number out of its range stops the
-game server at startup with the reason (`BotOptions.EnsureValid`).
+| Key | Default | What |
+| --- | --- | --- |
+| `bots.enabled` | true | one switch for every bot |
+| `bots.targetSnakes` | 8 | snakes a room is filled up to, people and bots together (never above the room capacity) |
+| `bots.maxBotsPerRoom` | 8 | never more bots than this (the bots a host asks for are not capped by it) |
+| `bots.inPrivateRooms` | false | bots in rooms joined by invite, without their host asking for them |
+| `bots.spawnIntervalSeconds` | 4 | from one bot coming in to the next |
+| `bots.fillAtOnce` | true | the first person in a room finds all of its bots there |
+| `bots.maxStartScore` | 40 | the most mass a bot that fills a room starts with (random up to it) |
+| `bots.lingerSeconds` | 60 | how long bots stay after the last person left or died |
+| `bots.minScoreToShoot` | 6 | mass a bot keeps before it spends any on shots |
+| `bots.shotChance` | 0.1 | 0 to 1: how eager bots are to shoot; 0 = never |
+| `bots.headShotEagerness` | 3 | how many times as eager when a head is lined up, not a body (the chance never passes 1) |
+| `bots.minScoreToBoost` | 15 | mass a bot keeps before it spends any on boosting |
+| `bots.reactionSpread` | 0.3 | 0 to 0.9: how much its reactions and the gaps between its thoughts vary, either way; 0 = clockwork |
+| `bots.maxAimErrorDegrees` | 8 | 0 to 45: how far off the clumsiest aim is at half the range of a shot (the sharpest: `botBrain.sharpestAimShare` of it) |
+| `bots.steeringNoiseDegrees` | 4 | 0 to 30: how much the least composed hand shakes when it steers (the steadiest: none) |
+| `bots.slipChance` | 0.06 | 0 to 1: how often the least composed bot slips (the most composed: `botBrain.steadiestSlipShare` of it) |
+| `bots.goalSeconds` | 6 | 1 to 60: how long a bot keeps a goal, on average (a hunt 1.5 times, a prize 4, the vault 6: `botBrain.*SecondsFactor`) |
+| `bots.minScoreForObjectives` | 25 | mass a bot keeps before it goes for the vault or the turret; under half of it, it stops shooting them |
+| `bots.objectiveShotChance` | 0.6 | 0 to 1: how readily a bot set on the vault or the turret fires at it when its aim is on it |
+
+The names bots play under are not a setting: the built-in list and the made-up ones after it (`BotNames`). `BotOptions.Names` is for tests only,
+never stored nor sent.
+
+**`botBrain`** (`BotBrainOptions`, every setting **Advanced**): the constants of the brain, each with the number it had in code as its default
+(113 of them; the full list with labels, ranges and units is the schema). They are read by `BotBrain`, `BotGoals`, `BotAim`, `BotDifficulties`,
+`BotSkill.From` and `BotRunner`, and by the manager for the skill points of a bot (`likedBranchWeight`). Some of them:
+
+- the personality, drawn when a bot is born, so a change counts from the next bot (`nextLife`): `lookaheadLeast` / `lookaheadMore` (140 + 160),
+  `senseLeast` / `senseMore` (350 + 450), `reactionLeastMilliseconds` / `reactionMoreMilliseconds` (110 + 240), and the bands of the difficulties
+  `lowBandTop` (0.35), `highBandBottom` (0.65), `easyAggressionTop` (0.3), `hardAggressionBottom` (0.6);
+- what it sees: `sightRadius` (460), the points of a head's way and a shot's line it keeps out of (`headWaySteps` 3 every `headWayStepHeads` 2
+  heads, `shotWaySteps` 6 every `shotWayStepHeads` 3);
+- how it steers and aims: `dangerWeight` (4), `dangerAtSight` (0.55), `widthMargin` (1.5), `aimConeDegrees` (30), `shotDistance` (420),
+  `sharpestAimShare` (0.15), `clumsiestLead` (0.4);
+- its goals: `reconsiderChance` (0.06), `stickiness` (2), `fleeReach` (260), the zone (`zoneEdgeShare` 0.85, `zoneDepth` 0.75,
+  `approachLeast` / `approachMost` 150 / 500), and the weights and times of feeding, hunting, a prize, the vault and the turret.
+
+Each least must stay at or under its most (`highBandBottom` over `lowBandTop`, `overshootMostDegrees`, `lateMostShare`, `approachMost`,
+`fleeMostSeconds`, `goalMostShare`); a value out of its range is refused on its key, and a config that does not hold up is refused whole by the
+game servers. What stays in code, on purpose (algorithm internals): the candidate headings the steering tries, and the 11 patches of the grid
+food piles are weighed on.
+
+MCP: `rules_bots` and `change_rules_bots` (the generated pair of the category, with the bot careers too) are listed for the owner's write key
+only; `game_settings` and the other generic tools show the groups to the owner alone.

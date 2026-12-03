@@ -20,7 +20,10 @@ the appsettings sections `BotCareer`, `CosmeticDrops`, `KeptLives` and `LifeKeep
 side** (table `gameplay_presets` and migration `GameplayPresets`, not applied; routes of 2.4 and MCP tools `game_presets`, `save_game_preset`,
 `apply_game_preset`, `delete_game_preset`, `export_game_settings`, `import_game_settings`, `game_setting_changes`; the revision pushed by a held
 `GET /gameplay/revision` the game servers wait on, the 5 s poll kept as fallback, and `GameplayRevisionChanged` on the manager's hub for admin pages; the
-Rules tab's UI for them is not built); **phase 7 (rule mechanics, 3c) answered by the owner (decisions 6 and 7);
+Rules tab's UI for them is not built); **phase 5 bots built** (groups `bots` from `BotOptions` and `botBrain` from the constants of the bot brain,
+Advanced, both category Bots and owner only as decision 1 says; read live by the game servers through `LiveSettings<T>`, the personality from the next
+bot born; `GET /gameplay` keeps them for the game servers and still leaves out `botCareer`; the appsettings section `BotConfiguration` removed; the
+bot entries of the magic-number allow-list gone but the algorithm internals; see [BOTS.md](../BOTS.md#settings)); **phase 7 (rule mechanics, 3c) answered by the owner (decisions 6 and 7);
 domain and game server built** (model, checks, triggers, effects, runner, coins and XP in the report, see [RULE_MECHANICS.md](../RULE_MECHANICS.md));
 manager storage, routes, MCP tools, admin page and the payout of coins and XP not built. Phase 1 of the "unified game
 configuration engine" request (2026-12-02); the owner's decisions are in section 4.

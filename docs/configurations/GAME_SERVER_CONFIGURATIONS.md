@@ -169,7 +169,9 @@ The Snake Configuration is used to define the snake configurations of the game s
 
 # Bot Configuration
 
-The computer players that fill a room (`BotConfiguration` section): see [BOTS.md](../BOTS.md#settings).
+The computer players that fill a room are not appsettings any more (the `BotConfiguration` section is gone, and a variable that still sets it is
+ignored): they are the owner-only game settings `bots.*` and `botBrain.*`, which the game server takes from the gameplay config the manager serves
+([GAME_SETTINGS.md](../GAME_SETTINGS.md)); until it has fetched one, the defaults (the old values). See [BOTS.md](../BOTS.md#settings).
 
 # Kept lives
 
