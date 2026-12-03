@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SettingSchema } from "@/composables/useGameSettings";
 import en from "@/locales/messages/en";
 import pt from "@/locales/messages/pt";
-import { appliesKey, categoryKey, categoryLabel, changedCounts, controlOf, isShown, listedCategories, parseNumber, ruleLabel, visibleGroups } from "./rulesView";
+import { appliesKey, categoryKey, categoryLabel, changedCounts, controlOf, isShown, listedCategories, parseNumber, pendingText, ruleLabel, visibleGroups } from "./rulesView";
 
 const setting = (key: string, extra: Partial<SettingSchema> = {}): SettingSchema => ({
   key,
@@ -126,5 +126,12 @@ describe("filtering", () => {
     const changed = new Set(["snakeRules.shotCostMass", "massDamage.sizeRatioExponent"]);
     expect(Object.fromEntries(changedCounts(groups, changed, false))).toEqual({ Shots: 1, Damage: 0, Bots: 0 });
     expect(Object.fromEntries(changedCounts(groups, changed, true))).toEqual({ Shots: 1, Damage: 1, Bots: 0 });
+  });
+});
+
+describe("pendingText", () => {
+  it("counts the edits waiting to be saved, one in the singular", () => {
+    expect(pendingText(1)).toEqual({ key: "admin.rules.pendingOne" });
+    expect(pendingText(4)).toEqual({ key: "admin.rules.pending", params: { count: 4 } });
   });
 });

@@ -84,3 +84,7 @@ export function visibleGroups(
   }
   return result;
 }
+
+/** The text of the bottom bar: how many edits wait to be saved. */
+export const pendingText = (count: number): { key: string; params?: { count: number } } =>
+  count === 1 ? { key: "admin.rules.pendingOne" } : { key: "admin.rules.pending", params: { count } };
