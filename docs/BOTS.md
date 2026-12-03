@@ -293,8 +293,10 @@ never stored nor sent.
 
 Each least must stay at or under its most (`highBandBottom` over `lowBandTop`, `overshootMostDegrees`, `lateMostShare`, `approachMost`,
 `fleeMostSeconds`, `goalMostShare`); a value out of its range is refused on its key, and a config that does not hold up is refused whole by the
-game servers. What stays in code, on purpose (algorithm internals): the candidate headings the steering tries, and the 11 patches of the grid
-food piles are weighed on.
+game servers. What stays in code, on purpose (algorithm internals): the candidate headings the steering tries, the 11 patches of the grid
+food piles are weighed on, the room for 4 decisions made and not acted on yet (a bot thinks about as often as it reacts, so it is seldom
+full), and the 5 s a bot keeps what it knows of its own cooldown perks before working it out again (a cache: a new perk or food eaten
+counts at once).
 
 MCP: `rules_bots` and `change_rules_bots` (the generated pair of the category, with the bot careers too) are listed for the owner's write key
 only; `game_settings` and the other generic tools show the groups to the owner alone.

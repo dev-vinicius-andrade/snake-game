@@ -32,7 +32,7 @@ measurement.
 
 | Choice | Recommendation | Alternative |
 | --- | --- | --- |
-| Party | **Solo, or co-op for up to 4** (2 to 4 by invite link, as private rooms work today, [ROOMS.md](ROOMS.md)). | Solo only for the first release: co-op only changes numbers (section 3) and one rule (teammates pass through each other), so it is cheap to include. |
+| Party | **Solo, or co-op for up to 4** (2 to 4 by invite link, as private rooms work today, [ROOMS.md](ROOMS.md)); the most is the setting `survival.maxPlayers` (4, for rooms made after a change, [GAME_SETTINGS.md](GAME_SETTINGS.md)). | Solo only for the first release: co-op only changes numbers (section 3) and one rule (teammates pass through each other), so it is cheap to include. |
 | Where it happens | **A room of its own**, made as a private room whose gameplay says `"mode": "survival"`. It travels with the other choices of the room (`RoomGameplay`, the way `bots` does), so the manager, the registry and the heartbeat need no new idea. | **(a)** the same switch inside the existing **Create private room** dialog: the same thing, only a second way in. **(b)** a timed horde inside normal rooms: **not recommended** for now. It would put 100+ enemies on 30 people who did not ask, change the balance of the normal mode, and cost 30 snapshots per tick. The swarm engine can be reused for it later. |
 | Map | The map a room of that capacity gets (`RoomSizeRules`: 2280 x 1320 for 1 to 4), world wraps as today. Small on purpose: the swarm finds you. | |
 | Matchmaking | None. A public survival queue would need a way to fill empty seats, and the only thing that does that today is the disguised snakes of public rooms, which must never appear here (section 10). | |

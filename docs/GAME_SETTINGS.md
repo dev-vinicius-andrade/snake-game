@@ -10,19 +10,19 @@ Groups of `GameplayConfig`, each a record in `Domain.Game` whose properties carr
 
 | Group (key prefix) | Record | Categories | Read by | Examples |
 |---|---|---|---|---|
-| `snakeRules` | `SnakeRulesOptions` | Movement, Size, Boost, Shots, Food, Spawn | game servers | `snakeRules.shotCostMass`, `snakeRules.shotCooldownMilliseconds`, `snakeRules.boostSpeedMultiplier`, `snakeRules.turnRateDegreesPerSecond`, `snakeRules.maxLength`, `snakeRules.spawnProtectionSeconds` |
+| `snakeRules` | `SnakeRulesOptions` | Movement, Size, Boost, Shots, Food, Spawn | game servers | `snakeRules.shotCostMass`, `snakeRules.shotCooldownMilliseconds`, `snakeRules.boostSpeedMultiplier`, `snakeRules.turnRateDegreesPerSecond`, `snakeRules.maxLength`, `snakeRules.spawnProtectionSeconds`, `snakeRules.wholeSnakeLeastPellets` (3: the least pellets of a death drop that, all eaten by one snake, count as a snake eaten whole) |
 | `massDamage` | `MassDamageOptions` | Damage, Healing | game servers | `massDamage.bodyShare`, `massDamage.headMinimum`, `massDamage.sizeRatioExponent`, `massDamage.healMost` |
 | `food` | `FoodOptions` | Food | game servers | `food.foodValue` (1), `food.refillIntervalMilliseconds` (1000), `food.foodsHeldPerFoodAPass` (50), `food.refillFormula` |
 | `roomMap` | `RoomMapOptions` | Rooms and map | game servers | `roomMap.minShare` (0.4, new rooms), `roomMap.unit` (120, new rooms, advanced), `roomMap.shotRangeShare` (0.4), `roomMap.snakeLengthShare` (0.5) |
 | `spawn` | `SpawnOptions` | Spawn | game servers | `spawn.idealSnakeClearanceHeads` (20), `spawn.leastSnakeClearanceHeads` (4), `spawn.zoneMarginHeads` (10), `spawn.hazardMarginExtraHeads` (2), `spawn.lookAheadHeads` (24), `spawn.candidateCount` (32), `spawn.zoneCandidateCount` (8) |
-| `survival` | `SurvivalOptions` | Survival | game servers | `survival.cap` (300, new rooms), `survival.startMass` (60, next life), `survival.miteSpeed` (180), `survival.miteBiteBody` / `miteBiteHead` (2 / 4), `survival.targetStart` (12), every number of the swarm |
+| `survival` | `SurvivalOptions` | Survival | game servers | `survival.maxPlayers` (4, new rooms: the most people of a run, and how many a room made without a number takes), `survival.cap` (300, new rooms), `survival.startMass` (60, next life), `survival.miteSpeed` (180), `survival.miteBiteBody` / `miteBiteHead` (2 / 4), `survival.targetStart` (12), every number of the swarm |
 | `progression` | `ProgressionOptions` (`Domain.Game/Accounts`) | Progression | manager | `progression.maxPerLife`, `progression.daily`, `progression.maxLevel`, the formula `progression.xpToReachFormula` ([PROGRESSION.md](PROGRESSION.md)) |
 | `coins` | `CoinOptions` | Coins | manager | `coins.maxPerLife`, `coins.perKill`, `coins.daily`, `coins.offerPercent` ([COSMETICS.md](COSMETICS.md)) |
 | `keptLives` | `LifeKeepingOptions` (`Domain.Game/Keeping`) | Kept lives | game servers (grace, time between steps away) and manager (how long a life is kept) | `keptLives.graceSeconds`, `keptLives.pauseCooldownMinutes`, `keptLives.keepMinutes`, `keptLives.pausedHours` |
 | `botCareer` | `BotCareerOptions` | Bots, **owner only** | manager | `botCareer.enabled`, `botCareer.maxGames`, `botCareer.spread` ([BOTS.md](BOTS.md)) |
 | `cosmeticDrops` | `CosmeticDropOptions` | Coins | manager | `cosmeticDrops.enabled`, `cosmeticDrops.perDay`, `cosmeticDrops.hours`, `cosmeticDrops.unique` ([COSMETICS.md](COSMETICS.md)) |
 | `perkTuning` | `PerkTuningOptions` | Perks | game servers | `perkTuning.magnetPullPerTick` (6), `perkTuning.shieldTriggerDistance` (120), `perkTuning.vacuumTriggerFoods` (3), the stacking floors `minReloadFactor` / `minDamageFactor` (0.2), `minSpreadFactor` (0.1), `maxScaledRatio` (0.95), `maxExtraLives` (5) |
-| `worldEventTuning` | `WorldEventTuningOptions` | World events | game servers | `worldEventTuning.maxStrikesPerStorm`, `maxActiveStrikes`, `maxActiveMines` (40 each), `turretWarmUpSeconds` (3), `strikeAimSpread` (0.6), and the calm and wild preset factors (`calmWait` 2, `wildStrikes` 1.6, ...; Advanced) |
+| `worldEventTuning` | `WorldEventTuningOptions` | World events | game servers | `worldEventTuning.maxStrikesPerStorm`, `maxActiveStrikes`, `maxActiveMines` (40 each), `turretWarmUpSeconds` (3), `strikeAimSpread` (0.6), the maze's `mazeWallHitCooldownMilliseconds` (500), `mazeEdgeMarginHeads` (4) and `mazeHeadClearanceHeads` (2), and the calm and wild preset factors (`calmWait` 2, `wildStrikes` 1.6, ...; Advanced) |
 | `skillTree` | `SkillTreeSettings` | Progression | game servers and manager | `skillTree.pointsPerLevel` (1), `ranksNeeded` (2), per skill `aimPerRank` (0.04) and `aimRanks` (5), ..., `mostEventResistance` (0.95) |
 | `bots` | `BotOptions` | Bots, **owner only** | game servers | `bots.enabled`, `bots.targetSnakes` (8), `bots.maxBotsPerRoom` (8), `bots.shotChance` (0.1), `bots.goalSeconds` (6), ... ([BOTS.md](BOTS.md#settings)) |
 | `botBrain` | `BotBrainOptions` | Bots, **owner only**, Advanced | game servers (and the manager for `likedBranchWeight`) | `botBrain.sightRadius` (460), `dangerWeight` (4), `shotDistance` (420), the personality ranges and difficulty bands (`nextLife`), ... 113 constants of the brain ([BOTS.md](BOTS.md#settings)) |
@@ -51,7 +51,10 @@ What each of the four later groups reaches:
   the width) are read on every call. The full map and the number of people of a room stay in the game servers' appsettings.
 - **Spawn** (`SpawnRules`): read each time a snake is born. The protection a new snake has stays `snakeRules.spawnProtectionSeconds`.
 - **Survival** (`SwarmRules`): read every tick of a survival room, but `cap` and `gridCell` are fixed for a room when its swarm is made
-  (`newRooms`) and `startMass` counts from the next life. `dropColor` is a look, not a setting.
+  (`newRooms`) and `startMass` counts from the next life. `maxPlayers` is read by `RoomsService` when a survival room is made (`newRooms`): a
+  room keeps the number it was made with, never more than a room of the server holds. `dropColor` is a look, not a setting.
+- **The maze** (`worldEventTuning.maze*`): the wall cost cadence is read at every touch of a wall (`GameStateService`), the space from the
+  edges and from heads when a maze rises (`MazeRunner`); the maze's own numbers (size, corridors, wall cost, prize) stay in its editor.
 
 The perk list and the events' own numbers keep their editors (Gameplay and Events tabs, `PerkOptions`, `WorldEventOptions`); the groups
 above are their fixed side numbers. Two of them bound the rest of the config: lowering `perkTuning.maxExtraLives` under what a perk gives,
@@ -282,8 +285,8 @@ refused. A group whose numbers bound another part of the config implements
 
 ## Magic numbers
 
-A test (`MagicNumberSweepTests`, in `src/Tests/Domain.Game.Tests/MagicNumbers`) sweeps `Domain.Game/Rules` and the game server's
-`Services` for numbers in code: everything but comments, strings, settings records, option defaults (`{ get; init; } = 3`) and the
+A test (`MagicNumberSweepTests`, in `src/Tests/Domain.Game.Tests/MagicNumbers`) sweeps `Domain.Game/Rules`, `Domain.Game/Services`,
+`Domain.Game/Simulation` and the game server's `Services` and `Workers` for numbers in code: everything but comments, strings, settings records, option defaults (`{ get; init; } = 3`) and the
 `[Setting]`, `[Formula]` and `[FormulaInput]` attributes. 0, 1, 2, 0.5, 100, 1000, tolerances written `1e-9`, array indices, bit shifts and
 180/360 next to `Math.PI` are always fine. Any other number fails the build unless the allow-list `MagicNumbers.allow` (same folder) names
 it, one line each:
@@ -297,7 +300,14 @@ the file under `src/`, then a literal (allowed anywhere in that file, by value) 
 The parts are apart by ` | `. First ask whether the number decides how the game plays: then it belongs in a settings group, not on the
 list. What stays (RFC 2.7): validation ranges and safety limits, protocol and bandwidth, look-only numbers, algorithm internals, built-in
 catalogs that have their own editor. No rule is left on the list to move: the food, rooms, spawn and survival numbers are settings groups, and
-the view limits of `PlayerViews` (300 and 3200 world units) stay as a protocol limit, not a game rule. An entry that allows no number the sweep
+the view limits of `PlayerViews` (300 and 3200 world units) stay as a protocol limit, not a game rule. The constants that hid in the services became
+settings too: the maze's wall cost cadence and its space from the edges and from heads (`worldEventTuning.maze*`), the pellets of a whole snake
+(`snakeRules.wholeSnakeLeastPellets`) and the most people of a survival run (`survival.maxPlayers`). What stays of the services and workers is
+engine timing (the 60 steps a second of `TickRateService`, a snapshot every second step, the swarm stepped with the snapshots, a stall caught up
+at most 5 steps or one second of fruit, the world food pass once a second, the reaper, sync and report intervals), bandwidth (the food grid of
+240 units), caches (what perk scripts said, kept 250 ms; what a bot knows of its own perks, 5 s), safety limits (2000 remains tracked, 256
+commands a drain, 8 areas a head is in), retry windows of calls to the manager, and algorithm internals (30 spots tried for a maze, the 16
+points of a ring hit test, the 4 decisions a bot keeps waiting, list capacities). An entry that allows no number the sweep
 finds is an error too (`AllowList_HasNoDeadEntry_EveryEntryAllowsANumberTheSweepFinds`), so a constant that moves or goes takes its line with it. The bot brain's
 constants moved into `botBrain` (phase 5); what stays of the bot code is the name generator, the hash of a bot's public id, the candidate headings of
 the steering search and the grid food piles are weighed on.

@@ -243,12 +243,13 @@ collision) know nothing about rooms and could carry a race mode later.
   from the entrance by the way through the maze.
 - **Sizes are in head sizes** (`SnakeConfiguration.HeadSize`, 15 world units). A wall is one head size thick and a corridor is
   `corridorHeads` wide (4, at least 3 so a long snake can turn). The maze is a grid of blocks of one head size.
-- **Where.** At least 4 head sizes from every edge of the room, and not within 2 head sizes of a living snake's head: a spot is drawn
-  up to 30 times, and if none is clear the maze does not rise this time. A room too small for the size asked for gets a smaller maze
+- **Where.** At least 4 head sizes from every edge of the room (`worldEventTuning.mazeEdgeMarginHeads`), and not within 2 head sizes of a
+  living snake's head (`worldEventTuning.mazeHeadClearanceHeads`), both read when a maze rises: a spot is drawn up to 30 times (fixed in
+  code), and if none is clear the maze does not rise this time. A room too small for the size asked for gets a smaller maze
   (down to 3 x 3 cells); one that cannot hold even that gets none.
 - **Walls stop heads and cost mass, and never kill.** A head that would enter a wall is held where it was, or **slides** along the wall
   if it can (so a snake pressing on a wall at an angle keeps moving). The snake loses `wallMassLoss` (2) mass, at most once every half
-  second, never more than it has, and it falls as food where the head is. A long snake cannot die of walls. An invulnerable snake is held
+  second (`worldEventTuning.mazeWallHitCooldownMilliseconds`, 500, read at every touch), never more than it has, and it falls as food where the head is. A long snake cannot die of walls. An invulnerable snake is held
   but pays nothing. A head already inside a wall (a snake there when the maze rose, or that spawned there) may walk out, for free.
 - **Walls stop shots.** A shot that reaches a wall vanishes; it is looked at every half block, so a fast shot cannot jump over a wall.
   Walls cannot be broken. They are static: mines, the zone and strikes work as before.
