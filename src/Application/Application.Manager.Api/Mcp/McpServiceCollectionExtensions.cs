@@ -42,6 +42,7 @@ public static class McpServiceCollectionExtensions
         services.AddSingleton<McpAchievementWrites>();
         services.AddSingleton<McpCosmeticWrites>();
         services.AddSingleton<McpGameSettingsWrites>();
+        services.AddSingleton<McpRuleMechanicWrites>();
         services.AddGameSettings();
         // Generated tools (docs/MCP.md, "Generated tools"): the sources, the registry that serves them next to the attribute tools, the watcher of the config
         // revision that tells the sources, and the tool collection through which the SDK tells connected clients the list changed.
