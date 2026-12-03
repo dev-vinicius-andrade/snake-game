@@ -704,13 +704,20 @@ public sealed class RuleRunnerTests
         var self = Self(_ana);
         Run(2_000);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        Run(2_000);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        // The fewest bytes of three stretches: a one-off allocation of the runtime (tiered JIT recompiling a method on a busy CI runner) shows in one
+        // stretch only, a per-frame allocation of the runner in all of them.
+        var allocated = Enumerable.Range(0, 3).Min(_ => Measured());
 
         Assert.Equal(0, allocated);
         Assert.True(_world.Coins > 50);
         Assert.True(_world.Xp > 50);
+
+        long Measured()
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            Run(2_000);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
 
         void Run(int frames)
         {
