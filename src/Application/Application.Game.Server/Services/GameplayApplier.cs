@@ -14,7 +14,7 @@ public sealed class GameplayApplier(PerkRules perks, PrizeRules prize, RoomLifet
     LiveSettings<MassDamageOptions>? massDamage = null,
     LiveSettings<FoodOptions>? food = null, LiveSettings<RoomMapOptions>? roomMap = null, LiveSettings<SpawnOptions>? spawn = null,
     LiveSettings<SurvivalOptions>? survival = null, LiveSettings<Domain.Game.Keeping.LifeKeepingOptions>? keptLives = null,
-    LiveSettings<SkillTreeSettings>? skillTree = null)
+    LiveSettings<SkillTreeSettings>? skillTree = null, Domain.Game.Services.RuleMechanicCatalog? ruleMechanics = null)
 {
     /// <summary>The revision now in force, or null while the server runs on its own settings.</summary>
     public string? Revision { get; private set; }
@@ -43,6 +43,7 @@ public sealed class GameplayApplier(PerkRules perks, PrizeRules prize, RoomLifet
             // The grace of a dropped link and the time between steps away; the rest of the manager-side groups is not used here.
             keptLives?.Reconfigure(config.KeptLives);
             skillTree?.Reconfigure(config.SkillTree);
+            ruleMechanics?.Reconfigure(config);
         }
         catch (ArgumentException exception)
         {

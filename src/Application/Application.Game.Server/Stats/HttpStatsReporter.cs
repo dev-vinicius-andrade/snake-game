@@ -20,10 +20,13 @@ public sealed class HttpStatsReporter : IStatsReporter
     private readonly StatsReporterOptions _options;
     private readonly TimeProvider _time;
     private readonly ILogger<HttpStatsReporter> _logger;
+    private readonly Domain.Game.Services.RuleMoments? _rules;
 
+    /// <param name="rules">Told when a report took an account to a new level, for the LevelUp rule mechanics at its next spawn (docs/RULE_MECHANICS.md).</param>
     public HttpStatsReporter(IAccountStatsClient client, IAchievementsNotifier notifier, StatsReporterOptions options, TimeProvider time,
-        ILogger<HttpStatsReporter> logger)
+        ILogger<HttpStatsReporter> logger, Domain.Game.Services.RuleMoments? rules = null)
     {
+        _rules = rules;
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(notifier);
         ArgumentNullException.ThrowIfNull(options);
@@ -99,7 +102,10 @@ public sealed class HttpStatsReporter : IStatsReporter
     private Task ConcludeAsync(QueuedReport queued, StatsDelivery delivery, CancellationToken cancellationToken)
     {
         if (delivery.Outcome == StatsDeliveryOutcome.Accepted)
+        {
+            if (delivery.Xp is { LeveledUp: true } xp) _rules?.LeveledUp(queued.AccountId, xp.Level);
             return NotifyAsync(queued, delivery, cancellationToken);
+        }
         LogUndelivered(queued, delivery.Outcome);
         return Task.CompletedTask;
     }

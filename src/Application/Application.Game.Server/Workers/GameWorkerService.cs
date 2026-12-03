@@ -66,6 +66,8 @@ public class GameWorkerService : BackgroundService
     private readonly CustomEventsTold? _customEventsTold;
     /// <summary>Takes the lives of the snakes whose player did not come back in time to the manager (docs/GAME_DESIGN.md, 5c).</summary>
     private readonly Keeping.LifeKeeper? _keeper;
+    /// <summary>The rule mechanics of the rooms (docs/RULE_MECHANICS.md): they answer the moments of the frame after the simulation steps.</summary>
+    private readonly RuleRunner? _rules;
 
     public GameWorkerService(
         Serilog.ILogger logger,
@@ -92,8 +94,10 @@ public class GameWorkerService : BackgroundService
         SnakesTold snakesTold,
         CustomEventRunner? customEvents = null,
         CustomEventsTold? customEventsTold = null,
-        Keeping.LifeKeeper? keeper = null)
+        Keeping.LifeKeeper? keeper = null,
+        RuleRunner? rules = null)
     {
+        _rules = rules;
         _keeper = keeper;
         _customEvents = customEvents;
         _customEventsTold = customEventsTold;
@@ -184,6 +188,8 @@ public class GameWorkerService : BackgroundService
             await _bots.UpdateAsync(gameState, cancellationToken);
             var (stepDied, departed) = await StepAsync(gameState, ticks, cancellationToken);
             var diedPlayers = stepDied.Concat(struck).ToList();
+            // After the steps, so the moments of this frame are answered in it; what the effects kill is told and removed with the rest.
+            if (_rules is not null) diedPlayers.AddRange(_rules.Update(gameState));
             KeepDeparted(departed);
             NotifyDamage(gameState);
             NotifyDied(diedPlayers);
@@ -365,6 +371,7 @@ public class GameWorkerService : BackgroundService
             _clocks.TryRemove(closedRoomId, out _);
             _minimap.Forget(closedRoomId);
             _bots.Forget(closedRoomId);
+            _rules?.Forget(closedRoomId);
         }
     }
 

@@ -126,6 +126,20 @@ public sealed class AccountStatsControllerTests
         Assert.Equal(120, request.Maxima![StatKeys.BestScore]);
     }
 
+    /// <summary>A game server of the rule mechanics sends <c>ruleCoins</c> and <c>ruleXp</c> (docs/RULE_MECHANICS.md): a manager that does not pay them yet reads the report as before.</summary>
+    [Fact]
+    public void Report_ABodyWithTheCoinsAndExperienceOfRuleMechanics_IsReadAndAccepted()
+    {
+        var account = Register().Account;
+        var body = $$"""{ "reportId": "{{Guid.NewGuid()}}", "counters": { "kills": 1 }, "maxima": { "bestScore": 50 }, "ruleCoins": 40, "ruleXp": 90 }""";
+
+        var request = JsonSerializer.Deserialize<StatsReportRequest>(body, WebJson)!;
+        var (status, _) = Read(Controller().Report(account.Id, request));
+
+        Assert.Equal(StatusCodes.Status200OK, status);
+        Assert.Equal(1, request.Counters![StatKeys.Kills]);
+    }
+
     private static async Task<IActionResult?> AuthorizeReport(string? apiKey)
     {
         var configuration = new ConfigurationBuilder()

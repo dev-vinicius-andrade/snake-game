@@ -60,6 +60,12 @@ namespace Application.Game.Server
                 return failure => logger.Warning(failure.Exception, "Custom event {EventId} in room {RoomId} was ended: {Reason}{SwitchedOff}", failure.EventId,
                     failure.Room, failure.Reason, failure.SwitchedOff ? " (switched off on this server until the config changes)" : "");
             });
+            services.AddSingleton<Action<Domain.Game.Services.RuleFailure>>(provider =>
+            {
+                var logger = provider.GetRequiredService<Serilog.ILogger>();
+                return failure => logger.Warning(failure.Exception, "Rule mechanic {RuleId} in room {RoomId} was ended: {Reason}{SwitchedOff}", failure.RuleId,
+                    failure.Room, failure.Reason, failure.SwitchedOff ? " (switched off on this server until the config changes)" : "");
+            });
             services.AddAccountStats(appSettings.ManagementApiConfiguration);
             AddLifeKeeping(services, configuration, appSettings);
 
@@ -127,7 +133,8 @@ namespace Application.Game.Server
                 spawn: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SpawnOptions>>(),
                 survival: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SurvivalOptions>>(),
                 keptLives: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<Domain.Game.Keeping.LifeKeepingOptions>>(),
-                skillTree: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SkillTreeSettings>>()));
+                skillTree: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SkillTreeSettings>>(),
+                ruleMechanics: provider.GetRequiredService<Domain.Game.Services.RuleMechanicCatalog>()));
             services.AddSingleton<IEventTriggers, EventTriggers>();
             services.AddSingleton<RoomGameplayService>();
             services.AddHostedService<GameplaySyncWorkerService>();

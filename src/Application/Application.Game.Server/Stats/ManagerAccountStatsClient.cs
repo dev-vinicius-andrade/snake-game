@@ -11,11 +11,21 @@ public sealed class StatsReportBody
     public Dictionary<string, long> Counters { get; set; } = [];
     public Dictionary<string, long> Maxima { get; set; } = [];
 
+    /// <summary>Coins the rule mechanics gave in the life (docs/RULE_MECHANICS.md); left out when none. A manager that does not know them ignores them.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? RuleCoins { get; set; }
+
+    /// <summary>Experience the rule mechanics gave in the life; left out when none.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? RuleXp { get; set; }
+
     public static implicit operator StatsReportBody(LifeStatsReport report) => new()
     {
         ReportId = report.ReportId,
         Counters = new Dictionary<string, long>(report.Counters),
         Maxima = new Dictionary<string, long>(report.Maxima),
+        RuleCoins = report.RuleCoins > 0 ? report.RuleCoins : null,
+        RuleXp = report.RuleXp > 0 ? report.RuleXp : null,
     };
 }
 
