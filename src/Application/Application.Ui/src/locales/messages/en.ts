@@ -671,6 +671,8 @@ export const messages = {
         healing: "Healing",
         spawn: "Spawn",
         food: "Food",
+        roomsAndMap: "Rooms and map",
+        survival: "Survival",
       },
       labels: {
         snakeRules: {
