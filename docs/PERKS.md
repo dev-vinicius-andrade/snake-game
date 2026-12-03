@@ -64,7 +64,8 @@ the one before and multiplies everything the perk does by its `multiplier`, coun
   **killing another snake** (`killFoodsCredit` on the perks, 3 by default), **bringing the turret down** (`foodsCredit` on the turret,
   15 by default), **opening the vault** (`foodsCredit` on the vault, 15 by default) and **killing the wanted snake of a bounty** (`foodsCredit` on the bounty, 10 by default, on top of the kill credit). A kill or a boss can therefore lift a perk to the next tier.
 - Everything with an amount scales: radius, speed, regeneration, shots (rounded to whole shots). Switches (auto fire, piercing) have
-  no strength, so tiers do not change them. A share (armor, quick reload, deep lungs) never goes past 95 % however high the tier.
+  no strength, so tiers do not change them. A share (armor, quick reload, deep lungs) never goes past 95 % however high the tier
+  (`perkTuning.maxScaledRatio`).
 - Scripted perks are not scaled; they decide for themselves.
 - Tiers can also be reached with a reward that lifts a perk **beyond its foods**: see [Tier surges](#tier-surges).
 - The built-in perks that have amounts to scale have a tier II at two and a half times their foods (1.5 times as strong) and a tier III
@@ -103,7 +104,7 @@ life is used instead:
 - the attacker gets no kill, no kill credit and no bounty: the snake did not die;
 - the owner sees a green **1UP** float up from the head (a `DamageDealt` of kind `saved`, `damage` is the lives left) and hears a rising jingle; the HUD shows a heart with the lives left next to the perks.
 
-Lives come from the perk (`ExtraLife` amount, scaled and rounded by tier, at most 5) plus the lives rewards gave this life (at most 5), minus the lives already used. All of it ends with the life.
+Lives come from the perk (`ExtraLife` amount, scaled and rounded by tier, at most 5: `perkTuning.maxExtraLives`, which also refuses a perk that gives more) plus the lives rewards gave this life (at most 5), minus the lives already used. All of it ends with the life.
 
 ## Event resistance
 
@@ -115,6 +116,22 @@ Lives come from the perk (`ExtraLife` amount, scaled and rounded by tier, at mos
 - a lightning or meteor hit **on the head** takes less too, so a snake can live through one that would have taken the last of its mass.
   One with no mass left still dies of it: resistance does not make a snake immune; an extra life does.
 
+## Side numbers (game settings)
+
+The perk list and its amounts are edited on the Gameplay tab; the numbers round them are game settings (category Perks, group
+`perkTuning`, [GAME_SETTINGS.md](GAME_SETTINGS.md)), changed live from the Rules tab, the HTTP API or the MCP:
+
+| Key | Default | What |
+|---|---|---|
+| `perkTuning.magnetPullPerTick` | 6 | world units a magnet (perk, skill, power-up, vacuum burst) pulls a food closer each tick |
+| `perkTuning.shieldTriggerDistance` | 120 | an enemy shot this near the head sets off the shield burst of a snake that uses its abilities by itself |
+| `perkTuning.vacuumTriggerFoods` | 3 | foods in reach for such a snake's vacuum burst to go off |
+| `perkTuning.minReloadFactor` | 0.2 | the floor of the shot cooldown, whatever stacks (perks, skills, power-ups, scripts) |
+| `perkTuning.minDamageFactor` | 0.2 | the floor of the mass a shot takes under armor |
+| `perkTuning.minSpreadFactor` | 0.1 | the floor of a volley's fan under precision |
+| `perkTuning.maxScaledRatio` | 0.95 | the most a share effect reaches once a tier multiplied it |
+| `perkTuning.maxExtraLives` | 5 | the most extra lives a snake holds from its perks; lowering it under what a perk gives is refused |
+
 ## Cooldown perks
 
 A perk with `ShieldBurst`, `Dash`, `HealPulse` or `VacuumBurst` is an **ability**: it does nothing until used, then recharges. Set on the
@@ -125,7 +142,7 @@ perk (admin: the perk's panel): `CooldownSeconds` (at least 1; the time from use
 How it is used (`UseAbility` on the game hub):
 
 - **keyboard** `E` or `Q`, **controller** `X` or `Y`, **touch** the `POWER` button (shown only while the snake has an ability). One press uses every ability that is ready; holding does not repeat.
-- **eyes and face**: the eye and face controls have no spare gesture (blink or far gaze is shoot and boost, mouth and eyebrows the same). While eye control is on the client tells the server (`SetAutoAbilities`) to use the abilities **by itself when they would help**: a shield burst when an enemy shot is within 120 units, a dash while boosting, a heal pulse as soon as it is ready (it always gives mass, more the more the snake has, so waiting would only put the next one off), a vacuum burst when three or more foods are in its reach. Nothing else changes for them.
+- **eyes and face**: the eye and face controls have no spare gesture (blink or far gaze is shoot and boost, mouth and eyebrows the same). While eye control is on the client tells the server (`SetAutoAbilities`) to use the abilities **by itself when they would help**: a shield burst when an enemy shot is within 120 units (`perkTuning.shieldTriggerDistance`), a dash while boosting, a heal pulse as soon as it is ready (it always gives mass, more the more the snake has, so waiting would only put the next one off), a vacuum burst when three or more foods are in its reach (`perkTuning.vacuumTriggerFoods`). Nothing else changes for them.
 
 - **bots** press the same key, when one of their own ready abilities would help ([BOTS.md](BOTS.md#how-a-bot-decides), item 8): they know
   their own cooldowns, as a player's HUD shows them, never another snake's.
@@ -162,7 +179,7 @@ how a boss kill, a bounty or a prize can feel strong for a moment without making
 | `PowerUpEffect` | What `PowerUpAmount` does |
 | --- | --- |
 | `ShotSpeed`, `BoostSpeed`, `ExtraShots`, `Regeneration`, `Magnet` | Added, as the perk of that effect adds (above 0; at most 10 for the speeds and the shots, 1000 for regeneration, 50 mass a second, and the magnet). |
-| `FasterReload`, `Armor`, `Precision` | A share (above 0, below 1) of what is left, as the perk of that effect takes. The floors of the perks hold: the cooldown and the mass a shot takes never go below a fifth, the fan never closes below a tenth. |
+| `FasterReload`, `Armor`, `Precision` | A share (above 0, below 1) of what is left, as the perk of that effect takes. The floors of the perks hold: the cooldown and the mass a shot takes never go below a fifth, the fan never closes below a tenth ([Side numbers](#side-numbers-game-settings)). |
 | `AutoFire`, `PiercingShot` | Switched on. The amount is not read. |
 | `Invulnerable` | Nothing can hurt the snake, as under a shield burst, and it blinks with the same ring (`prot`). The amount is not read. |
 

@@ -23,6 +23,11 @@ side** (table `gameplay_presets` and migration `GameplayPresets`, not applied; r
 Rules tab's UI for them is not built); **phase 7 (rule mechanics, 3c) designed and answered by the owner (decisions 6 and 7), not built**. Phase 1 of the "unified game
 configuration engine" request (2026-12-02); the owner's decisions are in section 4.
 
+Phase 4, built so far: **perk side numbers** (`perkTuning`, category Perks), **fixed parts of events** (`worldEventTuning`, World events,
+the preset factors Advanced), **skill tree** (`skillTree`, Progression; one tree for the manager and the game servers, `SkillTree.Of`),
+the **dead settings** `FoodConfiguration` and `ServerConfiguration.TickRateTimeSpan` removed, and the **magic-number sweep test** of 2.7
+(`MagicNumberSweepTests` with the allow-list `MagicNumbers.allow`, [GAME_SETTINGS.md](../GAME_SETTINGS.md#magic-numbers)).
+
 Goal: every number and formula that decides how the game plays (movement, size, boost, shots, damage, healing, food, rooms and map,
 spawn, world events, perks, bots, survival, experience, coins, kept lives) lives in one place, has a schema, changes while the game
 runs, and can be read and changed the same way from the admin page, the HTTP API and the MCP server.

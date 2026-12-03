@@ -21,6 +21,9 @@ Groups of `GameplayConfig`, each a record in `Domain.Game` whose properties carr
 | `keptLives` | `LifeKeepingOptions` (`Domain.Game/Keeping`) | Kept lives | game servers (grace, time between steps away) and manager (how long a life is kept) | `keptLives.graceSeconds`, `keptLives.pauseCooldownMinutes`, `keptLives.keepMinutes`, `keptLives.pausedHours` |
 | `botCareer` | `BotCareerOptions` | Bots, **owner only** | manager | `botCareer.enabled`, `botCareer.maxGames`, `botCareer.spread` ([BOTS.md](BOTS.md)) |
 | `cosmeticDrops` | `CosmeticDropOptions` | Coins | manager | `cosmeticDrops.enabled`, `cosmeticDrops.perDay`, `cosmeticDrops.hours`, `cosmeticDrops.unique` ([COSMETICS.md](COSMETICS.md)) |
+| `perkTuning` | `PerkTuningOptions` | Perks | game servers | `perkTuning.magnetPullPerTick` (6), `perkTuning.shieldTriggerDistance` (120), `perkTuning.vacuumTriggerFoods` (3), the stacking floors `minReloadFactor` / `minDamageFactor` (0.2), `minSpreadFactor` (0.1), `maxScaledRatio` (0.95), `maxExtraLives` (5) |
+| `worldEventTuning` | `WorldEventTuningOptions` | World events | game servers | `worldEventTuning.maxStrikesPerStorm`, `maxActiveStrikes`, `maxActiveMines` (40 each), `turretWarmUpSeconds` (3), `strikeAimSpread` (0.6), and the calm and wild preset factors (`calmWait` 2, `wildStrikes` 1.6, ...; Advanced) |
+| `skillTree` | `SkillTreeSettings` | Progression | game servers and manager | `skillTree.pointsPerLevel` (1), `ranksNeeded` (2), per skill `aimPerRank` (0.04) and `aimRanks` (5), ..., `mostEventResistance` (0.95) |
 
 The manager-side groups live in `Domain.Game` with the others so the schema stays one (`GameSettings.Schema`) and they are stored, checked,
 logged and served like any group. The manager reads them through `AccountSettings`, which looks at the config in force at each request (the store
@@ -42,6 +45,13 @@ What each of the four later groups reaches:
 - **Spawn** (`SpawnRules`): read each time a snake is born. The protection a new snake has stays `snakeRules.spawnProtectionSeconds`.
 - **Survival** (`SwarmRules`): read every tick of a survival room, but `cap` and `gridCell` are fixed for a room when its swarm is made
   (`newRooms`) and `startMass` counts from the next life. `dropColor` is a look, not a setting.
+
+The perk list and the events' own numbers keep their editors (Gameplay and Events tabs, `PerkOptions`, `WorldEventOptions`); the groups
+above are their fixed side numbers. Two of them bound the rest of the config: lowering `perkTuning.maxExtraLives` under what a perk gives,
+or a `worldEventTuning` cap under what a storm or a mine field asks for, is refused on that key. The skill tree's shape (nine skills in three
+branches, which needs which) is fixed; its numbers are settings, and the manager (spending points) and the game servers (what skills do)
+both build the tree from the config in force (`SkillTree.Of`). A skill still gives at most a quarter of anything (60 units of magnet, 2
+points of regeneration) at its cap.
 
 A key is the group name, a dot and the property in camel case. Values are numbers, whole numbers, true/false or formulas (text, see
 [Formulas](#formulas)); each has a range, a unit
@@ -154,8 +164,8 @@ them in declaration order). The rule runs it through `FormulaDefinitions<TGroup>
   text that does not parse) is among `errors`, always with 200; outputs are what the game would use (in range, whole when the formula
   is). An owner-only key is an unknown setting to anyone else. Used by the Rules tab's calculator and curve.
 
-The old whole-config save, `PUT /admin/gameplay`, keeps the stored groups it does not carry (`snakeRules`, `massDamage`), as it keeps the
-custom events.
+The old whole-config save, `PUT /admin/gameplay`, keeps the stored groups it does not carry (`snakeRules`, `massDamage`, `perkTuning`, ...),
+as it keeps the custom events.
 
 ### Presets, export, import, change log
 
@@ -223,8 +233,8 @@ setting, or a new group, needs no migration. Presets are rows of `gameplay_prese
 
 1. Add a property with `[Setting("Label", Category = ..., Description = ..., Min = ..., Max = ..., Step = ..., Unit = ...)]` to a
    registered group (`SnakeRulesOptions`, `MassDamageOptions`, `FoodOptions`, `RoomMapOptions`, `SpawnOptions`, `SurvivalOptions`,
-   `ProgressionOptions`, ...), with its default as the initializer; keep `EnsureValid` checking it (`SettingRanges.EnsureWithin`
-   checks every range of a group whose only rule is its ranges).
+   `ProgressionOptions`, `PerkTuningOptions`, `WorldEventTuningOptions`, `SkillTreeSettings`, ...), with its default as the initializer;
+   keep `EnsureValid` checking it (`SettingRanges.EnsureInRange` checks every range of a group).
 2. Make the rule that uses it read it from the group's live settings, as the others do.
 
 That is all: the schema, the Rules tab, the HTTP routes, the MCP tools, the storage and the change log pick it up by themselves.
@@ -232,3 +242,25 @@ That is all: the schema, the Rules tab, the HTTP routes, the MCP tools, the stor
 A **new group** is a record implementing `ISettingsGroup`, a property of `GameplayConfig` (default `new()`, checked in `EnsureValid`) and a
 line in `GameSettings`' registered groups; the manager stores and keeps it with no code of its own. On the game server, a `LiveSettings<T>`
 of it registered in `AddGameServices` and reconfigured by `GameplayApplier`, read by the rules once per call.
+`SettingRanges.EnsureInRange(this)`
+checks every number against its attribute's range in `EnsureValid`. A group whose numbers bound another part of the config implements
+`ISettingsGroupWithin`, so a change that breaks that part is refused on its own keys.
+
+## Magic numbers
+
+A test (`MagicNumberSweepTests`, in `src/Tests/Domain.Game.Tests/MagicNumbers`) sweeps `Domain.Game/Rules` and the game server's
+`Services` for numbers in code: everything but comments, strings, settings records, option defaults (`{ get; init; } = 3`) and the
+`[Setting]`, `[Formula]` and `[FormulaInput]` attributes. 0, 1, 2, 0.5, 100, 1000, tolerances written `1e-9`, array indices, bit shifts and
+180/360 next to `Math.PI` are always fine. Any other number fails the build unless the allow-list `MagicNumbers.allow` (same folder) names
+it, one line each:
+
+```
+Domain/Domain.Game/Rules/WorldEventRules.cs | /is < .+ or > / | validation range of an event option
+Domain/Domain.Game/Rules/BotGoals.cs | 1500 | phase 5 (bots, Advanced)
+```
+
+the file under `src/`, then a literal (allowed anywhere in that file, by value) or a `/regex/` (every number on a matching line), then why.
+The parts are apart by ` | `. First ask whether the number decides how the game plays: then it belongs in a settings group, not on the
+list. What stays (RFC 2.7): validation ranges and safety limits, protocol and bandwidth, look-only numbers, algorithm internals, built-in
+catalogs that have their own editor. Entries marked `phase 4` or `phase 5` are rules still to move (the food, rooms, spawn and view groups;
+the bot brain's constants, which become the owner-only Advanced bots group).

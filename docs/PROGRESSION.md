@@ -123,8 +123,14 @@ needs a skill that itself needs another (the tree is two steps deep), or more ra
 
 The rule is `SkillTree` (`src/Domain/Domain.Game/Rules/SkillTree.cs`): the points of a level, checking an allocation (an unknown skill, a
 rank over its cap, more points than the level gives, a prerequisite not met), spending one point, what counts of some ranks
-(`Counted`), and what a set of ranks adds to the effects of a snake (`Apply`). The numbers are `SkillTreeOptions` (code, like `XpRules`;
-not a setting yet). The manager and the game servers use the same built-in tree.
+(`Counted`), and what a set of ranks adds to the effects of a snake (`Apply`). The numbers are game settings (category Progression,
+group `skillTree`, [GAME_SETTINGS.md](GAME_SETTINGS.md)): `skillTree.pointsPerLevel` (1), `skillTree.ranksNeeded` (2, the ranks of a
+branch's first skill the others need), per skill `<skill>PerRank` and `<skill>Ranks` (`aimPerRank` 0.04, `aimRanks` 5, ...: the table
+above) and `skillTree.mostEventResistance` (0.95, what perks and the resistance skill together never pass); the floors that reload, armor
+and aim stop at are the perks' (`perkTuning.min*`, [PERKS.md](PERKS.md#side-numbers-game-settings)). The shape of the tree (the nine
+skills, their branches and effects, which needs which) is fixed, and the ceilings above refuse a change past them. The manager (spending
+points, the tree shown) and the game servers (what the skills do) both build the tree from the config in force (`SkillTree.Of`), so a
+change counts on both from the next call.
 
 ### How much skills count in a room
 

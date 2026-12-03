@@ -26,7 +26,8 @@ room loop next to these (`CustomEventRunner`), at most 2 at once, and a room swi
 
 Each room, at a random moment, starts a storm: a random number of strikes (from the fewest to the most), whose moments are drawn
 over the storm's duration. **Each strike is marked on the map on its own**, at its own random spot, for its own warning time, and
-then falls. A share of them (`aimedShare`, 0 is none) is aimed near a random living snake's head, within 60 % of the radius of it,
+then falls. A share of them (`aimedShare`, 0 is none) is aimed near a random living snake's head, within 60 % of the radius of it
+(`worldEventTuning.strikeAimSpread`; a custom event's aimed strikes too),
 so they are felt; the rest land anywhere in the room. After the last strike has fallen the next storm is scheduled a random number
 of seconds later (`minIntervalSeconds` to `maxIntervalSeconds`). A room without players has no events and forgets its schedule; a
 room that gets its first player starts a new interval.
@@ -63,7 +64,7 @@ people is smaller ([Events in a small room](#events-in-a-small-room)).
 
 Every few minutes (`minIntervalSeconds` to `maxIntervalSeconds`, 2 to 5 by default) a room with at least `minPlayers` players (1 by default) gets a
 **turret**: a square of `size` world units (60) that appears somewhere in the room, at least half its size from the edges, and sits
-still. The first volley comes 3 s after it appears, so players can see it and get ready. Then every `fireIntervalMilliseconds`
+still. The first volley comes 3 s after it appears (`worldEventTuning.turretWarmUpSeconds`), so players can see it and get ready. Then every `fireIntervalMilliseconds`
 (1400) it fires a **volley**: `arms` shots (4), evenly spread round it. After each volley the whole pattern turns by `spinDegrees` (11),
 so the volleys sweep round it like a bullet-hell turret.
 
@@ -187,7 +188,7 @@ ignored then). They have no calm/wild room choice yet: a room switches them on o
   someone else, or the wanted snake killing itself, pays nothing. It needs `minPlayers` (3) so there is someone to hunt it.
 - **Mine field.** A field puts `minMines` to `maxMines` (6 to 14) mines at random spots. Each is shown at once and is **armed** after
   `armMilliseconds` (2000), then **stays until a snake's head comes within `triggerRadius` (20) of it**. The field itself is over at
-  once but its mines are not, so fields add up, at most 40 on the map (`WorldEventRules.MaxActiveMines`). Going off is like a strike
+  once but its mines are not, so fields add up, at most 40 on the map (`worldEventTuning.maxActiveMines`). Going off is like a strike
   on the body with `radius` (60): every snake in the blast loses the mass of its body segments in it, which falls as food where they were
   (the head is never hit, and a mine never kills, even a snake it takes the last mass of), and the snakes that lost mass see `-N`. An invulnerable snake neither sets one off
   nor is hurt. Mines vanish when the event is switched off or the room empties.
@@ -357,8 +358,9 @@ Each feature has a choice:
 Perks and prizes only know default, off and on. Lightning, meteors, turret, zone and vault know all five. A calm vault comes half as
 often and takes 0.6 times the shots for the same pot; a wild one comes twice as often, takes 1.5 times the shots and holds 1.5 times the pot. A preset is a way of changing the
 numbers of the administrator, never a set of numbers of its own, so changing the default changes the calm and wild rooms with it. What
-each preset does to the numbers is in `WorldEventPresets`; the results are always kept inside what the settings accept (a wild storm
-never has more than 40 strikes).
+each preset does to the numbers is in `WorldEventPresets`, its factors are the `worldEventTuning.calm*` and `wild*` settings
+([Fixed parts](#fixed-parts-game-settings)); the results are always kept inside what the settings accept (a wild storm never has more
+than `worldEventTuning.maxStrikesPerStorm` strikes).
 
 **On or off, one thing at a time.** Besides the seven features above, a room switches each **world event** (`lightning`, `meteors`, `turret`,
 `zone`, `fruit_shower`, `bounty`, `mine_field`, `sugar_rush`, `maze`, `vault`), and each single **perk**, **prize** and **reward**, on or off for itself:
@@ -485,8 +487,22 @@ Values that cannot work (an interval of 0, a longest wait shorter than the short
 room, an aimed share outside 0 to 1) are refused on save, with the reason shown, and nothing changes. Changes apply to a running
 game server within a few seconds; warnings already on screen fall as planned, unless the event was switched off, which takes them
 down without a strike. **At most 40 strikes are marked at once in a room**, whatever is going on
-(`WorldEventRunner.MaxActiveStrikes`): a strike that would be the 41st is dropped, never shown and never falls. A storm itself has
-at most 40. So snapshots stay small.
+(`worldEventTuning.maxActiveStrikes`): a strike that would be the 41st is dropped, never shown and never falls. A storm itself has
+at most 40 (`worldEventTuning.maxStrikesPerStorm`). So snapshots stay small.
+
+### Fixed parts (game settings)
+
+The numbers round the events are game settings (category World events, group `worldEventTuning`, [GAME_SETTINGS.md](GAME_SETTINGS.md)),
+changed live from the Rules tab, the HTTP API or the MCP:
+
+| Key | Default | What |
+|---|---|---|
+| `worldEventTuning.maxStrikesPerStorm` | 40 | the most strikes of a storm or rain; a storm's fewest and most must fit under it (lowering it under them is refused) |
+| `worldEventTuning.maxActiveStrikes` | 40 | the most spots marked at once in a room, storms and custom events together |
+| `worldEventTuning.maxActiveMines` | 40 | the most mines on a room's map; a mine field's fewest and most must fit under it |
+| `worldEventTuning.turretWarmUpSeconds` | 3 | how long a new turret waits before its first volley |
+| `worldEventTuning.strikeAimSpread` | 0.6 | an aimed strike lands within this share of its radius from the head |
+| `worldEventTuning.calm*`, `worldEventTuning.wild*` (Advanced) | see [Gameplay per room](#gameplay-per-room) | what the calm and wild presets multiply each number by: `Strikes` (0.5 / 1.6), `Wait` (2 / 0.5), `StrikeRadius` (0.8 / 1.2), `Telegraph` (1.3 / 0.8), `AimedShare` (0.5 / 1.5), `HitPoints` of the turret and vault (0.6 / 1.5), `TurretFireInterval` (1.5 / 0.7), `TurretArms` (0.7 / 1.5), `TurretShotSpeed` (0.8 / 1.3), `VaultPot` (1 / 1.5), `ZoneShrink` (1.5 / 0.7), `ZoneDamage` (0.5 / 2), `ZoneFinalRadius` (1.3 / 0.8) |
 
 **Configs from before storms still load.** A lightning section without `minStrikes`, `maxStrikes` and `stormSeconds` is a storm of
 one strike, as it was. The editor fills in the storm defaults (5 to 12 over 6 s, aimed 0.25) so they can be changed, and saving
@@ -526,7 +542,7 @@ makes it a storm. A config without `meteors`, `turret`, `zone` or `vault` gets t
 | `ZoneHint.vue` | `components/game` | The banner for the zone, and the red glow while the own snake is outside. |
 | `BossHint.vue` | `components/game` | The banner for the boss: an arrow to it, its hit points and the distance. |
 | `StrikeHint.vue` | `components/game` | The banner: "Lightning incoming!", "Meteors incoming!", or "... Get out of the circle!" when the own head is inside one. |
-| `FruitShowerOptions`, `BountyOptions`, `MineFieldOptions`, `SugarRushOptions`, `IScheduledEvent` | `Domain.Game/Rules/ScheduledEventOptions.cs` | The settings of the four newer events; validated in `WorldEventRules` (`MaxActiveMines` is 40). |
+| `FruitShowerOptions`, `BountyOptions`, `MineFieldOptions`, `SugarRushOptions`, `IScheduledEvent` | `Domain.Game/Rules/ScheduledEventOptions.cs` | The settings of the four newer events; validated in `WorldEventRules` (the mine cap is `worldEventTuning.maxActiveMines`, 40). |
 | `EventSchedule`, `EventWindow` | `Domain.Game/Rules/EventSchedule.cs` | Pure timing shared by them: wait, begin (for a duration, or at once), end. Clock and random numbers are passed in. |
 | `ScheduledEventRunner`, `FruitShowerRunner`, `BountyRunner`, `MineFieldRunner`, `SugarRushRunner` | `Domain.Game/Services` | Per room, from the game loop every frame: begin, tick, clear (also when the room empties or the event is switched off), and `Trigger`. They keep what the clients must see in `IGameState` (`Mines`, `Bounty`, `FruitShowerEndsAt`, `SugarRushEndsAt`). |
 | `GameStateService.ResolveMines`, `PayBounty`, free boost in `MovePlayer` | `Domain.Game/Services/GameStateService.cs` | What a mine does when touched (the mass of the segments in its blast, as a strike on the body), what killing the wanted snake pays (from `RegisterKill`), and boosting for free during a sugar rush. |
