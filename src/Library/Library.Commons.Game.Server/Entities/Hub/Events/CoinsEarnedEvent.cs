@@ -23,4 +23,9 @@ public record CoinsEarnedEvent
     /// <summary>The coins of the first life of the day that did something; 0 when it was not that.</summary>
     [JsonPropertyName("daily")]
     public long Daily { get; set; }
+
+    /// <summary>What rule mechanics gave in the life (docs/RULE_MECHANICS.md); left out when none.</summary>
+    [JsonPropertyName("rules")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long Rules { get; set; }
 }

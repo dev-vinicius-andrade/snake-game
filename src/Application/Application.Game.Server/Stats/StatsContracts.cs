@@ -14,14 +14,15 @@ public enum StatsDeliveryOutcome
     Failed,
 }
 
-/// <summary>The coins a report gave an account and what it now has (docs/COSMETICS.md).</summary>
-public sealed record CoinsGiven(long Earned, long Balance, long Life = 0, long Achievements = 0, long Daily = 0);
+/// <summary>The coins a report gave an account and what it now has (docs/COSMETICS.md), and the part rule mechanics gave (docs/RULE_MECHANICS.md).</summary>
+public sealed record CoinsGiven(long Earned, long Balance, long Life = 0, long Achievements = 0, long Daily = 0, long Rules = 0);
 
 /// <summary>
 /// The experience a report gave an account and where it now stands (docs/PROGRESSION.md): all it ever earned, its level, how far it is
-/// into the level and what the level takes (both 0 at the highest level), and whether the report took it to a new level.
+/// into the level and what the level takes (both 0 at the highest level), whether the report took it to a new level, and the part of what it gave that
+/// rule mechanics gave (docs/RULE_MECHANICS.md).
 /// </summary>
-public sealed record XpGiven(long Earned, long Total, int Level, long IntoLevel, long ForNext, bool LeveledUp);
+public sealed record XpGiven(long Earned, long Total, int Level, long IntoLevel, long ForNext, bool LeveledUp, long Rules = 0);
 
 /// <summary>What became of one sending of a report, and on acceptance the achievements it unlocked, the coins and the experience it gave.</summary>
 public sealed record StatsDelivery(StatsDeliveryOutcome Outcome, IReadOnlyList<string> Unlocked, CoinsGiven? Coins = null, XpGiven? Xp = null)

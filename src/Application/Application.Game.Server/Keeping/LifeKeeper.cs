@@ -16,9 +16,21 @@ public sealed class KeptLifeReportBody
     public Dictionary<string, long> Counters { get; set; } = [];
     public Dictionary<string, long> Maxima { get; set; } = [];
 
+    /// <summary>Coins the rule mechanics gave in the life (docs/RULE_MECHANICS.md); left out when none, as in a stats report.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? RuleCoins { get; set; }
+
+    /// <summary>Experience the rule mechanics gave in the life; left out when none.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? RuleXp { get; set; }
+
     public static KeptLifeReportBody? Of(LifeStatsReport? report) => report is null
         ? null
-        : new KeptLifeReportBody { ReportId = report.ReportId, Counters = new(report.Counters), Maxima = new(report.Maxima) };
+        : new KeptLifeReportBody
+        {
+            ReportId = report.ReportId, Counters = new(report.Counters), Maxima = new(report.Maxima),
+            RuleCoins = report.RuleCoins > 0 ? report.RuleCoins : null, RuleXp = report.RuleXp > 0 ? report.RuleXp : null,
+        };
 }
 
 /// <summary>The body of <c>POST /kept-lives</c> at the manager.</summary>

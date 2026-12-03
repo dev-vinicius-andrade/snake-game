@@ -29,4 +29,9 @@ public record XpEarnedEvent
     /// <summary>Whether this life took the account to a new level.</summary>
     [JsonPropertyName("leveledUp")]
     public bool LeveledUp { get; set; }
+
+    /// <summary>The part of <see cref="Earned"/> rule mechanics gave (docs/RULE_MECHANICS.md); left out when none.</summary>
+    [JsonPropertyName("rules")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long Rules { get; set; }
 }

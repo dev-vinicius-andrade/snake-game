@@ -49,6 +49,9 @@ public sealed class XpAnswerBody
     public long IntoLevel { get; set; }
     public long ForNext { get; set; }
     public bool LeveledUp { get; set; }
+
+    /// <summary>The part of <see cref="Earned"/> rule mechanics gave (docs/RULE_MECHANICS.md); 0 from a manager that does not say.</summary>
+    public long Rules { get; set; }
 }
 
 public sealed class CoinsAnswerBody
@@ -58,6 +61,9 @@ public sealed class CoinsAnswerBody
     public long Life { get; set; }
     public long Achievements { get; set; }
     public long Daily { get; set; }
+
+    /// <summary>The part of <see cref="Earned"/> rule mechanics gave (docs/RULE_MECHANICS.md); 0 from a manager that does not say.</summary>
+    public long Rules { get; set; }
 }
 
 /// <summary>
@@ -99,8 +105,8 @@ public sealed class ManagerAccountStatsClient(IHttpClientFactory clients) : IAcc
             var answer = await response.Content.ReadFromJsonAsync<StatsAnswerBody>(WebJson, cancellationToken);
             return StatsDelivery.Accepted(
                 answer?.Unlocked?.Where(id => !string.IsNullOrWhiteSpace(id)).ToList() ?? [],
-                answer?.Coins is { } coins ? new CoinsGiven(coins.Earned, coins.Balance, coins.Life, coins.Achievements, coins.Daily) : null,
-                answer?.Xp is { Level: >= 1 } xp ? new XpGiven(xp.Earned, xp.Total, xp.Level, xp.IntoLevel, xp.ForNext, xp.LeveledUp) : null);
+                answer?.Coins is { } coins ? new CoinsGiven(coins.Earned, coins.Balance, coins.Life, coins.Achievements, coins.Daily, coins.Rules) : null,
+                answer?.Xp is { Level: >= 1 } xp ? new XpGiven(xp.Earned, xp.Total, xp.Level, xp.IntoLevel, xp.ForNext, xp.LeveledUp, xp.Rules) : null);
         }
         catch (JsonException)
         {
