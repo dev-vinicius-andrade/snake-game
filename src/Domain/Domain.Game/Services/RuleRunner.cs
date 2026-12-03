@@ -16,8 +16,9 @@ public sealed record RuleFailure(Guid Room, string RuleId, string Reason, Except
 /// the areas of running events for the EnterEvent rules, and lets the strikes its rules marked fall. A rule runs only in a room it applies to
 /// (Trial only where switched on, <c>rule:&lt;id&gt;</c>), at most <c>mostPerLife</c> times a life of a snake and not again for that snake within its
 /// cooldown; its chance is rolled after its condition holds. Effects go through the paths the game already has (<see cref="IRuleWorld"/>), inside a
-/// <see cref="RuleMoments.Quiet"/>: an effect never fires a trigger. Each firing is guarded and timed: one that throws ends its rule in the room, and
-/// so does the slowest rule when all of them take more than <see cref="RuleMechanicLimits.TickBudget"/> a frame for
+/// <see cref="RuleMoments.Quiet"/>: an effect never fires a trigger. Each firing is guarded and its work counted (not timed, so a server slow for a
+/// while ends no rule): one that throws ends its rule in the room, and so does the busiest rule when all of them do more than
+/// <see cref="RuleMechanicLimits.WorkBudget"/> a frame for
 /// <see cref="RuleMechanicLimits.SlowTicksToFail"/> frames; <see cref="RuleMechanicLimits.FailuresToSwitchOff"/> failures in a row switch a rule off
 /// on the server until the revision changes. With no rule it does one check and nothing else; with rules it allocates nothing in a frame whose
 /// effects allocate nothing.
@@ -83,7 +84,8 @@ public sealed class RuleRunner
         public bool AppliesKnown;
         public bool[] Applies = [];
         public bool[] Ended = [];
-        public double[] Spent = [];
+        /// <summary>The work of each rule in this frame (<see cref="RuleMechanicLimits.WorkBudget"/>).</summary>
+        public long[] Work = [];
         public int SlowFrames;
         public RuleMoment[] Spare = new RuleMoment[16];
         public readonly Dictionary<Guid, SnakeRules> Snakes = new();
@@ -98,7 +100,7 @@ public sealed class RuleRunner
             Set = set;
             Applies = new bool[set.All.Length];
             Ended = new bool[set.All.Length];
-            Spent = new double[set.All.Length];
+            Work = new long[set.All.Length];
             AppliesKnown = false;
             SlowFrames = 0;
             Snakes.Clear();
@@ -145,7 +147,7 @@ public sealed class RuleRunner
         var room = _rooms.GetOrAdd(roomId, static _ => new RoomRules());
         if (!ReferenceEquals(room.Set, set)) room.Reset(set);
         KnowWhereTheyApply(room, set, gameState.Room);
-        Array.Clear(room.Spent);
+        Array.Clear(room.Work);
         var now = _time.GetUtcNow();
         using (RuleMoments.Quiet())
         {
@@ -343,7 +345,7 @@ public sealed class RuleRunner
         return false;
     }
 
-    /// <summary>One rule for one moment: where it applies, its pace, its condition and chance, then its effects. Guarded and timed.</summary>
+    /// <summary>One rule for one moment: where it applies, its pace, its condition and chance, then its effects. Guarded, and its work counted.</summary>
     private void Fire(IGameState gameState, RoomRules room, RuleSet set, CompiledRule rule, IPlayer snake, IPlayer? other, RuleSnake self,
         double a, double b, double c, DateTimeOffset now)
     {
@@ -351,13 +353,14 @@ public sealed class RuleRunner
         if (!room.Applies[index] || room.Ended[index] || rule.SwitchedOff is not null) return;
         var state = StateOf(room, snake);
         if (state.Fired[index] >= rule.MostPerLife || now < state.ReadyAt[index]) return;
-        var started = _time.GetTimestamp();
+        long work = 1;
         try
         {
             Span<double> slots = stackalloc double[set.SlotCount(rule.Trigger)];
             Fill(slots, rule.Trigger, self, a, b, c, set.Settings);
             if (rule.When is { } when)
             {
+                work++;
                 var holds = when.Evaluate(slots);
                 if (!double.IsFinite(holds) || holds == 0) return;
             }
@@ -365,7 +368,10 @@ public sealed class RuleRunner
             state.Fired[index]++;
             state.ReadyAt[index] = now + rule.Cooldown;
             foreach (var effect in rule.Effects)
+            {
+                work += RuleMechanicLimits.EffectWork + effect.Numbers.Length;
                 Apply(gameState, room, rule, effect, effect.Target == RuleTarget.Self ? snake : other, slots, now);
+            }
             rule.Succeeded();
         }
         catch (Exception exception)
@@ -374,7 +380,7 @@ public sealed class RuleRunner
         }
         finally
         {
-            room.Spent[index] += _time.GetElapsedTime(started).TotalMilliseconds;
+            room.Work[index] += work;
         }
     }
 
@@ -428,7 +434,7 @@ public sealed class RuleRunner
             {
                 var count = (int)numbers[0].Evaluate(slots);
                 var value = (long)numbers[1].Evaluate(slots);
-                DropFood(gameState, _world.HeadOf(target), count, value);
+                room.Work[rule.Index] += (long)RuleMechanicLimits.EffectWork * DropFood(gameState, _world.HeadOf(target), count, value);
                 return;
             }
             case RuleEffectKind.Strike:
@@ -450,8 +456,11 @@ public sealed class RuleRunner
         }
     }
 
-    /// <summary>Food falls at random spots around the head, through the food field, until the room holds 1.5 times its normal food.</summary>
-    private void DropFood(IGameState gameState, Point head, int count, long value)
+    /// <summary>
+    /// Food falls at random spots around the head, through the food field, until the room holds 1.5 times its normal food. The foods tried, for the work of
+    /// the rule.
+    /// </summary>
+    private int DropFood(IGameState gameState, Point head, int count, long value)
     {
         var room = gameState.Room;
         for (var food = 0; food < count; food++)
@@ -460,8 +469,9 @@ public sealed class RuleRunner
             var distance = RuleMechanicLimits.DropFoodSpread * Math.Sqrt(_random());
             var x = WrappedInto(head.X + Math.Cos(angle) * distance, room.Width);
             var y = WrappedInto(head.Y + Math.Sin(angle) * distance, room.Height);
-            if (_gameStates.RainFood(gameState, x, y, value, RuleMechanicLimits.MaxRoomFoodShare) is null) return;
+            if (_gameStates.RainFood(gameState, x, y, value, RuleMechanicLimits.MaxRoomFoodShare) is null) return food + 1;
         }
+        return Math.Max(count, 0);
     }
 
     private static double WrappedInto(double value, double size) => size > 0 ? (value % size + size) % size : value;
@@ -490,25 +500,28 @@ public sealed class RuleRunner
         }
     }
 
-    /// <summary>All the rules of the room over the budget for too many frames in a row: the slowest of this frame is ended in the room.</summary>
+    /// <summary>
+    /// All the rules of the room over the work budget for too many frames in a row: the busiest of this frame is ended in the room. Work is counted, not
+    /// timed, so the same rules in the same frames come to the same answer however busy the server is.
+    /// </summary>
     private void KeepToBudget(IGameState gameState, RoomRules room, RuleSet set)
     {
-        var total = 0.0;
-        var slowest = -1;
-        for (var index = 0; index < room.Spent.Length; index++)
+        var total = 0L;
+        var busiest = -1;
+        for (var index = 0; index < room.Work.Length; index++)
         {
-            total += room.Spent[index];
-            if (slowest < 0 || room.Spent[index] > room.Spent[slowest]) slowest = index;
+            total += room.Work[index];
+            if (busiest < 0 || room.Work[index] > room.Work[busiest]) busiest = index;
         }
-        if (total <= RuleMechanicLimits.TickBudget.TotalMilliseconds)
+        if (total <= RuleMechanicLimits.WorkBudget)
         {
             room.SlowFrames = 0;
             return;
         }
-        if (++room.SlowFrames < RuleMechanicLimits.SlowTicksToFail || slowest < 0) return;
+        if (++room.SlowFrames < RuleMechanicLimits.SlowTicksToFail || busiest < 0) return;
         room.SlowFrames = 0;
-        End(gameState, room, set.All[slowest],
-            $"the rules of the room went over their time budget of {RuleMechanicLimits.TickBudget.TotalMilliseconds} ms a frame {RuleMechanicLimits.SlowTicksToFail} frames in a row, this one the slowest", null);
+        End(gameState, room, set.All[busiest],
+            $"the rules of the room went over their work budget of {RuleMechanicLimits.WorkBudget} a frame {RuleMechanicLimits.SlowTicksToFail} frames in a row, this one the busiest", null);
     }
 
     /// <summary>The rule ends in the room until the revision changes; its failure counts toward switching it off on the server.</summary>

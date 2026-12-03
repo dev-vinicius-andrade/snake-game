@@ -74,8 +74,17 @@ public static class RuleMechanicLimits
     /// <summary>Experience all rules give one account in a UTC day at most: held by the manager when it pays.</summary>
     public const long MaxXpPerAccountDay = 2000;
 
-    /// <summary>All the rules of a room taking longer than this in a frame, <see cref="SlowTicksToFail"/> frames in a row, end the slowest in the room.</summary>
-    public static readonly TimeSpan TickBudget = TimeSpan.FromMilliseconds(0.5);
+    /// <summary>
+    /// The work all the rules of a room may do in a frame: past it, <see cref="SlowTicksToFail"/> frames in a row, the busiest is ended in the room. Work is
+    /// counted, not timed, so a server that is slow for a while (another process, a pause of the collector) ends no rule: a firing that got past its pace
+    /// counts 1, each expression it evaluates 1, each effect it applies <see cref="EffectWork"/>, and each food a drop lets fall <see cref="EffectWork"/>.
+    /// Measured, an expression costs some 20 ns, so the budget is some 0.4 ms of expressions a frame, fewer when effects go through the game.
+    /// </summary>
+    public const int WorkBudget = 20_000;
+
+    /// <summary>The work of one effect applied (or one food dropped): it goes through the game's own paths, which cost more than an expression.</summary>
+    public const int EffectWork = 10;
+
     public const int SlowTicksToFail = 30;
 
     /// <summary>Failures in a row after which a rule is switched off on the server until the config revision changes.</summary>

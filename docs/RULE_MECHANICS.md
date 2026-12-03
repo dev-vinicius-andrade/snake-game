@@ -96,9 +96,12 @@ snake only (a guest gets nothing), a bot's account the same as a person's. No ef
 - Per firing: the room applies it (Off never; Trial only where `rule:<id>` is on; Live unless off there), not ended in the room nor switched off on
   the server, the snake under `mostPerLife` and out of the cooldown, the condition holds, then the chance (the room's random numbers). Every number
   an expression gives is kept inside its cap and rounded where whole; one that is not a number is the least of its range.
-- **Fails safe**: each firing is guarded and timed. One that throws ends its rule in the room; when all the rules of a room take more than 0.5 ms a
-  frame for 30 frames in a row, the slowest of the frame is ended in the room. Three failures in a row, across the rooms of the server, switch a
-  rule off on the server until the revision changes (logged: "Rule mechanic ... was ended").
+- **Fails safe**: each firing is guarded and its work counted. One that throws ends its rule in the room; when all the rules of a room do more than
+  `RuleMechanicLimits.WorkBudget` (20000) work a frame for 30 frames in a row, the busiest of the frame is ended in the room. Work is counted, not
+  timed, so a server slow for a while (another process, a pause of the collector) ends no rule that is not busy: a firing past its pace counts 1, each
+  expression it evaluates 1, each effect it applies and each food a drop lets fall 10 (`EffectWork`); an expression costs some 20 ns, so the budget is
+  some 0.4 ms of expressions a frame. Three failures in a row, across the rooms of the server, switch a rule off on the server until the revision
+  changes (logged: "Rule mechanic ... was ended").
 - **Cost**: without rules a frame does one check and allocates nothing; with rules, a frame of moments, conditions and Tick rules allocates nothing
   either (`RuleRunnerTests`, the effects' own paths aside).
 

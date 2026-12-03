@@ -537,21 +537,45 @@ public sealed class RuleRunnerTests
     }
 
     [Fact]
-    public void RulesOverTheirBudget_For30FramesInARow_EndTheSlowestInTheRoom()
+    public void RulesOverTheirWorkBudget_For30FramesInARow_EndTheBusiestInTheRoom()
+    {
+        // Conditions that never hold: each moment costs a rule 2 (the firing and its condition). The light rules alone go over the budget; the heavy one,
+        // told one moment more, is the busiest.
+        const int lights = 8;
+        var hurts = RuleMechanicLimits.WorkBudget / (2 * lights) + 1;
+        var rules = Enumerable.Range(0, lights).Select(index => Rule($"light-{index}", RuleTrigger.Hurt, "mass < 0", Coins("1")))
+            .Prepend(Rule("heavy", RuleTrigger.Eat, "mass < 0", Coins("1"))).ToArray();
+        var (runner, _, moments) = Runner(rules);
+
+        void Frame()
+        {
+            for (var moment = 0; moment < hurts; moment++) Tell(moments, RuleTrigger.Hurt, _bob, _ana);
+            for (var moment = 0; moment <= hurts; moment++) Tell(moments, RuleTrigger.Eat, _ana);
+            Pass(runner);
+        }
+
+        for (var frame = 0; frame < RuleMechanicLimits.SlowTicksToFail - 1; frame++) Frame();
+        Assert.Empty(_failures);
+        Frame();
+
+        var failure = Assert.Single(_failures);
+        Assert.Equal("heavy", failure.RuleId);
+        Assert.Contains("work budget", failure.Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RulesWithinTheirWorkBudget_AreNeverEnded_HoweverSlowTheServerIs()
     {
         var (runner, _, _) = Runner(Rule("slow", RuleTrigger.Tick, null, Coins("1")) with { EverySeconds = 1 });
         _bob.IsAlive = false;
         Pass(runner);
-        _time.Step = 1;
+        // Every read of the stopwatch a second later: a server preempted or paused around every firing.
+        _time.Step = 1000;
 
-        for (var frame = 0; frame < RuleMechanicLimits.SlowTicksToFail - 1; frame++) Pass(runner, 1);
+        for (var frame = 0; frame < RuleMechanicLimits.SlowTicksToFail * 3; frame++) Pass(runner, 1);
+
         Assert.Empty(_failures);
-        Pass(runner, 1);
-
-        Assert.Equal("slow", Assert.Single(_failures).RuleId);
-        var coins = _world.Coins;
-        Pass(runner, 1);
-        Assert.Equal(coins, _world.Coins);
+        Assert.True(_world.Coins >= RuleMechanicLimits.SlowTicksToFail * 3 - 1);
     }
 
     [Fact]
