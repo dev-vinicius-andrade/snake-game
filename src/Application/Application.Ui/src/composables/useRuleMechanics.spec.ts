@@ -142,8 +142,12 @@ describe("ruleOutcomeOf", () => {
 });
 
 describe("useRuleCheck", () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it("checks a moment after the last change, once, and keeps the problems", async () => {
     const check = vi.fn(async () => ({ outcome: "done" as const, problems: ["when: bad"] }));

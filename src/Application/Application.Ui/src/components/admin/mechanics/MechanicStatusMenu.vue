@@ -1,0 +1,40 @@
+<script setup lang="ts">
+import { RULE_STATUSES, type RuleStatus } from "@/game/ruleMechanics";
+import { getText } from "@/helpers";
+
+/**
+ * The status of a rule mechanic as a chip, which opens a menu to change it: Off (a draft), Trial (only where a room switches it on), Live (every
+ * room unless one switches it off). Any admin may put a rule Live (docs/research/CONFIG_ENGINE.md, 3c).
+ */
+const props = defineProps<{ status: RuleStatus; disabled?: boolean }>();
+const emit = defineEmits<{ (event: "change", value: RuleStatus): void }>();
+
+const COLORS: Record<RuleStatus, string | undefined> = { Off: undefined, Trial: "warning", Live: "success" };
+
+function pick(status: RuleStatus) {
+  if (status !== props.status) emit("change", status);
+}
+</script>
+
+<template>
+  <VMenu :disabled="disabled">
+    <template #activator="{ props: activator }">
+      <VChip v-bind="activator" size="small" label :color="COLORS[status]" :data-status="status" data-test="mechanic-status" @click.stop>
+        {{ getText({ key: `admin.mechanics.status.${status}` }) }}
+        <VIcon end size="small">mdi-menu-down</VIcon>
+      </VChip>
+    </template>
+    <VList density="compact" max-width="320">
+      <VListItem v-for="choice in RULE_STATUSES" :key="choice" :active="choice === status" :data-test="`mechanic-status-${choice}`" @click="pick(choice)">
+        <VListItemTitle>{{ getText({ key: `admin.mechanics.status.${choice}` }) }}</VListItemTitle>
+        <VListItemSubtitle class="status-hint">{{ getText({ key: `admin.mechanics.statusHint.${choice}` }) }}</VListItemSubtitle>
+      </VListItem>
+    </VList>
+  </VMenu>
+</template>
+
+<style scoped>
+.status-hint {
+  white-space: normal;
+}
+</style>

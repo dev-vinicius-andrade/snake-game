@@ -281,9 +281,13 @@ export function formulaInputsOf(trigger: string, options: RuleMechanicOptions): 
   return [...own, ...options.commonInputs].map((input) => ({ name: input.name, label: input.name, min: input.min, max: input.max, example: exampleOf(input) }));
 }
 
-/** What the formula field needs to show an expression of a rule: its inputs as chips and the settings it may read by name. */
+/**
+ * What the formula field needs to show an expression of a rule: its inputs as chips and the settings it may read by name. The key has no dot,
+ * so the field looks up no label of a settings group for those names.
+ */
 export function formulaSettingOf(path: string, label: string, inputs: FormulaInput[], names: string[], description?: string): SettingSchema {
-  return { key: `rule:${path}`, category: "mechanics", label, description, type: "formula", applies: "live", default: "", inputs, names };
+  const key = `mechanic-${path.replace(/[^A-Za-z0-9]+/g, "-").replace(/-+$/, "")}`;
+  return { key, category: "mechanics", label, description, type: "formula", applies: "live", default: "", inputs, names };
 }
 
 /** The check's problems by the path each names (`when`, `effects[1].amount`); one with no path is under "". */

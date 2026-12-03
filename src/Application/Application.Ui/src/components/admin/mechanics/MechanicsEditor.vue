@@ -1,0 +1,101 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import type { useRuleMechanics } from "@/composables/useRuleMechanics";
+import { useLocale } from "@/composables/useLocale";
+import { freeRuleId, listRows, newRule, type RuleMechanic, type RuleStatus } from "@/game/ruleMechanics";
+import { getText } from "@/helpers";
+import MechanicForm from "./MechanicForm.vue";
+import MechanicList from "./MechanicList.vue";
+import { effectLabel } from "./labels";
+
+/**
+ * The Mechanics tab (docs/RULE_MECHANICS.md): the rule mechanics in a list, each with its trigger, status and effects, and the editor of the one
+ * picked or of a new one. A rule is tried as Trial in a room (switched on in Configure), then put Live.
+ */
+const props = defineProps<{ mechanics: ReturnType<typeof useRuleMechanics> }>();
+
+const { locale } = useLocale();
+const selectedId = ref<string | null>(null);
+const creating = ref<RuleMechanic | null>(null);
+/** Bumped to start the form again from the rule as the server has it. */
+const formRound = ref(0);
+
+const rules = computed(() => props.mechanics.rules.value);
+const takenIds = computed(() => rules.value.map((rule) => rule.id));
+const rows = computed(() => listRows(rules.value, locale.value, effectLabel));
+const loading = computed(() => props.mechanics.status.value === "loading");
+const full = computed(() => rules.value.length >= props.mechanics.options.value.limits.maxRules);
+const errorText = computed(() => {
+  const code = props.mechanics.error.value;
+  return code ? getText({ key: `admin.mechanics.outcomes.${code}` }) : "";
+});
+
+const editing = computed<RuleMechanic | null>(() => creating.value ?? rules.value.find((rule) => rule.id === selectedId.value) ?? null);
+
+function select(id: string) {
+  creating.value = null;
+  selectedId.value = id;
+  formRound.value++;
+}
+
+function add() {
+  selectedId.value = null;
+  creating.value = newRule(freeRuleId(takenIds.value), props.mechanics.options.value);
+  formRound.value++;
+}
+
+function close() {
+  creating.value = null;
+  selectedId.value = null;
+}
+
+function saved(rule: RuleMechanic) {
+  select(rule.id);
+}
+
+async function reload() {
+  await props.mechanics.load();
+  formRound.value++;
+}
+
+async function changeStatus(id: string, status: RuleStatus) {
+  if ((await props.mechanics.setStatus(id, status)).outcome === "done" && id === selectedId.value) formRound.value++;
+}
+
+onMounted(() => void props.mechanics.load());
+</script>
+
+<template>
+  <div data-test="mechanics-editor">
+    <p class="text-caption mb-2">{{ getText({ key: "admin.mechanics.hint" }) }}</p>
+    <div v-if="errorText" class="text-error mb-2" role="alert" data-test="mechanics-error">{{ errorText }}</div>
+
+    <VRow>
+      <VCol cols="12" md="5">
+        <div class="d-flex flex-wrap align-center ga-2 mb-2">
+          <VBtn size="small" color="primary" :disabled="full" data-test="mechanic-add" @click="add">{{ getText({ key: "admin.mechanics.add" }) }}</VBtn>
+          <span v-if="full" class="text-caption">{{ getText({ key: "admin.mechanics.full", params: { max: mechanics.options.value.limits.maxRules } }) }}</span>
+          <VSpacer />
+          <VBtn size="small" variant="text" :loading="loading" @click="mechanics.load">{{ getText({ key: "admin.refresh" }) }}</VBtn>
+        </div>
+        <div v-if="rows.length === 0 && !loading" class="my-3">{{ getText({ key: "admin.mechanics.empty" }) }}</div>
+        <MechanicList v-else :rows="rows" :selected-id="creating ? null : selectedId" @select="select" @status="changeStatus" />
+      </VCol>
+      <VCol cols="12" md="7">
+        <MechanicForm
+          v-if="editing"
+          :key="`${creating ? 'new' : editing.id}-${formRound}`"
+          :rule="editing"
+          :is-new="creating !== null"
+          :taken-ids="takenIds"
+          :mechanics="mechanics"
+          @saved="saved"
+          @deleted="close"
+          @close="close"
+          @reload="reload"
+        />
+        <p v-else class="text-caption my-3">{{ getText({ key: "admin.mechanics.pick" }) }}</p>
+      </VCol>
+    </VRow>
+  </div>
+</template>
