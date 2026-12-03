@@ -25,7 +25,7 @@ Advanced, both category Bots and owner only as decision 1 says; read live by the
 bot born; `GET /gameplay` keeps them for the game servers and still leaves out `botCareer`; the appsettings section `BotConfiguration` removed; the
 bot entries of the magic-number allow-list gone but the algorithm internals; see [BOTS.md](../BOTS.md#settings)); **phase 7 (rule mechanics, 3c) answered by the owner (decisions 6 and 7);
 domain and game server built** (model, checks, triggers, effects, runner, coins and XP in the report, see [RULE_MECHANICS.md](../RULE_MECHANICS.md));
-manager storage, routes, MCP tools, admin page and the payout of coins and XP not built. Phase 1 of the "unified game
+manager storage, routes, MCP tools and the payout of coins and XP with the caps per account and UTC day built; admin page not built. Phase 1 of the "unified game
 configuration engine" request (2026-12-02); the owner's decisions are in section 4.
 
 Phase 4, built so far: **perk side numbers** (`perkTuning`, category Perks), **fixed parts of events** (`worldEventTuning`, World events,
@@ -351,7 +351,9 @@ labelled). Reset to default as any setting.
 **Status**: domain and game server built ([RULE_MECHANICS.md](../RULE_MECHANICS.md): the JSON shape, where each trigger is hooked, the caps);
 the example below passes as a game-server test (`RuleMechanicsTests`). Manager built: storage as a row of `gameplay_sections` (no table, no migration),
 `RuleMechanicsAdmin`, the routes (plus `POST .../evaluate` for the calculator), the generic MCP tools and one pair per rule; `version` now counts a rule's
-saves, so a stale edit is refused (409). Not built: the Mechanics tab, and the payout of `ruleCoins` / `ruleXp` with the caps per account and day. Choices made while building: names are optional (the id stands in);
+saves, so a stale edit is refused (409). **Payout built**: the manager pays `ruleCoins` / `ruleXp` once per report with the caps per life and per
+account and UTC day, kept in new columns of `wallets` and `progress` (migration `RuleRewardsPerDay`), a part `rules` in the answer and on the death
+screen, the MCP read tool `rule_rewards`. Not built: the Mechanics tab. Choices made while building: names are optional (the id stands in);
 the language has no `and`/`or` (a product of comparisons is "both"); `EnterEvent` counts the circles of custom events and the maze;
 `Tick`'s `distanceToEdge` is from the safe zone's rim; `livesKept` is 1 when the snake came back with a kept life; expressions may also read the
 number settings of the game by name.

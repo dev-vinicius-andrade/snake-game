@@ -15,6 +15,7 @@ the same way as coins ([COSMETICS.md](COSMETICS.md)). The game server counts not
 | A life | 1 for every 2 foods eaten, 15 per kill, 30 per feat of an event (a bounty claimed, a vault opened or a maze prize taken, a zone survived, a turret brought down), 1 for every 12 seconds played (5 a minute); at most 400 for one life |
 | An achievement the life unlocked | 100 each |
 | The first life reported in a UTC day | 100 |
+| Rule mechanics (`GiveXp`, [RULE_MECHANICS.md](RULE_MECHANICS.md#coins-and-experience-in-the-report)) | what the rules gave in the life, at most 400 a life and 2000 an account a UTC day |
 
 - A report that was already applied gives nothing.
 - Like the coins, the experience is added right after the stats of the report are saved, not in the same transaction, and a failure to
@@ -51,8 +52,8 @@ the same for any account that did not unlock it.) Nothing in any answer says whi
 
 | Where | What |
 |---|---|
-| `POST /accounts/{id}/stats` (api key) | the answer has `xp: { earned, total, level, intoLevel, forNext, leveledUp }` when the report gave experience, else `null` |
-| Game hub event `XpEarned` | the same object, to the connections of the account only, next to `CoinsEarned` |
+| `POST /accounts/{id}/stats` (api key) | the answer has `xp: { earned, total, level, intoLevel, forNext, leveledUp, rules }` when the report gave experience, else `null`; `rules` is the part of `earned` rule mechanics gave |
+| Game hub event `XpEarned` | the same object (`rules` left out when 0), to the connections of the account only, next to `CoinsEarned` |
 | `GET /accounts/me/profile` (bearer) | `progress: { total, level, intoLevel, forNext }` |
 | `GET /players`, `GET /players/{key}`, `GET /leaderboard` (anyone) | `level` of each account; left out on the rankings for a snake without an account |
 
@@ -63,8 +64,8 @@ A game server or a manager that does not know experience leaves the field out or
 
 ## Site
 
-- The death screen says the experience the life gave, shows the bar of the level, and says when a level was reached
-  (`SessionOverlay`, `components/progress/LevelBar.vue`).
+- The death screen says the experience the life gave, the part rule mechanics gave (**Bonuses**, when any), shows the bar of the level, and
+  says when a level was reached (`SessionOverlay`, `components/progress/LevelBar.vue`).
 - The profile shows the bar of the level above the stats.
 - The rankings of the lobby, the list of players and the page of a player show the level next to the name
   (`components/progress/LevelTag.vue`).
@@ -72,7 +73,8 @@ A game server or a manager that does not know experience leaves the field out or
 
 ## Storage
 
-With a database: `progress` (`account_id`, `xp`, `last_daily_on`, `version` as a concurrency token). Migration `Progression`: it creates
+With a database: `progress` (`account_id`, `xp`, `last_daily_on`, `rule_xp_on` and `rule_xp_today`: the experience rule mechanics paid on a UTC
+day, migration `RuleRewardsPerDay`; `version` as a concurrency token). Migration `Progression`: it creates
 the table and **fills it for every account from the stats it already has** (hand-written SQL in the migration: foods / 2, 15 a kill, 30
 a feat, play seconds / 12, 100 an achievement unlocked; the cap of a life and the daily experience cannot be known from totals and are
 left out). People and bots alike. It changes nothing else. **Ready, not applied; apply it before the new manager starts** ([DATABASE.md](DATABASE.md)).

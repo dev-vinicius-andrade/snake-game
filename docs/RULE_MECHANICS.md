@@ -11,8 +11,9 @@ fail-safe.
 seven effects through the paths the game has, the runner of the room loop with its limits, `GameplayConfig.RuleMechanics` applied with the
 config revision, the coins and experience of rules counted per life and sent in the life's report, the level-up kept until the next spawn.
 **Built in the manager** (see [The manager](#the-manager)): storage as a row of `gameplay_sections` (no table of its own), `RuleMechanicsAdmin`, the
-routes under `/admin/rule-mechanics`, the MCP tools and one pair of tools per rule. **Not built yet**: the **Mechanics** tab, the room switch
-`rule:<id>` in **Configure**, and the payout of `ruleCoins` / `ruleXp` by the manager with its caps per account and day.
+routes under `/admin/rule-mechanics`, the MCP tools and one pair of tools per rule, and the **payout** of `ruleCoins` / `ruleXp` with its caps per
+life and per account and UTC day ([Coins and experience in the report](#coins-and-experience-in-the-report)). **Not built yet**: the **Mechanics**
+tab, the room switch `rule:<id>` in **Configure**.
 
 ## A rule
 
@@ -78,8 +79,8 @@ The ranges of the inputs are in `RuleMechanicInputs` (for the editor's chips and
 | `PowerUp` | `kind` (`PerkReward.PowerUpKinds`), `seconds`, `amount` (not read for a switch) | as a reward's power-up (`PowerUpRules.Give`) | the rewards' ranges: 0 to 120 s, a share below 1, a strength up to the kind's most |
 | `DropFood` | `count`, `value` (1 when left out) | the food field (`RainFood`), at random within 90 of the head | 0 to 20 a firing, worth 1 to 10; none past 1.5 times the room's normal food |
 | `Strike` | `radius`, `warningMilliseconds` (1500 when left out), `headsToo` (off) | marked at the head in the room's strikes, falls through `StrikeArea` after its warning | radius 10 to 300, 500 to 10000 ms; dropped past the room's cap of 40 marked strikes |
-| `GiveCoins` | `amount` | counted for the life (`LifeStats.AddRuleCoins`), sent as `ruleCoins` in the report | 0 to 50 a firing, 200 a life (1000 an account a day: the manager, wave 2) |
-| `GiveXp` | `amount` | counted for the life, sent as `ruleXp` | 0 to 100 a firing, 400 a life (2000 an account a day: the manager, wave 2) |
+| `GiveCoins` | `amount` | counted for the life (`LifeStats.AddRuleCoins`), sent as `ruleCoins` in the report | 0 to 50 a firing, 200 a life, 1000 an account a UTC day (the manager) |
+| `GiveXp` | `amount` | counted for the life, sent as `ruleXp` | 0 to 100 a firing, 400 a life, 2000 an account a UTC day (the manager) |
 
 An effect on a dead snake does nothing, but a drop of food or a strike still lands where its head was. Coins and experience go to a signed-in
 snake only (a guest gets nothing), a bot's account the same as a person's. No effect names a player or shows text.
@@ -104,8 +105,21 @@ snake only (a guest gets nothing), a bot's account the same as a person's. No ef
 ## Coins and experience in the report
 
 `LifeStatsReport.RuleCoins` / `RuleXp` (within the caps of a life; kept with a kept life) travel in `POST /accounts/{id}/stats` as `ruleCoins` /
-`ruleXp`, left out when 0. A manager that does not know them ignores them (it reads the report as before, tested). Wave 2: the manager pays them
-with the life's other coins (`CoinRules`, a part `rules`) and experience (`XpRules`), once per report, and holds the caps per account and UTC day.
+`ruleXp`, left out when 0; the report a kept life leaves for its account if it never comes back carries them the same way. A manager that does not
+know them ignores them.
+
+**The manager pays them** (`RulePayouts`, `Accounts/RulePayouts.cs`) with the life's other coins (`CosmeticsService.Earn`) and experience
+(`ProgressionService.Earn`), in the same change of the wallet and of the progress, **once per report** (a report applied before pays nothing again).
+Whatever a game server sends, the manager holds the caps again (`RuleMechanicLimits`): what a life asks for is kept within 0 and the cap of a life
+(200 coins, 400 experience; a negative or absurd number pays 0 or the cap), then within what is left of the cap of the account's **UTC day** (1000
+coins, 2000 experience): the report that reaches it is paid the part left, the next ones nothing, and the next UTC day starts again. Rule coins do not
+use up the daily coins. One rule for every account: a guest has no account and gets nothing, a bot's account is paid exactly like a person's.
+
+What was paid on a day is kept with the account: `wallets.rule_coins_on` / `rule_coins_today` and `progress.rule_xp_on` / `rule_xp_today`
+(migration `RuleRewardsPerDay`, [DATABASE.md](DATABASE.md)). The answer to the report has the part as `coins.rules` and `xp.rules`; the game server
+passes it on in `CoinsEarned` and `XpEarned` (`rules`, left out when 0), and the death screen shows it as **Bonuses** / **Bônus** next to the other
+parts. The MCP read tool `rule_rewards` tells the caps and, for today, how many accounts were paid, how much, and how many reached the cap, with no
+account named ([MCP.md](MCP.md)).
 
 ## Checks (`RuleMechanicRules`)
 

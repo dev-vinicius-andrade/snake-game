@@ -39,7 +39,7 @@ not running. A store never answers "no such account" for a database it could not
 | `unlocked_achievements` | which achievement, and when; points at `achievements` | account + achievement |
 | `scores` | the score boards of the lobby (docs/ACHIEVEMENTS.md): the best score under one key in one period. `period` is `all` or a UTC day (`2026-11-29`); `key` is `a:` and an account id, or `n:` and the lowered name of a snake without an account | period + key |
 
-| `wallets` | the coins of an account, the UTC day it last got the daily coins, and `version`, a concurrency token (docs/COSMETICS.md) | account |
+| `wallets` | the coins of an account, the UTC day it last got the daily coins, `rule_coins_on` (a UTC day as `2026-12-03`, up to 10, null) and `rule_coins_today` (bigint, default 0): the coins rule mechanics paid it that day ([RULE_MECHANICS.md](RULE_MECHANICS.md#coins-and-experience-in-the-report); migration `RuleRewardsPerDay`), and `version`, a concurrency token (docs/COSMETICS.md) | account |
 | `account_preferences` | how an account prefers to play, one small JSON document ([ACCOUNTS.md](ACCOUNTS.md#control-preferences-how-a-player-prefers-to-play)): `account_id` (primary key), `document` (the checked JSON, up to 1024), `steering` and `updated_at` (copies of two of its fields, so the MCP summary counts without reading every document; `updated_at` is the device's clock in ms), `version` (a concurrency token). Never the camera or the calibration. Made by the migration `AccountPreferences`. No foreign key | account |
 | `cosmetics` | the catalogue of the shop: id, kind, price, colours (`#rrggbb` separated by commas), step, `enabled`, sort order, `style` (how it is drawn, empty for the plain way), `unlocked_by` (the achievement that gives it, empty for one that is sold), `available_until` (when it leaves the shop, empty for one that stays) and `is_unique` (only one account can own it). Filled from the code when the manager starts (only the ones not there yet), then **changed from the admin page** | id |
 | `cosmetic_texts` | the name of a cosmetic an administrator wrote, by language | cosmetic + language |
@@ -168,6 +168,14 @@ With a database, the config the game servers run on (perks, prizes, world events
   owner) and changes nothing else. An older manager keeps working on the new schema (it never reads the column, and the default fills it on insert).
   **Order: apply it, then deploy** the manager that has it: that manager reads the column with the rest of the row, so on a database without it the keys made
   on the page cannot be read and stop working (the keys of the deploy settings still do) until the migration is applied. Ready, **not applied**: run
+  `dotnet dotnet-ef database update --project src/Application/Application.Manager.Api` as the user that owns the tables (or let `Database:MigrateOnStart`
+  do it); no new grant is needed.
+- The migration `RuleRewardsPerDay` adds `wallets.rule_coins_on` / `rule_coins_today` and `progress.rule_xp_on` / `rule_xp_today` (a UTC day as text up to 10,
+  null; a bigint, not null, **0** for every row already there): what rule mechanics paid an account on that day, so the manager holds the caps per account
+  and UTC day ([RULE_MECHANICS.md](RULE_MECHANICS.md#coins-and-experience-in-the-report)). It changes nothing else. An older manager keeps working on the new
+  schema (it never reads the columns, and the defaults fill them on insert). **Order: apply it, then deploy** the manager that has it: that manager reads
+  the columns with the rest of the row, so on a database without them the wallets and the progress cannot be read (coins and experience of a life are
+  not given and are logged, the shop, the profile and the levels fail) until the migration is applied. Ready, **not applied**: run
   `dotnet dotnet-ef database update --project src/Application/Application.Manager.Api` as the user that owns the tables (or let `Database:MigrateOnStart`
   do it); no new grant is needed.
 - The migration `RewardPowerUps` adds the power-up of a reward to `rewards`: `power_up_effect` (text up to 32, null), `power_up_amount` (double, default 0) and `power_up_seconds` (integer, default 0). It only adds columns with defaults: every reward already saved gives no power-up and behaves as before, and the manager that is live now keeps working on the new schema (its saves leave the three at their defaults). A manager that has power-ups in its code reads the columns, so this one goes **before** that manager goes live. Ready, **not applied**: run `dotnet dotnet-ef database update --project src/Application/Application.Manager.Api` as the user that owns the tables; new columns need no new grants.

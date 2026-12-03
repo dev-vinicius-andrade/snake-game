@@ -14,9 +14,10 @@ server counts nothing new and a client never says what it earned.
 | A life | a mix of what it did: its best score / 10, plus 2 per kill, plus 5 per feat of an event (a bounty claimed, a vault opened or a maze prize taken, a zone survived, a turret brought down), plus 1 per 20 foods eaten, plus 1 per 30 seconds alive; at most 60 for one life. A life that dies at once with nothing done gives 0 |
 | An achievement the life unlocked | 25 each |
 | The first life of a UTC day that gave coins by what it did | 20 (a life that gave 0 does not use the day up) |
+| Rule mechanics (`GiveCoins`, [RULE_MECHANICS.md](RULE_MECHANICS.md#coins-and-experience-in-the-report)) | what the rules gave in the life, at most 200 a life and 1000 an account a UTC day; it does not use the daily coins up |
 
 - A report that was already applied gives nothing: coins are given once per report, like the stats.
-- The answer says what the coins are for (`coins: { earned, balance, life, achievements, daily }`), the game server passes it on
+- The answer says what the coins are for (`coins: { earned, balance, life, achievements, daily, rules }`), the game server passes it on
   (`CoinsEarned`), and the death screen lists the parts that gave something, so coins after a life that did nothing (an achievement
   unlocked by dying, for example) are explained.
 - The coins are added right after the stats of the report are saved, not in the same transaction. A manager that stops between the two
@@ -209,7 +210,8 @@ wears it. A new bot is plain; one that played a while is not. The game server le
 
 ## Storage
 
-With a database: `wallets` (coins, the day of the last daily coins, `version` as a concurrency token), `owned_cosmetics`,
+With a database: `wallets` (coins, the day of the last daily coins, the coins rule mechanics paid on a UTC day and that day (`rule_coins_today`,
+`rule_coins_on`, migration `RuleRewardsPerDay`), `version` as a concurrency token), `owned_cosmetics`,
 `equipped_cosmetics` (one per account and kind), and the catalogue in `cosmetics` and `cosmetic_texts`. The built-in cosmetics are put in
 the table when the manager starts, only the ones not there yet, like the achievements. Migration `CoinsAndCosmetics`: it only adds tables.
 **Ready, not applied** ([DATABASE.md](DATABASE.md)).
