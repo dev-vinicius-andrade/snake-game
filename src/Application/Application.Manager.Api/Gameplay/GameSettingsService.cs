@@ -69,6 +69,12 @@ public interface IGameSettingsService
     /// <summary>The errors of <paramref name="changes"/> and, when there are none, what they would change. Saves nothing.</summary>
     GameSettingsPreview Preview(IReadOnlyCollection<SettingChange> changes, bool isOwner);
 
+    /// <summary>A few points of every formula among <paramref name="changes"/> that parses (<see cref="GameSettings.Samples"/>); keys the caller may not see are skipped. Saves nothing.</summary>
+    IReadOnlyList<FormulaSamples> Samples(IReadOnlyCollection<SettingChange> changes, bool isOwner);
+
+    /// <summary>Works out a formula against the config in force (<see cref="GameSettings.Evaluate"/>); a key the caller may not see is an unknown setting. Saves nothing.</summary>
+    FormulaEvaluation Evaluate(FormulaEvaluationRequest request, bool isOwner);
+
     /// <summary>Saves <paramref name="changes"/>, all or nothing, provided the config is still at <paramref name="expectedRevision"/>.</summary>
     GameSettingsOutcome Change(IReadOnlyCollection<SettingChange> changes, string? expectedRevision, GameSettingsActor actor, bool isOwner);
 
@@ -108,6 +114,22 @@ public sealed class GameSettingsService(IGameplayConfigStore store, McpChangeLog
         var current = store.Current;
         var (_, errors, differences) = Work(current.Config, changes, isOwner);
         return new GameSettingsPreview(current.Revision, errors, differences);
+    }
+
+    public IReadOnlyList<FormulaSamples> Samples(IReadOnlyCollection<SettingChange> changes, bool isOwner)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        var hidden = Hidden(isOwner);
+        return GameSettings.Samples(store.Current.Config, changes.Where(change => !hidden.Contains(change.Key ?? "")).ToList());
+    }
+
+    public FormulaEvaluation Evaluate(FormulaEvaluationRequest request, bool isOwner)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var key = request.Key ?? "";
+        return Hidden(isOwner).Contains(key)
+            ? new FormulaEvaluation([new SettingError(key, UnknownSetting)], [])
+            : GameSettings.Evaluate(store.Current.Config, request);
     }
 
     public GameSettingsOutcome Change(IReadOnlyCollection<SettingChange> changes, string? expectedRevision, GameSettingsActor actor, bool isOwner)
@@ -187,7 +209,7 @@ public sealed class GameSettingsService(IGameplayConfigStore store, McpChangeLog
     private (GameplayConfig Changed, IReadOnlyList<SettingError> Errors, IReadOnlyList<GameSettingsDifference> Differences) Work(
         GameplayConfig config, IReadOnlyCollection<SettingChange> changes, bool isOwner)
     {
-        var hidden = _schema.Where(setting => setting.OwnerOnly && !isOwner).Select(setting => setting.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var hidden = Hidden(isOwner);
         var refused = changes.Where(change => hidden.Contains(change.Key ?? "")).Select(change => new SettingError(change.Key ?? "", UnknownSetting)).ToList();
         var allowed = changes.Where(change => !hidden.Contains(change.Key ?? "")).ToList();
         var errors = refused.Concat(GameSettings.Check(config, allowed)).ToList();
@@ -200,6 +222,10 @@ public sealed class GameSettingsService(IGameplayConfigStore store, McpChangeLog
             .ToList();
         return (changed, [], differences);
     }
+
+    /// <summary>The keys the caller may not see, any case.</summary>
+    private HashSet<string> Hidden(bool isOwner)
+        => _schema.Where(setting => setting.OwnerOnly && !isOwner).Select(setting => setting.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     private IEnumerable<SettingDescriptor> Visible(bool isOwner) => _schema.Where(setting => isOwner || !setting.OwnerOnly);
 

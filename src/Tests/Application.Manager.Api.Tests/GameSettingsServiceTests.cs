@@ -246,6 +246,39 @@ public sealed class GameSettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void AnOwnerOnlyFormula_CannotBeEvaluatedOrSampledByOthers_ButByTheOwner()
+    {
+        const string key = "snakeRules.shotCostFormula";
+        var service = Service(WithOwnerOnly(key));
+        var request = new FormulaEvaluationRequest(key, Inputs: new Dictionary<string, double> { ["mass"] = 2000 });
+        SettingChange[] changes = [Change(key, "max(shotCostMass, floor(mass * 0.01))")];
+
+        var hidden = service.Evaluate(request with { Key = "SNAKERULES.SHOTCOSTFORMULA" }, isOwner: false);
+        var seen = service.Evaluate(request, isOwner: true);
+
+        Assert.Equal(GameSettingsService.UnknownSetting, hidden.Errors.Single().Message);
+        Assert.Empty(hidden.Outputs);
+        Assert.Equal(10, seen.Outputs.Single().Output);
+        Assert.Empty(service.Samples(changes, isOwner: false));
+        Assert.Equal(key, service.Samples(changes, isOwner: true).Single().Key);
+    }
+
+    [Fact]
+    public void Evaluate_UsesTheConfigInForce_AndChangesNothing()
+    {
+        var service = Service();
+        var revision = Revision;
+        service.Change([Change("snakeRules.shotCostMass", 50)], revision, Admin, isOwner: false);
+        var changed = Revision;
+
+        var evaluation = service.Evaluate(new FormulaEvaluationRequest("snakeRules.shotCostFormula", Inputs: new Dictionary<string, double> { ["mass"] = 2000 }), isOwner: false);
+
+        Assert.Empty(evaluation.Errors);
+        Assert.Equal(50, evaluation.Outputs.Single().Output);
+        Assert.Equal(changed, Revision);
+    }
+
+    [Fact]
     public void NoSettingIsOwnerOnlyYet_SoEveryoneSeesTheWholeSchema()
         => Assert.Equal(Service().Schema(isOwner: true).Settings.Count, Service().Schema(isOwner: false).Settings.Count);
 }

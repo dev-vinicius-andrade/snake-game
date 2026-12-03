@@ -8,7 +8,7 @@ namespace Application.Manager.Api.Controllers;
 
 /// <summary>
 /// The game settings key by key (docs/GAME_SETTINGS.md, docs/research/CONFIG_ENGINE.md 3a): the schema, the values in force, all-or-nothing changes against
-/// the revision they were made on, checks that save nothing, and resets to the defaults. Same auth as <c>/admin/gameplay</c>; settings marked owner only are
+/// the revision they were made on, checks that save nothing (with samples of the formulas changed), formulas worked out on request (3b), and resets to the defaults. Same auth as <c>/admin/gameplay</c>; settings marked owner only are
 /// shown to and changed by the owner alone (the site admin key, or an account with the owner role).
 /// </summary>
 [Route("admin/gameplay")]
@@ -21,6 +21,8 @@ public class AdminGameSettingsController(IGameSettingsService settings) : Contro
     public sealed record ChangeBody(JsonElement? ExpectedRevision, List<ChangeItem>? Changes);
 
     public sealed record CheckBody(List<ChangeItem>? Changes);
+
+    public sealed record EvaluateBody(string? Key, string? Expression, Dictionary<string, JsonElement>? Inputs, FormulaSweepInput? Sweep);
 
     public sealed record ResetBody(JsonElement? ExpectedRevision, List<string>? Keys, string? Category, bool? All);
 
@@ -44,10 +46,32 @@ public class AdminGameSettingsController(IGameSettingsService settings) : Contro
         return Answer(settings.Change(ChangesOf(body.Changes), RevisionOf(body.ExpectedRevision), Actor, IsOwner));
     }
 
-    /// <summary>200 <c>{ errors: [{ key, message }] }</c>, empty when the changes would be saved. Saves nothing.</summary>
+    /// <summary>
+    /// 200 <c>{ errors: [{ key, message, position? }], samples: [{ key, points: [{ inputs, output }] }] }</c>: the errors, empty when the changes would be saved,
+    /// and a few points of every formula among them that parses. Saves nothing.
+    /// </summary>
     [HttpPost("settings/check")]
     public IActionResult Check([FromBody] CheckBody? body)
-        => Ok(new { errors = settings.Check(ChangesOf(body?.Changes), IsOwner).Select(ErrorBody) });
+    {
+        var changes = ChangesOf(body?.Changes);
+        return Ok(new
+        {
+            errors = settings.Check(changes, IsOwner).Select(ErrorBody),
+            samples = FormulaEvaluationInput.SamplesOf(settings.Samples(changes, IsOwner)),
+        });
+    }
+
+    /// <summary>
+    /// 200 <c>{ errors: [{ key, message, position? }], outputs: [{ inputs, output }] }</c>: a formula (the saved one, or <c>expression</c>) at the given inputs,
+    /// or along a sweep of one input. What is wrong with the request is among the errors. Changes nothing.
+    /// </summary>
+    [HttpPost("settings/evaluate")]
+    public IActionResult Evaluate([FromBody] EvaluateBody? body)
+    {
+        if (body is null) return Ok(new { errors = new[] { ErrorBody(new SettingError("", "Send { key, expression?, inputs, sweep? }.")) }, outputs = Array.Empty<object>() });
+        var request = FormulaEvaluationInput.RequestOf(body.Key, body.Expression, body.Inputs, body.Sweep);
+        return Ok(FormulaEvaluationInput.AnswerOf(settings.Evaluate(request, IsOwner)));
+    }
 
     /// <summary>Puts keys, a category or everything back to the defaults. Answers as PATCH.</summary>
     [HttpPost("settings/reset")]
@@ -69,11 +93,11 @@ public class AdminGameSettingsController(IGameSettingsService settings) : Contro
         _ => BadRequest(new { errors = outcome.Errors.Select(ErrorBody) }),
     };
 
-    private BadRequestObjectResult Invalid(string key, string message) => BadRequest(new { errors = new[] { new { key, message } } });
+    private BadRequestObjectResult Invalid(string key, string message) => BadRequest(new { errors = new[] { ErrorBody(new SettingError(key, message)) } });
 
     private static object StateBody(GameSettingsState state) => new { revision = state.Revision, values = state.Values, defaults = state.Defaults };
 
-    private static object ErrorBody(SettingError error) => new { key = error.Key, message = error.Message };
+    private static Dictionary<string, object?> ErrorBody(SettingError error) => FormulaEvaluationInput.ErrorOf(error);
 
     private static List<SettingChange> ChangesOf(List<ChangeItem>? items)
         => (items ?? []).Select(item => new SettingChange(item?.Key ?? "", item?.Value.ValueKind is null or JsonValueKind.Undefined ? null : item.Value.Clone())).ToList();
@@ -86,7 +110,10 @@ public class AdminGameSettingsController(IGameSettingsService settings) : Contro
         _ => null,
     };
 
-    /// <summary>One setting of the schema in the shape of the contract: camel case, <c>min</c>/<c>max</c>/<c>step</c> only when set.</summary>
+    /// <summary>
+    /// One setting of the schema in the shape of the contract: camel case, <c>min</c>/<c>max</c>/<c>step</c> only when set; a formula also has
+    /// <c>inputs</c>, <c>names</c> and <c>integer</c>, its <c>min</c>/<c>max</c> being the output range and its <c>default</c> the default text.
+    /// </summary>
     internal static Dictionary<string, object?> Describe(SettingDescriptor setting)
     {
         var described = new Dictionary<string, object?>
@@ -104,6 +131,10 @@ public class AdminGameSettingsController(IGameSettingsService settings) : Contro
         described["applies"] = AppliesName(setting.Applies);
         described["default"] = setting.Default;
         described["advanced"] = setting.Advanced;
+        if (setting.Type != SettingTypes.Formula) return described;
+        described["inputs"] = setting.Inputs.Select(input => new { name = input.Name, label = input.Label, min = input.Min, max = input.Max, example = input.Example }).ToList();
+        described["names"] = setting.Names;
+        described["integer"] = setting.Integer;
         return described;
     }
 

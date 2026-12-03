@@ -168,6 +168,7 @@ public sealed class GameSettingsEndpointTests
     [InlineData("PATCH", "/admin/gameplay/settings")]
     [InlineData("POST", "/admin/gameplay/settings/check")]
     [InlineData("POST", "/admin/gameplay/settings/reset")]
+    [InlineData("POST", "/admin/gameplay/settings/evaluate")]
     public async Task EveryRoute_NeedsAnAdmin_401WithoutOne_403ForAPlayer_401ForAnMcpKey(string method, string path)
     {
         await using var host = await McpTestHost.StartAsync();
@@ -195,6 +196,147 @@ public sealed class GameSettingsEndpointTests
 
         Assert.Equal(HttpStatusCode.OK, admin);
         Assert.Equal(HttpStatusCode.OK, owner);
+    }
+
+    // Formulas (3b)
+
+    private const string ShotCost = "snakeRules.shotCostFormula";
+
+    private const string NewShotCost = "max(shotCostMass, floor(mass * 0.01))";
+
+    private static object Evaluate(string key, object? inputs = null, string? expression = null, object? sweep = null)
+        => new { key, expression, inputs = inputs ?? new Dictionary<string, double>(), sweep };
+
+    [Fact]
+    public async Task Schema_AFormula_HasItsType_TextDefault_Inputs_Names_Integer_AndOutputRange()
+    {
+        await using var host = await McpTestHost.StartAsync();
+
+        var (_, body) = await SendAsync(host, Request(HttpMethod.Get, "/admin/gameplay/schema"));
+        var (_, state) = await SendAsync(host, Request(HttpMethod.Get, "/admin/gameplay/settings"));
+
+        var formula = body.GetProperty("settings").EnumerateArray().Single(entry => entry.GetProperty("key").GetString() == ShotCost);
+        Assert.Equal("formula", formula.GetProperty("type").GetString());
+        Assert.Equal("max(shotCostMass, floor(mass * shotCostShare + 1e-9))", formula.GetProperty("default").GetString());
+        Assert.True(formula.GetProperty("integer").GetBoolean());
+        Assert.Equal((0, 1e6), (formula.GetProperty("min").GetDouble(), formula.GetProperty("max").GetDouble()));
+        var mass = formula.GetProperty("inputs").EnumerateArray().Single();
+        Assert.Equal(("mass", 0, 1_000_000, 100), (mass.GetProperty("name").GetString(), mass.GetProperty("min").GetDouble(), mass.GetProperty("max").GetDouble(), mass.GetProperty("example").GetDouble()));
+        Assert.False(string.IsNullOrEmpty(mass.GetProperty("label").GetString()));
+        Assert.Contains("shotCostMass", formula.GetProperty("names").EnumerateArray().Select(name => name.GetString()));
+        Assert.Equal(JsonValueKind.String, state.GetProperty("values").GetProperty(ShotCost).ValueKind);
+        Assert.Equal(JsonValueKind.String, state.GetProperty("defaults").GetProperty(ShotCost).ValueKind);
+        var cost = body.GetProperty("settings").EnumerateArray().Single(entry => entry.GetProperty("key").GetString() == "snakeRules.shotCostMass");
+        Assert.False(cost.TryGetProperty("inputs", out _));
+    }
+
+    [Fact]
+    public async Task Patch_AFormulaText_IsSavedAndReadBack_AStringForANumber_AndANumberForAFormula_AreRefusedByKey()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        var revision = await RevisionAsync(host);
+
+        var (wrong, wrongBody) = await SendAsync(host, Request(HttpMethod.Patch, "/admin/gameplay/settings",
+            new { expectedRevision = revision, changes = new object[] { new { key = "snakeRules.shotCostMass", value = "2" }, new { key = ShotCost, value = 5 } } }));
+        var (saved, savedBody) = await SendAsync(host, Request(HttpMethod.Patch, "/admin/gameplay/settings",
+            new { expectedRevision = revision, changes = new object[] { new { key = ShotCost, value = NewShotCost } } }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, wrong);
+        Assert.Equal(["snakeRules.shotCostFormula", "snakeRules.shotCostMass"], wrongBody.GetProperty("errors").EnumerateArray().Select(entry => entry.GetProperty("key").GetString()).Order());
+        Assert.All(wrongBody.GetProperty("errors").EnumerateArray(), entry => Assert.False(entry.TryGetProperty("position", out _)));
+        Assert.Equal(HttpStatusCode.OK, saved);
+        Assert.Equal(NewShotCost, savedBody.GetProperty("values").GetProperty(ShotCost).GetString());
+        Assert.Equal(NewShotCost, host.Store.Current.Config.SnakeRules.ShotCostFormula);
+    }
+
+    [Fact]
+    public async Task Patch_AFormulaThatDoesNotParse_IsRefused_WithItsKeyAndPosition()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        var revision = await RevisionAsync(host);
+
+        var (status, body) = await SendAsync(host, Request(HttpMethod.Patch, "/admin/gameplay/settings",
+            new { expectedRevision = revision, changes = new object[] { new { key = ShotCost, value = "mass * nope" } } }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        var error = body.GetProperty("errors").EnumerateArray().Single();
+        Assert.Equal(ShotCost, error.GetProperty("key").GetString());
+        Assert.Equal(7, error.GetProperty("position").GetInt32());
+        Assert.Equal(revision, host.Store.Current.Revision);
+    }
+
+    [Fact]
+    public async Task Check_AFormula_HasSamples_AtTheExampleAndTheEnds_AndAParseErrorHasAPosition()
+    {
+        await using var host = await McpTestHost.StartAsync();
+
+        var (status, fine) = await SendAsync(host, Request(HttpMethod.Post, "/admin/gameplay/settings/check",
+            new { changes = new object[] { new { key = ShotCost, value = NewShotCost }, new { key = "massDamage.bodyShare", value = 0.1 } } }));
+        var (_, bad) = await SendAsync(host, Request(HttpMethod.Post, "/admin/gameplay/settings/check",
+            new { changes = new object[] { new { key = ShotCost, value = "mass * nope" } } }));
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Empty(fine.GetProperty("errors").EnumerateArray());
+        var sample = fine.GetProperty("samples").EnumerateArray().Single();
+        Assert.Equal(ShotCost, sample.GetProperty("key").GetString());
+        Assert.Equal([(100.0, 1.0), (0.0, 1.0), (1_000_000.0, 10_000.0)],
+            sample.GetProperty("points").EnumerateArray().Select(point => (point.GetProperty("inputs").GetProperty("mass").GetDouble(), point.GetProperty("output").GetDouble())));
+        Assert.Equal(7, bad.GetProperty("errors").EnumerateArray().Single().GetProperty("position").GetInt32());
+        Assert.Empty(bad.GetProperty("samples").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Evaluate_TheSavedFormula_ATextToTry_AndASweep_ChangeNothing()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        var before = host.Store.Current.Revision;
+
+        var (status, saved) = await SendAsync(host, Request(HttpMethod.Post, "/admin/gameplay/settings/evaluate", Evaluate(ShotCost, new { mass = 2000 })));
+        var (_, tried) = await SendAsync(host, Request(HttpMethod.Post, "/admin/gameplay/settings/evaluate", Evaluate(ShotCost, new { mass = 2000 }, NewShotCost)));
+        var (_, swept) = await SendAsync(host, Request(HttpMethod.Post, "/admin/gameplay/settings/evaluate",
+            Evaluate(ShotCost, expression: NewShotCost, sweep: new { input = "mass", from = 0, to = 4000, points = 41 })));
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Empty(saved.GetProperty("errors").EnumerateArray());
+        Assert.Equal(10, saved.GetProperty("outputs").EnumerateArray().Single().GetProperty("output").GetDouble());
+        Assert.Equal(20, tried.GetProperty("outputs").EnumerateArray().Single().GetProperty("output").GetDouble());
+        var points = swept.GetProperty("outputs").EnumerateArray().ToList();
+        Assert.Equal(41, points.Count);
+        Assert.Equal((4000.0, 40.0), (points[^1].GetProperty("inputs").GetProperty("mass").GetDouble(), points[^1].GetProperty("output").GetDouble()));
+        Assert.Equal(before, host.Store.Current.Revision);
+    }
+
+    [Theory]
+    [InlineData("snakeRules.nope", null, null, 0)]
+    [InlineData("snakeRules.shotCostMass", null, null, 0)]
+    [InlineData(ShotCost, "speed", null, 0)]
+    [InlineData(ShotCost, null, "mass", 1)]
+    [InlineData(ShotCost, null, "mass", 102)]
+    [InlineData(ShotCost, null, "speed", 10)]
+    public async Task Evaluate_WhatIsWrong_IsAnErrorWithTheKey_NeverAFailure(string key, string? input, string? sweepInput, int points)
+    {
+        await using var host = await McpTestHost.StartAsync();
+        var inputs = input is null ? new Dictionary<string, object>() : new Dictionary<string, object> { [input] = 1 };
+        var sweep = sweepInput is null ? null : new { input = sweepInput, from = 0, to = 10, points };
+
+        var (status, body) = await SendAsync(host, Request(HttpMethod.Post, "/admin/gameplay/settings/evaluate", Evaluate(key, inputs, sweep: sweep)));
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(key, body.GetProperty("errors").EnumerateArray().First().GetProperty("key").GetString());
+        Assert.Empty(body.GetProperty("outputs").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Evaluate_AnInputThatIsNotANumber_AndABadExpression_AreErrors_TheBadExpressionWithAPosition()
+    {
+        await using var host = await McpTestHost.StartAsync();
+
+        var (notNumber, notNumberBody) = await SendAsync(host, Request(HttpMethod.Post, "/admin/gameplay/settings/evaluate", Evaluate(ShotCost, new { mass = "lots" })));
+        var (_, badBody) = await SendAsync(host, Request(HttpMethod.Post, "/admin/gameplay/settings/evaluate", Evaluate(ShotCost, expression: "mass * nope")));
+
+        Assert.Equal(HttpStatusCode.OK, notNumber);
+        Assert.Contains("mass", notNumberBody.GetProperty("errors").EnumerateArray().Single().GetProperty("message").GetString());
+        Assert.Equal(7, badBody.GetProperty("errors").EnumerateArray().Single().GetProperty("position").GetInt32());
     }
 
     // The old whole-config save
