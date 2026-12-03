@@ -3,16 +3,14 @@
 #
 # Inside home-apps and infrastructure it gets the built-in "admin" role (secrets, deployments, volumes, ingresses...), and nowhere
 # else. The only thing it may do cluster wide is look up the two namespaces.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: arc-runners
----
+#
+# It lives in devops, next to the lab's runner scale sets (the home-lab repo's helmfile.devops.yaml.gotmpl, entry `snake-game` with
+# `serviceAccountName: snake-deploy-runner`). See docs/CI.md.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: snake-deploy-runner
-  namespace: arc-runners
+  namespace: devops
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -26,7 +24,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: snake-deploy-runner
-    namespace: arc-runners
+    namespace: devops
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -40,7 +38,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: snake-deploy-runner
-    namespace: arc-runners
+    namespace: devops
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -62,4 +60,4 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: snake-deploy-runner
-    namespace: arc-runners
+    namespace: devops

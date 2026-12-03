@@ -50,42 +50,38 @@ deploys it; images that exist are not rebuilt.
 
 ### 1. The runner in the cluster
 
-The runner is [Actions Runner Controller](https://github.com/actions/actions-runner-controller) (the scale set mode), version
-`0.15.0`. It starts a pod when a deploy begins and removes it afterwards; each pod has its own Docker daemon (`dind`) to build
-the images.
+The runner is a scale set of the lab's [Actions Runner Controller](https://github.com/actions/actions-runner-controller), which
+already runs in the namespace `devops` with the other projects' runners (controller `arc`, chart 0.12.1). Its source of truth is the
+home-lab repository (`helms/home-lab/main`): `helmfile.devops.yaml.gotmpl` and the SOPS file `secrets/devops-encrypted.yaml`. It starts
+a pod when a deploy begins and removes it afterwards; each pod has its own Docker daemon (`dind`) to build the images.
 
-```bash
-# the controller
-helm install arc oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller \
-  --version 0.15.0 -n arc-systems --create-namespace
+1. What the runner may do in the cluster: only home-apps and infrastructure (`deploy/homelab/ci/runner/rbac.yaml`, ServiceAccount
+   `snake-deploy-runner` in `devops`):
 
-# what the runner may do in the cluster: only home-apps and infrastructure (see deploy/homelab/ci/runner/rbac.yaml)
-kubectl apply -f deploy/homelab/ci/runner/rbac.yaml
-```
+   ```bash
+   kubectl apply -f deploy/homelab/ci/runner/rbac.yaml
+   ```
 
-Let the controller register runners in this repository, with a **GitHub App** (recommended) or a token:
+2. A token that lets the controller register runners in this repository: a fine-grained personal access token for
+   `dev-vinicius-andrade/snake-game` with **Administration: read and write** (Metadata read comes with it), or a classic one with the
+   `repo` scope.
 
-- *GitHub App:* create an app (Settings > Developer settings > GitHub Apps) with the repository permissions **Administration:
-  read and write** and **Metadata: read**, install it on `snake-game`, then
+3. The entry in the lab's runner config, added with `sops secrets/devops-encrypted.yaml` in the home-lab repository (only the token
+   is encrypted):
 
-  ```bash
-  kubectl -n arc-runners create secret generic github-runner-auth \
-    --from-literal=github_app_id=<app id> \
-    --from-literal=github_app_installation_id=<installation id> \
-    --from-file=github_app_private_key=<downloaded key>.pem
-  ```
+   ```yaml
+   - name: snake-game
+     token: <the token>
+     url: https://github.com/dev-vinicius-andrade/snake-game
+     label: snake-deploy                       # the label the workflow asks for: runs-on: snake-deploy
+     maxRunners: 1                             # deploys must not overlap
+     serviceAccountName: snake-deploy-runner
+   ```
 
-- *Token instead:* a classic personal access token with the `repo` scope, then
-  `kubectl -n arc-runners create secret generic github-runner-auth --from-literal=github_token=<token>`.
+4. Apply it from the home-lab repository: `./bootstrap.sh devops` (decrypts the config to a temporary file and runs
+   `helmfile -f helmfile.devops.yaml.gotmpl sync`).
 
-Then start the runner set. Its release name, `snake-deploy`, is the label the workflow asks for:
-
-```bash
-helm install snake-deploy oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set \
-  --version 0.15.0 -n arc-runners -f deploy/homelab/ci/runner/runner-values.yaml
-```
-
-`kubectl -n arc-runners get autoscalingrunnerset` shows it, and the repository's Settings > Actions > Runners lists `snake-deploy`.
+`kubectl -n devops get autoscalingrunnerset snake-game` shows it, and the repository's Settings > Actions > Runners lists `snake-deploy`.
 
 ### 2. In the repository (Settings)
 
@@ -120,7 +116,7 @@ bash deploy/homelab/ci/next-version.test.sh
 
 ## When something goes wrong
 
-- **The deploy job waits and never starts:** no runner is registered. `kubectl -n arc-systems logs deploy/arc-gha-rs-controller`
+- **The deploy job waits and never starts:** no runner is registered. `kubectl -n devops logs deploy/arc-gha-rs-controller`
   usually says why (a wrong secret or missing app permission).
 - **`forbidden` from kubectl in the deploy:** the runner's service account lacks a right. See `rbac.yaml`.
 - **The push is refused:** the robot account in `cr-homel4b` can only pull.
