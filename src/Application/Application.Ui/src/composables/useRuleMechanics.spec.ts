@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuleMechanic } from "@/game/ruleMechanics";
 import { ADMIN_KEY_STORAGE_KEY } from "./useAdminRooms";
-import { CHECK_DELAY_MS, ruleOutcomeOf, useRuleCheck, useRuleMechanics, type RuleMechanicsHttp } from "./useRuleMechanics";
+import { RULE_CHECK_DELAY_MS, ruleOutcomeOf, useRuleCheck, useRuleMechanics, type RuleMechanicsHttp } from "./useRuleMechanics";
 
 const BASE = "http://manager.test/admin/rule-mechanics";
 
@@ -156,7 +156,7 @@ describe("useRuleCheck", () => {
     checker.schedule(rule());
     checker.schedule({ ...rule(), when: "mass > 1" });
     expect(checker.checking.value).toBe(true);
-    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS - 1);
+    await vi.advanceTimersByTimeAsync(RULE_CHECK_DELAY_MS - 1);
     expect(check).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
 
@@ -175,9 +175,9 @@ describe("useRuleCheck", () => {
     const checker = useRuleCheck(check);
 
     checker.schedule(rule());
-    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    await vi.advanceTimersByTimeAsync(RULE_CHECK_DELAY_MS);
     checker.schedule({ ...rule(), when: "" });
-    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    await vi.advanceTimersByTimeAsync(RULE_CHECK_DELAY_MS);
     answer({ outcome: "done", problems: ["when: old"] });
     await vi.advanceTimersByTimeAsync(0);
 

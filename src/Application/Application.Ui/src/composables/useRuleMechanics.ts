@@ -26,7 +26,7 @@ export interface RuleMechanicResult {
 }
 
 /** Milliseconds after the last change of the form before the rule is checked. */
-export const CHECK_DELAY_MS = 400;
+export const RULE_CHECK_DELAY_MS = 400;
 
 function withStatus(failure: unknown): Error & { status?: number; data?: unknown } {
   const response = axios.isAxiosError(failure) ? failure.response : undefined;
@@ -190,7 +190,7 @@ export function useRuleMechanics(options: UseRuleMechanicsOptions = {}) {
  * The check of the form as it is edited: a moment after the last change the rule is checked, and its problems kept. An answer that comes after
  * a newer check started is dropped.
  */
-export function useRuleCheck(check: (rule: RuleMechanic) => Promise<RuleMechanicResult>, delayMs = CHECK_DELAY_MS) {
+export function useRuleCheck(check: (rule: RuleMechanic) => Promise<RuleMechanicResult>, delayMs = RULE_CHECK_DELAY_MS) {
   const problems = shallowRef<string[]>([]);
   /** A check is waiting or on its way. */
   const checking = shallowRef(false);
