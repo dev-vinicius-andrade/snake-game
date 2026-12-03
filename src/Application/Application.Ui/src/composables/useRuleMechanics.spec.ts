@@ -123,6 +123,24 @@ describe("useRuleMechanics", () => {
     expect(mechanics.error.value).toBe("notFound");
   });
 
+  it("runs an expression for the calculator with the rule's trigger", async () => {
+    http.post.mockResolvedValue({ value: 12 });
+    const answer = await make().evaluate("Kill", { key: "when", expression: "otherMass / 2", inputs: { otherMass: 24 } });
+
+    expect(http.post).toHaveBeenCalledWith(`${BASE}/evaluate`, "secret", { trigger: "Kill", expression: "otherMass / 2", inputs: { otherMass: 24 } });
+    expect(answer).toEqual({ errors: [], outputs: [{ inputs: { otherMass: 24 }, output: 12 }] });
+  });
+
+  it("runs a sweep once per point, and gives a refused expression's problems as errors of the field", async () => {
+    http.post.mockImplementation(async (_url: string, _key: string, body: { inputs: { mass: number } }) => ({ value: body.inputs.mass * 2 }));
+    const swept = await make().evaluate("Eat", { key: "when", expression: "mass * 2", inputs: {}, sweep: { input: "mass", from: 0, to: 10, points: 3 } });
+    expect(swept?.outputs.map((point) => point.output)).toEqual([0, 10, 20]);
+
+    http.post.mockRejectedValue(failure(400, { problems: ["when: unknown name 'foo'"] }));
+    const refused = await make().evaluate("Eat", { key: "when", expression: "foo", inputs: {} });
+    expect(refused).toEqual({ errors: [{ key: "when", message: "when: unknown name 'foo'" }], outputs: [] });
+  });
+
   it("escapes the id in the address", async () => {
     await make().remove("a/b");
     expect(http.delete).toHaveBeenCalledWith(`${BASE}/a%2Fb`, "secret");

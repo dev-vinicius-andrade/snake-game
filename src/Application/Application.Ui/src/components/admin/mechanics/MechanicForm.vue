@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import RuleFormulaField from "@/components/admin/rules/RuleFormulaField.vue";
-import type { EvaluateAnswer } from "@/composables/useGameSettings";
+import type { EvaluateAnswer, EvaluateRequest } from "@/composables/useGameSettings";
 import { useRuleCheck, type RuleMechanicOutcome, type useRuleMechanics } from "@/composables/useRuleMechanics";
 import {
   canSaveRule,
@@ -57,8 +57,8 @@ const whenSetting = computed(() =>
   formulaSettingOf("when", getText({ key: "admin.mechanics.when" }), inputs.value, options.value.settingInputs, getText({ key: "admin.mechanics.whenHint" }))
 );
 
-/** No route runs a rule's expression yet: the calculator shows its inputs, and the check says what is wrong. */
-const evaluate = async (): Promise<EvaluateAnswer | null> => null;
+/** The calculator runs the expression on the server with the trigger's inputs. */
+const evaluate = (request: EvaluateRequest): Promise<EvaluateAnswer | null> => props.mechanics.evaluate(draft.value.trigger, request);
 
 function setTrigger(trigger: string) {
   draft.value.trigger = trigger;

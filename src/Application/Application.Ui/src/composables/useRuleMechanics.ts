@@ -4,6 +4,7 @@ import { resolveManagerUrl } from "@/config/env";
 import { emptyRuleOptions, ruleFrom, ruleOptionsFrom, toRuleBody, type RuleMechanic, type RuleMechanicOptions, type RuleStatus } from "@/game/ruleMechanics";
 import { adminHeaders } from "./adminAuth";
 import { ADMIN_KEY_STORAGE_KEY, type KeyStorage } from "./useAdminRooms";
+import type { EvaluateAnswer, EvaluateRequest, FormulaPoint } from "./useGameSettings";
 
 /** A failure carries the HTTP status in `status` and what the server answered in `data`. */
 export interface RuleMechanicsHttp {
@@ -179,11 +180,34 @@ export function useRuleMechanics(options: UseRuleMechanicsOptions = {}) {
   }
 
   /** Puts the rule Off, Trial or Live. */
+  /**
+   * Runs one expression of a rule for the calculator, through `POST /admin/rule-mechanics/evaluate` (inputs left out take their sample value). A
+   * sweep runs it once per point. Problems come back as errors of the field; null when signed out.
+   */
+  async function evaluate(trigger: string, request: EvaluateRequest): Promise<EvaluateAnswer | null> {
+    const credential = key();
+    if (!credential) return null;
+    const runs = sweepInputs(request);
+    const outputs: FormulaPoint[] = [];
+    for (const inputs of runs) {
+      try {
+        const data = await http.post(`${base}/evaluate`, credential, { trigger, expression: request.expression ?? "", inputs });
+        const value = isObject(data) && typeof data.value === "number" ? data.value : NaN;
+        if (Number.isFinite(value)) outputs.push({ inputs, output: value });
+      } catch (failure) {
+        const result = fail(failure);
+        if (result.outcome === "signedOut") return null;
+        return { errors: result.problems.map((message) => ({ key: request.key, message })), outputs: [] };
+      }
+    }
+    return { errors: [], outputs };
+  }
+
   const setStatus = (id: string, next: RuleStatus) => quick((credential) => http.put(url(id, "/status"), credential, { status: next }));
 
   const remove = (id: string) => quick((credential) => http.delete(url(id), credential));
 
-  return { status, error, rules, options: ruleOptions, load, check, save, setStatus, remove };
+  return { status, error, rules, options: ruleOptions, load, check, evaluate, save, setStatus, remove };
 }
 
 /**
@@ -233,4 +257,15 @@ export function useRuleCheck(check: (rule: RuleMechanic) => Promise<RuleMechanic
   if (getCurrentScope()) onScopeDispose(cancel);
 
   return { problems, checking, outcome, schedule, cancel, set };
+}
+
+/** The inputs of each run of a calculator request: one run, or one per point of its sweep (at most 50). */
+export function sweepInputs(request: EvaluateRequest): Record<string, number>[] {
+  const sweep = request.sweep;
+  if (!sweep || sweep.points < 2) return [{ ...request.inputs }];
+  const points = Math.min(50, Math.floor(sweep.points));
+  return Array.from({ length: points }, (_, index) => ({
+    ...request.inputs,
+    [sweep.input]: sweep.from + ((sweep.to - sweep.from) * index) / (points - 1),
+  }));
 }
