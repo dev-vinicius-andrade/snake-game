@@ -45,7 +45,7 @@ public sealed record PerkTuningOptions : ISettingsGroupWithin
     public int MaxExtraLives { get; init; } = 5;
 
     /// <summary>Throws an <see cref="ArgumentException"/> naming the first number outside its range.</summary>
-    public void EnsureValid() => SettingRanges.EnsureInRange(this);
+    public void EnsureValid() => SettingRanges.EnsureHolds(this);
 
     /// <summary>Throws when a perk of <paramref name="config"/> gives more extra lives than <see cref="MaxExtraLives"/>.</summary>
     public void EnsureValidWithin(GameplayConfig config)

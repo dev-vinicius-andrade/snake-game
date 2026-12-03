@@ -381,7 +381,7 @@ public sealed record BotBrainOptions : ISettingsGroup, IGameServerSettingsGroup
     /// <summary>Throws an <see cref="ArgumentException"/> naming the first number outside its range, or a least above its most.</summary>
     public void EnsureValid()
     {
-        SettingRanges.EnsureInRange(this);
+        SettingRanges.EnsureHolds(this);
         EnsureNotBelow(HighBandBottom, LowBandTop, nameof(HighBandBottom), "the top of the low band");
         EnsureNotBelow(HardAggressionBottom, EasyAggressionTop, nameof(HardAggressionBottom), "the most boldness of an easy one");
         EnsureNotBelow(OvershootMostDegrees, OvershootLeastDegrees, nameof(OvershootMostDegrees), "the least overshoot");

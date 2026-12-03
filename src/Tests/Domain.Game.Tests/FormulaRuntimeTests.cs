@@ -37,7 +37,7 @@ public sealed class FormulaRuntimeTests
         var rules = new MassDamageRules(settings);
         Assert.Equal(8, rules.MassLost(HitPart.Body, 10, 10, 100));
 
-        settings.Reconfigure(settings.Current with { BodyDamageFormula = "mass / 2", HeadDamageFormula = "mass", HealFormula = "bodyHit + points" });
+        settings.Reconfigure(settings.Current with { BodyDamageFormula = "mass / 2", HeadDamageFormula = "mass", HealFormula = "min(1e9, bodyHit + points)" });
 
         Assert.Equal(50, rules.MassLost(HitPart.Body, 10, 10, 100));
         Assert.Equal(25, rules.MassLost(HitPart.Body, 10, 10, 100, factor: 0.5));
@@ -68,20 +68,37 @@ public sealed class FormulaRuntimeTests
     [InlineData("log(mass - mass)")]
     public void ANanOrInfiniteResult_FallsBackToTheDefaultFormula(string text)
     {
-        var rules = new ShotCostRules(new SnakeRulesOptions { ShotCostFormula = text });
+        // Such a formula fails the sample grid, so a settings record holding it is refused (and never reaches a rule); the run-time fallback is the net
+        // for the points the grid does not look at, run here the way the rule runs it.
+        var options = new SnakeRulesOptions { ShotCostFormula = text };
+        Assert.ThrowsAny<ArgumentException>(options.EnsureValid);
         var reference = new ShotCostRules(new SnakeRulesOptions());
 
-        foreach (var mass in new long[] { 0, 1, 399, 400, 2000, 50_000 }) Assert.Equal(reference.CostPerShot(mass), rules.CostPerShot(mass));
+        foreach (var mass in new long[] { 0, 1, 399, 400, 2000, 50_000 })
+            Assert.Equal(reference.CostPerShot(mass), (long)SnakeRulesFormulas.ShotCost.Evaluate(options, new ShotCostInputs(mass)));
+    }
+
+    [Fact]
+    public void ANanOffTheGrid_FallsBackToTheDefault_ForARecordThatPassedTheGrid()
+    {
+        // Not a number only at mass 7, which the grid does not take: accepted, and the default answers there.
+        var options = new SnakeRulesOptions { ShotCostFormula = "if(mass == 7, sqrt(-1), 3)" };
+        options.EnsureValid();
+        var rules = new ShotCostRules(options);
+
+        Assert.Equal(3, rules.CostPerShot(8));
+        Assert.Equal(new ShotCostRules(new SnakeRulesOptions()).CostPerShot(7), rules.CostPerShot(7));
     }
 
     [Fact]
     public void ANanDamage_FallsBackToTheDefault()
     {
-        var rules = new MassDamageRules(new MassDamageOptions { BodyDamageFormula = "sqrt(shooterSize - 1000)" });
-        var reference = new MassDamageRules(new MassDamageOptions());
+        var options = new MassDamageOptions { BodyDamageFormula = "sqrt(shooterSize - 1000)" };
+        Assert.ThrowsAny<ArgumentException>(options.EnsureValid);
+        var reference = new MassDamageOptions();
 
-        Assert.Equal(reference.MassLost(HitPart.Body, 20, 30, 400), rules.MassLost(HitPart.Body, 20, 30, 400));
-        Assert.Equal(reference.HealMass(40, 400), rules.HealMass(40, 400));
+        Assert.Equal(MassDamageFormulas.BodyDamage.Evaluate(reference, new DamageInputs(400, 20, 30)),
+            MassDamageFormulas.BodyDamage.Evaluate(options, new DamageInputs(400, 20, 30)));
     }
 
     [Theory]
@@ -90,16 +107,23 @@ public sealed class FormulaRuntimeTests
     [InlineData("2.5", 3)]
     [InlineData("2.4", 2)]
     public void TheResult_IsKeptInRange_ThenRounded(string text, long expected)
-        => Assert.Equal(expected, new ShotCostRules(new SnakeRulesOptions { ShotCostFormula = text }).CostPerShot(100));
+        => Assert.Equal(expected, (long)SnakeRulesFormulas.ShotCost.Evaluate(new SnakeRulesOptions { ShotCostFormula = text }, new ShotCostInputs(100)));
+
+    [Theory]
+    [InlineData("-5")]
+    [InlineData("1e9")]
+    public void AResultOutOfRangeOnTheGrid_IsRefused(string text)
+        => Assert.Equal(nameof(SnakeRulesOptions.ShotCostFormula),
+            Assert.ThrowsAny<ArgumentException>(new SnakeRulesOptions { ShotCostFormula = text }.EnsureValid).ParamName);
 
     [Fact]
     public void OtherResults_AreKeptInTheirRanges()
     {
-        Assert.Equal(1, new SnakeSizeRules(new SnakeRulesOptions { LengthFormula = "0.4" }).Size(6, 100));
-        Assert.Equal(1_000_000, new SnakeSizeRules(new SnakeRulesOptions { LengthFormula = "1e12" }).Size(6, 100));
-        Assert.Equal(100, new SnakeSizeRules(new SnakeRulesOptions { WidthFormula = "1000" }).WidthScale(100));
+        Assert.Equal(1, SnakeRulesFormulas.Length.Evaluate(new SnakeRulesOptions { LengthFormula = "0.4" }, new LengthInputs(6, 100)));
+        Assert.Equal(1_000_000, SnakeRulesFormulas.Length.Evaluate(new SnakeRulesOptions { LengthFormula = "1e12" }, new LengthInputs(6, 100)));
+        Assert.Equal(100, SnakeRulesFormulas.Width.Evaluate(new SnakeRulesOptions { WidthFormula = "1000" }, new WidthInputs(100)));
         Assert.Equal(1.25, new SnakeSizeRules(new SnakeRulesOptions { WidthFormula = "1.25" }).WidthScale(100));
-        Assert.Equal(0, new MassDamageRules(new MassDamageOptions { HealFormula = "-1" }).HealMass(40, 100));
+        Assert.Equal(0, MassDamageFormulas.Heal.Evaluate(new MassDamageOptions { HealFormula = "-1" }, new HealInputs(40, 100, 8)));
     }
 
     [Fact]

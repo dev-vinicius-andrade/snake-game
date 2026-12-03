@@ -39,5 +39,6 @@ public sealed record RoomMapOptions : ISettingsGroup
             throw new ArgumentOutOfRangeException(nameof(ShotRangeShare), ShotRangeShare, "Must be above 0 and at most 1.");
         if (SnakeLengthShare is <= 0 or > 1 || double.IsNaN(SnakeLengthShare))
             throw new ArgumentOutOfRangeException(nameof(SnakeLengthShare), SnakeLengthShare, "Must be above 0 and at most 1.");
+        SettingRanges.EnsureHolds(this);
     }
 }

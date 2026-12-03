@@ -100,7 +100,7 @@ public sealed record SkillTreeSettings : ISettingsGroup
     /// </summary>
     public void EnsureValid()
     {
-        SettingRanges.EnsureInRange(this);
+        SettingRanges.EnsureHolds(this);
         EnsureUnderCeiling(AimPerRank, AimRanks, SkillTreeOptions.MaxShare, nameof(AimPerRank));
         EnsureUnderCeiling(ReloadPerRank, ReloadRanks, SkillTreeOptions.MaxShare, nameof(ReloadPerRank));
         EnsureUnderCeiling(RangePerRank, RangeRanks, SkillTreeOptions.MaxShare, nameof(RangePerRank));

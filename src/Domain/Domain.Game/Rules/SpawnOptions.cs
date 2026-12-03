@@ -53,6 +53,7 @@ public sealed record SpawnOptions : ISettingsGroup
             throw new ArgumentOutOfRangeException(nameof(HazardMarginExtraHeads), HazardMarginExtraHeads, "Must not be negative.");
         if (!(LookAheadHeads > 0))
             throw new ArgumentOutOfRangeException(nameof(LookAheadHeads), LookAheadHeads, "Must be greater than zero.");
+        SettingRanges.EnsureHolds(this);
     }
 
     private static void EnsureNotNegative(double value, string name)

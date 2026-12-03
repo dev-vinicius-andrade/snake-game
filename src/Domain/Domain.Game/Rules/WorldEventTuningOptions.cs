@@ -140,7 +140,7 @@ public sealed record WorldEventTuningOptions : ISettingsGroupWithin
     public double WildZoneFinalRadius { get; init; } = 0.8;
 
     /// <summary>Throws an <see cref="ArgumentException"/> naming the first number outside its range.</summary>
-    public void EnsureValid() => SettingRanges.EnsureInRange(this);
+    public void EnsureValid() => SettingRanges.EnsureHolds(this);
 
     /// <summary>Throws when an event of <paramref name="config"/> asks for more strikes or mines than these caps allow.</summary>
     public void EnsureValidWithin(GameplayConfig config)

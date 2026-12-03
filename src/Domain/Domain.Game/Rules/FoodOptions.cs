@@ -25,7 +25,7 @@ public sealed record FoodOptions : ISettingsGroup
     [Formula("Refill formula", Category = SettingCategories.Food, Description = "Foods a room is given in one pass; never more than it is missing. By default one for every foods held per food a pass it can hold, at least one.", Min = 1, Max = 1_000_000, Integer = true, Inputs = typeof(FoodRefillInputs))]
     public string RefillFormula { get; init; } = "max(1, ceil(maxFoods / foodsHeldPerFoodAPass))";
 
-    /// <summary>Throws an <see cref="ArgumentException"/> naming the first property out of its range, or a formula that is missing or does not parse.</summary>
+    /// <summary>Throws an <see cref="ArgumentException"/> naming the first property out of its range, or a formula that is missing, does not parse or leaves its range on its sample grid.</summary>
     public void EnsureValid()
     {
         if (FoodValue < 1)
@@ -34,7 +34,7 @@ public sealed record FoodOptions : ISettingsGroup
             throw new ArgumentOutOfRangeException(nameof(RefillIntervalMilliseconds), RefillIntervalMilliseconds, "Must be at least 1.");
         if (FoodsHeldPerFoodAPass < 1)
             throw new ArgumentOutOfRangeException(nameof(FoodsHeldPerFoodAPass), FoodsHeldPerFoodAPass, "Must be at least 1.");
-        FormulaDefinitions<FoodOptions>.EnsureParsed(this);
+        SettingRanges.EnsureHolds(this);
     }
 }
 

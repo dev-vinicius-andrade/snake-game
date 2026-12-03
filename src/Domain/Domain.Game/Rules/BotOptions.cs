@@ -124,7 +124,7 @@ public sealed record BotOptions : ISettingsGroup, IGameServerSettingsGroup
     public IReadOnlyList<string> Names { get; init; } = [];
 
     /// <summary>Refuses numbers a bot could not play with: each must be inside the range of its setting.</summary>
-    public void EnsureValid() => SettingRanges.EnsureInRange(this);
+    public void EnsureValid() => SettingRanges.EnsureHolds(this);
 
     /// <summary>The names in force.</summary>
     public IReadOnlyList<string> NamesInForce() => Names.Count > 0 ? Names : BotNames.Default;

@@ -30,7 +30,7 @@ public sealed partial class GameStateServiceTests
     /// In these tests a hit on the head kills whatever the sizes and the mass, which is what most of them need a head shot for. The tests
     /// of the share a snake loses instead play by the rules as they ship (<see cref="AsShipped"/>, <see cref="_shipped"/>).
     /// </summary>
-    private readonly MassDamageRules _damage = new(new MassDamageOptions { HeadMinimum = 1_000_000 });
+    private readonly MassDamageRules _damage = new(new MassDamageOptions { HeadDamageFormula = "1e9" });
 
     /// <summary>The damage rules as they ship.</summary>
     private readonly MassDamageRules _shipped = new(new MassDamageOptions());

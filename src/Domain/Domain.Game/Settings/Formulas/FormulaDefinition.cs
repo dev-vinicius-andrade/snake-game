@@ -306,6 +306,22 @@ internal static class FormulaDefinitions<TOptions> where TOptions : class, ISett
                 throw new ArgumentException(error.Describe(), definition.Property.Name);
     }
 
+    /// <summary>
+    /// Throws an <see cref="ArgumentException"/> naming the first formula property whose text is missing, does not parse or, on its sample grid with the
+    /// group's settings at the values of <paramref name="options"/>, gives a value that is not finite or is out of the formula's range: the check a change
+    /// through <see cref="GameSettings"/> makes, for a record read whole.
+    /// </summary>
+    public static void EnsureHold(TOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        foreach (var definition in All)
+        {
+            var check = definition.Check(options, definition.TextOf(options));
+            if (check.ParseError is { } error) throw new ArgumentException(error.Describe(), definition.Property.Name);
+            if (check.Problem is { } problem) throw new ArgumentException(problem, definition.Property.Name);
+        }
+    }
+
     private static IReadOnlyList<FormulaDefinition<TOptions>> Build()
     {
         var properties = typeof(TOptions).GetProperties(BindingFlags.Public | BindingFlags.Instance).OrderBy(property => property.MetadataToken).ToArray();

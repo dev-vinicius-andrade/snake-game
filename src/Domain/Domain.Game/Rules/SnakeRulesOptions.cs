@@ -108,7 +108,7 @@ public sealed record SnakeRulesOptions : ISettingsGroup
 
     /// <summary>
     /// Throws an <see cref="ArgumentException"/> naming the first property out of its range, the shot cost when a shot would cost nothing, or a
-    /// formula that is missing or does not parse.
+    /// formula that is missing, does not parse or leaves its range on its sample grid.
     /// </summary>
     public void EnsureValid()
     {
@@ -144,6 +144,6 @@ public sealed record SnakeRulesOptions : ISettingsGroup
             throw new ArgumentException("ShotCostMass and ShotCostShare cannot both be 0: a shot must cost something.", nameof(ShotCostMass));
         if (BoostTicksPerMass < 1)
             throw new ArgumentOutOfRangeException(nameof(BoostTicksPerMass), BoostTicksPerMass, "Must be at least 1.");
-        FormulaDefinitions<SnakeRulesOptions>.EnsureParsed(this);
+        SettingRanges.EnsureHolds(this);
     }
 }

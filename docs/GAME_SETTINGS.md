@@ -260,7 +260,7 @@ setting, or a new group, needs no migration. Presets are rows of `gameplay_prese
 1. Add a property with `[Setting("Label", Category = ..., Description = ..., Min = ..., Max = ..., Step = ..., Unit = ...)]` to a
    registered group (`SnakeRulesOptions`, `MassDamageOptions`, `FoodOptions`, `RoomMapOptions`, `SpawnOptions`, `SurvivalOptions`,
    `ProgressionOptions`, `PerkTuningOptions`, `WorldEventTuningOptions`, `SkillTreeSettings`, `BotOptions`, `BotBrainOptions`, ...), with its default as the initializer;
-   keep `EnsureValid` checking it (`SettingRanges.EnsureInRange` checks every range of a group).
+   the group's `EnsureValid` checks it already (`SettingRanges.EnsureHolds`, below).
 2. Make the rule that uses it read it from the group's live settings, as the others do.
 
 That is all: the schema, the Rules tab, the HTTP routes, the MCP tools, the storage and the change log pick it up by themselves.
@@ -268,8 +268,11 @@ That is all: the schema, the Rules tab, the HTTP routes, the MCP tools, the stor
 A **new group** is a record implementing `ISettingsGroup`, a property of `GameplayConfig` (default `new()`, checked in `EnsureValid`) and a
 line in `GameSettings`' registered groups; the manager stores and keeps it with no code of its own. On the game server, a `LiveSettings<T>`
 of it registered in `AddGameServices` and reconfigured by `GameplayApplier`, read by the rules once per call.
-`SettingRanges.EnsureInRange(this)`
-checks every number against its attribute's range in `EnsureValid`. A group whose numbers bound another part of the config implements
+Every group's `EnsureValid` calls `SettingRanges.EnsureHolds(this)`, driven by the attributes so no group can forget a part: every number inside its
+`[Setting]` range, every `[Formula]` parsing and, on its sample grid with the group's numbers as they are, finite and inside its range (the check a change
+through the service makes, for a record read whole: a stored config, a game server's fetch, `LiveSettings`). A group's own rules (a least above a most)
+come with it. `SettingsGroupChecksTests` proves it for every registered group from the schema: a number past its bound and a formula off its range are
+refused. A group whose numbers bound another part of the config implements
 `ISettingsGroupWithin`, so a change that breaks that part is refused on its own keys.
 
 ## Magic numbers

@@ -142,6 +142,7 @@ public sealed record SurvivalOptions : ISettingsGroup
         if (GridCell < MiteRadius * 2) throw new ArgumentOutOfRangeException(nameof(GridCell), GridCell, "Must hold two enemies side by side.");
         EnsureNotNegative(StartMass, nameof(StartMass));
         if (string.IsNullOrWhiteSpace(DropColor)) throw new ArgumentException("A colour is needed.", nameof(DropColor));
+        SettingRanges.EnsureHolds(this);
     }
 
     private static void EnsureAtLeast(double value, double least, string name)

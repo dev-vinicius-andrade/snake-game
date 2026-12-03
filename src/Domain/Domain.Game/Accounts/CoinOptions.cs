@@ -36,5 +36,5 @@ public sealed record CoinOptions : ISettingsGroup
     public int OfferPercent { get; init; } = 30;
 
     /// <summary>Throws an <see cref="ArgumentOutOfRangeException"/> naming the first setting out of its range.</summary>
-    public void EnsureValid() => SettingRanges.EnsureInRange(this);
+    public void EnsureValid() => SettingRanges.EnsureHolds(this);
 }

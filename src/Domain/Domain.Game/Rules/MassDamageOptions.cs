@@ -64,7 +64,7 @@ public sealed record MassDamageOptions : ISettingsGroup
     [Formula("Heal formula", Category = SettingCategories.Healing, Description = "Mass a heal of this many points gives; bodyHit is what the body hit formula takes between snakes of the same size.", Min = 0, Max = 1_000_000_000, Integer = true, Inputs = typeof(HealInputs))]
     public string HealFormula { get; init; } = "min(healMost, round(points / healPointsPerBodyHit * bodyHit))";
 
-    /// <summary>Throws an <see cref="ArgumentException"/> naming the first property out of its range, a most below its share, or a formula that does not parse.</summary>
+    /// <summary>Throws an <see cref="ArgumentException"/> naming the first property out of its range, a most below its share, or a formula that does not parse or leaves its range on its sample grid.</summary>
     public void EnsureValid()
     {
         EnsureShare(BodyShare, nameof(BodyShare));
@@ -81,7 +81,7 @@ public sealed record MassDamageOptions : ISettingsGroup
             throw new ArgumentOutOfRangeException(nameof(HealMost), HealMost, "Must be at least 1.");
         if (HealPointsPerBodyHit <= 0)
             throw new ArgumentOutOfRangeException(nameof(HealPointsPerBodyHit), HealPointsPerBodyHit, "Must be greater than zero.");
-        FormulaDefinitions<MassDamageOptions>.EnsureParsed(this);
+        SettingRanges.EnsureHolds(this);
     }
 
     private static void EnsureShare(double value, string name)
