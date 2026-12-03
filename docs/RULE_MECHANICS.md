@@ -100,8 +100,10 @@ snake only (a guest gets nothing), a bot's account the same as a person's. No ef
   `RuleMechanicLimits.WorkBudget` (20000) work a frame for 30 frames in a row, the busiest of the frame is ended in the room. Work is counted, not
   timed, so a server slow for a while (another process, a pause of the collector) ends no rule that is not busy: a firing past its pace counts 1, each
   expression it evaluates 1, each effect it applies and each food a drop lets fall 10 (`EffectWork`); an expression costs some 20 ns, so the budget is
-  some 0.4 ms of expressions a frame. Three failures in a row, across the rooms of the server, switch a rule off on the server until the revision
-  changes (logged: "Rule mechanic ... was ended").
+  some 0.4 ms of expressions a frame. What the runner reads outside a firing is guarded too: a snake that cannot be read for a late moment, a Tick
+  or an EnterEvent ends the rules that needed it, and anything else that throws in the runner's frame ends every rule of the room (and takes their
+  strikes off its map); either way the room's frame goes on (the dead are removed, the snapshot is sent). Three failures in a row, across the rooms of
+  the server, switch a rule off on the server until the revision changes (logged: "Rule mechanic ... was ended").
 - **Cost**: without rules a frame does one check and allocates nothing; with rules, a frame of moments, conditions and Tick rules allocates nothing
   either (`RuleRunnerTests`, the effects' own paths aside).
 

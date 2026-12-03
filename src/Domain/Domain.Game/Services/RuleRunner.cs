@@ -95,9 +95,13 @@ public sealed class RuleRunner
         public int AreaCount;
         public List<IPlayer>? Died;
 
+        /// <summary>Something outside a firing failed: every rule of the room ended until the revision changes.</summary>
+        public bool Failed;
+
         public void Reset(RuleSet set)
         {
             Set = set;
+            Failed = false;
             Applies = new bool[set.All.Length];
             Ended = new bool[set.All.Length];
             Work = new long[set.All.Length];
@@ -146,20 +150,52 @@ public sealed class RuleRunner
         }
         var room = _rooms.GetOrAdd(roomId, static _ => new RoomRules());
         if (!ReferenceEquals(room.Set, set)) room.Reset(set);
-        KnowWhereTheyApply(room, set, gameState.Room);
-        Array.Clear(room.Work);
-        var now = _time.GetUtcNow();
-        using (RuleMoments.Quiet())
+        if (room.Failed)
         {
-            ForgetGone(gameState, room);
-            Answer(gameState, room, set, now);
-            if (set.WantsSnakes) Watch(gameState, room, set, now);
-            Fall(gameState, room, now);
+            // Every rule of the room ended until the revision changes: the moments told are let go, nothing else is done.
+            var told = _moments.Take(roomId, ref room.Spare);
+            Array.Clear(room.Spare, 0, told);
+            return [];
         }
-        KeepToBudget(gameState, room, set);
+        try
+        {
+            KnowWhereTheyApply(room, set, gameState.Room);
+            Array.Clear(room.Work);
+            var now = _time.GetUtcNow();
+            using (RuleMoments.Quiet())
+            {
+                ForgetGone(gameState, room);
+                Answer(gameState, room, set, now);
+                if (set.WantsSnakes) Watch(gameState, room, set, now);
+                Fall(gameState, room, now);
+            }
+            KeepToBudget(gameState, room, set);
+        }
+        catch (Exception exception)
+        {
+            // Something failed outside a firing and its own guards: the rules of the room end in it, and the room's frame goes on without them.
+            FailRoom(gameState, room, set, exception);
+        }
         var died = room.Died;
         room.Died = null;
         return died ?? (IReadOnlyList<IPlayer>)[];
+    }
+
+    /// <summary>Every rule of the room ends in it until the revision changes, and the strikes they marked are taken off its map.</summary>
+    private void FailRoom(IGameState gameState, RoomRules room, RuleSet set, Exception exception)
+    {
+        room.Failed = true;
+        foreach (var marked in room.Strikes) gameState.Strikes.TryRemove(marked.Id, out _);
+        room.Strikes.Clear();
+        var reason = $"the rules of the room failed: {exception.Message}";
+        foreach (var rule in set.All) End(gameState, room, rule, reason, exception);
+    }
+
+    /// <summary>Ends each of <paramref name="rules"/> that applies in the room: a part of the frame they all needed failed.</summary>
+    private void EndAll(IGameState gameState, RoomRules room, CompiledRule[] rules, string reason, Exception exception)
+    {
+        foreach (var rule in rules)
+            if (room.Applies[rule.Index]) End(gameState, room, rule, reason, exception);
     }
 
     /// <summary>A room that closed: what its rules kept goes.</summary>
@@ -222,8 +258,17 @@ public sealed class RuleRunner
             var self = moment.Self;
             if (moment.Late)
             {
-                self = _world.Describe(moment.Snake);
-                if (moment.Trigger == RuleTrigger.Spawn) moment.A = _world.CameBack(moment.Snake) ? 1 : 0;
+                try
+                {
+                    self = _world.Describe(moment.Snake);
+                    if (moment.Trigger == RuleTrigger.Spawn) moment.A = _world.CameBack(moment.Snake) ? 1 : 0;
+                }
+                catch (Exception exception)
+                {
+                    // The rules of the trigger needed the snake as it is now: they end in the room, the other moments are answered.
+                    EndAll(gameState, room, rules, $"its moment could not be read: {exception.Message}", exception);
+                    continue;
+                }
             }
             foreach (var rule in rules) Fire(gameState, room, set, rule, moment.Snake, moment.Other, self, moment.A, moment.B, moment.C, now);
         }
@@ -236,15 +281,50 @@ public sealed class RuleRunner
         if (room.Tracked.Count != gameState.Players.Count)
             foreach (var player in gameState.Players.Values) StateOf(room, player);
         var ticks = set.ByTrigger[(int)RuleTrigger.Tick];
+        if (!AnyRunning(room, ticks)) ticks = [];
         var entries = set.ByTrigger[(int)RuleTrigger.EnterEvent];
-        if (entries.Length > 0) FindAreas(gameState, room, now);
+        if (!AnyRunning(room, entries)) entries = [];
+        if (entries.Length > 0)
+        {
+            try
+            {
+                FindAreas(gameState, room, now);
+            }
+            catch (Exception exception)
+            {
+                room.AreaCount = 0;
+                EndAll(gameState, room, entries, $"the areas of the room could not be read: {exception.Message}", exception);
+                entries = [];
+            }
+        }
         for (var index = 0; index < room.Tracked.Count; index++)
         {
             var snake = room.Tracked[index];
             if (!snake.Player.IsAlive) continue;
             if (ticks.Length > 0) Tick(gameState, room, set, ticks, snake, now);
-            if (entries.Length > 0) Enter(gameState, room, set, entries, snake, now);
+            if (entries.Length == 0) continue;
+            try
+            {
+                Enter(gameState, room, set, entries, snake, now);
+            }
+            catch (Exception exception)
+            {
+                // The snake could not be read where the areas are: the EnterEvent rules end in the room, the Tick rules go on.
+                EndAll(gameState, room, entries, $"a snake could not be read for it: {exception.Message}", exception);
+                entries = [];
+            }
         }
+    }
+
+    /// <summary>
+    /// Whether any of <paramref name="rules"/> is not ended in the room nor switched off on the server (both until the revision changes): when none is, what
+    /// they need is not worked out.
+    /// </summary>
+    private static bool AnyRunning(RoomRules room, CompiledRule[] rules)
+    {
+        foreach (var rule in rules)
+            if (!room.Ended[rule.Index] && rule.SwitchedOff is null) return true;
+        return false;
     }
 
     private void Tick(IGameState gameState, RoomRules room, RuleSet set, CompiledRule[] rules, SnakeRules snake, DateTimeOffset now)
@@ -254,25 +334,33 @@ public sealed class RuleRunner
         var (inZone, toEdge) = (0.0, 0.0);
         foreach (var rule in rules)
         {
-            ref var next = ref snake.NextTick[rule.Index];
-            if (next == default)
+            try
             {
-                // First seen: due when the snake's age is next a whole number of periods.
-                var age = _world.Describe(snake.Player).AliveSeconds;
-                var every = rule.Every.TotalSeconds;
-                next = now.AddSeconds(every - age % every);
-                continue;
+                ref var next = ref snake.NextTick[rule.Index];
+                if (next == default)
+                {
+                    // First seen: due when the snake's age is next a whole number of periods.
+                    var age = _world.Describe(snake.Player).AliveSeconds;
+                    var every = rule.Every.TotalSeconds;
+                    next = now.AddSeconds(every - age % every);
+                    continue;
+                }
+                if (now < next) continue;
+                next += rule.Every;
+                if (next <= now) next = now + rule.Every;
+                if (!described)
+                {
+                    self = _world.Describe(snake.Player);
+                    (inZone, toEdge) = ZoneOf(gameState, _world.HeadOf(snake.Player));
+                    described = true;
+                }
+                Fire(gameState, room, set, rule, snake.Player, null, self, inZone, toEdge, 0, now);
             }
-            if (now < next) continue;
-            next += rule.Every;
-            if (next <= now) next = now + rule.Every;
-            if (!described)
+            catch (Exception exception)
             {
-                self = _world.Describe(snake.Player);
-                (inZone, toEdge) = ZoneOf(gameState, _world.HeadOf(snake.Player));
-                described = true;
+                // The snake could not be read for the rule (outside its firing's own guard): the rule ends in the room, the frame goes on.
+                if (room.Applies[rule.Index]) End(gameState, room, rule, $"a snake could not be read for it: {exception.Message}", exception);
             }
-            Fire(gameState, room, set, rule, snake.Player, null, self, inZone, toEdge, 0, now);
         }
     }
 

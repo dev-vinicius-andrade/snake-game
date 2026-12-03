@@ -37,9 +37,17 @@ public sealed class RuleRunnerTests
         public bool KillsOnTake;
         public bool CameBackAnswer;
         public Action? DuringEffect;
+        /// <summary>The snake that cannot be described, or whose head cannot be found: the world fails for it outside any firing.</summary>
+        public IPlayer? CannotDescribe;
+        public IPlayer? CannotFindHead;
 
-        public RuleSnake Describe(IPlayer player) => new(player.Score, player.Path?.Count ?? 0, Alive, player.IsBoosting ? 1 : 0);
-        public Point HeadOf(IPlayer player) => new(player.CurrentPosition.X, player.CurrentPosition.Y);
+        public RuleSnake Describe(IPlayer player)
+            => ReferenceEquals(player, CannotDescribe)
+                ? throw new InvalidOperationException("no description")
+                : new(player.Score, player.Path?.Count ?? 0, Alive, player.IsBoosting ? 1 : 0);
+
+        public Point HeadOf(IPlayer player)
+            => ReferenceEquals(player, CannotFindHead) ? throw new InvalidOperationException("no head") : new(player.CurrentPosition.X, player.CurrentPosition.Y);
         public bool CameBack(IPlayer player) => CameBackAnswer;
 
         public long GiveMass(IGameState gameState, IPlayer player, long mass)
@@ -561,6 +569,80 @@ public sealed class RuleRunnerTests
         var failure = Assert.Single(_failures);
         Assert.Equal("heavy", failure.RuleId);
         Assert.Contains("work budget", failure.Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ASnakeThatCannotBeRead_OutsideAFiring_EndsTheRulesThatNeededIt_AndTheFrameGoesOn()
+    {
+        var (runner, _, moments) = Runner(
+            Rule("eat", RuleTrigger.Eat, null, new RuleMechanicEffect { Effect = RuleEffectKind.TakeMass, Amount = "5" }),
+            Rule("tick", RuleTrigger.Tick, null, Coins("1")) with { EverySeconds = 1 },
+            Rule("spawn", RuleTrigger.Spawn, null, Coins("1")));
+        Pass(runner);
+        Tell(moments, RuleTrigger.Eat, _ana);
+        moments.RecordLate(_room.Guid, RuleTrigger.Spawn, _bob);
+        _world.CannotDescribe = _bob;
+        _world.KillsOnTake = true;
+
+        var died = Pass(runner, 1);
+
+        Assert.Equal(new IPlayer[] { _ana }, died);
+        Assert.Equal(["spawn", "tick"], _failures.Select(failure => failure.RuleId).Order());
+        Assert.All(_failures, failure => Assert.IsType<InvalidOperationException>(failure.Exception));
+
+        // The rules ended stay ended in the room; the one that did not fail goes on.
+        var coins = _world.Coins;
+        Tell(moments, RuleTrigger.Eat, _ana);
+        Assert.Single(Pass(runner, 1));
+        Assert.Equal(coins, _world.Coins);
+        Assert.Equal(2, _failures.Count);
+    }
+
+    [Fact]
+    public void AHeadThatCannotBeFound_ForATickRule_EndsIt_AndTheFrameGoesOn()
+    {
+        var (runner, _, moments) = Runner(
+            Rule("tick", RuleTrigger.Tick, null, Coins("1")) with { EverySeconds = 1 },
+            Rule("eat", RuleTrigger.Eat, null, Mass("1")));
+        Pass(runner);
+        _world.CannotFindHead = _ana;
+
+        var frame = Record.Exception(() => Pass(runner, 1));
+
+        Assert.Null(frame);
+        Assert.Equal("tick", Assert.Single(_failures).RuleId);
+        Tell(moments, RuleTrigger.Eat, _bob);
+        Pass(runner);
+        Assert.Equal(1, _world.Mass);
+    }
+
+    [Fact]
+    public void ARoomThatCannotBeRead_EndsEveryRuleInIt_TakesTheirStrikesOff_AndItsFrameGoesOn()
+    {
+        var room = Substitute.For<IRoom>();
+        room.Guid.Returns(Guid.NewGuid());
+        var gameplay = RoomGameplay.Default;
+        room.Gameplay.Returns(_ => gameplay ?? throw new InvalidOperationException("no gameplay"));
+        var state = new GameState(room);
+        var player = new Player(Guid.NewGuid(), "p") { CurrentPosition = new PointAxis(), Path = [] };
+        state.Players.Add(player.Guid, player);
+        var (runner, _, moments) = Runner(
+            Rule("bolt", RuleTrigger.Eat, null, new RuleMechanicEffect { Effect = RuleEffectKind.Strike, Radius = "50" }),
+            Rule("tick", RuleTrigger.Tick, null, Coins("1")) with { EverySeconds = 1 });
+        moments.Record(room.Guid, RuleTrigger.Eat, player, null, default);
+        runner.Update(state);
+        Assert.Single(state.Strikes);
+
+        gameplay = null;
+        var frame = Record.Exception(() => runner.Update(state));
+
+        Assert.Null(frame);
+        Assert.Equal(["bolt", "tick"], _failures.Select(failure => failure.RuleId).Order());
+        Assert.Empty(state.Strikes);
+        moments.Record(room.Guid, RuleTrigger.Eat, player, null, default);
+        Assert.Empty(runner.Update(state));
+        Assert.Empty(state.Strikes);
+        Assert.Equal(2, _failures.Count);
     }
 
     [Fact]
