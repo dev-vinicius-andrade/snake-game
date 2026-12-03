@@ -52,6 +52,8 @@ public static class McpServiceCollectionExtensions
         services.AddHostedService(provider => provider.GetRequiredService<McpConfigRevisionWatcher>());
         services.AddSingleton<IMcpGeneratedToolSource>(provider => new GameSettingsToolSource(provider.GetRequiredService<IGameSettingsService>(),
             provider.GetRequiredService<McpGameSettingsWrites>(), provider.GetRequiredService<McpConfigRevisionWatcher>()));
+        services.AddSingleton<IMcpGeneratedToolSource>(provider => new RuleMechanicToolSource(provider.GetRequiredService<RuleMechanicsAdmin>(),
+            provider.GetRequiredService<McpRuleMechanicWrites>(), provider.GetRequiredService<McpConfigRevisionWatcher>()));
         services.TryAddSingleton(provider => new McpGeneratedTools(provider.GetServices<IMcpGeneratedToolSource>(), provider.GetRequiredService<McpToolCollection>(),
             provider.GetService<ILogger<McpGeneratedTools>>()));
         // The SDK fills the server's tool collection with the attribute tools; they are moved into ours, which can say the list changed.

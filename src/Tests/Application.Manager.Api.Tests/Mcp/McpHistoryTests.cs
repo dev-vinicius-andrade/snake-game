@@ -197,6 +197,9 @@ public sealed class McpHistoryTests
             ("apply_game_preset", Args(("name", "three"))),
             ("import_game_settings", Args(("settings", new { version = 1, values = new Dictionary<string, object> { ["massDamage.bodyShare"] = 0.1 } }))),
             ("delete_game_preset", Args(("name", "three"))),
+            ("save_rule_mechanic", Args(("rule", McpRuleMechanicTests.Written(RuleMechanicSamples.GiantSlayer())))),
+            ("set_rule_mechanic_status", Args(("id", "giant-slayer"), ("status", "live"))),
+            ("delete_rule_mechanic", Args(("id", "giant-slayer"))),
         };
 
         foreach (var (tool, arguments) in calls) await TwoCallsAsync(client, tool, arguments, tokens);
