@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import type { SettingSchema } from "@/composables/useGameSettings";
+import en from "@/locales/messages/en";
+import pt from "@/locales/messages/pt";
+import { appliesKey, categoryKey, categoryLabel, changedCounts, controlOf, isShown, listedCategories, parseNumber, ruleLabel, visibleGroups } from "./rulesView";
+
+const setting = (key: string, extra: Partial<SettingSchema> = {}): SettingSchema => ({
+  key,
+  category: "Shots",
+  label: key,
+  type: "number",
+  applies: "live",
+  default: 1,
+  ...extra,
+});
+
+const groups = new Map<string, SettingSchema[]>([
+  [
+    "Shots",
+    [
+      setting("snakeRules.shotCostMass", { label: "Mass a shot costs at least", type: "integer", min: 0, max: 1000 }),
+      setting("snakeRules.shotCooldownMilliseconds", { label: "Time between two volleys", description: "Cooldown of a shot" }),
+    ],
+  ],
+  [
+    "Damage",
+    [
+      setting("massDamage.bodyShare", { category: "Damage", label: "Body share" }),
+      setting("massDamage.sizeRatioExponent", { category: "Damage", label: "Size ratio exponent", advanced: true }),
+    ],
+  ],
+  ["Bots", [setting("bots.sight", { category: "Bots", label: "Sight", advanced: true })]],
+]);
+
+const noFilter = { query: "", advanced: false, changedOnly: false };
+const labelOf = (entry: SettingSchema) => entry.label;
+const keysOf = (shown: Array<{ settings: SettingSchema[] }>) => shown.flatMap((group) => group.settings.map((entry) => entry.key));
+
+describe("controlOf", () => {
+  it("is a switch for a boolean", () => {
+    expect(controlOf({ type: "boolean" })).toEqual({ kind: "switch" });
+  });
+
+  it("is a number field with a slider only when both ends of the range are known", () => {
+    expect(controlOf({ type: "number", min: 0, max: 1, step: 0.01 })).toEqual({ kind: "number", slider: true, step: 0.01 });
+    expect(controlOf({ type: "number", min: 0 })).toEqual({ kind: "number", slider: false, step: undefined });
+    expect(controlOf({ type: "number", max: 5 })).toMatchObject({ kind: "number", slider: false });
+  });
+
+  it("steps an integer by one unless the schema says otherwise", () => {
+    expect(controlOf({ type: "integer", min: 0, max: 10 })).toEqual({ kind: "number", slider: true, step: 1 });
+    expect(controlOf({ type: "integer", step: 5 })).toEqual({ kind: "number", slider: false, step: 5 });
+  });
+});
+
+describe("parseNumber", () => {
+  it("reads typed numbers, a comma as the decimal point too, and refuses anything else", () => {
+    expect(parseNumber("2.5")).toBe(2.5);
+    expect(parseNumber(" 0,25 ")).toBe(0.25);
+    expect(parseNumber(7)).toBe(7);
+    expect(parseNumber("")).toBeNull();
+    expect(parseNumber("abc")).toBeNull();
+    expect(parseNumber(Number.NaN)).toBeNull();
+  });
+});
+
+describe("labels", () => {
+  it("prefer the locale's label, then the server's", () => {
+    const translate = (path: string) => (path === "admin.rules.labels.snakeRules.shotRange" ? "Alcance" : null);
+    expect(ruleLabel({ key: "snakeRules.shotRange", label: "Shot range" }, translate)).toBe("Alcance");
+    expect(ruleLabel({ key: "snakeRules.other", label: "Other" }, translate)).toBe("Other");
+  });
+
+  it("name categories by a camel case key, falling back to the server's name", () => {
+    expect(categoryKey("Rooms and map")).toBe("roomsAndMap");
+    expect(categoryKey("Shots")).toBe("shots");
+    expect(categoryLabel("Shots", (path) => (path === "admin.rules.categoryNames.shots" ? "Tiros" : null))).toBe("Tiros");
+    expect(categoryLabel("World events", () => null)).toBe("World events");
+  });
+
+  it("have a Portuguese label for every snake rule and mass damage setting the English locale names", () => {
+    expect(Object.keys(pt.admin.rules.labels.snakeRules)).toEqual(Object.keys(en.admin.rules.labels.snakeRules));
+    expect(Object.keys(pt.admin.rules.labels.massDamage)).toEqual(Object.keys(en.admin.rules.labels.massDamage));
+    expect(Object.keys(en.admin.rules.labels.snakeRules)).toHaveLength(15);
+    expect(Object.keys(en.admin.rules.labels.massDamage)).toHaveLength(10);
+  });
+
+  it("put a chip only on settings that do not take effect at once", () => {
+    expect(appliesKey("live")).toBeNull();
+    expect(appliesKey("nextLife")).toBe("admin.rules.applies.nextLife");
+    expect(appliesKey("restart")).toBe("admin.rules.applies.restart");
+  });
+});
+
+describe("filtering", () => {
+  it("hides advanced settings unless asked for", () => {
+    const advanced = setting("x", { advanced: true });
+    expect(isShown(advanced, noFilter, new Set(), "x")).toBe(false);
+    expect(isShown(advanced, { ...noFilter, advanced: true }, new Set(), "x")).toBe(true);
+  });
+
+  it("shows only changed ones when asked", () => {
+    expect(isShown(setting("a"), { ...noFilter, changedOnly: true }, new Set(["b"]), "a")).toBe(false);
+    expect(isShown(setting("b"), { ...noFilter, changedOnly: true }, new Set(["b"]), "b")).toBe(true);
+  });
+
+  it("searches the label, the server label, the key and the description, ignoring case", () => {
+    const entry = setting("snakeRules.shotRange", { label: "Shot range", description: "How far a shot flies" });
+    expect(isShown(entry, { ...noFilter, query: "ALCANCE" }, new Set(), "Alcance do tiro")).toBe(true);
+    expect(isShown(entry, { ...noFilter, query: "shot range" }, new Set(), "Alcance do tiro")).toBe(true);
+    expect(isShown(entry, { ...noFilter, query: "snakerules.shot" }, new Set(), "x")).toBe(true);
+    expect(isShown(entry, { ...noFilter, query: "flies" }, new Set(), "x")).toBe(true);
+    expect(isShown(entry, { ...noFilter, query: "meteor" }, new Set(), "x")).toBe(false);
+  });
+
+  it("shows the selected category, or every match of every category while searching", () => {
+    expect(keysOf(visibleGroups(groups, "Shots", noFilter, new Set(), labelOf))).toEqual(["snakeRules.shotCostMass", "snakeRules.shotCooldownMilliseconds"]);
+    expect(keysOf(visibleGroups(groups, "Shots", { ...noFilter, query: "share" }, new Set(), labelOf))).toEqual(["massDamage.bodyShare"]);
+    expect(keysOf(visibleGroups(groups, "Shots", { ...noFilter, query: "s", advanced: true }, new Set(), labelOf))).toContain("massDamage.sizeRatioExponent");
+    expect(visibleGroups(groups, "Shots", { ...noFilter, query: "s" }, new Set(), labelOf).map((group) => group.category)).toEqual(["Shots", "Damage"]);
+  });
+
+  it("lists categories with a setting the advanced switch lets through, and counts changed ones in each", () => {
+    expect(listedCategories(groups, false)).toEqual(["Shots", "Damage"]);
+    expect(listedCategories(groups, true)).toEqual(["Shots", "Damage", "Bots"]);
+    const changed = new Set(["snakeRules.shotCostMass", "massDamage.sizeRatioExponent"]);
+    expect(Object.fromEntries(changedCounts(groups, changed, false))).toEqual({ Shots: 1, Damage: 0, Bots: 0 });
+    expect(Object.fromEntries(changedCounts(groups, changed, true))).toEqual({ Shots: 1, Damage: 1, Bots: 0 });
+  });
+});
