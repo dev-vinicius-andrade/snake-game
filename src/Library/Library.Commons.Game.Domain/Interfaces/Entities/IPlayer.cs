@@ -53,6 +53,13 @@ public interface IPlayer : IId, ITrackableId
     /// <summary>Mass of food a boost owes the floor behind the snake that does not make a whole pellet yet (0 to 1); it drops once it does. Never sent to clients.</summary>
     [JsonIgnore]
     double BoostTrailOwed { get; set; }
+    /// <summary>
+    /// What killed this snake by collision: direction, mass, width and positions of both snakes at the moment of impact.
+    /// Set only when the snake dies from running into another snake; cleared on respawn. Never sent to other players.
+    /// The concrete type is internal to Domain.Game; the snapshot builder reads it via pattern matching.
+    /// </summary>
+    [JsonIgnore]
+    object? DeathReport { get; set; }
     /// <summary>True while the player holds the boost control.</summary>
     /// <summary>Foods eaten in this life. Perks are earned from it.</summary>
     int FoodsEaten { get; set; }

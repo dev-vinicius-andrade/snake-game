@@ -71,4 +71,33 @@ internal record Player(Guid Guid, string Name) : IPlayer
     [JsonIgnore]
     public double BoostTrailOwed { get; set; }
     public string Id { get; set; } = null!;
+
+    /// <summary>
+    /// What killed this snake by collision: direction, mass, width and positions of both snakes at the moment of impact.
+    /// Set only when the snake dies from running into another snake; cleared on respawn. Never sent to other players.
+    /// Typed as object? to satisfy IPlayer; the snapshot builder reads it via pattern matching on CollisionDeathReport.
+    /// </summary>
+    [JsonIgnore]
+    public object? DeathReport { get; set; }
+
+    /// <summary>The typed death report for internal use within Domain.Game.</summary>
+    [JsonIgnore]
+    internal CollisionDeathReport? TypedDeathReport
+    {
+        get => DeathReport as CollisionDeathReport;
+        set => DeathReport = value;
+    }
 }
+
+/// <summary>Snapshot of the collision that killed a snake, captured at the moment of death for the dying player's own HUD.</summary>
+public sealed record CollisionDeathReport(
+    Direction VictimDirection,
+    long VictimMass,
+    double VictimWidth,
+    double VictimHeadX,
+    double VictimHeadY,
+    long OtherMass,
+    double OtherWidth,
+    double OtherSegmentX,
+    double OtherSegmentY,
+    bool HeadHit);

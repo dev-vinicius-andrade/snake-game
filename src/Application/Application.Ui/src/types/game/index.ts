@@ -55,6 +55,28 @@ export interface SnakeSnapshot {
   glow?: string;
   /** The ids of what else the snake wears that is drawn: eyes, a trail, a burst. Left out: none. */
   wears?: string[];
+  /** What killed this snake by collision, only in the snapshot the dying player receives for itself. Left out: alive or died another way. */
+  deathReport?: DeathReportSnapshot;
+}
+
+/** A snapshot of the collision that killed a snake: direction, mass, width and positions of both snakes at the moment of impact. */
+export interface DeathReportSnapshot {
+  /** The direction the victim's head was facing when it died. */
+  dir: SnakeDirection;
+  /** Mass (score) of the victim at the moment of death. */
+  myMass: number;
+  /** Width scale of the victim at the moment of death (1.0 = new snake). */
+  myWidth: number;
+  /** World position of the victim's head at the moment of death. */
+  myHead: GamePoint;
+  /** Mass (score) of the snake whose body (or head) was hit. */
+  theirMass: number;
+  /** Width scale of the snake whose body (or head) was hit. */
+  theirWidth: number;
+  /** World position of the segment that was hit. */
+  theirSeg: GamePoint;
+  /** Whether the segment hit was the other snake's head. */
+  headHit?: boolean;
 }
 
 /** A cooldown perk of a snake: the perk id, the milliseconds until it can be used again (0: ready) and until its effect ends (0: off). */

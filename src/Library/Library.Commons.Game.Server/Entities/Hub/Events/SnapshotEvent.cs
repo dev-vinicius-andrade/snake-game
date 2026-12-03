@@ -419,6 +419,63 @@ public record SnapshotSnake
     /// </summary>
     [JsonPropertyName("pd")]
     public List<int> Path { get; set; } = new();
+
+    /// <summary>
+    /// What killed this snake, when it just died. Left out for living snakes and for dead ones whose death was not a collision
+    /// (shot, strike, zone, etc.). Only in the snapshot the dying player receives for itself.
+    /// </summary>
+    [JsonPropertyName("dr"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SnapshotDeathReport? DeathReport { get; set; }
+}
+
+/// <summary>
+/// A snapshot of the collision that killed a snake: direction the victim was heading, mass and width of both snakes,
+/// and the exact world positions of the head and the segment it hit. Sent once, in the snapshot the dying player receives
+/// for itself, so the client can show what happened.
+/// </summary>
+public record SnapshotDeathReport
+{
+    /// <summary>The direction the victim's head was facing when it died (left, up, right, down, angular).</summary>
+    [JsonPropertyName("dir")]
+    public string Direction { get; set; } = string.Empty;
+
+    /// <summary>Mass (score) of the victim at the moment of death.</summary>
+    [JsonPropertyName("myMass")]
+    public long MyMass { get; set; }
+
+    /// <summary>Width scale of the victim at the moment of death (1.0 = new snake).</summary>
+    [JsonPropertyName("myWidth")]
+    public double MyWidth { get; set; }
+
+    /// <summary>World position of the victim's head at the moment of death.</summary>
+    [JsonPropertyName("myHead")]
+    public SnapshotPoint MyHead { get; set; } = new();
+
+    /// <summary>Mass (score) of the snake whose body (or head) was hit.</summary>
+    [JsonPropertyName("theirMass")]
+    public long TheirMass { get; set; }
+
+    /// <summary>Width scale of the snake whose body (or head) was hit.</summary>
+    [JsonPropertyName("theirWidth")]
+    public double TheirWidth { get; set; }
+
+    /// <summary>World position of the segment that was hit.</summary>
+    [JsonPropertyName("theirSeg")]
+    public SnapshotPoint TheirSegment { get; set; } = new();
+
+    /// <summary>Whether the segment hit was the other snake's head.</summary>
+    [JsonPropertyName("headHit"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HeadHit { get; set; }
+}
+
+/// <summary>A point in world units, rounded to tenths.</summary>
+public record SnapshotPoint
+{
+    [JsonPropertyName("x")]
+    public double X { get; set; }
+
+    [JsonPropertyName("y")]
+    public double Y { get; set; }
 }
 
 /// <summary>A cooldown perk: its perk id, the milliseconds until it can be used again (0 when ready) and until its effect ends (0 when off).</summary>

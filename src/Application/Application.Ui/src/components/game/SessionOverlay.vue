@@ -6,6 +6,7 @@ import { getText } from "@/helpers";
 import type { SessionPhase } from "@/composables/useSnakeSession";
 import { coinParts, type CoinsEarned } from "@/game/coins";
 import type { XpEarned } from "@/game/progress";
+import type { DeathReportSnapshot } from "@/types/game";
 
 const props = defineProps<{
   phase: SessionPhase;
@@ -21,7 +22,14 @@ const props = defineProps<{
   restarting?: { kept: boolean } | null;
   /** After stepping away: whether the life is waiting (docs/GAME_DESIGN.md, 5d). */
   away?: { kept: boolean } | null;
+  /** What killed this snake by collision; left out when alive or died another way. */
+  deathReport?: DeathReportSnapshot | null;
 }>();
+
+const directionLabel = (dir: string) => {
+  const map: Record<string, string> = { left: "←", up: "↑", right: "→", down: "↓" };
+  return map[dir] ?? dir;
+};
 
 const emit = defineEmits<{
   (event: "play-again"): void;
@@ -45,6 +53,24 @@ const title = computed(() => {
       <p v-if="phase === 'dead'" class="overlay-text">
         {{ getText({ key: "game.finalScore", params: { score } }) }}
       </p>
+      <div v-if="phase === 'dead' && deathReport" class="death-report" data-test="death-report">
+        <p class="death-report-title">{{ getText({ key: "game.deathReport.title" }) }}</p>
+        <dl class="death-report-grid">
+          <dt>{{ getText({ key: "game.deathReport.direction" }) }}</dt>
+          <dd>{{ directionLabel(deathReport.dir) }}</dd>
+          <dt>{{ getText({ key: "game.deathReport.yourMass" }) }}</dt>
+          <dd>{{ deathReport.myMass }}</dd>
+          <dt>{{ getText({ key: "game.deathReport.theirMass" }) }}</dt>
+          <dd>{{ deathReport.theirMass }}</dd>
+          <dt>{{ getText({ key: "game.deathReport.hitType" }) }}</dt>
+          <dd>{{ deathReport.headHit ? getText({ key: "game.deathReport.head" }) : getText({ key: "game.deathReport.body" }) }}</dd>
+          <dt>{{ getText({ key: "game.deathReport.positions" }) }}</dt>
+          <dd class="death-report-positions">
+            <span>{{ getText({ key: "game.deathReport.yourHead" }) }} ({{ Math.round(deathReport.myHead.x) }}, {{ Math.round(deathReport.myHead.y) }})</span>
+            <span>{{ getText({ key: "game.deathReport.theirSeg" }) }} ({{ Math.round(deathReport.theirSeg.x) }}, {{ Math.round(deathReport.theirSeg.y) }})</span>
+          </dd>
+        </dl>
+      </div>
       <p v-if="phase === 'dead' && coins" class="overlay-text overlay-coins" data-test="coins-earned">
         {{ getText({ key: "shop.earned" }) }} <CoinBalance :coins="coins.earned" plus />
         <span class="overlay-muted">{{ getText({ key: "shop.earnedBalance", params: { coins: coins.balance } }) }}</span>
@@ -147,5 +173,36 @@ const title = computed(() => {
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
+}
+.death-report {
+  margin: 0 0 16px;
+  padding: 12px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--snake-line);
+}
+.death-report-title {
+  margin: 0 0 8px;
+  font-family: var(--snake-pixel-font);
+  font-size: 0.85rem;
+  color: var(--snake-accent, #ffd23f);
+}
+.death-report-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 0.85rem;
+}
+.death-report-grid dt {
+  color: var(--snake-muted);
+}
+.death-report-grid dd {
+  margin: 0;
+}
+.death-report-positions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 </style>

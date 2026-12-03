@@ -383,7 +383,24 @@ public static class SnapshotBuilder
         Abilities = ToAbilities(player, now),
         PowerUps = ToPowerUps(player, now),
         Path = PathInSteps(player.Path),
+        DeathReport = ToDeathReport(player),
     };
+
+    private static SnapshotDeathReport? ToDeathReport(IPlayer player)
+    {
+        if (player.DeathReport is not Domain.Game.Entities.CollisionDeathReport report) return null;
+        return new SnapshotDeathReport
+        {
+            Direction = DirectionName(report.VictimDirection),
+            MyMass = report.VictimMass,
+            MyWidth = report.VictimWidth,
+            MyHead = new SnapshotPoint { X = Tenth(report.VictimHeadX), Y = Tenth(report.VictimHeadY) },
+            TheirMass = report.OtherMass,
+            TheirWidth = report.OtherWidth,
+            TheirSegment = new SnapshotPoint { X = Tenth(report.OtherSegmentX), Y = Tenth(report.OtherSegmentY) },
+            HeadHit = report.HeadHit,
+        };
+    }
 
     private static int? WidthPercent(double scale)
     {

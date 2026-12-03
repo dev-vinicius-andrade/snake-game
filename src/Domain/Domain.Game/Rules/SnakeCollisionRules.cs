@@ -31,22 +31,31 @@ public sealed class SnakeCollisionRules
 
     /// <summary>The snakes that collided, each with the snake it ran into: the one whose body (or head) its head overlapped first.</summary>
     public IReadOnlyDictionary<Guid, Guid> FindCollisions(IReadOnlyList<SnakeBody> snakes, double hitSize)
+        => FindCollisionDetails(snakes, hitSize).ToDictionary(d => d.VictimId, d => d.OtherId);
+
+    /// <summary>
+    /// The collisions with full detail: which segment was hit and whether it was the other snake's head. Used by the game service to build
+    /// a death report for the dying player. Falls back to an empty list when there are fewer than two snakes or the hit size is invalid.
+    /// </summary>
+    public IReadOnlyList<CollisionDetail> FindCollisionDetails(IReadOnlyList<SnakeBody> snakes, double hitSize)
     {
         ArgumentNullException.ThrowIfNull(snakes);
         if (hitSize <= 0) throw new ArgumentOutOfRangeException(nameof(hitSize), hitSize, "Must be greater than zero.");
 
-        var collisions = new Dictionary<Guid, Guid>();
-        if (snakes.Count < 2) return collisions;
-        // The box around each body, once: a head is tested against the segments of a snake only when it is at its box.
+        var details = new List<CollisionDetail>();
+        if (snakes.Count < 2) return details;
         var boxes = new Box[snakes.Count];
         for (var index = 0; index < snakes.Count; index++) boxes[index] = Box.Around(snakes[index].Segments);
         for (var index = 0; index < snakes.Count; index++)
         {
             var snake = snakes[index];
-            if (snake.Segments.Count > 0 && SnakeRunInto(snake, snakes, boxes, hitSize) is { } other) collisions[snake.Id] = other;
+            if (snake.Segments.Count > 0 && SnakeRunIntoDetailed(snake, snakes, boxes, hitSize) is { } detail) details.Add(detail);
         }
-        return collisions;
+        return details;
     }
+
+    /// <summary>Which snake died, which snake it ran into, which segment of that snake was hit, and whether it was the head.</summary>
+    public readonly record struct CollisionDetail(Guid VictimId, Guid OtherId, int SegmentIndex, bool HeadHit);
 
     private readonly record struct Box(double MinX, double MinY, double MaxX, double MaxY)
     {
@@ -68,6 +77,9 @@ public sealed class SnakeCollisionRules
     }
 
     private static Guid? SnakeRunInto(SnakeBody snake, IReadOnlyList<SnakeBody> snakes, Box[] boxes, double hitSize)
+        => SnakeRunIntoDetailed(snake, snakes, boxes, hitSize)?.OtherId;
+
+    private static CollisionDetail? SnakeRunIntoDetailed(SnakeBody snake, IReadOnlyList<SnakeBody> snakes, Box[] boxes, double hitSize)
     {
         var head = snake.Segments[^1];
         var width = snake.WidthOr(hitSize);
@@ -89,7 +101,8 @@ public sealed class SnakeCollisionRules
                     if (!FrontEdgeOverlaps(head, width, dir, segments[segment], otherWidth)) continue;
                 }
                 else if (!HitBox.Overlaps(head, width, segments[segment], otherWidth)) continue;
-                return other.Id;
+                var isHead = segment == segments.Count - 1;
+                return new CollisionDetail(snake.Id, other.Id, segment, isHead);
             }
         }
         return null;

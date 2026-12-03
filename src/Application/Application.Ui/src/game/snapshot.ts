@@ -158,6 +158,25 @@ function parseSnake(player: unknown, heard?: SnakesHeard, seen?: Set<string>): S
     skin: asString(about.skin) || undefined,
     glow: asString(about.glow) || undefined,
     wears: parseWears(about.wears),
+    deathReport: parseDeathReport(player.dr),
+  };
+}
+
+/** The collision that killed a snake, sent only to the dying player for itself. */
+function parseDeathReport(raw: unknown): import("@/types/game").DeathReportSnapshot | undefined {
+  if (!isDictionary(raw)) return undefined;
+  const myHead = isDictionary(raw.myHead) && isFinite(raw.myHead.x) && isFinite(raw.myHead.y) ? { x: raw.myHead.x, y: raw.myHead.y } : undefined;
+  const theirSeg = isDictionary(raw.theirSeg) && isFinite(raw.theirSeg.x) && isFinite(raw.theirSeg.y) ? { x: raw.theirSeg.x, y: raw.theirSeg.y } : undefined;
+  if (!myHead || !theirSeg) return undefined;
+  return {
+    dir: parseDirection(raw.dir),
+    myMass: isFinite(raw.myMass) ? raw.myMass : 0,
+    myWidth: isFinite(raw.myWidth) ? raw.myWidth : 1,
+    myHead,
+    theirMass: isFinite(raw.theirMass) ? raw.theirMass : 0,
+    theirWidth: isFinite(raw.theirWidth) ? raw.theirWidth : 1,
+    theirSeg,
+    headHit: raw.headHit === true || undefined,
   };
 }
 

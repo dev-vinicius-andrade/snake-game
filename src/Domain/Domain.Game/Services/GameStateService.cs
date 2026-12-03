@@ -803,10 +803,30 @@ public partial class GameStateService : IGameStateService
         var now = _clock.GetUtcNow();
         var livingPlayers = gameState.Players.Values.Where(player => player.IsAlive && !IsNewborn(player, now)).ToArray();
         var bodies = livingPlayers.Select(player => ToSnakeBody(player) with { Width = WidthOf(player) }).ToArray();
-        var collisions = _snakeCollisionRules.FindCollisions(bodies, _snakeConfiguration.Value.HeadSize);
-        foreach (var player in livingPlayers.Where(player => collisions.ContainsKey(player.Guid) && !EffectsOf(gameState, player).Invulnerable))
+        var details = _snakeCollisionRules.FindCollisionDetails(bodies, _snakeConfiguration.Value.HeadSize);
+        var bodyById = bodies.ToDictionary(b => b.Id);
+        foreach (var detail in details)
         {
-            if (KillPlayer(gameState, player)) RegisterKill(gameState, collisions[player.Guid], player);
+            var player = livingPlayers.FirstOrDefault(p => p.Guid == detail.VictimId);
+            if (player is not Entities.Player concretePlayer || EffectsOf(gameState, player).Invulnerable) continue;
+            // Capture the death report before killing: the player's state (mass, width, position) is still intact.
+            if (bodyById.TryGetValue(detail.VictimId, out var victimBody) && bodyById.TryGetValue(detail.OtherId, out var otherBody))
+            {
+                var victimHead = victimBody.Segments[^1];
+                var otherSeg = detail.SegmentIndex < otherBody.Segments.Count ? otherBody.Segments[detail.SegmentIndex] : otherBody.Segments[^1];
+                concretePlayer.TypedDeathReport = new CollisionDeathReport(
+                    player.CurrentDirection,
+                    player.Score,
+                    player.WidthScale,
+                    victimHead.X,
+                    victimHead.Y,
+                    gameState.Players.TryGetValue(detail.OtherId, out var otherPlayer) ? otherPlayer.Score : 0,
+                    gameState.Players.TryGetValue(detail.OtherId, out var op) ? op.WidthScale : 1,
+                    otherSeg.X,
+                    otherSeg.Y,
+                    detail.HeadHit);
+            }
+            if (KillPlayer(gameState, player)) RegisterKill(gameState, detail.OtherId, player);
         }
         return Task.CompletedTask;
     }

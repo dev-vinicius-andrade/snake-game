@@ -445,6 +445,7 @@ onBeforeUnmount(() => {
       :guest="!hasAccountToken"
       :restarting="game.restarting.value"
       :away="session.away.value"
+      :death-report="ownSnake?.deathReport"
       @play-again="play"
       @leave="leave"
     />
