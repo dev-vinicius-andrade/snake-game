@@ -13,10 +13,74 @@ Two groups of `GameplayConfig` today, each a record in `Domain.Game` whose prope
 | `snakeRules` | `SnakeRulesOptions` | Movement, Size, Boost, Shots, Food, Spawn | `snakeRules.shotCostMass`, `snakeRules.shotCooldownMilliseconds`, `snakeRules.boostSpeedMultiplier`, `snakeRules.turnRateDegreesPerSecond`, `snakeRules.maxLength`, `snakeRules.spawnProtectionSeconds` |
 | `massDamage` | `MassDamageOptions` | Damage, Healing | `massDamage.bodyShare`, `massDamage.headMinimum`, `massDamage.sizeRatioExponent`, `massDamage.healMost` |
 
-A key is the group name, a dot and the property in camel case. Values are numbers, whole numbers or true/false; each has a range, a unit
+A key is the group name, a dot and the property in camel case. Values are numbers, whole numbers, true/false or formulas (text, see
+[Formulas](#formulas)); each has a range, a unit
 and when it applies (`live`: next tick of every room; `nextLife`; `newRooms`; `restart`). The full list, with labels and ranges, is the
 schema: `GET /admin/gameplay/schema` or the MCP tool `game_settings_schema`. The game servers pick a change up with the config
 (`GET /gameplay`, every few seconds) and reconfigure the rules live.
+
+## Formulas
+
+Some rules are **formulas**: a setting of type `formula` whose value is a short expression, kept as text in its group
+(`Domain.Game/Settings/Formulas`, design in [research/CONFIG_ENGINE.md](research/CONFIG_ENGINE.md), 3b). Each default is exactly the rule
+the game had, with tests comparing it with the old code over a grid.
+
+### The language
+
+- Numbers (`12`, `0.5`, `1e-9`), names, `+ - * /`, `^` (power: right associative and above unary minus, so `-2^2` is -4 and `2^3^2`
+  is 512), parentheses.
+- Comparisons `< <= > >= == !=`, giving 1 or 0, below `+ -` (`a + 1 > b` compares the sum).
+- Functions: `min(a, b, ...)`, `max(a, b, ...)` (2 or more), `clamp(x, lo, hi)`, `floor`, `ceil`, `round` (half away from zero), `abs`,
+  `sqrt`, `log` (natural), `exp`, `pow(a, b)`, `if(cond, a, b)` (`a` when cond is not 0; only the branch taken is worked out).
+- Names are case sensitive: the formula's inputs and every number setting of its group in camel case (`shotCostMass`, `bodyShare`).
+  Nothing else: no assignment, strings, member access or other names.
+- Refused: empty, longer than 500 characters, parentheses or calls nested deeper than 32, anything outside the grammar, an unknown name or
+  function, a wrong number of arguments. The message names the place as `at position N`, N the index of the character counted from 0
+  (`Unknown name 'mas' at position 4.`); the error also carries it as `Position`.
+- On save (and check), the formula is also worked out on a grid of sample inputs (each input at its least, its largest, its example and
+  points between, at most 2000 evaluations) with the group's settings at the values being saved; every result must be a finite number
+  inside the formula's range. A change of a number setting checks the formulas of its group again: when it makes a saved formula fail,
+  the change is refused on that setting's key ("With this value snakeRules.widthFormula gives ..."); when the formula changes in the same
+  save, on the formula's key.
+
+At run time a formula is compiled once per text (cached by formula and text) and evaluating it allocates nothing. Its inputs are kept
+inside their ranges first; a result that is not a finite number (division by zero, `sqrt` of a negative, `log` of 0) is replaced by what
+the default formula gives for the same inputs; the result is then kept inside the formula's range and, for a whole-number formula,
+rounded half away from zero. The rules still keep their own guarantees whatever a formula says: a hit takes at least 1 while it takes
+anything and never more than the snake's mass, armor still multiplies it, a death drop always adds up to the mass and never has more
+pellets than mass.
+
+### The eight formulas
+
+| Key | Inputs (range, example) | Default | Range | Used by |
+|---|---|---|---|---|
+| `snakeRules.shotCostFormula` | `mass` (0..1e6, 100) | `max(shotCostMass, floor(mass * shotCostShare + 1e-9))` | 0..1e6, whole | shot cost per shot (1 up to mass 399, 2 at 400, 10 at 2000) |
+| `snakeRules.lengthFormula` | `initialLength` (1..1000, 6), `mass` (0..90000, 100) | `initialLength + floor(mass / massPerSegment)` | 1..1e6, whole | size of a snake in segments |
+| `snakeRules.widthFormula` | `mass` (0..1e6, 100) | `min(maxWidthScale, 1 + sqrt(mass / widthDoublesAtMass))` | 1..100 | width against a new snake |
+| `snakeRules.deathPelletsFormula` | `mass` (1..1e6, 100) | `min(mass, maxDeathPellets)` | 1..10000, whole | pellets of a death drop (never more than the mass) |
+| `snakeRules.boostTicksPerMassFormula` | `mass` (0..1e6, 100), `boostLengthFactor` (0..16, 1) | `ceil(boostTicksPerMass * max(1, boostLengthFactor))` | 1..10000, whole | ticks of boost that cost one mass |
+| `massDamage.bodyDamageFormula` | `mass` (0..1e6, 100), `shooterSize`, `targetSize` (1..1e6, 20) | `max(bodyMinimum, min(bodyMaxShare, bodyShare * (shooterSize / targetSize) ^ sizeRatioExponent) * mass)` | 0..1e9 | mass a body hit takes, before armor and rounding |
+| `massDamage.headDamageFormula` | same | the same with `head*` | 0..1e9 | mass a head hit takes; a mend is it at even sizes |
+| `massDamage.healFormula` | `points` (0..1e6, 40), `mass` (0..1e6, 100), `bodyHit` (0..1e9, 8) | `min(healMost, round(points / healPointsPerBodyHit * bodyHit))` | 0..1e9, whole | mass a heal gives; `bodyHit` is the body formula at even sizes |
+
+The input ranges are wide enough that play never reaches their ends (the length formula's `mass` stops at 90000 so that the default stays
+inside 1..1e6 even with `massPerSegment` at its least, 0.1).
+
+### For the manager (domain API)
+
+`GameSettings.Samples(config, changes)` gives, for every formula change that parses, a few points (every input at its example, then each
+input at its least and its largest) with the outputs the game would use. `GameSettings.Evaluate(config, request)` works out a formula key,
+its saved text or a given `Expression`, at given inputs (others at their examples) or along a sweep of one input (`points` 2..101),
+answering `errors` (by key) and `outputs` (`inputs` as used, after keeping them in range, and `output`); a text that parses but fails the
+grid gives its error and its outputs. The schema describes a formula with `type: "formula"`, `inputs: [{ name, label, min, max, example }]`,
+`names` (the group settings it may read), `integer`, and `min`/`max` as the output range; its value and default are strings.
+
+### Adding a formula
+
+Add a `string` property with `[Formula("Label", Category = ..., Description = ..., Min = ..., Max = ..., Integer = ..., Inputs = typeof(...))]`
+to a registered group, the default formula as its initializer, and next to it a `readonly record struct` of its inputs implementing
+`IFormulaInputs` (each property a `double` with `[property: FormulaInput("Label", Min = ..., Max = ..., Example = ...)]`, `Write` putting
+them in declaration order). The rule runs it through `FormulaDefinitions<TGroup>.Get(nameof(...)).Evaluate(options, new Inputs(...))`.
 
 ## Rules of a change
 
