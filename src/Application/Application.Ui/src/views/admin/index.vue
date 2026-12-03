@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from "vue";
 import AdminKeyPrompt from "@/components/admin/AdminKeyPrompt.vue";
 import GameplayEditor from "@/components/admin/GameplayEditor.vue";
 import RoomConfigDialog from "@/components/admin/RoomConfigDialog.vue";
+import RulesEditor from "@/components/admin/rules/RulesEditor.vue";
 import ForbiddenPage from "@/components/ForbiddenPage.vue";
 import TopBar from "@/components/brand/TopBar.vue";
 import { adminAccess } from "@/composables/adminAccess";
@@ -31,7 +32,7 @@ const customEvents = useAdminCustomEvents();
 const mcp = useAdminMcp();
 const configOf = ref<AdminRoom | null>(null);
 const keyInput = ref("");
-const tab = ref<"rooms" | "gameplay" | "achievements" | "cosmetics" | "events" | "mcp">("rooms");
+const tab = ref<"rooms" | "gameplay" | "rules" | "achievements" | "cosmetics" | "events" | "mcp">("rooms");
 
 /** A custom event changed: the configuration of a room lists the Trial and Live ones, so the gameplay is read again unless it has edits. */
 async function customEventsChanged() {
@@ -162,6 +163,7 @@ onMounted(async () => {
           <VTabs v-if="signedIn" v-model="tab">
             <VTab value="rooms">{{ getText({ key: "admin.tabRooms" }) }}</VTab>
             <VTab value="gameplay">{{ getText({ key: "admin.tabGameplay" }) }}</VTab>
+            <VTab value="rules" data-test="tab-rules">{{ getText({ key: "admin.tabRules" }) }}</VTab>
             <VTab value="achievements" data-test="tab-achievements">{{ getText({ key: "admin.tabAchievements" }) }}</VTab>
             <VTab value="cosmetics" data-test="tab-cosmetics">{{ getText({ key: "admin.tabCosmetics" }) }}</VTab>
             <VTab value="events" data-test="tab-events">{{ getText({ key: "admin.tabEvents" }) }}</VTab>
@@ -170,6 +172,10 @@ onMounted(async () => {
 
           <VCardText v-if="signedIn && tab === 'gameplay'">
             <GameplayEditor :gameplay="gameplay" />
+          </VCardText>
+
+          <VCardText v-else-if="signedIn && tab === 'rules'">
+            <RulesEditor />
           </VCardText>
 
           <VCardText v-else-if="signedIn && tab === 'achievements'">
