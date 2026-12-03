@@ -53,10 +53,11 @@ public sealed class AchievementService
     /// <summary>
     /// Adds one life's numbers to the account and answers with the achievements that unlocked. A report id already applied succeeds with
     /// nothing unlocked. Fails with <see cref="StatsErrors.UnknownAccount"/>, or <see cref="StatsErrors.InvalidStats"/> when there is no report id
-    /// or a known value is out of range (unknown keys are ignored).
+    /// or a known value is out of range (unknown keys are ignored). <paramref name="ruleCoins"/> and <paramref name="ruleXp"/> are what rule mechanics gave
+    /// in the life (docs/RULE_MECHANICS.md): paid with the rest, once, held to their caps whatever they say.
     /// </summary>
     public AccountResult<UnlockedAchievements> Report(Guid accountId, Guid? reportId, IReadOnlyDictionary<string, long>? counters,
-        IReadOnlyDictionary<string, long>? maxima)
+        IReadOnlyDictionary<string, long>? maxima, long ruleCoins = 0, long ruleXp = 0)
     {
         if (_accounts.Find(accountId) is not { } account)
             return AccountResult<UnlockedAchievements>.Failure(StatsErrors.UnknownAccount);
@@ -67,8 +68,8 @@ public sealed class AchievementService
         if (applied.Status == StatsApplyStatus.Rejected) return Refuse(accountId, id);
         var isNew = applied.Status == StatsApplyStatus.Applied;
         IReadOnlyList<string> unlocked = isNew ? [.. applied.Unlocked, .. ClaimUniques(account)] : applied.Unlocked;
-        var coins = isNew ? CoinsFor(account, counters, maxima, unlocked.Count) : null;
-        var xp = isNew ? XpFor(account, counters, unlocked.Count) : null;
+        var coins = isNew ? CoinsFor(account, counters, maxima, unlocked.Count, ruleCoins) : null;
+        var xp = isNew ? XpFor(account, counters, unlocked.Count, ruleXp) : null;
         return Unlocked(accountId, unlocked, coins, xp);
     }
 
@@ -130,12 +131,12 @@ public sealed class AchievementService
     /// The coins of a life that was just counted. Never fails the report: the stats are saved by now, and a manager whose database has no
     /// wallets yet must go on counting them.
     /// </summary>
-    private CoinsEarned? CoinsFor(Account account, IReadOnlyDictionary<string, long>? counters, IReadOnlyDictionary<string, long>? maxima, int unlocked)
+    private CoinsEarned? CoinsFor(Account account, IReadOnlyDictionary<string, long>? counters, IReadOnlyDictionary<string, long>? maxima, int unlocked, long ruleCoins)
     {
         if (_cosmetics is null) return null;
         try
         {
-            return _cosmetics.Earn(account, counters, maxima, unlocked);
+            return _cosmetics.Earn(account, counters, maxima, unlocked, ruleCoins);
         }
         catch (Exception exception)
         {
@@ -148,12 +149,12 @@ public sealed class AchievementService
     /// The experience of a life that was just counted. Like the coins, it never fails the report: a manager whose database has no
     /// progress table yet must go on counting stats.
     /// </summary>
-    private XpEarned? XpFor(Account account, IReadOnlyDictionary<string, long>? counters, int unlocked)
+    private XpEarned? XpFor(Account account, IReadOnlyDictionary<string, long>? counters, int unlocked, long ruleXp)
     {
         if (_progression is null) return null;
         try
         {
-            return _progression.Earn(account.Id, counters, unlocked);
+            return _progression.Earn(account.Id, counters, unlocked, ruleXp);
         }
         catch (Exception exception)
         {

@@ -1,4 +1,5 @@
 using Domain.Game.Accounts;
+using Domain.Game.Rules;
 using Library.Commons.Game.Domain.Entities;
 
 namespace Application.Manager.Api.Accounts;
@@ -54,8 +55,11 @@ public static class XpRules
 /// </summary>
 public sealed record Standing(long Xp, int Level, long IntoLevel, long ForNext);
 
-/// <summary>What is kept of the progress of an account: its experience and the day it last got the daily experience.</summary>
-public sealed record Progress(long Xp, DateOnly? LastDailyOn = null)
+/// <summary>
+/// What is kept of the progress of an account: its experience, the day it last got the daily experience, and the experience rule mechanics gave it on the
+/// UTC day <see cref="RuleXpOn"/> (<see cref="RulePayouts"/>).
+/// </summary>
+public sealed record Progress(long Xp, DateOnly? LastDailyOn = null, DateOnly? RuleXpOn = null, long RuleXpToday = 0)
 {
     public static Progress None { get; } = new(0);
 }
@@ -75,6 +79,9 @@ public interface IProgressStore
     /// the progress as it now is. Throws when it cannot be saved, and then nothing changed.
     /// </summary>
     Progress Change(Guid accountId, Func<Progress, Progress?> change);
+
+    /// <summary>What rule mechanics paid on the UTC day, over every account; <paramref name="cap"/> is the cap of a day, for those that reached it.</summary>
+    RulePaidCount RuleXpPaidOn(DateOnly day, long cap);
 }
 
 /// <summary>Progress in memory, gone at restart: what a manager without a database has.</summary>
@@ -104,10 +111,22 @@ public sealed class MemoryProgressStore : IProgressStore
             return _progress[accountId] = change(kept) ?? kept;
         }
     }
+
+    public RulePaidCount RuleXpPaidOn(DateOnly day, long cap)
+    {
+        lock (_lock)
+        {
+            var paid = _progress.Values.Where(progress => progress.RuleXpOn == day && progress.RuleXpToday > 0).Select(progress => progress.RuleXpToday).ToList();
+            return new RulePaidCount(paid.Count, paid.Sum(), paid.Count(today => today >= cap));
+        }
+    }
 }
 
-/// <summary>The experience a report gave, where the account now stands, and whether the report took it to a new level.</summary>
-public sealed record XpEarned(long Earned, Standing Standing, bool LeveledUp);
+/// <summary>
+/// The experience a report gave, where the account now stands, whether the report took it to a new level, and the part of what it gave that rule mechanics
+/// gave (<see cref="RulePayouts"/>).
+/// </summary>
+public sealed record XpEarned(long Earned, Standing Standing, bool LeveledUp, long Rules = 0);
 
 /// <summary>
 /// Experience and levels of accounts (docs/PROGRESSION.md). People and bot snakes earn by the same rule, time played included: the stats
@@ -145,23 +164,32 @@ public sealed class ProgressionService
     }
 
     /// <summary>
-    /// Gives the account the experience of a life that was just counted: that of the life, of the achievements it unlocked, and of the
-    /// first life of the day. Call it once per report applied.
+    /// Gives the account the experience of a life that was just counted: that of the life, of the achievements it unlocked, of the first life of the day,
+    /// and what rule mechanics gave in it (<paramref name="ruleXp"/>, held to their caps by <see cref="RulePayouts"/>). Call it once per report applied.
     /// </summary>
-    public XpEarned Earn(Guid accountId, IReadOnlyDictionary<string, long>? counters, int unlocked)
+    public XpEarned Earn(Guid accountId, IReadOnlyDictionary<string, long>? counters, int unlocked, long ruleXp = 0)
     {
-        var today = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
+        var today = Today;
         var rules = Rules;
         var played = XpRules.ForLife(counters, rules) + (long)Math.Max(0, unlocked) * rules.PerAchievement;
         long earned = 0;
+        long ofRules = 0;
         var before = 1;
         var progress = _progress.Change(accountId, kept =>
         {
-            earned = played + (kept.LastDailyOn == today ? 0 : rules.Daily);
+            var payout = RulePayouts.Pay(ruleXp, RuleMechanicLimits.MaxXpPerLife, RuleMechanicLimits.MaxXpPerAccountDay, kept.RuleXpOn, kept.RuleXpToday, today);
+            ofRules = payout.Paid;
+            earned = played + ofRules + (kept.LastDailyOn == today ? 0 : rules.Daily);
             before = XpRules.LevelOf(kept.Xp, rules);
-            return new Progress(kept.Xp + earned, today);
+            var changed = kept with { Xp = kept.Xp + earned, LastDailyOn = today };
+            return ofRules > 0 ? changed with { RuleXpOn = payout.Day, RuleXpToday = payout.PaidThatDay } : changed;
         });
         var standing = XpRules.StandingOf(progress.Xp, rules);
-        return new XpEarned(earned, standing, standing.Level > before);
+        return new XpEarned(earned, standing, standing.Level > before, ofRules);
     }
+
+    /// <summary>What rule mechanics paid in experience today (UTC), over every account (docs/RULE_MECHANICS.md).</summary>
+    public RulePaidCount RuleXpPaidToday() => _progress.RuleXpPaidOn(Today, RuleMechanicLimits.MaxXpPerAccountDay);
+
+    private DateOnly Today => DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
 }

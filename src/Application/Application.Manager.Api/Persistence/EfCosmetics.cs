@@ -195,11 +195,17 @@ public sealed class EfWalletStore(IDbContextFactory<SnakeDbContext> factory) : I
         var loaded = Load(context, accountId);
         if (change(loaded.Wallet) is not { } wanted) return loaded.Wallet;
         if (loaded.Head is null)
-            context.Wallets.Add(new WalletRow { AccountId = accountId, Coins = wanted.Coins, LastDailyOn = Day(wanted.LastDailyOn), Version = 1 });
+            context.Wallets.Add(new WalletRow
+            {
+                AccountId = accountId, Coins = wanted.Coins, LastDailyOn = Day(wanted.LastDailyOn), RuleCoinsOn = Day(wanted.RuleCoinsOn),
+                RuleCoinsToday = wanted.RuleCoinsToday, Version = 1,
+            });
         else
         {
             loaded.Head.Coins = wanted.Coins;
             loaded.Head.LastDailyOn = Day(wanted.LastDailyOn);
+            loaded.Head.RuleCoinsOn = Day(wanted.RuleCoinsOn);
+            loaded.Head.RuleCoinsToday = wanted.RuleCoinsToday;
             loaded.Head.Version++;
         }
         var now = DateTimeOffset.UtcNow;
@@ -222,9 +228,20 @@ public sealed class EfWalletStore(IDbContextFactory<SnakeDbContext> factory) : I
         var owned = context.OwnedCosmetics.Where(row => row.AccountId == accountId).Select(row => row.CosmeticId).ToHashSet(StringComparer.Ordinal);
         var equipped = context.EquippedCosmetics.Where(row => row.AccountId == accountId).ToList();
         var wallet = new Wallet(head?.Coins ?? 0, owned, equipped.ToDictionary(row => row.Kind, row => row.CosmeticId, StringComparer.Ordinal),
-            DateOnly.TryParseExact(head?.LastDailyOn, DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null);
+            ParseDay(head?.LastDailyOn), ParseDay(head?.RuleCoinsOn), head?.RuleCoinsToday ?? 0);
         return new Loaded(wallet, head, equipped);
     }
+
+    public RulePaidCount RuleCoinsPaidOn(DateOnly day, long cap)
+    {
+        var on = Day(day);
+        using var context = factory.CreateDbContext();
+        var paid = context.Wallets.AsNoTracking().Where(row => row.RuleCoinsOn == on && row.RuleCoinsToday > 0).Select(row => row.RuleCoinsToday).ToList();
+        return new RulePaidCount(paid.Count, paid.Sum(), paid.Count(today => today >= cap));
+    }
+
+    private static DateOnly? ParseDay(string? text)
+        => DateOnly.TryParseExact(text, DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
 
     private static string? Day(DateOnly? day) => day?.ToString(DayFormat, CultureInfo.InvariantCulture);
 

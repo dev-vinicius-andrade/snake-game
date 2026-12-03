@@ -19,6 +19,12 @@ public sealed class StatsReportRequest
 
     /// <summary>The best of the life, by <see cref="StatKeys"/> maximum key; 0 to 10 000 000 each.</summary>
     public Dictionary<string, long>? Maxima { get; set; }
+
+    /// <summary>Coins rule mechanics gave in the life (docs/RULE_MECHANICS.md); left out when none. Paid within their caps whatever it says.</summary>
+    public long? RuleCoins { get; set; }
+
+    /// <summary>Experience rule mechanics gave in the life; left out when none. Paid within their caps whatever it says.</summary>
+    public long? RuleXp { get; set; }
 }
 
 public sealed class StatsReportResponse
@@ -36,13 +42,13 @@ public sealed class StatsReportResponse
     {
         Unlocked = [.. unlocked.Ids],
         Coins = unlocked.Coins is { } coins
-            ? new CoinsEarnedResponse { Earned = coins.Earned, Balance = coins.Balance, Life = coins.Life, Achievements = coins.Achievements, Daily = coins.Daily }
+            ? new CoinsEarnedResponse { Earned = coins.Earned, Balance = coins.Balance, Life = coins.Life, Achievements = coins.Achievements, Daily = coins.Daily, Rules = coins.Rules }
             : null,
         Xp = unlocked.Xp is { } xp
             ? new XpEarnedResponse
             {
                 Earned = xp.Earned, Total = xp.Standing.Xp, Level = xp.Standing.Level, IntoLevel = xp.Standing.IntoLevel, ForNext = xp.Standing.ForNext,
-                LeveledUp = xp.LeveledUp,
+                LeveledUp = xp.LeveledUp, Rules = xp.Rules,
             }
             : null,
     };
@@ -74,6 +80,9 @@ public sealed class XpEarnedResponse : ProgressResponse
 
     /// <summary>Whether the report took the account to a new level.</summary>
     public bool LeveledUp { get; set; }
+
+    /// <summary>The part of <see cref="Earned"/> that rule mechanics gave (docs/RULE_MECHANICS.md).</summary>
+    public long Rules { get; set; }
 }
 
 public sealed class CoinsEarnedResponse
@@ -81,10 +90,11 @@ public sealed class CoinsEarnedResponse
     public long Earned { get; set; }
     public long Balance { get; set; }
 
-    /// <summary>What <see cref="Earned"/> is made of: the life itself, the achievements it unlocked, the first life of the day.</summary>
+    /// <summary>What <see cref="Earned"/> is made of: the life itself, the achievements it unlocked, the first life of the day, the rule mechanics.</summary>
     public long Life { get; set; }
     public long Achievements { get; set; }
     public long Daily { get; set; }
+    public long Rules { get; set; }
 }
 
 public sealed class UnlockedAchievementResponse
@@ -201,7 +211,7 @@ public sealed class AccountStatsController(AchievementService achievements, Acco
     [ProducesResponseType(typeof(AccountErrorResponse), StatusCodes.Status404NotFound)]
     public IActionResult Report(Guid id, [FromBody] StatsReportRequest request)
     {
-        var result = achievements.Report(id, request.ReportId, request.Counters, request.Maxima);
+        var result = achievements.Report(id, request.ReportId, request.Counters, request.Maxima, request.RuleCoins ?? 0, request.RuleXp ?? 0);
         return result.Succeeded ? Ok((StatsReportResponse)result.Value) : Refusal(result.Error);
     }
 

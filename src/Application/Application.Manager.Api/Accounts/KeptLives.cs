@@ -115,6 +115,11 @@ public sealed class KeptLifeReport
     public Guid ReportId { get; set; }
     public Dictionary<string, long> Counters { get; set; } = [];
     public Dictionary<string, long> Maxima { get; set; } = [];
+
+    /// <summary>Coins and experience rule mechanics gave in the life (docs/RULE_MECHANICS.md); left out when none.</summary>
+    public long? RuleCoins { get; set; }
+
+    public long? RuleXp { get; set; }
 }
 
 public static class KeptLifeErrors
@@ -292,7 +297,7 @@ public sealed class KeptLifeService
         try
         {
             var report = JsonSerializer.Deserialize<KeptLifeReport>(record.AbandonReport, WebJson);
-            if (report is not null) _achievements.Report(account, report.ReportId, report.Counters, report.Maxima);
+            if (report is not null) _achievements.Report(account, report.ReportId, report.Counters, report.Maxima, report.RuleCoins ?? 0, report.RuleXp ?? 0);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

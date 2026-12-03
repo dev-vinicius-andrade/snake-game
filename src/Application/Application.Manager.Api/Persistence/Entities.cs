@@ -173,6 +173,12 @@ public sealed class WalletRow
     /// <summary>The UTC day the account last got the daily coins, as <c>2026-11-29</c>; null when it never did.</summary>
     public string? LastDailyOn { get; set; }
 
+    /// <summary>The UTC day <see cref="RuleCoinsToday"/> is of, as <c>2026-12-03</c>; null when rule mechanics never paid the account (docs/RULE_MECHANICS.md).</summary>
+    public string? RuleCoinsOn { get; set; }
+
+    /// <summary>The coins rule mechanics paid the account on <see cref="RuleCoinsOn"/>: held to the cap of a day.</summary>
+    public long RuleCoinsToday { get; set; }
+
     public int Version { get; set; }
 }
 
@@ -188,6 +194,12 @@ public sealed class ProgressRow
 
     /// <summary>The UTC day the account last got the daily experience, as <c>2026-11-30</c>; null when it never did.</summary>
     public string? LastDailyOn { get; set; }
+
+    /// <summary>The UTC day <see cref="RuleXpToday"/> is of; null when rule mechanics never paid the account (docs/RULE_MECHANICS.md).</summary>
+    public string? RuleXpOn { get; set; }
+
+    /// <summary>The experience rule mechanics paid the account on <see cref="RuleXpOn"/>: held to the cap of a day.</summary>
+    public long RuleXpToday { get; set; }
 
     public int Version { get; set; }
 }

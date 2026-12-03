@@ -28,6 +28,7 @@ public static class McpToolGate
         typeof(GameSettingsReadTools),
         typeof(GamePresetReadTools),
         typeof(RuleMechanicReadTools),
+        typeof(RuleRewardReadTools),
         typeof(WorldEventWriteTools),
         typeof(PerkWriteTools),
         typeof(RewardWriteTools),

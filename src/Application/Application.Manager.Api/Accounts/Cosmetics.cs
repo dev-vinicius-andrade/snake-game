@@ -1,5 +1,6 @@
 using System.Globalization;
 using Domain.Game.Accounts;
+using Domain.Game.Rules;
 using System.Text.RegularExpressions;
 using Library.Commons.Game.Domain.Entities;
 
@@ -303,8 +304,12 @@ public static class CoinRules
     }
 }
 
-/// <summary>What an account has: its coins, the cosmetics it bought, the one it wears of each kind, and the day it last got the daily coins.</summary>
-public sealed record Wallet(long Coins, IReadOnlySet<string> Owned, IReadOnlyDictionary<string, string> Equipped, DateOnly? LastDailyOn = null)
+/// <summary>
+/// What an account has: its coins, the cosmetics it bought, the one it wears of each kind, the day it last got the daily coins, and the coins rule mechanics
+/// paid it on the UTC day <see cref="RuleCoinsOn"/> (<see cref="RulePayouts"/>).
+/// </summary>
+public sealed record Wallet(long Coins, IReadOnlySet<string> Owned, IReadOnlyDictionary<string, string> Equipped, DateOnly? LastDailyOn = null,
+    DateOnly? RuleCoinsOn = null, long RuleCoinsToday = 0)
 {
     public static Wallet Empty { get; } = new(0, new HashSet<string>(StringComparer.Ordinal), new Dictionary<string, string>(StringComparer.Ordinal));
 
@@ -347,6 +352,9 @@ public interface IWalletStore
 
     /// <summary>Whether any account has the claim on the cosmetic.</summary>
     bool IsClaimed(string cosmeticId);
+
+    /// <summary>What rule mechanics paid on the UTC day, over every account; <paramref name="cap"/> is the cap of a day, for those that reached it.</summary>
+    RulePaidCount RuleCoinsPaidOn(DateOnly day, long cap);
 }
 
 /// <summary>Wallets in memory, gone at restart: what a manager without a database has.</summary>
@@ -396,6 +404,15 @@ public sealed class MemoryWalletStore : IWalletStore
     {
         lock (_lock) return _wallets.Values.Any(wallet => wallet.Owned.Contains(cosmeticId));
     }
+
+    public RulePaidCount RuleCoinsPaidOn(DateOnly day, long cap)
+    {
+        lock (_lock)
+        {
+            var paid = _wallets.Values.Where(wallet => wallet.RuleCoinsOn == day && wallet.RuleCoinsToday > 0).Select(wallet => wallet.RuleCoinsToday).ToList();
+            return new RulePaidCount(paid.Count, paid.Sum(), paid.Count(today => today >= cap));
+        }
+    }
 }
 
 public enum CosmeticChange
@@ -439,7 +456,8 @@ public sealed class CodeCosmeticCatalog : ICosmeticCatalog
 /// <param name="Life">What the life gave by what it did.</param>
 /// <param name="Achievements">What the achievements it unlocked gave.</param>
 /// <param name="Daily">The coins of the first life of the day, 0 when it was not that.</param>
-public sealed record CoinsEarned(long Earned, long Balance, long Life = 0, long Achievements = 0, long Daily = 0);
+/// <param name="Rules">What rule mechanics gave in the life, within their caps (<see cref="RulePayouts"/>).</param>
+public sealed record CoinsEarned(long Earned, long Balance, long Life = 0, long Achievements = 0, long Daily = 0, long Rules = 0);
 
 /// <summary>
 /// What other players see an account wear: the ids of its skin and its glow, and in <see cref="Wears"/> the ids of what it wears of the
@@ -559,10 +577,11 @@ public sealed class CosmeticsService
     }
 
     /// <summary>
-    /// Gives the account the coins of a life that was just counted: those of the life, of the achievements it unlocked, and of the first
-    /// life of the day that earned coins by what it did. Call it once per report applied. A bot snake then spends like a player would (<see cref="BotBuysChance"/>).
+    /// Gives the account the coins of a life that was just counted: those of the life, of the achievements it unlocked, of the first life of the day that
+    /// earned coins by what it did, and those rule mechanics gave in it (<paramref name="ruleCoins"/>, held to their caps by <see cref="RulePayouts"/>; they do
+    /// not use the day up). Call it once per report applied. A bot snake then spends like a player would (<see cref="BotBuysChance"/>).
     /// </summary>
-    public CoinsEarned Earn(Account account, IReadOnlyDictionary<string, long>? counters, IReadOnlyDictionary<string, long>? maxima, int unlocked)
+    public CoinsEarned Earn(Account account, IReadOnlyDictionary<string, long>? counters, IReadOnlyDictionary<string, long>? maxima, int unlocked, long ruleCoins = 0)
     {
         ArgumentNullException.ThrowIfNull(account);
         var today = Today;
@@ -570,17 +589,24 @@ public sealed class CosmeticsService
         long life = CoinRules.ForLife(counters, maxima, rules);
         long achievements = (long)Math.Max(0, unlocked) * rules.PerAchievement;
         long daily = 0;
+        long ofRules = 0;
         var wallet = _wallets.Change(account.Id, kept =>
         {
             // The coins of the day are for a life that did something: until one does, the day is not used up.
             daily = life > 0 && kept.LastDailyOn != today ? rules.Daily : 0;
-            return kept with { Coins = kept.Coins + life + achievements + daily, LastDailyOn = daily > 0 ? today : kept.LastDailyOn };
+            var payout = RulePayouts.Pay(ruleCoins, RuleMechanicLimits.MaxCoinsPerLife, RuleMechanicLimits.MaxCoinsPerAccountDay, kept.RuleCoinsOn, kept.RuleCoinsToday, today);
+            ofRules = payout.Paid;
+            var changed = kept with { Coins = kept.Coins + life + achievements + daily + ofRules, LastDailyOn = daily > 0 ? today : kept.LastDailyOn };
+            return ofRules > 0 ? changed with { RuleCoinsOn = payout.Day, RuleCoinsToday = payout.PaidThatDay } : changed;
         });
-        var earned = life + achievements + daily;
+        var earned = life + achievements + daily + ofRules;
         wallet = WithWhatWasEarned(account.Id, wallet);
         if (account.IsBot && earned > 0) wallet = SpendAsABot(account.Id, wallet);
-        return new CoinsEarned(earned, wallet.Coins, life, achievements, daily);
+        return new CoinsEarned(earned, wallet.Coins, life, achievements, daily, ofRules);
     }
+
+    /// <summary>What rule mechanics paid in coins today (UTC), over every account (docs/RULE_MECHANICS.md).</summary>
+    public RulePaidCount RuleCoinsPaidToday() => _wallets.RuleCoinsPaidOn(Today, RuleMechanicLimits.MaxCoinsPerAccountDay);
 
     /// <summary>A bot wears what it buys: anything others see. It has no use for what only its owner sees or hears (a background, music, sounds).</summary>
     private Wallet SpendAsABot(Guid accountId, Wallet wallet)

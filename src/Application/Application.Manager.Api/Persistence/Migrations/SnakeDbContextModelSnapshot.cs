@@ -1580,6 +1580,15 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("last_daily_on");
 
+                    b.Property<string>("RuleXpOn")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("rule_xp_on");
+
+                    b.Property<long>("RuleXpToday")
+                        .HasColumnType("bigint")
+                        .HasColumnName("rule_xp_today");
+
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("integer")
@@ -1910,6 +1919,15 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
                         .HasColumnName("last_daily_on");
+
+                    b.Property<string>("RuleCoinsOn")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("rule_coins_on");
+
+                    b.Property<long>("RuleCoinsToday")
+                        .HasColumnType("bigint")
+                        .HasColumnName("rule_coins_today");
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()

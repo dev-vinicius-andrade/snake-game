@@ -51,21 +51,37 @@ public sealed class EfProgressStore(IDbContextFactory<SnakeDbContext> factory) :
         var kept = Of(row);
         if (change(kept) is not { } wanted) return kept;
         if (row is null)
-            context.Progress.Add(new ProgressRow { AccountId = accountId, Xp = wanted.Xp, LastDailyOn = Day(wanted.LastDailyOn), Version = 1 });
+            context.Progress.Add(new ProgressRow
+            {
+                AccountId = accountId, Xp = wanted.Xp, LastDailyOn = Day(wanted.LastDailyOn), RuleXpOn = Day(wanted.RuleXpOn), RuleXpToday = wanted.RuleXpToday, Version = 1,
+            });
         else
         {
             row.Xp = wanted.Xp;
             row.LastDailyOn = Day(wanted.LastDailyOn);
+            row.RuleXpOn = Day(wanted.RuleXpOn);
+            row.RuleXpToday = wanted.RuleXpToday;
             row.Version++;
         }
         context.SaveChanges();
         return wanted;
     }
 
+    public RulePaidCount RuleXpPaidOn(DateOnly day, long cap)
+    {
+        var on = Day(day);
+        using var context = factory.CreateDbContext();
+        var paid = context.Progress.AsNoTracking().Where(row => row.RuleXpOn == on && row.RuleXpToday > 0).Select(row => row.RuleXpToday).ToList();
+        return new RulePaidCount(paid.Count, paid.Sum(), paid.Count(today => today >= cap));
+    }
+
     private static Progress Of(ProgressRow? row)
         => row is null
             ? Progress.None
-            : new Progress(row.Xp, DateOnly.TryParseExact(row.LastDailyOn, DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null);
+            : new Progress(row.Xp, ParseDay(row.LastDailyOn), ParseDay(row.RuleXpOn), row.RuleXpToday);
+
+    private static DateOnly? ParseDay(string? text)
+        => DateOnly.TryParseExact(text, DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
 
     private static string? Day(DateOnly? day) => day?.ToString(DayFormat, CultureInfo.InvariantCulture);
 }
