@@ -28,6 +28,9 @@ public sealed class RuleMechanicInvalidException(IReadOnlyList<RuleMechanicError
     public IReadOnlyList<RuleMechanicError> Errors { get; } = errors;
 }
 
+/// <summary>What one expression of a rule gave (<see cref="RuleMechanicRules.Evaluate"/>): the value, or the errors instead.</summary>
+public sealed record RuleExpressionValue(double? Value, IReadOnlyList<RuleMechanicError> Errors);
+
 /// <summary>One number field of an effect: its name, what it is, the range it is kept in, and whether it is a whole number.</summary>
 public sealed record RuleEffectField(string Name, string Label, double Min, double Max, bool Integer, string? Default = null);
 
@@ -103,6 +106,49 @@ public static partial class RuleMechanicRules
             "warningMilliseconds" => effect.WarningMilliseconds,
             _ => null
         };
+    }
+
+    /// <summary>
+    /// The value of one expression of a <paramref name="trigger"/> rule at the given inputs (the editor's calculator): parsed with only the names the trigger may
+    /// read, each input kept inside its range as at run time, an input not given at its example, the settings at the values of <paramref name="settings"/> (null:
+    /// the defaults). Errors (field <c>trigger</c>, <c>expression</c> or <c>inputs.&lt;name&gt;</c>) instead of a value when the trigger is not known, an input is
+    /// not one of the trigger's, the expression does not parse, or it gives no number.
+    /// </summary>
+    public static RuleExpressionValue Evaluate(RuleTrigger trigger, string? expression, IReadOnlyDictionary<string, double>? inputs, GameplayConfig? settings = null)
+    {
+        var errors = new List<RuleMechanicError>();
+        if (!Enum.IsDefined(trigger))
+            return new RuleExpressionValue(null, [new RuleMechanicError("", "trigger", $"The trigger must be one of {string.Join(", ", Enum.GetNames<RuleTrigger>())}.")]);
+        var known = RuleMechanicInputs.AllOf(trigger);
+        foreach (var name in inputs?.Keys ?? Enumerable.Empty<string>())
+            if (!known.Any(input => input.Name == name)) errors.Add(new RuleMechanicError("", $"inputs.{name}", $"A {trigger} rule has no input {name}."));
+        if (string.IsNullOrWhiteSpace(expression))
+        {
+            errors.Add(new RuleMechanicError("", "expression", "It is empty."));
+            return new RuleExpressionValue(null, errors);
+        }
+        var slots = RuleMechanicInputs.SlotNames(trigger);
+        var parsed = Formula.Parse(expression, slots.ToHashSet(StringComparer.Ordinal));
+        if (parsed.Tree is not { } tree)
+        {
+            var error = parsed.Errors[0];
+            errors.Add(new RuleMechanicError("", "expression", error.Describe()) { Position = error.Position });
+            return new RuleExpressionValue(null, errors);
+        }
+        if (errors.Count > 0) return new RuleExpressionValue(null, errors);
+        var values = new double[slots.Count];
+        for (var index = 0; index < known.Count; index++)
+        {
+            var input = known[index];
+            var given = inputs is not null && inputs.TryGetValue(input.Name, out var value) && double.IsFinite(value) ? value : input.Example;
+            values[index] = Math.Clamp(given, input.Min, input.Max);
+        }
+        var settingValues = RuleMechanicSettings.ValuesOf(settings);
+        for (var index = 0; index < settingValues.Length && known.Count + index < values.Length; index++) values[known.Count + index] = settingValues[index];
+        var result = FormulaCompiler.Compile(tree, slots).Evaluate(values);
+        return double.IsFinite(result)
+            ? new RuleExpressionValue(result, [])
+            : new RuleExpressionValue(null, [new RuleMechanicError("", "expression", $"Gives {Text(result)} at these inputs; it must give a number.")]);
     }
 
     /// <summary>Throws <see cref="RuleMechanicInvalidException"/> with every error when the rules would not be accepted.</summary>

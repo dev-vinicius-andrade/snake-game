@@ -67,6 +67,31 @@ public sealed class RuleMechanicsAdmin(IGameplayConfigStore store, McpChangeLog?
     }
 
     /// <summary>
+    /// The value of one expression of a <paramref name="trigger"/> rule at <paramref name="inputs"/> (the editor's calculator), with the settings in force: the
+    /// same names and parsing as a saved rule, an input not given at its example, every input kept in its range as at run time. Problems (<c>path: message</c>)
+    /// instead of a value for an unknown trigger, an input of the wrong kind or not of the trigger, an expression that does not parse or gives no number.
+    /// Nothing is saved.
+    /// </summary>
+    public (double? Value, IReadOnlyList<string> Problems) Evaluate(string? trigger, string? expression, IEnumerable<KeyValuePair<string, JsonElement>>? inputs)
+    {
+        var problems = new List<string>();
+        if (string.IsNullOrWhiteSpace(trigger) || int.TryParse(trigger, out _) || !Enum.TryParse<RuleTrigger>(trigger.Trim(), ignoreCase: true, out var known) || !Enum.IsDefined(known))
+        {
+            problems.Add($"trigger: The trigger must be one of {string.Join(", ", Enum.GetNames<RuleTrigger>())}.");
+            known = default;
+        }
+        var numbers = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var (name, value) in inputs ?? [])
+        {
+            if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number)) numbers[name] = number;
+            else problems.Add($"inputs.{name}: It is a number.");
+        }
+        if (problems.Count > 0) return (null, problems);
+        var result = RuleMechanicRules.Evaluate(known, expression, numbers, store.Current.Config);
+        return (result.Value, RuleMechanicWords.Problems(result.Errors, null));
+    }
+
+    /// <summary>
     /// Creates the rule (version 1), or replaces the one with its id when <paramref name="rule"/> carries that one's version (then one more). The same rule
     /// again changes nothing. <paramref name="tool"/> names the change in the change log; <paramref name="expectedRevision"/>, when given, is the revision
     /// the change was worked out on (an MCP confirm): another one refuses it.

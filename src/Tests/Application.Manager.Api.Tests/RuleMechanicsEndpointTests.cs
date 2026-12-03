@@ -121,6 +121,34 @@ public sealed class RuleMechanicsEndpointTests
     }
 
     [Fact]
+    public async Task Evaluate_IsTheValue_InputsDefaultedAndClamped_Or400WithTheProblems()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        host.Store.Update(host.Store.Current.Config with { SnakeRules = new SnakeRulesOptions { ShotCostMass = 6 } });
+        var revision = host.Store.Current.Revision;
+
+        async Task<(HttpStatusCode, JsonElement)> EvaluateAsync(object body) => await SendAsync(host, Request(HttpMethod.Post, "/admin/rule-mechanics/evaluate", body));
+
+        var (fires, firesBody) = await EvaluateAsync(new { trigger = "Kill", expression = "otherMass >= 2 * mass", inputs = new { otherMass = 400, mass = 150 } });
+        var (example, exampleBody) = await EvaluateAsync(new { trigger = "Kill", expression = "mass" });
+        var (clamped, clampedBody) = await EvaluateAsync(new { trigger = "Eat", expression = "foodValue + shotCostMass", inputs = new { foodValue = 1e9 } });
+        var (unknownTrigger, unknownTriggerBody) = await EvaluateAsync(new { trigger = "Dance", expression = "1" });
+        var (parse, parseBody) = await EvaluateAsync(new { trigger = "Eat", expression = "mass +" });
+        var (input, inputBody) = await EvaluateAsync(new { trigger = "Eat", expression = "mass", inputs = new { otherMass = 3 } });
+
+        Assert.Equal((HttpStatusCode.OK, 1.0), (fires, firesBody.GetProperty("value").GetDouble()));
+        Assert.Equal((HttpStatusCode.OK, 200.0), (example, exampleBody.GetProperty("value").GetDouble()));
+        Assert.Equal((HttpStatusCode.OK, 1006.0), (clamped, clampedBody.GetProperty("value").GetDouble()));
+        Assert.Equal(HttpStatusCode.BadRequest, unknownTrigger);
+        Assert.StartsWith("trigger: ", Assert.Single(Problems(unknownTriggerBody)));
+        Assert.Equal(HttpStatusCode.BadRequest, parse);
+        Assert.StartsWith("expression: ", Assert.Single(Problems(parseBody)));
+        Assert.Equal(HttpStatusCode.BadRequest, input);
+        Assert.StartsWith("inputs.otherMass: ", Assert.Single(Problems(inputBody)));
+        Assert.Equal(revision, host.Store.Current.Revision);
+    }
+
+    [Fact]
     public async Task Put_Creates_ThenReplacesOneVersionUp_400WhenItDoesNotHoldUp_409WhenTheVersionIsStale()
     {
         await using var host = await McpTestHost.StartAsync();
@@ -197,6 +225,7 @@ public sealed class RuleMechanicsEndpointTests
     [InlineData("GET", "/admin/rule-mechanics/options")]
     [InlineData("GET", "/admin/rule-mechanics/giant-slayer")]
     [InlineData("POST", "/admin/rule-mechanics/check")]
+    [InlineData("POST", "/admin/rule-mechanics/evaluate")]
     [InlineData("PUT", "/admin/rule-mechanics/giant-slayer")]
     [InlineData("PUT", "/admin/rule-mechanics/giant-slayer/status")]
     [InlineData("DELETE", "/admin/rule-mechanics/giant-slayer")]

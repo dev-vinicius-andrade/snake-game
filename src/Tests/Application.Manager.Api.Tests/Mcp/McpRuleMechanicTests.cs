@@ -70,6 +70,21 @@ public sealed class McpRuleMechanicTests
     }
 
     [Fact]
+    public async Task EvaluateRuleExpression_GivesTheValue_OrTheProblems_ToAReadKey()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        await using var reader = await host.ClientAsync(McpTestHost.ReadKey);
+
+        var fires = Json(await reader.CallToolAsync("evaluate_rule_expression",
+            Args(("trigger", "kill"), ("expression", "otherMass >= 2 * mass"), ("inputs", new Dictionary<string, object?> { ["otherMass"] = 400, ["mass"] = 150 }))));
+        var refused = Json(await reader.CallToolAsync("evaluate_rule_expression", Args(("trigger", "Eat"), ("expression", "otherMass"))));
+
+        Assert.Equal(1, fires.GetProperty("value").GetDouble());
+        Assert.StartsWith("expression: ", refused.GetProperty("problems")[0].GetString());
+        Assert.False(refused.TryGetProperty("value", out _));
+    }
+
+    [Fact]
     public async Task AFieldARuleDoesNotHave_IsRefused_NotIgnored()
     {
         await using var host = await McpTestHost.StartAsync();

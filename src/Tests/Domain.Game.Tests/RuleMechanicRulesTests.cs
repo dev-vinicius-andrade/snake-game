@@ -46,6 +46,31 @@ public sealed class RuleMechanicRulesTests
     }
 
     [Fact]
+    public void Evaluate_WorksOutAnExpression_InputsClampedAndDefaulted_SettingsByName()
+    {
+        // otherMass given, mass at its example (200); a mass past its range is kept at its most
+        Assert.Equal(1, RuleMechanicRules.Evaluate(RuleTrigger.Kill, "otherMass >= 2 * mass", new Dictionary<string, double> { ["otherMass"] = 400 }).Value);
+        Assert.Equal(0, RuleMechanicRules.Evaluate(RuleTrigger.Kill, "otherMass >= 2 * mass", new Dictionary<string, double> { ["otherMass"] = 399 }).Value);
+        Assert.Equal(100_000, RuleMechanicRules.Evaluate(RuleTrigger.Eat, "mass", new Dictionary<string, double> { ["mass"] = 5e9 }).Value);
+        var settings = new GameplayConfig { SnakeRules = new SnakeRulesOptions { ShotCostMass = 7 } };
+        Assert.Equal(14, RuleMechanicRules.Evaluate(RuleTrigger.Eat, "shotCostMass * 2", null, settings).Value);
+    }
+
+    [Fact]
+    public void Evaluate_RefusesAnInputOfAnotherTrigger_AnExpressionThatDoesNotParse_AndNoNumber()
+    {
+        var input = RuleMechanicRules.Evaluate(RuleTrigger.Eat, "mass", new Dictionary<string, double> { ["otherMass"] = 1 });
+        var parse = RuleMechanicRules.Evaluate(RuleTrigger.Eat, "otherMass + 1", null);
+        var nan = RuleMechanicRules.Evaluate(RuleTrigger.Eat, "sqrt(0 - 1)", null);
+
+        Assert.Equal(("inputs.otherMass", (double?)null), (Assert.Single(input.Errors).Field, input.Value));
+        Assert.Equal("expression", Assert.Single(parse.Errors).Field);
+        Assert.NotNull(parse.Errors[0].Position);
+        Assert.Equal("expression", Assert.Single(nan.Errors).Field);
+        Assert.Equal("trigger", Assert.Single(RuleMechanicRules.Evaluate((RuleTrigger)99, "1", null).Errors).Field);
+    }
+
+    [Fact]
     public void TheVersion_CountsTheSaves_FromOne()
     {
         Assert.Empty(ErrorsOf(rule => rule with { Version = 7 }));

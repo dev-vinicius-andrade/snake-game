@@ -31,6 +31,28 @@ public class AdminRuleMechanicsController(RuleMechanicsAdmin rules) : Controller
     public IActionResult Check([FromBody] JsonElement body)
         => Read(body, out var problem) is { } rule ? Json(new { problems = rules.Check(rule) }) : BadRequest(new { problems = new[] { problem } });
 
+    /// <summary>
+    /// The value of one expression (the calculator): <c>{ trigger, expression, inputs: { name: number } }</c> to 200 <c>{ value }</c>, or 400
+    /// <c>{ problems }</c>. An input left out is at its example; every input is kept in its range, as at run time. Nothing is saved.
+    /// </summary>
+    [HttpPost("evaluate")]
+    public IActionResult Evaluate([FromBody] JsonElement body)
+    {
+        if (body.ValueKind != JsonValueKind.Object) return BadRequest(new { problems = new[] { "Send { trigger, expression, inputs }." } });
+        var trigger = body.TryGetProperty("trigger", out var triggerValue) && triggerValue.ValueKind == JsonValueKind.String ? triggerValue.GetString() : null;
+        if (body.TryGetProperty("expression", out var expressionValue) && expressionValue.ValueKind is not (JsonValueKind.String or JsonValueKind.Null))
+            return BadRequest(new { problems = new[] { "expression: It is a text." } });
+        var expression = expressionValue.ValueKind == JsonValueKind.String ? expressionValue.GetString() : null;
+        IEnumerable<KeyValuePair<string, JsonElement>>? inputs = null;
+        if (body.TryGetProperty("inputs", out var inputsValue) && inputsValue.ValueKind != JsonValueKind.Null)
+        {
+            if (inputsValue.ValueKind != JsonValueKind.Object) return BadRequest(new { problems = new[] { "inputs: It is an object of input name to number." } });
+            inputs = inputsValue.EnumerateObject().Select(property => new KeyValuePair<string, JsonElement>(property.Name, property.Value)).ToList();
+        }
+        var (value, problems) = rules.Evaluate(trigger, expression, inputs);
+        return value is { } number && problems.Count == 0 ? Json(new { value = number }) : BadRequest(new { problems });
+    }
+
     /// <summary>Creates the rule (version 1), or replaces the one with this id when the body carries its version (then one more).</summary>
     [HttpPut("{id}")]
     public IActionResult Put(string id, [FromBody] JsonElement body)

@@ -70,6 +70,20 @@ public sealed class RuleMechanicReadTools(RuleMechanicsAdmin rules)
         return McpResults.Ok(new { valid = problems.Count == 0, problems });
     }
 
+    [McpServerTool(Name = "evaluate_rule_expression", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
+    [Description("Works out one expression of a rule mechanic (a condition or an effect's number) with the settings in force, at the given inputs: an input left out is at its "
+                 + "example, and every input is kept in its range as the game keeps it. Answers { value } or, instead, { problems } as path: message (trigger, expression, "
+                 + "inputs.<name>): an unknown trigger, an input the trigger does not have, an expression that does not parse or gives no number. Changes nothing. "
+                 + "rule_mechanic_options lists the triggers, their inputs and the settings an expression may read.")]
+    public CallToolResult EvaluateRuleExpression(
+        [Description("The trigger whose inputs the expression reads, for example Kill.")] string trigger,
+        [Description("The expression, for example otherMass >= 2 * mass.")] string expression,
+        [Description("The inputs by name, for example {\"otherMass\": 400, \"mass\": 150}; an input left out is at its example.")] IReadOnlyDictionary<string, JsonElement>? inputs = null)
+    {
+        var (value, problems) = rules.Evaluate(trigger, expression, inputs);
+        return value is { } number && problems.Count == 0 ? McpResults.Ok(new { value = number }) : McpResults.Ok(new { problems });
+    }
+
     internal const string RuleParameter = "The whole rule: field name to value, by the names rule_mechanic_options lists (camel case; enums by name, for example trigger Kill, "
                                           + "effect PowerUp). Needs at least id, trigger and effects. Left out, a field has its default; a status left out is Off.";
 

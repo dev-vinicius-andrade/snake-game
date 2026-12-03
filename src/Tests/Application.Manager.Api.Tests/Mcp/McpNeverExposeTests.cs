@@ -119,6 +119,7 @@ public sealed class McpNeverExposeTests
             ("rule_mechanic_options", new()),
             ("check_rule_mechanic", new() { ["rule"] = McpRuleMechanicTests.Written(RuleMechanicSamples.ZoneTax()) }),
             ("rule_giant_slayer", new()),
+            ("evaluate_rule_expression", new() { ["trigger"] = "Kill", ["expression"] = "otherMass >= 2 * mass", ["inputs"] = new Dictionary<string, object?> { ["otherMass"] = 400 } }),
         };
         calls.AddRange(new[] { "overview", "perks", "perk_options", "prizes", "world_events" }.Select(part => ("gameplay_config", new Dictionary<string, object?> { ["part"] = part })));
         calls.AddRange(host.Store.Current.Config.Perks.Perks.Select(perk => ("gameplay_config", new Dictionary<string, object?> { ["part"] = "perk", ["id"] = perk.Id })));
