@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { exportFileName, planOf, planValue, presetDetail, presetsOf, readExport } from "./rulesTransfer";
+import en from "@/locales/messages/en";
+import pt from "@/locales/messages/pt";
+import { exportFileName, planOf, planValue, presetDetail, presetsOf, readExport, transferErrorKey } from "./rulesTransfer";
 
 const settings = [{ key: "snakeRules.shotRange" }, { key: "massDamage.bodyShare" }, { key: "snakeRules.lengthFormula" }];
 const current = { "snakeRules.shotRange": 400, "massDamage.bodyShare": 0.08, "snakeRules.lengthFormula": "mass / 2" };
@@ -53,6 +55,23 @@ describe("presets", () => {
     expect(presetDetail(presets[0], (iso) => iso.slice(0, 10))).toEqual({ by: "owner", date: "2026-12-02", count: 40 });
     expect(presetsOf({ stored: false, presets: [] })).toEqual([]);
     expect(presetsOf(null)).toEqual([]);
+  });
+});
+
+describe("texts", () => {
+  it("say why a call failed, with the admin page's texts for a refused key or an unreachable server", () => {
+    expect(transferErrorKey("revisionChanged")).toBe("admin.rules.transfer.revisionChanged");
+    expect(transferErrorKey("presetsNotKept")).toBe("admin.rules.transfer.presetsNotKept");
+    expect(transferErrorKey("invalidKey")).toBe("admin.invalidKey");
+    expect(transferErrorKey("unavailable")).toBe("admin.unavailable");
+    expect(transferErrorKey("other")).toBe("admin.unavailable");
+  });
+
+  it("exist in English and Portuguese alike", () => {
+    expect(Object.keys(pt.admin.rules.transfer)).toEqual(Object.keys(en.admin.rules.transfer));
+    for (const error of ["revisionChanged", "presetsNotKept", "unknownPreset", "invalid", "notJson", "notExport", "version"]) {
+      expect(Object.keys(en.admin.rules.transfer)).toContain(error);
+    }
   });
 });
 

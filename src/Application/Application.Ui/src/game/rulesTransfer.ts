@@ -12,6 +12,9 @@ export interface PresetSummary {
   settings: number;
 }
 
+/** What the preset dialog is asked to do: apply a preset (after showing what changes), delete one, or save the current settings as one. */
+export type PresetAction = { kind: "apply"; name: string } | { kind: "delete"; name: string } | { kind: "save" };
+
 /** One setting a preset or a file would change: what the server has now and what it would get. */
 export interface PlanChange {
   key: string;
@@ -93,6 +96,12 @@ export function presetsOf(body: unknown): PresetSummary[] {
 export function presetDetail(preset: PresetSummary, formatDate: (iso: string) => string): { by: string; date: string; count: number } {
   return { by: preset.createdBy, date: preset.createdAt ? formatDate(preset.createdAt) : "", count: preset.settings };
 }
+
+const TRANSFER_ERRORS = ["revisionChanged", "presetsNotKept", "unknownPreset", "invalid"];
+
+/** The locale key of why a preset, export or import call failed; the admin page's own texts for a refused credential or an unreachable server. */
+export const transferErrorKey = (error: string): string =>
+  TRANSFER_ERRORS.includes(error) ? `admin.rules.transfer.${error}` : error === "invalidKey" ? "admin.invalidKey" : "admin.unavailable";
 
 /** A value as the plan shows it. */
 export const planValue = (value: unknown): string => (value === undefined ? "—" : typeof value === "string" ? value : JSON.stringify(value));
