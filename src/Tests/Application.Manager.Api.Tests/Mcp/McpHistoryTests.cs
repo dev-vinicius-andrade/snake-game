@@ -191,6 +191,8 @@ public sealed class McpHistoryTests
             ("start_custom_event", Args(("id", "gold-rush"), ("room", privateRoom.ToString()))),
             ("set_custom_event_status", Args(("id", "gold-rush"), ("status", "off"))),
             ("delete_custom_event", Args(("id", "gold-rush"))),
+            ("change_game_settings", Args(("changes", new[] { new Dictionary<string, object?> { ["key"] = "snakeRules.shotCostMass", ["value"] = 3 } }))),
+            ("reset_game_settings", Args(("keys", new[] { "snakeRules.shotCostMass" }))),
         };
 
         foreach (var (tool, arguments) in calls) await TwoCallsAsync(client, tool, arguments, tokens);

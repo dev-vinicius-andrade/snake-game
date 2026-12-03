@@ -39,6 +39,7 @@ public static class McpServiceCollectionExtensions
         services.AddSingleton<McpCustomEventWrites>();
         services.AddSingleton<McpAchievementWrites>();
         services.AddSingleton<McpCosmeticWrites>();
+        services.AddSingleton<McpGameSettingsWrites>();
         services.AddGameSettings();
         var version = typeof(McpServiceCollectionExtensions).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "1.0.0";
         services.AddMcpServer(options =>

@@ -104,6 +104,12 @@ public sealed class McpNeverExposeTests
             ("mcp_changes", new() { ["skip"] = 0, ["take"] = 100 }),
             ("gameplay_config", new() { ["part"] = "rewards" }),
             ("gameplay_config", new() { ["part"] = "rooms" }),
+            ("game_settings_schema", new()),
+            ("game_settings_schema", new() { ["category"] = "Shots" }),
+            ("game_settings", new()),
+            ("game_settings", new() { ["category"] = "Damage", ["changedOnly"] = true }),
+            ("game_settings", new() { ["key"] = "snakeRules.shotCostMass" }),
+            ("check_game_settings", new() { ["changes"] = new[] { new Dictionary<string, object?> { ["key"] = "snakeRules.shotCostMass", ["value"] = 2 } } }),
         };
         calls.AddRange(new[] { "overview", "perks", "perk_options", "prizes", "world_events" }.Select(part => ("gameplay_config", new Dictionary<string, object?> { ["part"] = part })));
         calls.AddRange(host.Store.Current.Config.Perks.Perks.Select(perk => ("gameplay_config", new Dictionary<string, object?> { ["part"] = "perk", ["id"] = perk.Id })));
