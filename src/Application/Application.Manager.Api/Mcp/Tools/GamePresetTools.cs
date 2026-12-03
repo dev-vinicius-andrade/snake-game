@@ -17,11 +17,14 @@ internal static class GamePresetWords
     public const string Name = "The preset's name: 1 to 64 letters, digits, spaces, - _ and . (any case finds it).";
 }
 
-/// <summary>Reads the presets, the settings as a file to import later, and the change log of the settings (docs/GAME_SETTINGS.md). Read only. An MCP key is never the owner: owner-only settings are never shown.</summary>
+/// <summary>
+/// Reads the presets, the settings as a file to import later, and the change log of the settings (docs/GAME_SETTINGS.md). Read only. Owner-only settings are
+/// shown only to a key that speaks for the owner (<see cref="McpToolGate.IsOwner"/>).
+/// </summary>
 [McpServerToolType]
-public sealed class GamePresetReadTools(GameSettingsTransfer transfer, GameSettingsHistory history)
+public sealed class GamePresetReadTools(GameSettingsTransfer transfer, GameSettingsHistory history, IHttpContextAccessor http)
 {
-    private const bool IsOwner = false;
+    private bool IsOwner => McpToolGate.IsOwner(McpCaller.Of(http.HttpContext?.RequestServices));
 
     [McpServerTool(Name = "game_presets", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description(GamePresetWords.Presets + "Without a name: every preset with who saved it (owner, admin or an MCP key's label), when, and how many settings it holds; "
@@ -60,9 +63,9 @@ public sealed class GamePresetReadTools(GameSettingsTransfer transfer, GameSetti
 [McpWriteTools]
 public sealed class GamePresetWriteTools(McpGamePresetWrites presets, McpGameSettingsWrites writes, GameSettingsTransfer transfer, IHttpContextAccessor http)
 {
-    private const bool IsOwner = false;
-
     private McpAccess? Caller => McpCaller.Of(http.HttpContext?.RequestServices);
+
+    private bool IsOwner => McpToolGate.IsOwner(Caller);
 
     [McpServerTool(Name = "save_game_preset", Destructive = false, Idempotent = false, ReadOnly = false, OpenWorld = false)]
     [Description(GamePresetWords.Presets + "Saves the game settings in force as a preset. A preset of the same name is replaced only with replace true. "

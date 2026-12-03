@@ -43,7 +43,10 @@ public static class McpToolGate
 
     public static IReadOnlySet<string> AllToolNames { get; } = NamesOf(ToolTypes);
 
-    /// <summary>Whether the caller is the owner: an admin-level key that speaks for the owner (<see cref="McpAccess.IsOwner"/>). No key does today.</summary>
+    /// <summary>
+    /// Whether the caller is the owner: an admin-level key that speaks for the owner (<see cref="McpAccess.IsOwner"/>: one the owner made on the admin page with
+    /// write rights). Everything owner only through MCP asks this: the game settings tools, their presets and history, and the generated tools.
+    /// </summary>
     public static bool IsOwner(McpAccess? caller) => caller is { IsAdmin: true, IsOwner: true };
 
     /// <summary>

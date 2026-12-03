@@ -29,7 +29,7 @@ public sealed class RoleReadTools(IRoleStore roles)
                 new { name = Accounts.Roles.Admin, accounts = admins.Count, may = "Use the admin page: rooms, gameplay, achievements, cosmetics, custom events as Off and Trial, the list of MCP keys." },
                 new { name = Accounts.Roles.Owner, accounts = owners.Count, may = "Everything an admin may, and what otherwise needs the site admin key: put a custom event Live or change a Live one, make and revoke MCP keys, give and take the owner role." },
             },
-            note = "An owner counts as an admin. Roles are given and taken on the admin page or with the site admin key (docs/ROLES.md); no MCP tool changes them, and an MCP key is never an owner.",
+            note = "An owner counts as an admin. Roles are given and taken on the admin page or with the site admin key (docs/ROLES.md); no MCP tool changes them, and an MCP key holds no role.",
         });
     }
 }

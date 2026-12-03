@@ -156,7 +156,7 @@ public sealed class GameSettingsToolSource : IMcpGeneratedToolSource, IDisposabl
             .Where(pair => call.Arguments.TryGetValue(pair.Key, out var value) && value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
             .Select(pair => new Domain.Game.Settings.SettingChange(pair.Value, call.Arguments[pair.Key].Clone()))
             .ToList();
-        return _writes.Change(call.Caller, new { changes = GameSettingsWords.Canonical(changes) }, changes, confirm, category.WriteName, call.IsOwner);
+        return _writes.Change(call.Caller, new { changes = GameSettingsWords.Canonical(changes) }, changes, confirm, category.WriteName);
     }
 
     private static CallToolResult UnknownArguments(string tool, IEnumerable<string> unknown, IEnumerable<string> known)

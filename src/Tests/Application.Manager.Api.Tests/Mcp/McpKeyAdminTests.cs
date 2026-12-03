@@ -79,7 +79,7 @@ public sealed class McpKeyAdminTests : IDisposable
     {
         var one = Start();
 
-        var result = one.Admin.Create("Reader", "read", "30d");
+        var result = one.Admin.Create("Reader", "read", "30d", byOwner: true);
         var key = Made(result);
 
         using var context = _database.Factory.CreateDbContext();
@@ -101,7 +101,7 @@ public sealed class McpKeyAdminTests : IDisposable
 
         var columns = context.Model.FindEntityType(typeof(McpKeyRow))!.GetProperties().Select(property => property.GetColumnName()).Order(StringComparer.Ordinal).ToList();
 
-        Assert.Equal(["created_at", "created_by", "expires_at", "hash", "id", "label", "last_used_at", "level", "prefix", "revoked_at"], columns);
+        Assert.Equal(["created_at", "created_by", "expires_at", "hash", "id", "label", "last_used_at", "level", "prefix", "revoked_at", "speaks_for_owner"], columns);
         Assert.Equal("mcp_keys", context.Model.FindEntityType(typeof(McpKeyRow))!.GetTableName());
     }
 
@@ -315,7 +315,7 @@ public sealed class McpKeyAdminTests : IDisposable
     public void MakingAndRevoking_AreInTheHistory_WithWhoTheLabelTheLevelAndThePrefix_NeverTheKeyOrItsHash()
     {
         var one = Start();
-        var key = Made(one.Admin.Create("Claude laptop", "admin", "never"));
+        var key = Made(one.Admin.Create("Claude laptop", "admin", "never", byOwner: true));
         var id = Guid.Parse(one.Admin.List().Keys.Single(listing => listing.Label == "Claude laptop").Id!);
         one.Admin.Revoke(id);
 
@@ -343,7 +343,7 @@ public sealed class McpKeyAdminTests : IDisposable
     public void TheList_HasTheSettingsKeys_AsFromTheSettings_NotRevocable_AndTheStoredOnes()
     {
         var one = Start();
-        Made(one.Admin.Create("Stored", "read", "90d"));
+        Made(one.Admin.Create("Stored", "read", "90d", byOwner: true));
 
         var list = one.Admin.List();
 

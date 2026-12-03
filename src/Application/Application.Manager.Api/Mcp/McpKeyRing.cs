@@ -25,8 +25,9 @@ public sealed record McpAccess(McpLevel Level, string KeyId)
     public string Identity { get; init; } = KeyId;
 
     /// <summary>
-    /// Whether the key speaks for the owner (docs/research/CONFIG_ENGINE.md, decision 1): only then, and only with the admin level, does it see the owner-only
-    /// generated tools (<see cref="McpToolGate.IsOwner"/>). No key is the owner's today: neither the keys of the settings nor the ones made on the page set it.
+    /// Whether the key speaks for the owner (docs/research/CONFIG_ENGINE.md, decision 1): only then, and only with the admin level, does it see and change the
+    /// owner-only game settings and their tools (<see cref="McpToolGate.IsOwner"/>). Set only for a key with write rights the owner made on the admin page
+    /// (<see cref="McpKeyAdmin.Create"/>); a key of the deploy settings never is.
     /// </summary>
     public bool IsOwner { get; init; }
 }

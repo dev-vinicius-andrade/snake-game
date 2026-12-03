@@ -120,7 +120,9 @@ public sealed class McpKeys(McpKeyRing ring, McpKeyStore store, TimeProvider tim
                 continue;
             }
             if (hash.Length != SHA256.HashSizeInBytes) continue;
-            keys.Add(new StoredKey(row.Id, hash, new McpAccess(level, row.Label) { Identity = "stored:" + row.Id.ToString("N") }, row.ExpiresAt, row.LastUsedAt));
+            // Only an admin-level key the owner made speaks for the owner: the mark on a read key means nothing.
+            var access = new McpAccess(level, row.Label) { Identity = "stored:" + row.Id.ToString("N"), IsOwner = row.SpeaksForOwner && level == McpLevel.Admin };
+            keys.Add(new StoredKey(row.Id, hash, access, row.ExpiresAt, row.LastUsedAt));
         }
         return new Snapshot(now, read.State, keys);
     }

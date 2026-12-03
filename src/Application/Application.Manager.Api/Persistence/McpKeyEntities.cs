@@ -25,8 +25,14 @@ public sealed class McpKeyRow
 
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>Who made it: <c>owner</c> (the holder of the site admin key, the only one who may).</summary>
+    /// <summary>Who made it: <c>owner</c> (the holder of the site admin key or an account with the owner role, the only one the page lets make keys).</summary>
     public string CreatedBy { get; set; } = "";
+
+    /// <summary>
+    /// Whether the key acts as the owner (docs/research/CONFIG_ENGINE.md, decision 1): set only for an admin-level key the owner made. Read only together with an
+    /// admin <see cref="Level"/>; false for every key made before the column existed (the migration <c>McpOwnerKeys</c> adds it as false).
+    /// </summary>
+    public bool SpeaksForOwner { get; set; }
 
     /// <summary>When it was last let in, written at most once a minute.</summary>
     public DateTimeOffset? LastUsedAt { get; set; }

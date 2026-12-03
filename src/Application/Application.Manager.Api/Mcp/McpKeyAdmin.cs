@@ -9,9 +9,12 @@ using Microsoft.Extensions.Options;
 
 namespace Application.Manager.Api.Mcp;
 
-/// <summary>One line of the list of keys on the MCP tab: never a key or a hash. <see cref="Id"/> is null for a key of the deploy settings (not revocable here).</summary>
+/// <summary>
+/// One line of the list of keys on the MCP tab: never a key or a hash. <see cref="Id"/> is null for a key of the deploy settings (not revocable here).
+/// <see cref="SpeaksForOwner"/> marks a key that acts as the owner (an admin-level key the owner made).
+/// </summary>
 public sealed record McpKeyListing(string? Id, string Label, string Level, string Source, string? Prefix, DateTimeOffset? CreatedAt, string? CreatedBy,
-    DateTimeOffset? LastUsedAt, DateTimeOffset? ExpiresAt, DateTimeOffset? RevokedAt, string State);
+    DateTimeOffset? LastUsedAt, DateTimeOffset? ExpiresAt, DateTimeOffset? RevokedAt, string State, bool SpeaksForOwner = false);
 
 /// <summary>What the list of keys answers: the keys, whether keys can be made here and why not, and the limits.</summary>
 public sealed record McpKeyList(bool Available, string? Note, IReadOnlyList<McpKeyListing> Keys);
@@ -36,7 +39,8 @@ public sealed record McpKeyResult(McpKeyOutcome Outcome, string? Reason = null, 
 /// <summary>
 /// Makes, lists and revokes the MCP keys of the admin page (docs/MCP.md). Only the owner may make and revoke (the controller checks it); nothing of the MCP server
 /// reaches this. A new key is returned once and never kept: only its hash and its prefix are. Every key made or revoked is written to the MCP history
-/// (<see cref="McpChangeLog"/>) with its label, level and prefix, never the key or its hash.
+/// (<see cref="McpChangeLog"/>) with its label, level and prefix, never the key or its hash. An admin-level key the owner makes speaks for the owner
+/// (docs/research/CONFIG_ENGINE.md, decision 1); a read key, or a key made by anyone else, never does.
 /// </summary>
 public sealed partial class McpKeyAdmin(McpKeyStore store, McpKeys keys, McpChangeLog history, IOptions<AuthConfiguration> auth, TimeProvider time,
     ILogger<McpKeyAdmin>? logger = null, Func<McpLevel, McpNewKey>? generate = null)
@@ -45,6 +49,7 @@ public sealed partial class McpKeyAdmin(McpKeyStore store, McpKeys keys, McpChan
     public const int MaxLabel = McpKeyModel.MaxLabel;
     public const int RevokedListed = 20;
     public const string Owner = "owner";
+    public const string Admin = "admin";
     public const string CreateTool = McpChangeLog.AdminPagePrefix + "new_key";
     public const string RevokeTool = McpChangeLog.AdminPagePrefix + "revoke_key";
 
@@ -69,7 +74,11 @@ public sealed partial class McpKeyAdmin(McpKeyStore store, McpKeys keys, McpChan
         return new McpKeyList(read.Available, McpKeyStore.NoteOf(read.State), fromSettings.Concat(stored).ToList());
     }
 
-    public McpKeyResult Create(string? label, string? level, string? expiry)
+    /// <summary>
+    /// Makes a key. <paramref name="byOwner"/> says the owner makes it (<see cref="AdminAuth.IsOwner"/>): only then is an admin-level key marked as speaking
+    /// for the owner. Anyone else's key, and every read key, is not.
+    /// </summary>
+    public McpKeyResult Create(string? label, string? level, string? expiry, bool byOwner = false)
     {
         var name = CleanLabel(label);
         if (name is null) return new McpKeyResult(McpKeyOutcome.InvalidLabel, $"A label is needed: 1 to {MaxLabel} letters, digits, spaces or - _ . : ' ( ) # @ / +.");
@@ -88,16 +97,17 @@ public sealed partial class McpKeyAdmin(McpKeyStore store, McpKeys keys, McpChan
                 return new McpKeyResult(McpKeyOutcome.LabelTaken, "A working key already has that label: pick another, or revoke that one first.");
             var made = _generate(parsedLevel);
             if (Clashes(made.Key)) return new McpKeyResult(McpKeyOutcome.Clash, "The new key happened to equal a key of the deploy settings or the site admin key, so it was not kept. Try again.");
+            var maker = byOwner ? Owner : Admin;
             var row = new McpKeyRow
             {
-                Id = Guid.NewGuid(), Label = name, Level = McpKeyLevels.Of(parsedLevel), Hash = made.Hash, Prefix = made.Prefix, CreatedAt = now, CreatedBy = Owner,
-                ExpiresAt = expiryOption.Lasts is { } span ? now + span : null,
+                Id = Guid.NewGuid(), Label = name, Level = McpKeyLevels.Of(parsedLevel), Hash = made.Hash, Prefix = made.Prefix, CreatedAt = now, CreatedBy = maker,
+                ExpiresAt = expiryOption.Lasts is { } span ? now + span : null, SpeaksForOwner = byOwner && parsedLevel == McpLevel.Admin,
             };
             if (!store.Add(row)) return new McpKeyResult(McpKeyOutcome.Unavailable, "The key could not be stored. Nothing was made.");
             keys.Invalidate();
             var line = $"New {row.Level} key '{row.Label}' ({row.Prefix}…), {(row.ExpiresAt is { } at ? "expires " + at.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture) : "never expires")}.";
-            history.RecordAdminPage(Owner, CreateTool, [line]);
-            logger?.LogInformation("MCP key made on the admin page by the {Who}: {Summary}", Owner, line);
+            history.RecordAdminPage(maker, CreateTool, [line]);
+            logger?.LogInformation("MCP key made on the admin page by the {Who}: {Summary}", maker, line);
             return new McpKeyResult(McpKeyOutcome.Done, Key: made.Key, Listing: Listing(row, now));
         }
     }
@@ -139,7 +149,8 @@ public sealed partial class McpKeyAdmin(McpKeyStore store, McpKeys keys, McpChan
         => row.RevokedAt is not null ? "revoked" : row.ExpiresAt is { } expires && expires <= now ? "expired" : "active";
 
     private static McpKeyListing Listing(McpKeyRow row, DateTimeOffset now)
-        => new(row.Id.ToString("D"), row.Label, row.Level, "page", row.Prefix, row.CreatedAt, row.CreatedBy, row.LastUsedAt, row.ExpiresAt, row.RevokedAt, StateOf(row, now));
+        => new(row.Id.ToString("D"), row.Label, row.Level, "page", row.Prefix, row.CreatedAt, row.CreatedBy, row.LastUsedAt, row.ExpiresAt, row.RevokedAt, StateOf(row, now),
+            row.SpeaksForOwner && McpKeyLevels.Parse(row.Level) == McpLevel.Admin);
 
     /// <summary>True when the key is one of the deploy settings or a site admin key (it cannot be, being random; the check is cheap).</summary>
     private bool Clashes(string key)

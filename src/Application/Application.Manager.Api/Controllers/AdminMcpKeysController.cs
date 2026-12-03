@@ -6,8 +6,9 @@ namespace Application.Manager.Api.Controllers;
 
 /// <summary>
 /// The MCP keys of the admin page (docs/MCP.md): list, make, revoke. Same admin auth as the rest of <c>/admin/...</c>, so an MCP key never gets in. Any
-/// administrator sees the list (labels, levels, prefixes, dates: nothing secret); only the owner (a request with the site admin key) makes and revokes keys.
-/// A new key is in the answer to its create request only, and nowhere ever again.
+/// administrator sees the list (labels, levels, prefixes, dates, which keys speak for the owner: nothing secret); only the owner (a request with the site admin
+/// key, or an account with the owner role) makes and revokes keys, and an admin-level key the owner makes speaks for the owner. A new key is in the answer to
+/// its create request only, and nowhere ever again.
 /// </summary>
 [Route("admin/mcp/keys")]
 [ApiController]
@@ -38,7 +39,8 @@ public class AdminMcpKeysController(McpKeyAdmin admin) : Controller
     {
         if (!IsOwner) return OwnerOnly();
         if (body is null) return BadRequest(new { error = "invalidBody", message = "Send a label, a level (read or admin) and an expiry (never, 30d, 90d or 1y)." });
-        var result = admin.Create(body.Label, body.Level, body.Expiry);
+        // Only the owner gets here, so an admin-level key made here speaks for the owner (docs/research/CONFIG_ENGINE.md, decision 1).
+        var result = admin.Create(body.Label, body.Level, body.Expiry, byOwner: IsOwner);
         if (result.Outcome != McpKeyOutcome.Done) return Answer(result);
         Response.Headers.CacheControl = "no-store";
         return StatusCode(StatusCodes.Status201Created, new { key = result.Key, entry = result.Listing });

@@ -9,32 +9,34 @@ namespace Application.Manager.Api.Mcp;
 /// <summary>
 /// The two calls of the game settings writes of the MCP server (docs/GAME_SETTINGS.md), as <see cref="McpGameplayWrites"/> does them for the other writes:
 /// the first checks the changes through <see cref="IGameSettingsService"/> and answers with one line per value that would change and a confirm token bound to
-/// them and to the revision; the second saves exactly those through the same service, against that revision, so a change made meanwhile refuses it. An MCP key is
-/// never the owner (docs/ROLES.md): owner-only settings are unknown to it. The service writes every saved change to the change log, with the key's label.
+/// them and to the revision; the second saves exactly those through the same service, against that revision, so a change made meanwhile refuses it. Owner-only
+/// settings are unknown to every key but one that speaks for the owner (<see cref="McpToolGate.IsOwner"/>: a write key the owner made, docs/ROLES.md). The
+/// service writes every saved change to the change log, with the key's label.
 /// </summary>
 public sealed class McpGameSettingsWrites(IGameSettingsService settings, McpConfirmTokens tokens, McpChangeLog history)
 {
-    private const bool IsOwner = false;
-
     /// <summary>What the confirm saves: on the revision the summary was made on, so it saves exactly what the summary said or nothing.</summary>
     private sealed record Pending(string Revision, IReadOnlyList<string> Lines, Func<string, GameSettingsActor, GameSettingsOutcome> Save);
 
     /// <summary>
     /// Changes the given keys. <paramref name="tool"/> is the tool that asks (a generated one, <c>change_rules_shots</c>; left out,
-    /// <c>change_game_settings</c>): the confirm token is bound to it and the change log names it. <paramref name="isOwner"/> is true only for the owner's
-    /// key (<see cref="McpToolGate.IsOwner"/>); otherwise owner-only settings are unknown.
+    /// <c>change_game_settings</c>): the confirm token is bound to it and the change log names it. The owner-only settings are known only to the owner's key.
     /// </summary>
-    public CallToolResult Change(McpAccess? caller, object arguments, IReadOnlyList<GameSettingChange> changes, string? confirm, string? tool = null, bool isOwner = IsOwner)
+    public CallToolResult Change(McpAccess? caller, object arguments, IReadOnlyList<GameSettingChange> changes, string? confirm, string? tool = null)
     {
         var name = string.IsNullOrWhiteSpace(tool) ? GameSettingsService.ChangeTool : tool;
-        return Run(caller, name, arguments, confirm, isOwner, () => (changes, []),
+        var isOwner = McpToolGate.IsOwner(caller);
+        return Run(caller, name, arguments, confirm, () => (changes, []),
             (revision, actor) => settings.Change(changes, revision, actor, isOwner, name));
     }
 
     /// <summary>Puts the settings <paramref name="reset"/> names back to their defaults.</summary>
     public CallToolResult Reset(McpAccess? caller, object arguments, GameSettingsReset reset, string? confirm)
-        => Run(caller, GameSettingsService.ResetTool, arguments, confirm, IsOwner, () => settings.ResetChanges(reset, IsOwner),
-            (revision, actor) => settings.Reset(reset, revision, actor, IsOwner));
+    {
+        var isOwner = McpToolGate.IsOwner(caller);
+        return Run(caller, GameSettingsService.ResetTool, arguments, confirm, () => settings.ResetChanges(reset, isOwner),
+            (revision, actor) => settings.Reset(reset, revision, actor, isOwner));
+    }
 
     /// <summary>
     /// Changes worked out by <paramref name="plan"/> (a preset applied, a file imported: <see cref="GameSettingsTransfer"/>), logged as <paramref name="tool"/>. The
@@ -44,23 +46,26 @@ public sealed class McpGameSettingsWrites(IGameSettingsService settings, McpConf
     public CallToolResult Planned(McpAccess? caller, string tool, object arguments, string? confirm, Func<GameSettingsPlan> plan)
     {
         GameSettingsPlan? made = null;
-        return Run(caller, tool, arguments, confirm, IsOwner,
+        var isOwner = McpToolGate.IsOwner(caller);
+        return Run(caller, tool, arguments, confirm,
             () =>
             {
                 made = plan();
                 return (made.Changes, made.Errors);
             },
-            (revision, actor) => settings.Change(made!.Changes, revision, actor, IsOwner, tool),
+            (revision, actor) => settings.Change(made!.Changes, revision, actor, isOwner, tool),
             () => made?.Skipped ?? []);
     }
 
-    private CallToolResult Run(McpAccess? caller, string tool, object arguments, string? confirm, bool isOwner,
+    private CallToolResult Run(McpAccess? caller, string tool, object arguments, string? confirm,
         Func<(IReadOnlyList<GameSettingChange> Changes, IReadOnlyList<SettingError> Errors)> plan, Func<string, GameSettingsActor, GameSettingsOutcome> save,
         Func<IReadOnlyList<SettingError>>? skipped = null)
     {
         if (caller is not { IsAdmin: true }) return McpResults.Error(McpResults.NeedsAdmin);
         var fingerprint = McpConfirmTokens.Fingerprint(caller.Identity, tool, JsonSerializer.Serialize(arguments, McpResults.Json));
-        return string.IsNullOrWhiteSpace(confirm) ? Propose(tool, fingerprint, isOwner, plan, save, skipped) : Apply(caller, tool, fingerprint, confirm);
+        return string.IsNullOrWhiteSpace(confirm)
+            ? Propose(tool, fingerprint, McpToolGate.IsOwner(caller), plan, save, skipped)
+            : Apply(caller, tool, fingerprint, confirm);
     }
 
     private CallToolResult Propose(string tool, string fingerprint, bool isOwner, Func<(IReadOnlyList<GameSettingChange> Changes, IReadOnlyList<SettingError> Errors)> plan,

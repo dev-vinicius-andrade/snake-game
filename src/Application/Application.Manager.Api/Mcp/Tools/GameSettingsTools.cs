@@ -38,11 +38,14 @@ internal static class GameSettingsWords
         => changes.Select(change => new { key = change.Key, value = change.Value is JsonElement element ? element.GetRawText() : change.Value?.ToString() }).ToList();
 }
 
-/// <summary>Reads the game settings and checks changes to them (docs/GAME_SETTINGS.md). Read only. Owner-only settings are never shown: an MCP key is not the owner.</summary>
+/// <summary>
+/// Reads the game settings and checks changes to them (docs/GAME_SETTINGS.md). Read only. Owner-only settings are shown only to a key that speaks for the owner
+/// (<see cref="McpToolGate.IsOwner"/>); to any other key they do not exist.
+/// </summary>
 [McpServerToolType]
-public sealed class GameSettingsReadTools(IGameSettingsService settings)
+public sealed class GameSettingsReadTools(IGameSettingsService settings, IHttpContextAccessor http)
 {
-    private const bool IsOwner = false;
+    private bool IsOwner => McpToolGate.IsOwner(McpCaller.Of(http.HttpContext?.RequestServices));
 
     [McpServerTool(Name = "game_settings_schema", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description("The schema of the game settings: the categories, and for each setting its key, category, label, description, kind (number, integer, boolean "

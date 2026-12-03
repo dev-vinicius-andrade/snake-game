@@ -1179,6 +1179,10 @@ namespace Application.Manager.Api.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at");
 
+                    b.Property<bool>("SpeaksForOwner")
+                        .HasColumnType("boolean")
+                        .HasColumnName("speaks_for_owner");
+
                     b.HasKey("Id")
                         .HasName("pk_mcp_keys");
 

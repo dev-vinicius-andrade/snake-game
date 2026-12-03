@@ -6,7 +6,7 @@ namespace Application.Manager.Api.Mcp.Tools;
 
 /// <summary>The history of the changes made through this server. Read only. What tools exist and whether the server is on is what any client sees already, so nothing else is offered.</summary>
 [McpServerToolType]
-public sealed class McpHistoryTools(McpChangeLog history, Gameplay.GameSettingsHistory settings)
+public sealed class McpHistoryTools(McpChangeLog history, Gameplay.GameSettingsHistory settings, IHttpContextAccessor http)
 {
     [McpServerTool(Name = "mcp_changes", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description("The history of the changes made through this MCP server, newest first, kept across restarts: when (UTC), which key (its label such as admin-1, never the key), "
@@ -17,6 +17,9 @@ public sealed class McpHistoryTools(McpChangeLog history, Gameplay.GameSettingsH
     public CallToolResult McpChanges(
         [Description("How many of the newest changes to skip. Default 0.")] int skip = 0,
         [Description("How many changes to give, 1 to 100. Default 25.")] int take = McpChangeLog.DefaultPage)
-        // An MCP key is never the owner: the game settings only the owner sees are taken out of the entries.
-        => McpResults.Ok(history.Page(skip, take, withAdminPage: false, view: entry => settings.View(entry, isOwner: false)));
+    {
+        // The game settings only the owner sees are taken out of the entries, unless the key speaks for the owner.
+        var isOwner = McpToolGate.IsOwner(McpCaller.Of(http.HttpContext?.RequestServices));
+        return McpResults.Ok(history.Page(skip, take, withAdminPage: false, view: entry => settings.View(entry, isOwner)));
+    }
 }
