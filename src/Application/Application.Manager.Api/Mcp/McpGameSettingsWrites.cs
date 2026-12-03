@@ -36,29 +36,50 @@ public sealed class McpGameSettingsWrites(IGameSettingsService settings, McpConf
         => Run(caller, GameSettingsService.ResetTool, arguments, confirm, IsOwner, () => settings.ResetChanges(reset, IsOwner),
             (revision, actor) => settings.Reset(reset, revision, actor, IsOwner));
 
+    /// <summary>
+    /// Changes worked out by <paramref name="plan"/> (a preset applied, a file imported: <see cref="GameSettingsTransfer"/>), logged as <paramref name="tool"/>. The
+    /// confirm saves exactly the changes the summary was made of, so a preset changed between the two calls changes nothing it did not show. The keys the plan
+    /// skipped are listed with the summary.
+    /// </summary>
+    public CallToolResult Planned(McpAccess? caller, string tool, object arguments, string? confirm, Func<GameSettingsPlan> plan)
+    {
+        GameSettingsPlan? made = null;
+        return Run(caller, tool, arguments, confirm, IsOwner,
+            () =>
+            {
+                made = plan();
+                return (made.Changes, made.Errors);
+            },
+            (revision, actor) => settings.Change(made!.Changes, revision, actor, IsOwner, tool),
+            () => made?.Skipped ?? []);
+    }
+
     private CallToolResult Run(McpAccess? caller, string tool, object arguments, string? confirm, bool isOwner,
-        Func<(IReadOnlyList<GameSettingChange> Changes, IReadOnlyList<SettingError> Errors)> plan, Func<string, GameSettingsActor, GameSettingsOutcome> save)
+        Func<(IReadOnlyList<GameSettingChange> Changes, IReadOnlyList<SettingError> Errors)> plan, Func<string, GameSettingsActor, GameSettingsOutcome> save,
+        Func<IReadOnlyList<SettingError>>? skipped = null)
     {
         if (caller is not { IsAdmin: true }) return McpResults.Error(McpResults.NeedsAdmin);
         var fingerprint = McpConfirmTokens.Fingerprint(caller.Identity, tool, JsonSerializer.Serialize(arguments, McpResults.Json));
-        return string.IsNullOrWhiteSpace(confirm) ? Propose(tool, fingerprint, isOwner, plan, save) : Apply(caller, tool, fingerprint, confirm);
+        return string.IsNullOrWhiteSpace(confirm) ? Propose(tool, fingerprint, isOwner, plan, save, skipped) : Apply(caller, tool, fingerprint, confirm);
     }
 
     private CallToolResult Propose(string tool, string fingerprint, bool isOwner, Func<(IReadOnlyList<GameSettingChange> Changes, IReadOnlyList<SettingError> Errors)> plan,
-        Func<string, GameSettingsActor, GameSettingsOutcome> save)
+        Func<string, GameSettingsActor, GameSettingsOutcome> save, Func<IReadOnlyList<SettingError>>? skippedOf)
     {
         var (changes, errors) = plan();
+        var skipped = (skippedOf?.Invoke() ?? []).Select(error => $"{error.Key}: {error.Message} Left out.").ToList();
         if (errors.Count > 0) return Refused(errors);
         if (changes.Count == 0) return McpResults.Error("No changes were given. Nothing was changed.");
         var preview = settings.Preview(changes, isOwner);
         if (preview.Errors.Count > 0) return Refused(preview.Errors);
         var lines = preview.Differences.Select(GameSettingsService.Line).ToList();
-        if (lines.Count == 0) return McpResults.Ok(new { status = "unchanged", summary = new[] { "Nothing would change: every setting already has that value." } });
+        if (lines.Count == 0) return McpResults.Ok(new { status = "unchanged", summary = new[] { "Nothing would change: every setting already has that value." }, skipped });
         var token = tokens.Issue(fingerprint, new Pending(preview.Revision, lines, save));
         return McpResults.Ok(new
         {
             status = "needs_confirmation",
             summary = lines,
+            skipped,
             confirmToken = token,
             expiresInSeconds = (int)McpConfirmTokens.Lifetime.TotalSeconds,
             next = $"Nothing was changed yet. Show this summary to the person, word for word. Only if they agree, call {tool} again with exactly the same arguments and confirm set to confirmToken. If they do not agree, do nothing.",
@@ -96,7 +117,7 @@ public sealed class McpGameSettingsWrites(IGameSettingsService settings, McpConf
             status = "applied",
             summary = outcome.Differences.Count > 0 ? outcome.Differences.Select(GameSettingsService.Line).ToList() : pending.Lines,
             revision = outcome.Revision,
-            note = "The game servers pick the new settings up within a few seconds.",
+            note = "The game servers pick the new settings up within about a second.",
         });
     }
 

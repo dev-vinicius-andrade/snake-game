@@ -10,12 +10,13 @@ namespace Application.Manager.Api.Tests.Mcp;
 /// <summary>The MCP server of the manager end to end (docs/MCP.md): switched on by a key, behind the key check, read and admin levels, the two-call writes.</summary>
 public sealed class McpServerTests
 {
-    private static readonly string[] ReadTools = ["achievements", "check_game_settings", "control_preferences_summary", "cosmetics", "custom_event", "custom_event_options", "custom_events", "evaluate_game_formula", "game_settings", "game_settings_schema", "gameplay_config", "icons", "kept_lives", "mcp_changes", "perf_reports", "player_profile", "rankings", "roles", "rooms", "server_health", "skill_tree", "survival_settings"];
+    private static readonly string[] ReadTools = ["achievements", "check_game_settings", "control_preferences_summary", "cosmetics", "custom_event", "custom_event_options", "custom_events", "evaluate_game_formula", "export_game_settings", "game_presets", "game_setting_changes", "game_settings", "game_settings_schema", "gameplay_config", "icons", "kept_lives", "mcp_changes", "perf_reports", "player_profile", "rankings", "roles", "rooms", "server_health", "skill_tree", "survival_settings"];
 
     private static readonly string[] WriteTools =
     [
-        "change_bounty", "change_game_settings", "change_perk", "change_perk_options", "change_prize", "change_turret", "change_vault", "change_world_event", "change_zone",
-        "check_custom_event", "delete_custom_event", "remove_reward", "reset_game_settings", "save_achievement", "save_cosmetic", "save_custom_event", "save_reward", "set_custom_event_status", "start_custom_event",
+        "apply_game_preset", "change_bounty", "change_game_settings", "change_perk", "change_perk_options", "change_prize", "change_turret", "change_vault", "change_world_event", "change_zone",
+        "check_custom_event", "delete_custom_event", "delete_game_preset", "import_game_settings", "remove_reward", "reset_game_settings", "save_achievement", "save_cosmetic", "save_custom_event",
+        "save_game_preset", "save_reward", "set_custom_event_status", "start_custom_event",
         "switch_world_event",
     ];
 

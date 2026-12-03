@@ -41,6 +41,13 @@ public static class GameplayServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<IGameSettingsService>(provider => new GameSettingsService(
             provider.GetRequiredService<IGameplayConfigStore>(), provider.GetService<Mcp.McpChangeLog>(), provider.GetService<ILogger<GameSettingsService>>()));
+        // Presets, export and import (the table gameplay_presets with a database, else memory), and the change log read by key.
+        services.TryAddSingleton<IGameplayPresetStore>(provider => provider.GetService<IDbContextFactory<SnakeDbContext>>() is { } factory
+            ? new EfGameplayPresetStore(factory, provider.GetService<ILogger<EfGameplayPresetStore>>())
+            : new InMemoryGameplayPresetStore());
+        services.TryAddSingleton(provider => new GameSettingsTransfer(provider.GetRequiredService<IGameSettingsService>(), provider.GetRequiredService<IGameplayPresetStore>(),
+            provider.GetService<TimeProvider>(), provider.GetService<Mcp.McpChangeLog>()));
+        services.TryAddSingleton(provider => new GameSettingsHistory(provider.GetRequiredService<IGameSettingsService>(), provider.GetService<Mcp.McpChangeLog>()));
         return services;
     }
 

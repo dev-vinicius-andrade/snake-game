@@ -60,6 +60,7 @@ public static class McpServiceCollectionExtensions
             foreach (var tool in options.ToolCollection ?? []) collection.TryAdd(tool);
             options.ToolCollection = collection;
         });
+        services.AddSingleton<McpGamePresetWrites>();
         var version = typeof(McpServiceCollectionExtensions).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "1.0.0";
         services.AddMcpServer(options =>
             {

@@ -11,7 +11,8 @@ namespace Application.Manager.Api.Controllers;
 [Route("admin/mcp")]
 [ApiController]
 [AdminAuth]
-public class AdminMcpController(McpOverview overview, McpChangeLog history, McpKeys keys, Mcp.Generated.McpGeneratedTools? generated = null) : Controller
+public class AdminMcpController(McpOverview overview, McpChangeLog history, McpKeys keys, Mcp.Generated.McpGeneratedTools? generated = null,
+    Gameplay.GameSettingsHistory? settings = null) : Controller
 {
     /// <summary>The public path of the server on the site (the site passes <c>/api</c> on to the manager without it).</summary>
     public const string PublicPath = "/api" + McpServiceCollectionExtensions.Path;
@@ -35,7 +36,10 @@ public class AdminMcpController(McpOverview overview, McpChangeLog history, McpK
             address = PublicPath,
             tools = McpToolCatalog.With(generated),
             guarantees = McpDescriptions.Guarantees,
-            history = history.Page(skip, take),
+            // The game settings only the owner sees are taken out of the entries for anyone else.
+            history = settings is null || AdminAuth.IsOwner(HttpContext)
+                ? history.Page(skip, take)
+                : history.Page(skip, take, view: entry => settings.View(entry, isOwner: false)),
         });
     }
 }

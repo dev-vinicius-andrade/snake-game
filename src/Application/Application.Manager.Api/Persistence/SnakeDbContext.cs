@@ -32,6 +32,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
 
     public DbSet<GameplaySectionRow> GameplaySections => Set<GameplaySectionRow>();
 
+    public DbSet<GameplayPresetRow> GameplayPresets => Set<GameplayPresetRow>();
+
     public DbSet<PerkRow> Perks => Set<PerkRow>();
 
     public DbSet<PerkEffectRow> PerkEffects => Set<PerkEffectRow>();
@@ -304,6 +306,7 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
             granted.HasOne<RoleRow>().WithMany().HasForeignKey(row => row.Role).OnDelete(DeleteBehavior.Restrict);
         });
         GameplayModel.Configure(model);
+        GameplayPresetModel.Configure(model);
         CustomEventModel.Configure(model);
         McpChangeModel.Configure(model);
         McpKeyModel.Configure(model);

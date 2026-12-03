@@ -87,9 +87,10 @@ public sealed class McpChangeLog(IDbContextFactory<SnakeDbContext>? factory, Tim
 
     /// <summary>
     /// The newest changes first. <paramref name="take"/> is at most <see cref="MaxPage"/>. Without <paramref name="withAdminPage"/> the changes made on the admin
-    /// page (keys made or revoked) are left out: the MCP tool reads it so, as no MCP tool tells anything about the keys.
+    /// page (keys made or revoked) are left out: the MCP tool reads it so, as no MCP tool tells anything about the keys. <paramref name="view"/>, when given, is
+    /// what a reader may see of each entry (null leaves it out), applied before paging: the game settings only the owner sees are taken out so for anyone else.
     /// </summary>
-    public McpChangePage Page(int skip, int take, bool withAdminPage = true)
+    public McpChangePage Page(int skip, int take, bool withAdminPage = true, Func<McpChangeEntry, McpChangeEntry?>? view = null)
     {
         skip = Math.Max(0, skip);
         take = Math.Clamp(take, 1, MaxPage);
@@ -98,10 +99,14 @@ public sealed class McpChangeLog(IDbContextFactory<SnakeDbContext>? factory, Tim
         {
             using var context = factory.CreateDbContext();
             var rows = withAdminPage ? context.McpChanges : context.McpChanges.Where(row => !row.Tool.StartsWith(AdminPagePrefix));
+            if (view is not null)
+            {
+                // At most MaxRows are kept, so every row can be looked at.
+                var seen = rows.AsNoTracking().OrderByDescending(row => row.Id).ToList().Select(Entry).Select(view).OfType<McpChangeEntry>().ToList();
+                return new McpChangePage(true, seen.Count, skip, take, seen.Skip(skip).Take(take).ToList(), null);
+            }
             var total = rows.Count();
-            var items = rows.AsNoTracking().OrderByDescending(row => row.Id).Skip(skip).Take(take).ToList()
-                .Select(row => new McpChangeEntry(row.Id, row.At, row.KeyLevel, row.KeyLabel, row.Tool, row.Summary, row.Outcome, row.Reason, row.RevisionBefore, row.RevisionAfter))
-                .ToList();
+            var items = rows.AsNoTracking().OrderByDescending(row => row.Id).Skip(skip).Take(take).ToList().Select(Entry).ToList();
             return new McpChangePage(true, total, skip, take, items, null);
         }
         catch (Exception exception)
@@ -110,6 +115,9 @@ public sealed class McpChangeLog(IDbContextFactory<SnakeDbContext>? factory, Tim
             return new McpChangePage(false, 0, skip, take, [], NoTable);
         }
     }
+
+    private static McpChangeEntry Entry(McpChangeRow row)
+        => new(row.Id, row.At, row.KeyLevel, row.KeyLabel, row.Tool, row.Summary, row.Outcome, row.Reason, row.RevisionBefore, row.RevisionAfter);
 
     /// <summary>Keeps the newest <see cref="MaxRows"/>: deletes every row older than the last one to keep.</summary>
     private static void Trim(SnakeDbContext context)

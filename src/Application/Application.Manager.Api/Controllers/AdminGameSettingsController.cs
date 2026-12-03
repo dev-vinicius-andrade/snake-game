@@ -95,15 +95,15 @@ public class AdminGameSettingsController(IGameSettingsService settings) : Contro
 
     private BadRequestObjectResult Invalid(string key, string message) => BadRequest(new { errors = new[] { ErrorBody(new SettingError(key, message)) } });
 
-    private static object StateBody(GameSettingsState state) => new { revision = state.Revision, values = state.Values, defaults = state.Defaults };
+    internal static object StateBody(GameSettingsState state) => new { revision = state.Revision, values = state.Values, defaults = state.Defaults };
 
-    private static Dictionary<string, object?> ErrorBody(SettingError error) => FormulaEvaluationInput.ErrorOf(error);
+    internal static Dictionary<string, object?> ErrorBody(SettingError error) => FormulaEvaluationInput.ErrorOf(error);
 
     private static List<SettingChange> ChangesOf(List<ChangeItem>? items)
         => (items ?? []).Select(item => new SettingChange(item?.Key ?? "", item?.Value.ValueKind is null or JsonValueKind.Undefined ? null : item.Value.Clone())).ToList();
 
     /// <summary>The revision as sent: a string, or a number written as one.</summary>
-    private static string? RevisionOf(JsonElement? revision) => revision?.ValueKind switch
+    internal static string? RevisionOf(JsonElement? revision) => revision?.ValueKind switch
     {
         JsonValueKind.String => revision.Value.GetString(),
         JsonValueKind.Number => revision.Value.GetRawText(),

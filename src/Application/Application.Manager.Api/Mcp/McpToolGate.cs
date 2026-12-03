@@ -26,6 +26,7 @@ public static class McpToolGate
         typeof(CosmeticReadTools),
         typeof(RoleReadTools),
         typeof(GameSettingsReadTools),
+        typeof(GamePresetReadTools),
         typeof(WorldEventWriteTools),
         typeof(PerkWriteTools),
         typeof(RewardWriteTools),
@@ -33,6 +34,7 @@ public static class McpToolGate
         typeof(AchievementWriteTools),
         typeof(CosmeticWriteTools),
         typeof(GameSettingsWriteTools),
+        typeof(GamePresetWriteTools),
     ];
 
     public static IReadOnlySet<string> WriteToolNames { get; } = NamesOf(ToolTypes.Where(type => type.GetCustomAttribute<McpWriteToolsAttribute>() is not null));
