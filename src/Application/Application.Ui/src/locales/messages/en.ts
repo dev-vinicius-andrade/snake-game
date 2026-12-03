@@ -611,6 +611,7 @@ export const messages = {
     },
   },
   admin: {
+    sortBy: "Sort by {column}",
     scripted: "script",
     perkOff: "off",
     tabRooms: "Rooms",
