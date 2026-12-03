@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import CosmeticPreview from "@/components/shop/CosmeticPreview.vue";
+import SortableHeader from "./SortableHeader.vue";
+import { useSortableTable, type SortColumn } from "@/composables/useSortableTable";
 import { parseColorList, type AdminCosmetic, type useAdminCosmetics } from "@/composables/useAdminCosmetics";
 import { cosmeticName } from "@/composables/useCosmetics";
 import { useLocale } from "@/composables/useLocale";
@@ -39,6 +41,16 @@ const errorText = computed(() => {
 
 const nameOf = (entry: AdminCosmetic) => cosmeticName(entry, locale.value);
 const kindLabel = (kind: string) => getText({ key: `shop.kinds.${kind}` });
+/** The table sorts by every column but the look (a picture) and the buttons; a cosmetic a reward unlocks shows no price, so it has none here either. */
+const columns: SortColumn<AdminCosmetic>[] = [
+  { key: "name", type: "text", value: nameOf },
+  { key: "kind", type: "text", value: (entry) => kindLabel(entry.kind) },
+  { key: "price", type: "number", value: (entry) => (entry.unlockedBy ? null : entry.price) },
+  { key: "unlockedBy", type: "text" },
+  { key: "enabled", type: "boolean" },
+];
+const table = useSortableTable(entries, columns);
+
 /** The ways a cosmetic of the kind in the form can be drawn: the plain one first. Empty for a kind with one way only. */
 const styleItems = computed(() => {
   const styles = editing.value ? (props.cosmetics.styles.value[editing.value.kind] ?? []) : [];
@@ -123,17 +135,17 @@ onMounted(() => void props.cosmetics.load());
       <thead>
         <tr>
           <th>{{ getText({ key: "admin.cosmetics.colLook" }) }}</th>
-          <th>{{ getText({ key: "admin.cosmetics.colName" }) }}</th>
-          <th>{{ getText({ key: "admin.cosmetics.colKind" }) }}</th>
-          <th>{{ getText({ key: "admin.cosmetics.colPrice" }) }}</th>
-          <th>{{ getText({ key: "admin.cosmetics.colUnlock" }) }}</th>
-          <th>{{ getText({ key: "admin.cosmetics.colOn" }) }}</th>
+          <SortableHeader :label="getText({ key: 'admin.cosmetics.colName' })" v-bind="table.header('name')" @toggle="table.toggle('name')" />
+          <SortableHeader :label="getText({ key: 'admin.cosmetics.colKind' })" v-bind="table.header('kind')" @toggle="table.toggle('kind')" />
+          <SortableHeader :label="getText({ key: 'admin.cosmetics.colPrice' })" v-bind="table.header('price')" @toggle="table.toggle('price')" />
+          <SortableHeader :label="getText({ key: 'admin.cosmetics.colUnlock' })" v-bind="table.header('unlockedBy')" @toggle="table.toggle('unlockedBy')" />
+          <SortableHeader :label="getText({ key: 'admin.cosmetics.colOn' })" v-bind="table.header('enabled')" @toggle="table.toggle('enabled')" />
           <th />
           <th />
         </tr>
       </thead>
       <tbody>
-        <tr v-for="entry in entries" :key="entry.id" :class="{ off: !entry.enabled }" :data-test="`cosmetic-${entry.id}`">
+        <tr v-for="entry in table.sortedRows.value" :key="entry.id" :class="{ off: !entry.enabled }" :data-test="`cosmetic-${entry.id}`">
           <td class="look"><CosmeticPreview v-if="drawn(entry)" :cosmetic="drawn(entry)!" /></td>
           <td>
             <div>{{ nameOf(entry) }}</div>

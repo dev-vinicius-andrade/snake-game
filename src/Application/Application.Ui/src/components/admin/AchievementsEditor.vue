@@ -2,6 +2,8 @@
 import { computed, onMounted, ref } from "vue";
 import GameIcon from "@/components/game/GameIcon.vue";
 import IconPicker from "./IconPicker.vue";
+import SortableHeader from "./SortableHeader.vue";
+import { useSortableTable, type SortColumn } from "@/composables/useSortableTable";
 import type { AdminAchievement, useAdminAchievements } from "@/composables/useAdminAchievements";
 import { useLocale } from "@/composables/useLocale";
 import { achievementText, conditionsOf, isOneLife, mergeAchievementTexts, parseTier, type AchievementCondition, type AchievementScope, type AchievementTier } from "@/game/achievements";
@@ -61,6 +63,21 @@ function ruleOf(entry: AdminAchievement): string {
   const asked = conditionsOf(entry).map((condition) => `${statLabel(condition.stat)} \u2265 ${condition.threshold}`).join(" + ");
   return isOneLife(entry) ? `${asked} (${getText({ key: "admin.achievements.sameLife" })})` : asked;
 }
+
+/** Where the tier is in the manager's list, easiest first; null for none or one the list does not have. */
+function tierRank(tier: AchievementTier | undefined): number | null {
+  const at = tier ? props.achievements.tiers.value.indexOf(tier) : -1;
+  return at < 0 ? null : at;
+}
+
+/** The table sorts by name, rule, tier (easiest first, as the manager lists the tiers) and whether it is on. */
+const columns: SortColumn<AdminAchievement>[] = [
+  { key: "name", type: "text", value: (entry) => nameOf(entry.id) },
+  { key: "rule", type: "text", value: ruleOf },
+  { key: "tier", type: "number", value: (entry) => tierRank(entry.tier) },
+  { key: "enabled", type: "boolean" },
+];
+const table = useSortableTable(entries, columns);
 
 function addCondition() {
   if (!editing.value || !canAddCondition.value) return;
@@ -151,16 +168,16 @@ onMounted(() => void props.achievements.load());
       <thead>
         <tr>
           <th />
-          <th>{{ getText({ key: "admin.achievements.colName" }) }}</th>
-          <th>{{ getText({ key: "admin.achievements.colRule" }) }}</th>
-          <th>{{ getText({ key: "admin.achievements.tier" }) }}</th>
-          <th>{{ getText({ key: "admin.achievements.colOn" }) }}</th>
+          <SortableHeader :label="getText({ key: 'admin.achievements.colName' })" v-bind="table.header('name')" @toggle="table.toggle('name')" />
+          <SortableHeader :label="getText({ key: 'admin.achievements.colRule' })" v-bind="table.header('rule')" @toggle="table.toggle('rule')" />
+          <SortableHeader :label="getText({ key: 'admin.achievements.tier' })" v-bind="table.header('tier')" @toggle="table.toggle('tier')" />
+          <SortableHeader :label="getText({ key: 'admin.achievements.colOn' })" v-bind="table.header('enabled')" @toggle="table.toggle('enabled')" />
           <th />
           <th />
         </tr>
       </thead>
       <tbody>
-        <tr v-for="entry in entries" :key="entry.id" :class="{ off: !entry.enabled }" :data-test="`achievement-${entry.id}`">
+        <tr v-for="entry in table.sortedRows.value" :key="entry.id" :class="{ off: !entry.enabled }" :data-test="`achievement-${entry.id}`">
           <td><GameIcon :name="entry.icon" :size="24" /></td>
           <td>
             <div>{{ nameOf(entry.id) }}</div>
