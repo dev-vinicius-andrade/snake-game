@@ -1,6 +1,7 @@
 using System;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Linq;
@@ -108,6 +109,34 @@ internal class ManagementApiService: IManagementApiService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Error while fetching the gameplay config from the management api");
+            return null;
+        }
+    }
+
+    /// <summary>How long the manager is asked to hold a request for a new revision; the request itself gives up a while after.</summary>
+    internal static readonly TimeSpan RevisionWait = TimeSpan.FromSeconds(25);
+
+    private sealed record RevisionResponse(string? Revision);
+
+    public async Task<string?> WaitForGameplayRevisionAsync(string? after, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(RevisionWait + TimeSpan.FromSeconds(15));
+            var path = $"gameplay/revision?wait={(int)RevisionWait.TotalSeconds}" + (string.IsNullOrEmpty(after) ? "" : "&after=" + Uri.EscapeDataString(after));
+            var response = await _httpClient.GetAsync(path, timeout.Token);
+            if (!response.IsSuccessStatusCode) return null;
+            var answer = await response.Content.ReadFromJsonAsync<RevisionResponse>(cancellationToken: timeout.Token);
+            return string.IsNullOrEmpty(answer?.Revision) ? null : answer.Revision;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not wait for a new gameplay revision at the management api");
             return null;
         }
     }

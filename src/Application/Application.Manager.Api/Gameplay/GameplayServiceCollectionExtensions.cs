@@ -48,6 +48,9 @@ public static class GameplayServiceCollectionExtensions
         services.TryAddSingleton(provider => new GameSettingsTransfer(provider.GetRequiredService<IGameSettingsService>(), provider.GetRequiredService<IGameplayPresetStore>(),
             provider.GetService<TimeProvider>(), provider.GetService<Mcp.McpChangeLog>()));
         services.TryAddSingleton(provider => new GameSettingsHistory(provider.GetRequiredService<IGameSettingsService>(), provider.GetService<Mcp.McpChangeLog>()));
+        // The revision pushed: game servers' held requests woken, admin pages told over the manager's hub.
+        services.TryAddSingleton<GameplayRevisions>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, GameplayRevisionWatcher>());
         return services;
     }
 

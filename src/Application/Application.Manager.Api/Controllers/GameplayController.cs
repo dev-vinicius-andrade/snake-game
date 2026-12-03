@@ -11,12 +11,37 @@ namespace Application.Manager.Api.Controllers;
 /// <summary>The gameplay config as game servers fetch it.</summary>
 [Route("gameplay")]
 [ApiController]
-public class GameplayController(IGameplayConfigStore store) : Controller
+public class GameplayController(IGameplayConfigStore store, GameplayRevisions? revisions = null) : Controller
 {
+    /// <summary>The longest a game server's request for a new revision is held.</summary>
+    public const int MaxWaitSeconds = 30;
+
     /// <summary>The config in force, without the owner-only groups (bot careers): a game server has no use for them (docs/GAME_SETTINGS.md).</summary>
     [HttpGet]
     [ApiKeyAuth]
     public IActionResult Get() => Json(GameplaySections.WithoutOwnerOnly(store.Current));
+
+    /// <summary>
+    /// <c>{ revision }</c> as soon as the revision in force is not <paramref name="after"/>, or after <paramref name="wait"/> seconds (at most
+    /// <see cref="MaxWaitSeconds"/>) the one in force: a game server holds this request open and fetches <c>GET /gameplay</c> when the revision it is told is
+    /// not the one it runs, so a change reaches it in well under a second (docs/research/CONFIG_ENGINE.md 2.2). Its poll of <c>GET /gameplay</c> stays as the fallback.
+    /// </summary>
+    [HttpGet("revision")]
+    [ApiKeyAuth]
+    public async Task<IActionResult> Revision([FromQuery] string? after = null, [FromQuery] int wait = 25, CancellationToken cancellationToken = default)
+    {
+        var held = TimeSpan.FromSeconds(Math.Clamp(wait, 0, MaxWaitSeconds));
+        var waiter = revisions ?? new GameplayRevisions(store);
+        try
+        {
+            return Ok(new { revision = await waiter.WaitAsync(after, held, cancellationToken) });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The game server went away.
+            return new EmptyResult();
+        }
+    }
 
     /// <summary>What the perks are and do, so the site can show a snake's perks as icons with tooltips. Nothing secret.</summary>
     [HttpGet("perks")]

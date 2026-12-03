@@ -43,6 +43,24 @@ public sealed class AdminAuth : Attribute, IAuthorizationFilter
         context.Result = CheckRole(http);
     }
 
+    /// <summary>
+    /// Whether a connection that is not a controller request (the manager's hub) comes from an administrator: <paramref name="key"/> (else the
+    /// <see cref="HeaderName"/> header) is a configured admin key, or the bearer token (the <c>Authorization</c> header, else the <c>access_token</c> query
+    /// SignalR uses on a WebSocket) is an account with the admin role. A key that is sent and is wrong lets nobody in.
+    /// </summary>
+    public static bool Allows(HttpContext http, string? key = null)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        if (string.IsNullOrEmpty(key)) key = http.Request.Headers[HeaderName].ToString();
+        if (!string.IsNullOrEmpty(key))
+            return http.RequestServices.GetService<IOptions<AuthConfiguration>>() is { } options && AdminKeyValidator.IsValid(options.Value.AdminApiKeys, key);
+        var token = BearerToken(http);
+        if (string.IsNullOrEmpty(token)) token = http.Request.Query["access_token"].ToString();
+        var account = http.RequestServices.GetService<AccountService>()?.Authenticate(token);
+        var roles = http.RequestServices.GetService<IRoleStore>();
+        return account is not null && roles is not null && Roles.IsAdmin(roles.RolesOf(account.Id));
+    }
+
     private static IActionResult? CheckRole(HttpContext http)
     {
         var accounts = http.RequestServices.GetService<AccountService>();

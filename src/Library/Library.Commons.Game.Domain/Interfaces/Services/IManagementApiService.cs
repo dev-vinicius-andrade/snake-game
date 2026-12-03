@@ -17,6 +17,12 @@ public interface IManagementApiService
     /// <summary>The gameplay config (perks and prize) as the manager serves it, as JSON; null when it could not be fetched.</summary>
     Task<string?> GetGameplayJsonAsync();
 
+    /// <summary>
+    /// The revision of the gameplay config as soon as it is not <paramref name="after"/>, the manager holding the request until it changes or a while passes
+    /// (then <paramref name="after"/> itself); null when the manager could not be asked or does not know the request. Throws only when cancelled.
+    /// </summary>
+    Task<string?> WaitForGameplayRevisionAsync(string? after, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
     /// <summary>Those of <paramref name="names"/> that are the name of an account; null when the manager could not be asked.</summary>
     Task<IReadOnlyCollection<string>?> GetNamesInUseAsync(IReadOnlyCollection<string> names);
 
