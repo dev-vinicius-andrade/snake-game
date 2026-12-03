@@ -357,6 +357,8 @@ export interface GameplayConfig {
   };
   /** The custom events (docs/CUSTOM_EVENTS.md), read here for the room toggles; edited on the Events tab, never sent from this one. */
   customEvents?: CustomEventRecipe[];
+  /** The rule mechanics (docs/RULE_MECHANICS.md): edited on the Mechanics tab, never sent from this one. */
+  ruleMechanics?: unknown[];
 }
 
 /** One kind of prize. Each has its own timing, and can give a perk to the snake that eats it. */
@@ -851,6 +853,8 @@ export function useAdminGameplay(options: UseAdminGameplayOptions = {}) {
     delete vault.reward;
     // The custom events belong to the Events tab: a save that leaves them out keeps the stored ones, so this tab never overwrites them.
     delete body.customEvents;
+    // The same for the rule mechanics of the Mechanics tab.
+    delete body.ruleMechanics;
     try {
       take(await http.put(url, adminKey, body));
       status.value = "saved";

@@ -261,6 +261,18 @@ describe("useAdminGameplay", () => {
     expect("customEvents" in sent).toBe(false);
   });
 
+  it("never sends the rule mechanics, so the server keeps those the Mechanics tab saved", async () => {
+    const withRules = { ...structuredClone(payload), current: { ...structuredClone(payload.current), config: { ...config(), ruleMechanics: [{ id: "giant-slayer", status: "Trial" }] } } };
+    http.get.mockResolvedValue(withRules);
+    const gameplay = create();
+    await gameplay.load();
+
+    await gameplay.save();
+
+    const sent = http.put.mock.calls[0][2] as GameplayConfig;
+    expect("ruleMechanics" in sent).toBe(false);
+  });
+
   it("shows the server's reason when it refuses the config and keeps the edits", async () => {
     http.put.mockRejectedValue(failure(400, "Perk 'x' needs at least 1 food."));
     const gameplay = create();
