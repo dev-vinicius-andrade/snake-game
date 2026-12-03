@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import GameIcon from "@/components/game/GameIcon.vue";
-import type { useAdminCustomEvents } from "@/composables/useAdminCustomEvents";
+import SortableHeader from "@/components/admin/SortableHeader.vue";
+import { useSortableTable, type SortColumn } from "@/composables/useSortableTable";
+import type { CustomEventListing, useAdminCustomEvents } from "@/composables/useAdminCustomEvents";
 import type { AdminRoom } from "@/composables/useAdminRooms";
 import { useLocale } from "@/composables/useLocale";
 import { freeId, goldRushExample, isDangerous, newRecipe, recipeName, type CustomEventRecipe, type CustomEventStatus } from "@/game/customEventForm";
@@ -34,6 +36,15 @@ const errorText = computed(() => {
 });
 
 const nameOf = (recipe: CustomEventRecipe) => recipeName(recipe, locale.value);
+
+/** The table sorts by name, status (Off, Trial, Live) and cost (objects, then bytes a snapshot, then danger, as the line reads). */
+const STATUS_ORDER: readonly CustomEventStatus[] = ["Off", "Trial", "Live"];
+const columns: SortColumn<CustomEventListing>[] = [
+  { key: "name", type: "text", value: (entry) => nameOf(entry.event) },
+  { key: "status", type: "number", value: (entry) => STATUS_ORDER.indexOf(entry.event.status) },
+  { key: "cost", type: "number", compare: (a, b) => a.cost.objects - b.cost.objects || a.cost.snapshotBytes - b.cost.snapshotBytes || a.cost.danger - b.cost.danger },
+];
+const table = useSortableTable(entries, columns);
 
 function add() {
   isNew.value = true;
@@ -91,14 +102,14 @@ onMounted(() => void props.events.load());
       <thead>
         <tr>
           <th />
-          <th>{{ getText({ key: "adminEvents.colName" }) }}</th>
-          <th>{{ getText({ key: "adminEvents.colStatus" }) }}</th>
-          <th>{{ getText({ key: "adminEvents.colCost" }) }}</th>
+          <SortableHeader :label="getText({ key: 'adminEvents.colName' })" v-bind="table.header('name')" @toggle="table.toggle('name')" />
+          <SortableHeader :label="getText({ key: 'adminEvents.colStatus' })" v-bind="table.header('status')" @toggle="table.toggle('status')" />
+          <SortableHeader :label="getText({ key: 'adminEvents.colCost' })" v-bind="table.header('cost')" @toggle="table.toggle('cost')" />
           <th />
         </tr>
       </thead>
       <tbody>
-        <tr v-for="entry in entries" :key="entry.event.id" :data-test="`event-row-${entry.event.id}`">
+        <tr v-for="entry in table.sortedRows.value" :key="entry.event.id" :data-test="`event-row-${entry.event.id}`">
           <td><GameIcon :name="entry.event.icon" :size="24" :style="{ color: entry.event.colour }" /></td>
           <td>
             <div>{{ nameOf(entry.event) }}</div>
