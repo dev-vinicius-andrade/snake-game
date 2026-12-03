@@ -20,6 +20,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The config engine's end-to-end check is cut at GET /gameplay: this half and the manager's tests share the seam and its fixtures. -->
+    <Compile Include="..\Shared\ConfigEngineFeed.cs" Link="Shared\ConfigEngineFeed.cs" />
+    <Content Include="..\Shared\ConfigEngine\*.json" LinkBase="ConfigEngine" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\Application\Application.Game.Server\Application.Game.Server.csproj" />
   </ItemGroup>
 
