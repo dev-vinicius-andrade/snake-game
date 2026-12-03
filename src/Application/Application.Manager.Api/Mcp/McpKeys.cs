@@ -74,6 +74,19 @@ public sealed class McpKeys(McpKeyRing ring, McpKeyStore store, TimeProvider tim
         return found;
     }
 
+    /// <summary>
+    /// Whether the key <paramref name="access"/> came from still works, for what outlives one request (a <c>subscriptions/listen</c> stream): a key of the settings
+    /// always (they are fixed at start), a key made on the page while it is neither revoked (as this instance knows it, within <see cref="MaxAge"/>) nor expired.
+    /// </summary>
+    public bool StillWorks(McpAccess access)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        if (!access.Identity.StartsWith(StoredIdentity, StringComparison.Ordinal)) return ring.Accesses.Any(known => known.Identity == access.Identity);
+        return ActiveStored().Any(key => key.Access.Identity == access.Identity);
+    }
+
+    private const string StoredIdentity = "stored:";
+
     private IEnumerable<StoredKey> ActiveStored()
     {
         var now = time.GetUtcNow();
@@ -121,7 +134,7 @@ public sealed class McpKeys(McpKeyRing ring, McpKeyStore store, TimeProvider tim
             }
             if (hash.Length != SHA256.HashSizeInBytes) continue;
             // Only an admin-level key the owner made speaks for the owner: the mark on a read key means nothing.
-            var access = new McpAccess(level, row.Label) { Identity = "stored:" + row.Id.ToString("N"), IsOwner = row.SpeaksForOwner && level == McpLevel.Admin };
+            var access = new McpAccess(level, row.Label) { Identity = StoredIdentity + row.Id.ToString("N"), IsOwner = row.SpeaksForOwner && level == McpLevel.Admin };
             keys.Add(new StoredKey(row.Id, hash, access, row.ExpiresAt, row.LastUsedAt));
         }
         return new Snapshot(now, read.State, keys);

@@ -80,7 +80,9 @@ public static class McpServiceCollectionExtensions
             .WithTools((IEnumerable<Type>)McpToolGate.ToolTypes, McpResults.Json)
             // The generated tools: listed after the attribute tools, and called when the name is not an attribute tool's.
             .WithListToolsHandler(McpGeneratedTools.ListHandler)
-            .WithCallToolHandler(McpGeneratedTools.CallHandler);
+            .WithCallToolHandler(McpGeneratedTools.CallHandler)
+            // Stateless, so the only way to tell a client its tools changed is the stream of its own subscriptions/listen request (MCP 2026-07-28).
+            .WithSubscriptionsListenHandler(McpToolListListener.ListenHandler);
         return services;
     }
 

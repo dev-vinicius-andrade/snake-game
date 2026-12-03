@@ -11,8 +11,9 @@ namespace Application.Manager.Api.Mcp.Generated;
 /// <c>tools/list</c> handler adds the ones the caller may see (<see cref="McpToolGate.MaySee"/>: read keys the read tools, admin keys the writes too, owner-only
 /// ones the owner's admin keys only) and its <c>tools/call</c> handler answers them, the SDK serving the attribute tools first. A name that is not valid for MCP
 /// (more than 64 characters, or other than <c>[a-zA-Z0-9_-]</c>) or that an attribute tool or an earlier source already has is left out. When a source
-/// changes, the server's tool collection says so (<see cref="McpToolCollection.NotifyChanged"/>), and the SDK sends <c>notifications/tools/list_changed</c>
-/// to the sessions it keeps.
+/// changes, the server's tool collection says so (<see cref="McpToolCollection.NotifyChanged"/>), on which the SDK tells the sessions it keeps (none: the
+/// server is stateless), and <see cref="Changed"/> fires, on which every open <c>subscriptions/listen</c> stream tells its key when its own list changed
+/// (<see cref="McpToolListListener"/>).
 /// </summary>
 public sealed partial class McpGeneratedTools : IDisposable
 {
