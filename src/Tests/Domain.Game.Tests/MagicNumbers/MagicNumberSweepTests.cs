@@ -51,6 +51,19 @@ public sealed class MagicNumberSweepTests
     }
 
     [Fact]
+    public void AllowList_HasNoDeadEntry_EveryEntryAllowsANumberTheSweepFinds()
+    {
+        var allowed = MagicNumberSweep.ReadAllowList(AllowListPath);
+        var found = Swept.SelectMany(folder => MagicNumberSweep.Scan(Source, folder)).ToArray();
+
+        var dead = allowed.Where(exception => !found.Any(exception.Allows)).ToArray();
+
+        Assert.True(dead.Length == 0,
+            "Entries of MagicNumbers.allow that allow nothing (the number or the constant is gone, or moved into a settings record): delete them.\n" +
+            string.Join('\n', dead.Select(exception => $"line {exception.Line}: {exception.File} | {exception.Pattern}")));
+    }
+
+    [Fact]
     public void ScanText_FindsANewBareNumber()
     {
         var found = MagicNumberSweep.ScanText("Rules/X.cs", "class X { int Range() => 7 * speed; const double Pull = 6.5; }");

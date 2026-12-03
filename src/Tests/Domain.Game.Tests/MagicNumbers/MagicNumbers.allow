@@ -65,12 +65,7 @@ Application/Application.Game.Server/Services/SnakesTold.cs | /FullEvery = / | ba
 Application/Application.Game.Server/Services/RoomRanking.cs | /Top = / | look: the leaderboard shows ten
 Application/Application.Game.Server/Services/RoomHandlers.cs | /DefaultLeaveTimeout/ | protocol: how long a leave waits for the room loop
 Application/Application.Game.Server/Services/ViewArea.cs | /Margin = / | bandwidth: what is told around the view so nothing pops in
-Application/Application.Game.Server/Services/PlayerViews.cs | /Smallest = |Largest = / | phase 4 (rooms and map group, worker B1): the smallest and largest view a client may ask for
-
-# --- Phase 4, other groups (worker B1: food, rooms and map, spawn, survival) ---------------------------------------------------------------
-Domain/Domain.Game/Rules/FoodSupplyRules.cs | /FoodsHeldPerFoodAPass = / | phase 4 (food group, worker B1)
-Domain/Domain.Game/Rules/RoomSizeRules.cs | /public const (int|double) (MinShare|Unit|ShotRangeShare) = / | phase 4 (rooms and map group, worker B1)
-Domain/Domain.Game/Rules/SpawnRules.cs | /public const (int|double) \w+ = / | phase 4 (spawn group, worker B1)
+Application/Application.Game.Server/Services/PlayerViews.cs | /Smallest = |Largest = / | protocol limit, not a game rule: the smallest and largest view a client's claim is clamped to
 
 # --- Bots: what stays of the bot code once its numbers are the owner-only settings groups bots and botBrain (docs/BOTS.md) ---------------
 Domain/Domain.Game/Rules/BotNames.cs | /index \* 37 \+ 11|% 8|^\s*\d+ => / | bot names: how the name generator mixes its parts, not a rule

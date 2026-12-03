@@ -272,6 +272,8 @@ Domain/Domain.Game/Rules/BotGoals.cs | /const int Patches = / | algorithm intern
 the file under `src/`, then a literal (allowed anywhere in that file, by value) or a `/regex/` (every number on a matching line), then why.
 The parts are apart by ` | `. First ask whether the number decides how the game plays: then it belongs in a settings group, not on the
 list. What stays (RFC 2.7): validation ranges and safety limits, protocol and bandwidth, look-only numbers, algorithm internals, built-in
-catalogs that have their own editor. Entries marked `phase 4` are rules still to move (the food, rooms, spawn and view groups). The bot brain's
+catalogs that have their own editor. No rule is left on the list to move: the food, rooms, spawn and survival numbers are settings groups, and
+the view limits of `PlayerViews` (300 and 3200 world units) stay as a protocol limit, not a game rule. An entry that allows no number the sweep
+finds is an error too (`AllowList_HasNoDeadEntry_EveryEntryAllowsANumberTheSweepFinds`), so a constant that moves or goes takes its line with it. The bot brain's
 constants moved into `botBrain` (phase 5); what stays of the bot code is the name generator, the hash of a bot's public id, the candidate headings of
 the steering search and the grid food piles are weighed on.
