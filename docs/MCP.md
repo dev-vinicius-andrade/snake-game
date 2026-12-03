@@ -136,6 +136,9 @@ A first call changes nothing and is not kept; a second call with a token that is
 - Keys made and revoked on the admin page are kept there too, as `owner` (level and label), with the tool `admin_page.new_key` or `admin_page.revoke_key` and a
   summary with the label, the level and the list prefix (`New admin key 'Claude laptop' (snk_admin_AbCdEf…), never expires.`): never the key or its hash.
 - Read it with the `mcp_changes` tool (read and admin key; it leaves out the rows about keys) or on the MCP tab (everything).
+- Game settings marked owner only ([GAME_SETTINGS.md](GAME_SETTINGS.md)) are taken out of what anyone but the owner reads of it: `mcp_changes` (an MCP key is
+  never the owner) and the MCP tab for an admin who is not the owner drop every line of a settings change that is not a setting they see, and an entry left
+  with none (`GameSettingsHistory.View`).
 
 ## Tools
 
@@ -183,6 +186,13 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `evaluate_game_formula` | read | works out a formula: `key`, optional `expression` (else the saved text), `inputs` (`{ name: value }`, the others at their examples), optional `sweep` (`{ input, from, to, points }`, points 2..101); answers `{ errors, outputs: [{ inputs, output }] }` as `POST /admin/gameplay/settings/evaluate`; changes nothing |
 | `change_game_settings` | write | `changes` (`[{ key, value }]`), all or none, through `GameSettingsService` like the Rules tab; the summary is one line per value, old to new; refused at the confirm when the settings changed in between |
 | `reset_game_settings` | write | puts `keys`, a `category` or `all` settings back to their defaults (exactly one of them) |
+| `game_presets` | read | the presets of the game settings: name, who saved it (`owner`, `admin` or a key's label), when and how many settings it holds; with `name`, that preset's values by key; `stored` false (with a note) without the table |
+| `export_game_settings` | read | every setting in force as `{ format, version, revision, exportedAt, values }`, the shape `import_game_settings` takes |
+| `game_setting_changes` | read | the changes of the game settings from every channel, newest first, paged (`skip`, `take` up to 100): when, `channel`, `who`, tool, outcome and reason, revisions, and `changes: [{ key, old, new }]` |
+| `save_game_preset` | write | saves the settings in force as a preset `name`; one of the same name (any case) only with `replace: true`; refused at the confirm when the settings changed in between |
+| `apply_game_preset` | write | changes the settings to a preset's values as one change (as `change_game_settings`): the summary is each value old to new, `skipped` lists its keys that are no setting any more; the confirm saves exactly what the summary showed |
+| `delete_game_preset` | write | deletes a preset; the settings in force do not change |
+| `import_game_settings` | write | `settings`: an export; one change, all or none, keys that are not a setting left out and listed as `skipped`, settings it does not hold kept |
 
 The change tools take `changes`: setting name to new value, by the names `gameplay_config` shows (camel case, as the gameplay config is
 written). Only plain settings (numbers, switches, short texts, lists of room names) can be changed; an unknown name or a value of the wrong
@@ -233,6 +243,13 @@ Formulas (`snakeRules.shotCostFormula` and the other seven) are settings whose v
 a text that does not parse is refused at the first call with its key and `at position N`, and `check_game_settings` gives the same error with
 `position` and a few sample points of each formula changed. `evaluate_game_formula` works out a formula (the saved one or an `expression` to
 try) at given `inputs` or along a `sweep`, against the settings in force; it is a read tool, so a read key may use it, and changes nothing.
+
+Presets, export and import (`game_presets`, `save_game_preset`, `apply_game_preset`, `delete_game_preset`, `export_game_settings`, `import_game_settings`)
+go through `GameSettingsTransfer`, the service of the Rules tab's routes: applying a preset or importing is one change through `GameSettingsService`
+(`McpGameSettingsWrites.Planned`), logged as `apply_game_preset` / `import_game_settings`; saving and deleting a preset (`McpGamePresetWrites`) are logged
+too. `game_setting_changes` reads the same change log by key. As an MCP key is never the owner, an owner-only setting is in none of their answers, a
+preset it saves holds only what it sees (replacing an owner's keeps the owner-only values), and applying an owner's preset leaves those settings as they are,
+without naming them.
 
 ## Generated tools
 

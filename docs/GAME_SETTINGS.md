@@ -47,7 +47,7 @@ A key is the group name, a dot and the property in camel case. Values are number
 [Formulas](#formulas)); each has a range, a unit
 and when it applies (`live`: next tick of every room; `nextLife`; `newRooms`; `restart`). The full list, with labels and ranges, is the
 schema: `GET /admin/gameplay/schema` or the MCP tool `game_settings_schema`. The game servers pick a change up with the config
-(`GET /gameplay`, every few seconds) and reconfigure the rules live.
+in well under a second (the revision is pushed, see [Delivery](#delivery)) and reconfigure the rules live.
 
 ## Formulas
 
@@ -157,13 +157,55 @@ them in declaration order). The rule runs it through `FormulaDefinitions<TGroup>
 The old whole-config save, `PUT /admin/gameplay`, keeps the stored groups it does not carry (`snakeRules`, `massDamage`), as it keeps the
 custom events.
 
+### Presets, export, import, change log
+
+`GameSettingsTransfer` and `GameSettingsHistory`, behind these routes and the MCP tools alike. Applying a preset and importing are **one change** through
+`GameSettingsService` (all or nothing, validated as a PATCH, on `expectedRevision`, logged as `apply_game_preset` / `import_game_settings`).
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /admin/gameplay/presets` | | `{ stored, note, presets: [{ name, createdBy, createdAt, settings }] }`; `stored` false, with the reason, without the table |
+| `GET /admin/gameplay/presets/{name}` | | `{ name, createdBy, createdAt, values: { key: value } }`; 404 `{ error: "unknownPreset" }` |
+| `POST /admin/gameplay/presets` | `{ name, replace? }` | 200 `{ preset }`; 400 `{ errors }` (bad name, 100 presets already); 409 `{ error: "presetExists" }`; 503 `{ error: "presetsNotKept" }` without the table |
+| `DELETE /admin/gameplay/presets/{name}` | | 204; 404 |
+| `POST /admin/gameplay/presets/{name}/apply` | `{ expectedRevision }` | 200 as PATCH plus `skipped: [{ key, message }]`; 400 `{ errors, skipped }`; 409 `{ error: "revisionChanged", revision }`; 404 |
+| `GET /admin/gameplay/export` | | `{ format: "snake-game-settings", version: 1, revision, exportedAt, values: { key: value } }` |
+| `POST /admin/gameplay/import` | the export plus `expectedRevision` | as apply |
+| `GET /admin/gameplay/changes?skip&take` | | `{ stored, total, skip, take, note, items: [{ id, at, channel, who, tool, outcome, reason, revisionBefore, revisionAfter, changes: [{ key, old, new }] }] }`, newest first |
+
+- **A preset** is a named snapshot of every value its maker sees (table `gameplay_presets`: name, json, created_by, created_at; migration `GameplayPresets`;
+  in memory without a database). Names: 1 to 64 letters, digits, spaces, `- _ .`, unique in any case; at most 100 presets. `createdBy` is `owner`, `admin` or
+  an MCP key's label, never an account. Without the table (migration not applied) none is listed and saving says so; nothing else is affected.
+- **Applying** a preset changes the settings it holds to its values; settings it does not hold (added since) keep theirs; its keys that are no setting any
+  more are left out and listed in `skipped`.
+- **Import** takes an export: `version` must be 1 (`format`, when given, `snake-game-settings`); each key that is not a setting is left out and listed in
+  `skipped` with `Unknown setting.`; settings the file leaves out keep their values. An export imported back gives the same values.
+- **Change log**: the change log of every channel (the table `mcp_changes`) read for the settings: each entry whose lines read `key: from old to new.`
+  or whose tool is a settings tool, with its keys parsed.
+- **Owner only**: for anyone but the owner, an export, a preset's values and count, and the change log (also `mcp_changes` and the MCP tab) leave out the
+  owner-only settings; their import or preset apply neither shows nor changes them (an owner's preset applied leaves them as they are, without naming
+  them; in a file they are skipped as unknown, as any key that does not exist); a preset they save holds only what they see, and when it replaces one, the
+  owner-only values of the one replaced are kept.
+
+## Delivery
+
+Game servers poll `GET /gameplay` every 5 s (the fallback) and, at the same time, hold **`GET /gameplay/revision?after=<their revision>&wait=25`** (API key,
+as `/gameplay`): the manager answers `{ revision }` at once when the revision in force is another, else as soon as it moves on (or after `wait` seconds, at
+most 30, with the same one). On a new revision the game server fetches `GET /gameplay` and applies it, so a change lands in well under a second. A
+manager that does not answer the route (an older one) leaves the poll alone. Why a held request: the game servers have no persistent connection to the
+manager (plain HTTP; RabbitMQ only carries join requests, one consumer per message), so it is the cheapest correct push, with no new package nor reconnect
+logic. `GameplayRevisionWatcher` looks at the revision in force every 100 ms (any change is seen: the Rules tab, MCP, the old whole-config save, another
+manager), wakes the held requests and sends **`GameplayRevisionChanged { revision }`** on the manager's hub to the admin pages that called
+`WatchGameplay(adminKey)` (an admin: the bearer token, `access_token`, the site admin key or `X-Admin-Key`; anyone else is not joined).
+
 ## MCP
 
 `game_settings_schema` (read, optional `category`), `game_settings` (read, optional `category`, `key`, `changedOnly`),
 `check_game_settings` (read, `changes`; errors with `position`, and `samples` of the formulas changed), `evaluate_game_formula` (read, the
 arguments and answer of the evaluate route), `change_game_settings` and `reset_game_settings` (write, two calls: a summary of each value
 old to new and a confirm token, then the save on the revision the summary was made on). A formula's value is a string in every tool; the
-schema tool shows its inputs and names. See [MCP.md](MCP.md).
+schema tool shows its inputs and names. Presets, export, import and the change log: `game_presets`, `export_game_settings`,
+`game_setting_changes` (read), `save_game_preset`, `apply_game_preset`, `delete_game_preset`, `import_game_settings` (write, two calls). See [MCP.md](MCP.md).
 
 Besides these, every category has a pair of **generated tools** (decision 6 of the RFC): `rules_<category>` (read: the category's settings
 with their argument names, values, defaults, ranges, units, when they apply, formulas with inputs) and `change_rules_<category>` (write, two
@@ -175,7 +217,7 @@ gets them with no tool code ([MCP.md](MCP.md), "Generated tools").
 
 With a database, one row per group in `gameplay_sections` (name, json, updated_at), saved with the rest of the config in one transaction;
 a group with no row reads as its defaults ([DATABASE.md](DATABASE.md)). Without one, the gameplay file holds them with the rest. A new
-setting, or a new group, needs no migration.
+setting, or a new group, needs no migration. Presets are rows of `gameplay_presets` (in memory without a database), apart from the config and its revision.
 
 ## Adding a setting
 

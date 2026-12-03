@@ -16,7 +16,11 @@ later source); **phase 4: food, rooms, spawn, survival built** (groups `food` wi
 `survival` in `GameplayConfig`, their rules reconfigured live, map sizing for new rooms); **phase 4 manager-side groups built** (`progression`, `coins`, `keptLives`, `botCareer` (owner only), `cosmeticDrops` in `GameplayConfig`,
 read live by the manager through `AccountSettings`, `keptLives` also by the game servers; the XP per level formula `progression.xpToReachFormula`;
 the appsettings sections `BotCareer`, `CosmeticDrops`, `KeptLives` and `LifeKeeping` removed, see [GAME_SETTINGS.md](../GAME_SETTINGS.md));
-**phase 7 (rule mechanics, 3c) designed and answered by the owner (decisions 6 and 7), not built**. Phase 1 of the "unified game
+**phase 5 presets, import/export, change log and revision push built, server
+side** (table `gameplay_presets` and migration `GameplayPresets`, not applied; routes of 2.4 and MCP tools `game_presets`, `save_game_preset`,
+`apply_game_preset`, `delete_game_preset`, `export_game_settings`, `import_game_settings`, `game_setting_changes`; the revision pushed by a held
+`GET /gameplay/revision` the game servers wait on, the 5 s poll kept as fallback, and `GameplayRevisionChanged` on the manager's hub for admin pages; the
+Rules tab's UI for them is not built); **phase 7 (rule mechanics, 3c) designed and answered by the owner (decisions 6 and 7), not built**. Phase 1 of the "unified game
 configuration engine" request (2026-12-02); the owner's decisions are in section 4.
 
 Goal: every number and formula that decides how the game plays (movement, size, boost, shots, damage, healing, food, rooms and map,
