@@ -93,6 +93,7 @@ onMounted(async () => {
               :changed="settings.changedFromDefault.value.has(setting.key)"
               :error="settings.fieldErrors.value[setting.key]"
               :conflict="settings.conflictKeys.value.has(setting.key)"
+              :evaluate="settings.evaluate"
               @update="settings.edit(setting.key, $event)"
               @reset="settings.resetKey(setting.key)"
               @take-server="settings.takeServerValue(setting.key)"

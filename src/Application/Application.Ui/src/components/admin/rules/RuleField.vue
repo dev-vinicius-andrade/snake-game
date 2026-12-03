@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, shallowRef } from "vue";
-import type { SettingSchema, SettingValue } from "@/composables/useGameSettings";
+import type { EvaluateAnswer, EvaluateRequest, SettingSchema, SettingValue } from "@/composables/useGameSettings";
 import { appliesKey, controlOf, formatValue, parseNumber } from "@/game/rulesView";
 import { getText } from "@/helpers";
+import RuleFormulaField from "./RuleFormulaField.vue";
 
 /** One setting of the Rules tab: its control by type, whether it differs from default, its reset, its error, and a clash with someone else's change. */
 const props = defineProps<{
@@ -16,7 +17,11 @@ const props = defineProps<{
   changed: boolean;
   error?: string;
   conflict: boolean;
+  /** Runs a formula on the server, for the calculator and the curve of a formula setting. */
+  evaluate?: (request: EvaluateRequest) => Promise<EvaluateAnswer | null>;
 }>();
+
+const noEvaluate = async (): Promise<EvaluateAnswer | null> => null;
 
 const emit = defineEmits<{ (event: "update", value: SettingValue): void; (event: "reset"): void; (event: "take-server"): void }>();
 
@@ -55,6 +60,15 @@ function slid(value: number) {
         density="compact"
         data-test="rule-switch"
         @update:model-value="emit('update', $event === true)"
+      />
+      <RuleFormulaField
+        v-else-if="control.kind === 'formula'"
+        :setting="setting"
+        :label="label"
+        :value="formatValue(value)"
+        :error="error"
+        :evaluate="evaluate ?? noEvaluate"
+        @update="emit('update', $event)"
       />
       <div v-else class="rule-number">
         <VTextField
