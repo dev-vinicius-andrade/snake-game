@@ -3,7 +3,8 @@
 The manager has an [MCP](https://modelcontextprotocol.io) server, so an AI assistant such as Claude can look at the live game and change the
 gameplay config, the way an administrator does on the admin page. It lives inside the manager, at `/mcp` (on the site:
 `https://<PUBLIC_HOST>/api/mcp`, since the site passes `/api` on to the manager without it), speaks streamable HTTP, and keeps no session
-(each request stands alone).
+(each request stands alone; a client that wants to hear when its tools change holds a `subscriptions/listen` request open, see "The list changes with the
+config").
 
 It is **off until a key works**: `/mcp` is always mapped, but while no key works (none in the deploy settings, none made on the admin page that is
 not revoked or expired) it answers a bare `404`, as if it did not exist. The first key made on the admin page switches it on and revoking the
@@ -27,7 +28,8 @@ A key made on the page has the same two levels and the same rules. Both kinds wo
 - They are their own keys, next to the site's admin keys (`AuthConfiguration:AdminApiKeys`) and read the same way, so one can be revoked
   without the other. **The site's admin key is not accepted here**, and an MCP key equal to it is left out (with a warning in the log).
 - On the roles of [ROLES.md](ROLES.md): the admin level is the `admin` role for the gameplay config (and for custom events, never as the owner; the one room action is starting a custom event to try it: no other room
-  change, no roles, no accounts); the read level is less than `user`: it plays nothing and only reads what the site shows anyone. No account or role is made
+  change, no roles, no accounts); the read level is less than `user`: it plays nothing and only reads what the site shows anyone. An admin key **the owner
+  made on the page** also acts as the owner for the owner-only game settings (see "Keys of the owner"). No account or role is made
   for a key: the key is the identity, logged as `read-1`, `admin-1` (which key of its list) for a key of the settings and by its label for a key made on the
   page, never the key.
 - A key of the settings shorter than 32 characters is not accepted. Make one with `openssl rand -hex 32`.
@@ -77,6 +79,30 @@ the settings work as before; such a read is tried again after 30 seconds.
 **Rotation.** Make the new key, put it in the client, check it works (the list shows it used), then revoke the old one. For a key of the settings: set the new
 value in `.env`, deploy, change the client.
 
+### Keys of the owner
+
+Some game settings are **owner only** (the Bots category, [GAME_SETTINGS.md](GAME_SETTINGS.md)): the owner's decision 1 of
+[research/CONFIG_ENGINE.md](research/CONFIG_ENGINE.md) gives them, through MCP, to "MCP keys with write rights that the owner made". So:
+
+- An **admin** key made on this page **by the owner** (the site admin key, or a signed-in account with the `owner` role) speaks for the owner: the row is marked
+  (`mcp_keys.speaks_for_owner`, migration `McpOwnerKeys`) and the key's access has `IsOwner` (`McpToolGate.IsOwner`). Code: `McpKeyAdmin.Create(..., byOwner)`,
+  `McpKeys`; tests `McpOwnerKeyTests`.
+- **Never** the owner's: a read key (even one the owner made: the mark is only read with the admin level), a key made by anyone who is not the owner (the page
+  does not let them make keys at all, and `McpKeyAdmin` would not mark one), a key of the deploy settings, and every key stored before the mark existed (the
+  migration adds it as false). To give an existing admin key the owner's reach, make a new one and revoke the old.
+- What such a key may do more, all through the same services as the Rules tab: see and change the owner-only settings with the game settings tools
+  (`game_settings_schema`, `game_settings`, `check_game_settings`, `evaluate_game_formula`, `change_game_settings`, `reset_game_settings`), the presets and
+  the export and import (`game_presets`, `save_game_preset`, `apply_game_preset`, `export_game_settings`, `import_game_settings`), read their lines in
+  `game_setting_changes` and `mcp_changes`, and see and call the owner-only generated tools (`rules_bots`, `change_rules_bots`). Nothing else: it does not put a
+  custom event Live (that stays the owner's on the admin page) and makes, lists or revokes no key.
+- For **every other key** nothing changes: an owner-only setting or tool is not in anything it lists or reads, a call names it as an unknown setting or tool,
+  exactly as a name that does not exist, and it is never told that the tool list changed because of one.
+- A change made with such a key is in the history as any MCP change: channel `mcp` and the key's label, nothing more.
+- On the page the list marks such a key with an **owner** chip, and the dialog of a new key tells the owner, when the admin level is chosen, that the key
+  will act as them. The key is shown once, as every key.
+- **Apply the migration `McpOwnerKeys` before deploying a manager that has it** ([DATABASE.md](DATABASE.md)): the manager reads the column with the other
+  columns of `mcp_keys`, and without it the stored keys cannot be read (only the keys of the settings work then).
+
 **Without the table or a database.** The migration `McpKeys` ([DATABASE.md](DATABASE.md)) is not applied by the build. Without the table, or without a
 database, everything works exactly as before with the keys of the settings: `/mcp` answers as it did, nothing is a `500`. The list shows the keys of the
 settings and says why keys cannot be made here (`available: false` and a `note`); a make or revoke is `409 unavailable` with the same reason. The log says it
@@ -86,7 +112,7 @@ once, not on every request.
 
 | Call | Who | Answer |
 |---|---|---|
-| `GET /admin/mcp/keys` | any admin | `200 { canManage, available, note, limits: { maxActive, maxLabel, expiries }, keys: [...] }`. A key: `id` (null for a key of the settings), `label`, `level`, `source` (`settings` or `page`), `prefix`, `createdAt`, `createdBy` (`owner`), `lastUsedAt`, `expiresAt`, `revokedAt`, `state` (`active`, `expired`, `revoked`). Every key of the settings, every key of the page not revoked, and the 20 last revoked. |
+| `GET /admin/mcp/keys` | any admin | `200 { canManage, available, note, limits: { maxActive, maxLabel, expiries }, keys: [...] }`. A key: `id` (null for a key of the settings), `label`, `level`, `source` (`settings` or `page`), `prefix`, `createdAt`, `createdBy` (`owner`), `lastUsedAt`, `expiresAt`, `revokedAt`, `state` (`active`, `expired`, `revoked`), `speaksForOwner` (true for an admin key the owner made, see "Keys of the owner"). Every key of the settings, every key of the page not revoked, and the 20 last revoked. |
 | `POST /admin/mcp/keys` `{ label, level, expiry }` | owner | `201 { key, entry }`, the key once; `400 invalidLabel`, `invalidLevel`, `invalidExpiry`; `403 ownerOnly`; `409 labelTaken`, `tooManyKeys`, `unavailable`, `clash`. Errors are `{ error, message }`, the message in plain words |
 | `DELETE /admin/mcp/keys/{id}` | owner | `204`; `403 ownerOnly`; `404 notFound`; `409 alreadyRevoked` or `unavailable` |
 
@@ -136,9 +162,9 @@ A first call changes nothing and is not kept; a second call with a token that is
 - Keys made and revoked on the admin page are kept there too, as `owner` (level and label), with the tool `admin_page.new_key` or `admin_page.revoke_key` and a
   summary with the label, the level and the list prefix (`New admin key 'Claude laptop' (snk_admin_AbCdEf…), never expires.`): never the key or its hash.
 - Read it with the `mcp_changes` tool (read and admin key; it leaves out the rows about keys) or on the MCP tab (everything).
-- Game settings marked owner only ([GAME_SETTINGS.md](GAME_SETTINGS.md)) are taken out of what anyone but the owner reads of it: `mcp_changes` (an MCP key is
-  never the owner) and the MCP tab for an admin who is not the owner drop every line of a settings change that is not a setting they see, and an entry left
-  with none (`GameSettingsHistory.View`).
+- Game settings marked owner only ([GAME_SETTINGS.md](GAME_SETTINGS.md)) are taken out of what anyone but the owner reads of it: `mcp_changes` (for every key
+  but one of the owner's, "Keys of the owner") and the MCP tab for an admin who is not the owner drop every line of a settings change that is not a setting
+  they see, and an entry left with none (`GameSettingsHistory.View`).
 
 ## Tools
 
@@ -147,7 +173,7 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `server_health` | read | the manager answers, its version, uptime, how many game servers report rooms, the gameplay revision, whether a database is in use, the caller's key level, and how many keys of each level work (`activeKeys`, numbers only) |
 | `rooms` | read | rooms and players in all, the public rooms (as the lobby lists them) and the private ones (no name, no code), each with its `id`, its `mode` (`normal` or `survival`), what it does differently and `skillsCount` (how much skills count there) |
 | `rankings` | read | `all_time` and `today` (the lobby's top scores) or `players` (every player by best score, paged, with a name search) |
-| `roles` | read | the roles an account can have (`user`, `admin`, `owner`), what each may do, and how many accounts hold admin and owner ([ROLES.md](ROLES.md)). Counts only, no names. There is no tool that gives or takes a role: that is done on the admin page or with the site admin key, and an MCP key is never an owner. |
+| `roles` | read | the roles an account can have (`user`, `admin`, `owner`), what each may do, and how many accounts hold admin and owner ([ROLES.md](ROLES.md)). Counts only, no names. There is no tool that gives or takes a role: that is done on the admin page or with the site admin key, and an MCP key holds no role. |
 | `player_profile` | read | a player's public profile and unlocked achievements, by name (several matches: a list with keys) or by key |
 | `achievements` | read | the achievement catalog: every condition (stat and threshold), the scope (`lifetime` or `oneLife`), tier, title, how many players hold each, out of how many; paged |
 | `gameplay_config` | read | one part of the config: `overview`, `perks`, `perk` (one), `perk_options`, `rewards` (with what gives each), `prizes`, `world_events` (all or one), `rooms` (private room lifetimes, map size) |
@@ -216,7 +242,7 @@ confirm tokens, bound to the key, the tool and the exact recipe; refused if the 
 `MCP custom event change by the Admin key admin-1 with save_custom_event: ...`). Only the service decides on the second call.
 
 **The MCP admin key is not the owner.** The owner is a request with the site's admin key; the MCP key is an administrator, and the tools call the service as
-`CustomEventActor(IsOwner: false)`. So an MCP key may:
+`CustomEventActor(IsOwner: false)`, also with a key that speaks for the owner ("Keys of the owner": that covers the owner-only game settings only). So an MCP key may:
 
 - make events and change events that are **Off or Trial**, keep them Off or Trial, delete them, check recipes, read them;
 - start one now in a room (the only room action the MCP admin key has, and only for trying a custom event);
@@ -252,8 +278,8 @@ When survival gets settings an admin can change, they get write tools in the sam
 (`snakeRules.shotCostMass`, `massDamage.bodyShare`), read and changed with `game_settings_schema`, `game_settings`, `check_game_settings`,
 `change_game_settings` and `reset_game_settings` ([GAME_SETTINGS.md](GAME_SETTINGS.md)). They go through the same `GameSettingsService` as the
 Rules tab of the admin page, and every change, from either, is in the history: `keyLevel` is then the channel (`mcp`, or `admin` for the admin
-page) and `keyLabel` the key's label, or `owner` / `admin` for the page (never an account). An MCP key is never the owner, so a setting marked
-owner only is neither shown nor changed through MCP.
+page) and `keyLabel` the key's label, or `owner` / `admin` for the page (never an account). A setting marked owner only is shown and changed
+through MCP only with an admin key the owner made ("Keys of the owner"); to any other key it does not exist.
 
 Formulas (`snakeRules.shotCostFormula` and the other seven) are settings whose value is a text: `change_game_settings` takes it as a string,
 a text that does not parse is refused at the first call with its key and `at position N`, and `check_game_settings` gives the same error with
@@ -263,9 +289,9 @@ try) at given `inputs` or along a `sweep`, against the settings in force; it is 
 Presets, export and import (`game_presets`, `save_game_preset`, `apply_game_preset`, `delete_game_preset`, `export_game_settings`, `import_game_settings`)
 go through `GameSettingsTransfer`, the service of the Rules tab's routes: applying a preset or importing is one change through `GameSettingsService`
 (`McpGameSettingsWrites.Planned`), logged as `apply_game_preset` / `import_game_settings`; saving and deleting a preset (`McpGamePresetWrites`) are logged
-too. `game_setting_changes` reads the same change log by key. As an MCP key is never the owner, an owner-only setting is in none of their answers, a
-preset it saves holds only what it sees (replacing an owner's keeps the owner-only values), and applying an owner's preset leaves those settings as they are,
-without naming them.
+too. `game_setting_changes` reads the same change log by key. For a key that does not speak for the owner, an owner-only setting is in none of their
+answers, a preset it saves holds only what it sees (replacing an owner's keeps the owner-only values), and applying an owner's preset leaves those settings as
+they are, without naming them; an admin key the owner made works with them as the Rules tab does for the owner.
 
 ## Generated tools
 
@@ -295,7 +321,7 @@ arguments instead of guessing keys. Code: `Mcp/Generated/`.
 - **Who sees them**: `McpToolGate.MaySee`, the attribute tools' rule: a read key the `rules_*` tools, an admin key the `change_rules_*` too.
   A read key calling a write is told it needs the admin key, as for the attribute writes. A setting marked owner only is left out of a
   non-owner's tools (no argument, no row), and a category whose settings are all owner only (Bots) has owner-only tools: listed only to the
-  owner's admin keys (`McpAccess.IsOwner`; **no key is the owner's today**, so through MCP they exist for nobody), and called by anyone else they
+  owner's admin keys (`McpAccess.IsOwner`: an admin key the owner made on the page, "Keys of the owner"), and called by anyone else they
   answer exactly as a name that does not exist.
 - **A setting added to a record shows up in its category's tools with no tool code**; a new category gets its pair.
 
@@ -323,12 +349,39 @@ generated ones the caller may see; `tools/call` serves an attribute tool first a
 `McpResults` as for every tool. The per-rule tools of phase 7 are the second source, one more registration.
 
 **The list changes with the config.** `McpConfigRevisionWatcher` looks at the config's revision every second (whatever changed it: the Rules
-tab, an MCP write, another manager); when it moves, the sources say `Changed`, and the server's tool collection (`McpToolCollection`, which
-holds the attribute tools) raises its change, on which the SDK sends `notifications/tools/list_changed` to its sessions. **This server keeps no
-session** (stateless HTTP), so there is no channel to push that on today: a client sees new tools the next time it lists them. A test proves the
-push on a server that keeps sessions; reaching clients of this one would take a `subscriptions/listen` handler (MCP 2026-07-28) or sessions.
+tab, an MCP write, another manager); when it moves, the sources say `Changed`, the server's tool collection (`McpToolCollection`, which
+holds the attribute tools) raises its change (on which the SDK would tell the sessions it keeps: this server keeps none), and `McpGeneratedTools.Changed`
+fires.
 
-**The MCP tab** lists the generated tools with the others (`McpToolCatalog.With`), as an admin key that is not the owner's is offered them.
+**How a client hears of it: `subscriptions/listen`.** The server stays **stateless**. A client of the MCP **2026-07-28** revision (SEP-2575) sends a
+`subscriptions/listen` request with `{ "notifications": { "toolsListChanged": true } }` and holds it open; its answer stream is the channel
+(`McpToolListListener`, `WithSubscriptionsListenHandler`):
+
+- The stream starts with `notifications/subscriptions/acknowledged` granting `toolsListChanged` and nothing else (prompts and resources are not offered: a
+  listen for only those is acknowledged empty and ends at once).
+- Then `notifications/tools/list_changed` each time **the tools that key may see** change (names, descriptions, inputs of the generated tools: the attribute
+  tools do not change while the server runs). A new revision that leaves that key's list as it was says nothing; a key that is not the owner's is never told
+  because of an owner-only tool, nor a read key because of a write tool. Every notification carries the listen request's id in
+  `_meta["io.modelcontextprotocol/subscriptionId"]`.
+- A key revoked or expired meanwhile ends the stream (checked on every change and every 30 s, `McpKeys.StillWorks`); the client's cancel ends it too.
+- The server advertises `tools.listChanged: true` to 2026-07-28 clients only (the SDK leaves the flag out where it cannot deliver), so a client of the
+  older **initialize handshake** is promised nothing and, as before, sees new tools the next time it lists them. Plain POST clients that keep no session
+  work exactly as before.
+- Behind the site: nginx passes `/api` without buffering and with an hour of read timeout (`proxy_common.inc`), so the stream flows. A proxy in front that
+  closes a quiet stream sooner (Cloudflare may, after about 100 s with no data) only makes the client listen again; it lists the tools then anyway.
+- Tests: `McpToolListChangedTests` (the C# SDK client, which speaks 2026-07-28 by default).
+
+**Why not sessions.** The other way is stateful HTTP (`SessionMode` `Stateful` or `StatefulForInitializeClients`): initialize-handshake clients would get a
+session and the SDK would push `list_changed` on its GET stream (a test, `OnAServerThatKeepsSessions_...`, shows that works). The home lab runs one manager
+(`replicaCount: 1`, `Recreate`), so affinity is not the problem, but sessions live in memory: every deploy or restart drops them, a client then gets `404` for
+its session id ("Session not found") and must start over (not every client does it on its own), and a request without `Mcp-Session-Id` (a plain POST, a
+script) gets `400` instead of an answer. That breaks callers that work today, for a notification only some clients use. `subscriptions/listen` keeps every
+request standalone, works on any number of managers (each watches the shared revision), and is the protocol's own way for a stateless server. If an
+important client stays on the initialize handshake and needs the push, the hybrid `StatefulForInitializeClients` mode is the next step, with an
+`ISessionMigrationHandler` so a restart does not drop sessions.
+
+**The MCP tab** lists the generated tools with the others (`McpToolCatalog.With`), as an admin key that is not the owner's is offered them (so the tab shows
+no owner-only tool to an admin who is not the owner).
 
 ## The HUD tally (no tool)
 

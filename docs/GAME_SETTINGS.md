@@ -134,8 +134,9 @@ them in declaration order). The rule runs it through `FormulaDefinitions<TGroup>
   (`admin` for the admin page, `mcp`), who (the MCP key's label, or `owner` / `admin` on the page; never an account), each key with its
   old and new value, and the revisions. A change to the values in force saves nothing and logs nothing.
 - **Owner only.** A setting marked `OwnerOnly` is left out of the schema and the values for anyone but the owner (the site admin key, or
-  an account with the owner role: [ROLES.md](ROLES.md)) and refused to them as an unknown key. An MCP key is never the owner. None is
-  marked: `botCareer` (and, later, the bot groups of CONFIG_ENGINE.md, section 4).
+  an account with the owner role: [ROLES.md](ROLES.md)) and refused to them as an unknown key. Through MCP only an admin key the owner made
+  on the admin page is the owner ([MCP.md](MCP.md#keys-of-the-owner)); every other MCP key is not. Marked: `botCareer` (and, later, the bot
+  groups of CONFIG_ENGINE.md, section 4).
 - **Owner-only groups never leave the manager but to the owner.** A group with an owner-only setting is also left out, whole, of every whole
   config the manager hands out to anyone else: `GET /admin/gameplay` for a plain admin (`current` and `defaults`), the answer of its `PUT`, and
   `GET /gameplay` for the game servers (which never need it). A whole-config `PUT /admin/gameplay` by anyone but the owner keeps the stored group

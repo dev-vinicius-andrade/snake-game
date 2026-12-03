@@ -70,7 +70,8 @@ The page then goes on as the account and forgets the key; from then on that acco
 `PUT /admin/roles/owner/{username}/{tag}` with `X-Admin-Key`. An owner gives the role to another account the same way, with no key.
 
 The MCP read tool `roles` tells what each role may do and how many accounts hold admin and owner, with no names. No MCP tool gives or
-takes a role, and an MCP key is never an owner ([MCP.md](MCP.md)).
+takes a role, and an MCP key holds no role. An admin MCP key that the owner made on the admin page does act as the owner for the owner-only game
+settings (the Bots category), and for nothing else of this list ([MCP.md](MCP.md#keys-of-the-owner)); any other MCP key never does.
 
 ## Tables
 

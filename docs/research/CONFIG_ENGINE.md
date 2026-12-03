@@ -197,7 +197,9 @@ finds a rule by name and changes it with typed arguments instead of guessing key
 - Who sees them: `McpToolGate` as for every tool: read keys see the read tools, write keys the write tools; owner-only categories
   (Bots) and their tools exist only for the owner's write keys, so nothing a read key lists tells they exist.
 - Delivery: the generated tools are served by the server's own `tools/list` / `tools/call` handlers next to the attribute tools; when
-  the config revision changes (a rule made, renamed or deleted), connected clients get `notifications/tools/list_changed`. Tool names
+  the config revision changes (a rule made, renamed or deleted), a client listening with `subscriptions/listen` (MCP 2026-07-28; the server
+  stays stateless) gets `notifications/tools/list_changed` when its own list changed, and others list again (built: MCP.md, "The list changes
+  with the config"). The owner's write keys are the admin keys the owner made on the admin page (built: MCP.md, "Keys of the owner"). Tool names
   stay inside MCP's 64 characters (rule ids are at most 40).
 - Tests: every category and every stored rule has its pair, the arguments match the schema, a change through a generated tool equals the
   same change through the generic one, and a read key never lists an owner-only tool.
