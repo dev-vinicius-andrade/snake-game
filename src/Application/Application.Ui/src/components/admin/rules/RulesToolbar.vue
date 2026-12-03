@@ -1,9 +1,21 @@
 <script setup lang="ts">
+import type { PresetSummary } from "@/game/rulesTransfer";
 import { getText } from "@/helpers";
+import RulesPresetsMenu from "./RulesPresetsMenu.vue";
 
-/** The top of the Rules tab: search, and the switches for advanced settings and for changed ones only. */
-defineProps<{ query: string; advanced: boolean; changedOnly: boolean }>();
-const emit = defineEmits<{ (event: "update:query", value: string): void; (event: "update:advanced", value: boolean): void; (event: "update:changedOnly", value: boolean): void }>();
+/** The top of the Rules tab: search, the switches for advanced settings and for changed ones only, presets, export and import. */
+defineProps<{ query: string; advanced: boolean; changedOnly: boolean; presets: PresetSummary[]; presetsStored: boolean; presetsNote: string | null; busy: boolean }>();
+const emit = defineEmits<{
+  (event: "update:query", value: string): void;
+  (event: "update:advanced", value: boolean): void;
+  (event: "update:changedOnly", value: boolean): void;
+  (event: "presets-open"): void;
+  (event: "preset-apply", name: string): void;
+  (event: "preset-delete", name: string): void;
+  (event: "preset-save"): void;
+  (event: "export"): void;
+  (event: "import"): void;
+}>();
 </script>
 
 <template>
@@ -37,6 +49,24 @@ const emit = defineEmits<{ (event: "update:query", value: string): void; (event:
       data-test="rules-changed-only"
       @update:model-value="emit('update:changedOnly', $event === true)"
     />
+    <div class="rules-transfer">
+      <RulesPresetsMenu
+        :presets="presets"
+        :stored="presetsStored"
+        :note="presetsNote"
+        :busy="busy"
+        @open="emit('presets-open')"
+        @apply="emit('preset-apply', $event)"
+        @delete="emit('preset-delete', $event)"
+        @save="emit('preset-save')"
+      />
+      <VBtn variant="tonal" size="small" prepend-icon="mdi-download" :disabled="busy" data-test="rules-export" @click="emit('export')">
+        {{ getText({ key: "admin.rules.transfer.export" }) }}
+      </VBtn>
+      <VBtn variant="tonal" size="small" prepend-icon="mdi-upload" :disabled="busy" data-test="rules-import" @click="emit('import')">
+        {{ getText({ key: "admin.rules.transfer.import" }) }}
+      </VBtn>
+    </div>
   </div>
 </template>
 
@@ -55,5 +85,11 @@ const emit = defineEmits<{ (event: "update:query", value: string): void; (event:
 
 .rules-toolbar :deep(.v-switch) {
   flex: 0 0 auto;
+}
+
+.rules-transfer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 </style>

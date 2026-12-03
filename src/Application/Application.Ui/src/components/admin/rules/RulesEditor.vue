@@ -1,9 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, shallowRef, watch } from "vue";
+import { useGameplayRevision } from "@/composables/useGameplayRevision";
 import { useGameSettings, type SettingSchema } from "@/composables/useGameSettings";
+import { useGameSettingsTransfer } from "@/composables/useGameSettingsTransfer";
+import type { PresetAction } from "@/game/rulesTransfer";
 import { categoryLabel, changedCounts, listedCategories, ruleLabel, visibleGroups } from "@/game/rulesView";
 import { getText } from "@/helpers";
 import RuleField from "./RuleField.vue";
+import RulesImportDialog from "./RulesImportDialog.vue";
+import RulesPresetDialog from "./RulesPresetDialog.vue";
+import RulesTransferAlert from "./RulesTransferAlert.vue";
 import RulesCategoryHeader from "./RulesCategoryHeader.vue";
 import RulesCategoryList from "./RulesCategoryList.vue";
 import RulesPendingBar from "./RulesPendingBar.vue";
@@ -12,9 +18,18 @@ import { translate } from "./translate";
 
 /**
  * The Rules tab: every game setting the manager describes in its schema, by category, edited here and saved together. It lives only
- * while the tab is shown, so the poll for changes made elsewhere runs only then.
+ * while the tab is shown, so the poll for changes made elsewhere, and the hub that says at once when they happen, run only then.
+ * Presets, export and import sit in the toolbar.
  */
 const settings = useGameSettings();
+const transfer = useGameSettingsTransfer(settings);
+const revision = useGameplayRevision(settings);
+
+const presetAction = shallowRef<PresetAction | null>(null);
+const importOpen = shallowRef(false);
+/** What the last preset, export or import did, said above the settings. */
+const transferNotice = shallowRef<string | null>(null);
+const dialogOpen = computed(() => presetAction.value !== null || importOpen.value);
 
 const query = shallowRef("");
 const advanced = shallowRef(false);
@@ -24,6 +39,31 @@ const resetting = shallowRef<string | null>(null);
 
 const labelOf = (setting: SettingSchema) => ruleLabel(setting, translate);
 const nameOf = (category: string) => categoryLabel(category, translate);
+const labelOfKey = (key: string) => {
+  const setting = settings.schema.value?.settings.find((entry) => entry.key === key);
+  return setting ? labelOf(setting) : key;
+};
+
+function openPresetAction(action: PresetAction) {
+  transferNotice.value = null;
+  presetAction.value = action;
+}
+
+function openImport() {
+  transferNotice.value = null;
+  importOpen.value = true;
+}
+
+function transferDone(noticeKey: string) {
+  presetAction.value = null;
+  importOpen.value = false;
+  transferNotice.value = noticeKey;
+}
+
+async function exportSettings() {
+  transferNotice.value = null;
+  await transfer.exportSettings();
+}
 
 const categories = computed(() => listedCategories(settings.byCategory.value, advanced.value));
 const counts = computed(() => changedCounts(settings.byCategory.value, settings.changedFromDefault.value, advanced.value));
@@ -61,6 +101,7 @@ async function resetCategory(category: string) {
 onMounted(async () => {
   await settings.load();
   settings.startPolling();
+  await revision.start();
 });
 </script>
 
@@ -72,7 +113,23 @@ onMounted(async () => {
     <div v-if="settings.status.value === 'loading' && !settings.schema.value" role="status">{{ getText({ key: "admin.rules.loading" }) }}</div>
 
     <template v-if="settings.schema.value">
-      <RulesToolbar v-model:query="query" v-model:advanced="advanced" v-model:changed-only="changedOnly" />
+      <RulesToolbar
+        v-model:query="query"
+        v-model:advanced="advanced"
+        v-model:changed-only="changedOnly"
+        :presets="transfer.presets.value"
+        :presets-stored="transfer.stored.value"
+        :presets-note="transfer.note.value"
+        :busy="transfer.busy.value"
+        @presets-open="transfer.loadPresets"
+        @preset-apply="openPresetAction({ kind: 'apply', name: $event })"
+        @preset-delete="openPresetAction({ kind: 'delete', name: $event })"
+        @preset-save="openPresetAction({ kind: 'save' })"
+        @export="exportSettings"
+        @import="openImport"
+      />
+      <RulesTransferAlert v-if="!dialogOpen" :error="transfer.error.value" :messages="transfer.messages.value" />
+      <div v-if="transferNotice" class="text-success mb-2" role="status" data-test="rules-transfer-notice">{{ getText({ key: transferNotice }) }}</div>
 
       <VRow>
         <VCol cols="12" md="3">
@@ -110,6 +167,9 @@ onMounted(async () => {
         @discard="settings.discard"
         @save="settings.save"
       />
+
+      <RulesPresetDialog :action="presetAction" :transfer="transfer" :label-of="labelOfKey" @close="presetAction = null" @done="transferDone" />
+      <RulesImportDialog :open="importOpen" :transfer="transfer" :label-of="labelOfKey" @close="importOpen = false" @done="transferDone" />
     </template>
   </div>
 </template>
