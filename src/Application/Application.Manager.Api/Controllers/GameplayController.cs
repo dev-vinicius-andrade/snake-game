@@ -156,11 +156,11 @@ public class AdminGameplayController(IGameplayConfigStore store, CustomEventsAdm
         if (!hasCustomEvents) config = config with { CustomEvents = stored.CustomEvents };
         else if (customEvents is not null && !customEvents.MaySave(config.CustomEvents, new CustomEventActor(AdminAuth.IsOwner(HttpContext))))
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "ownerOnly", message = "Only the owner (with the admin key) can put an event Live or change a Live one." });
-        // Nor of a settings group (snakeRules, massDamage: the Rules tab edits them key by key): the stored one stays. An owner-only group (botCareer)
-        // stays as stored whatever anyone but the owner sends.
+        // Nor of a settings group (snakeRules, massDamage: the Rules tab edits them key by key), nor of the rule mechanics (the Mechanics tab): the stored
+        // ones stay. An owner-only group (botCareer) stays as stored whatever anyone but the owner sends.
         var isOwner = IsOwner;
         config = GameplaySections.Keep(config, stored,
-            GameplaySections.All.Where(section => !sent.Contains(section.Name) || (!isOwner && GameplaySections.OwnerOnly.Contains(section))));
+            GameplaySections.Stored.Where(section => !sent.Contains(section.Name) || (!isOwner && GameplaySections.OwnerOnly.Contains(section))));
         try
         {
             return Json(Shown(store.Update(config)));

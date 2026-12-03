@@ -33,7 +33,7 @@ public sealed class EfGameplaySectionsTests : IDisposable
         using (var context = _host.Factory.CreateDbContext())
         {
             var rows = context.GameplaySections.AsNoTracking().ToList();
-            Assert.Equal(GameplaySections.All.Select(section => section.Name).Order(), rows.Select(row => row.Name).Order());
+            Assert.Equal(GameplaySections.Stored.Select(section => section.Name).Order(), rows.Select(row => row.Name).Order());
             Assert.Contains("\"shotCostMass\":4", rows.Single(row => row.Name == "snakeRules").Json);
             Assert.All(rows, row => Assert.Equal(_time.GetUtcNow(), row.UpdatedAt));
         }
@@ -45,6 +45,47 @@ public sealed class EfGameplaySectionsTests : IDisposable
         Assert.Equal(0.1, fresh.Config.MassDamage.BodyShare);
         Assert.Equal(12, fresh.Config.MassDamage.HeadMinimum);
         Assert.Equal(Written(saved.Config), Written(fresh.Config));
+    }
+
+    [Fact]
+    public void Update_TheRuleMechanics_AreOneRowOfJson_AndComeBackExactly_WithNoTableOfTheirOwn()
+    {
+        var rules = new List<RuleMechanicDefinition> { RuleMechanicSamples.GiantSlayer(), RuleMechanicSamples.ZoneTax() with { Version = 3 } };
+
+        var saved = Store().Update(GameplayConfig.Defaults with { RuleMechanics = rules });
+
+        using (var context = _host.Factory.CreateDbContext())
+        {
+            var row = context.GameplaySections.AsNoTracking().Single(row => row.Name == "ruleMechanics");
+            Assert.StartsWith("[", row.Json);
+            Assert.Contains("\"giant-slayer\"", row.Json);
+        }
+        var fresh = Store().Current.Config;
+        Assert.Equal(Written(saved.Config.RuleMechanics), Written(fresh.RuleMechanics));
+        Assert.Equal(["giant-slayer", "zone-tax"], fresh.RuleMechanics.Select(rule => rule.Id));
+        Assert.Equal(3, fresh.RuleMechanics[1].Version);
+    }
+
+    [Fact]
+    public void Current_NoRowOfRuleMechanics_ReadsAsNone()
+    {
+        Store().Update(GameplayConfig.Defaults with { RuleMechanics = [RuleMechanicSamples.GiantSlayer()] });
+        using (var context = _host.Factory.CreateDbContext())
+            context.GameplaySections.Where(row => row.Name == "ruleMechanics").ExecuteDelete();
+
+        Assert.Empty(Store().Current.Config.RuleMechanics);
+    }
+
+    [Fact]
+    public void WithoutTheTable_RuleMechanicsAreRefusedWithTheReason()
+    {
+        Store().Update(GameplayConfig.Defaults);
+        using (var context = _host.Factory.CreateDbContext())
+            context.Database.ExecuteSqlRaw("DROP TABLE gameplay_sections");
+
+        var refused = Assert.Throws<ArgumentException>(() => Store().Update(GameplayConfig.Defaults with { RuleMechanics = [RuleMechanicSamples.GiantSlayer()] }));
+
+        Assert.Contains("GameplaySections", refused.Message);
     }
 
     [Fact]

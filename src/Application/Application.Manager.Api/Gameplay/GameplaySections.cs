@@ -9,7 +9,7 @@ namespace Application.Manager.Api.Gameplay;
 /// <summary>
 /// The settings groups of <see cref="GameplayConfig"/> that <see cref="GameSettings"/> describes (<c>snakeRules</c>, <c>massDamage</c>, ...), each with the
 /// property that holds it. Found from the schema's keys, so a group registered in the domain is stored and kept here with no code of its own
-/// (docs/research/CONFIG_ENGINE.md, 2.2).
+/// (docs/research/CONFIG_ENGINE.md, 2.2). The rule mechanics are stored and kept the same way (<see cref="RuleMechanics"/>, <see cref="Stored"/>).
 /// </summary>
 public static class GameplaySections
 {
@@ -61,6 +61,18 @@ public static class GameplaySections
     public static IReadOnlyList<Section> OwnerOnly { get; } = All
         .Where(section => GameSettings.Schema.Any(setting => setting.OwnerOnly && setting.Key.StartsWith(section.Name + ".", StringComparison.Ordinal)))
         .ToArray();
+
+    /// <summary>
+    /// The rule mechanics (docs/RULE_MECHANICS.md): not a settings group, but stored and kept the same way, as one row of JSON (the list) in
+    /// <c>gameplay_sections</c>, so they need no table of their own.
+    /// </summary>
+    public static Section RuleMechanics { get; } = new("ruleMechanics", typeof(GameplayConfig).GetProperty(nameof(GameplayConfig.RuleMechanics))!);
+
+    /// <summary>
+    /// Every section kept in <c>gameplay_sections</c>, and kept as stored by a whole-config save that does not carry it: the settings groups, then the rule
+    /// mechanics.
+    /// </summary>
+    public static IReadOnlyList<Section> Stored { get; } = [.. All, RuleMechanics];
 
     /// <summary><paramref name="document"/> as JSON, the way the config is written, with the <see cref="OwnerOnly"/> groups left out of its config.</summary>
     public static JsonNode WithoutOwnerOnly(GameplayDocument document)

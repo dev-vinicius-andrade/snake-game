@@ -120,7 +120,7 @@ public sealed class EfGameplayConfigStore(IDbContextFactory<SnakeDbContext> fact
             throw new ArgumentException("Custom events cannot be saved yet: the database needs the migration CustomEvents first.");
         var sections = GameplaySectionMapper.TableExists(context);
         if (!sections && !GameplaySectionMapper.AllDefaults(document.Config))
-            throw new ArgumentException("Game settings cannot be saved yet: the database needs the migration GameplaySections first.");
+            throw new ArgumentException("Game settings and rule mechanics cannot be saved yet: the database needs the migration GameplaySections first.");
         using var transaction = context.Database.BeginTransaction();
         // Taking the revision's row first locks it: a writer that read the same revision waits here, then finds it changed.
         if (expectedRevision is not null
