@@ -5,7 +5,7 @@ import CoinBalance from "@/components/shop/CoinBalance.vue";
 import { getText } from "@/helpers";
 import type { SessionPhase } from "@/composables/useSnakeSession";
 import { coinParts, type CoinsEarned } from "@/game/coins";
-import type { XpEarned } from "@/game/progress";
+import { xpParts, type XpEarned } from "@/game/progress";
 import type { DeathReportSnapshot } from "@/types/game";
 
 const props = defineProps<{
@@ -86,6 +86,11 @@ const title = computed(() => {
           {{ getText({ key: "progress.levelUp", params: { level: xp.level } }) }}
         </p>
         <p class="overlay-xp-line">{{ getText({ key: "progress.earned", params: { xp: xp.earned } }) }}</p>
+        <p v-if="xpParts(xp).length > 0" class="overlay-muted overlay-parts" data-test="xp-parts">
+          <span v-for="entry in xpParts(xp)" :key="entry.part" :data-test="`xp-part-${entry.part}`">
+            {{ getText({ key: `progress.earnedFor.${entry.part}`, params: { xp: entry.xp } }) }}
+          </span>
+        </p>
         <LevelBar :standing="xp" />
       </div>
       <p v-if="phase === 'rejoining'" class="overlay-text" role="status" data-test="rejoining">

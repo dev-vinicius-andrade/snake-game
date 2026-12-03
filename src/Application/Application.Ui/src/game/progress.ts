@@ -13,6 +13,15 @@ export interface Standing {
 export interface XpEarned extends Standing {
   earned: number;
   leveledUp: boolean;
+  /** The part of `earned` the rule mechanics gave (docs/RULE_MECHANICS.md); left out when none. */
+  rules?: number;
+}
+
+export type XpPart = "rules";
+
+/** The parts of the experience shown apart, as the coins' parts are: only those that gave something. */
+export function xpParts(xp: XpEarned): Array<{ part: XpPart; xp: number }> {
+  return xp.rules && xp.rules > 0 ? [{ part: "rules", xp: xp.rules }] : [];
 }
 
 function whole(value: unknown): number | null {
@@ -38,10 +47,13 @@ export function parseStanding(raw: unknown): Standing | null {
 export function parseXpEarned(raw: unknown): XpEarned | null {
   const standing = parseStanding(raw);
   if (standing === null) return null;
-  const { earned, leveledUp } = raw as Record<string, unknown>;
+  const { earned, leveledUp, rules } = raw as Record<string, unknown>;
   const gained = whole(earned);
   if (gained === null || gained === 0) return null;
-  return { ...standing, earned: gained, leveledUp: leveledUp === true };
+  const xp: XpEarned = { ...standing, earned: gained, leveledUp: leveledUp === true };
+  const ofRules = whole(rules);
+  if (ofRules !== null && ofRules > 0) xp.rules = ofRules;
+  return xp;
 }
 
 /** How far into its level a standing is, 0 to 100. At the highest level the bar is full. */

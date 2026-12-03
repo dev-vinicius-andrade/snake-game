@@ -18,6 +18,11 @@ describe("parseCoinsEarned", () => {
     });
   });
 
+  it("reads the part of the rule mechanics, and leaves it out when none", () => {
+    expect(parseCoinsEarned({ earned: 40, balance: 90, rules: 40 })?.parts).toEqual({ life: 0, achievements: 0, daily: 0, rules: 40 });
+    expect(parseCoinsEarned({ earned: 14, balance: 90, life: 14, rules: 0 })?.parts).toEqual({ life: 14, achievements: 0, daily: 0 });
+  });
+
   it("has no parts when an older server says none", () => {
     expect(parseCoinsEarned({ earned: 32, balance: 480 })?.parts).toBeUndefined();
   });

@@ -399,7 +399,7 @@ export const messages = {
     },
     earned: "Coins earned:",
     earnedBalance: "You have {coins} now.",
-    earnedFor: { life: "This life +{coins}", achievements: "Achievements +{coins}", daily: "First life today +{coins}" },
+    earnedFor: { life: "This life +{coins}", achievements: "Achievements +{coins}", daily: "First life today +{coins}", rules: "Bonuses +{coins}" },
     guestHint: "Sign in to earn coins for the shop.",
     nextJoin: "What you wear shows from your next game.",
     sound: { play: "Play", stop: "Stop", listen: "Hear {name}", stopListening: "Stop {name}", kind: { music: "Music", eat: "Eating", kill: "Kill" } },
@@ -465,6 +465,7 @@ export const messages = {
     xpOf: "{xp} / {of} XP",
     top: "Highest level",
     earned: "+{xp} XP",
+    earnedFor: { rules: "Bonuses +{xp} XP" },
     levelUp: "Level {level} reached!",
   },
   players: {

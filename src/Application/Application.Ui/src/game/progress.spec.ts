@@ -38,6 +38,12 @@ describe("parseXpEarned", () => {
     });
   });
 
+  it("reads the part of the rule mechanics, and leaves it out when none or not a number", () => {
+    expect(parseXpEarned({ earned: 190, level: 2, rules: 90.7 })?.rules).toBe(90);
+    expect(parseXpEarned({ earned: 190, level: 2, rules: 0 })).not.toHaveProperty("rules");
+    expect(parseXpEarned({ earned: 190, level: 2, rules: "90" })).not.toHaveProperty("rules");
+  });
+
   it("takes a level up only from true", () => {
     expect(parseXpEarned({ earned: 5, level: 2, leveledUp: "yes" })?.leveledUp).toBe(false);
   });
