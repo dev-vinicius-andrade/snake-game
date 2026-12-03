@@ -31,6 +31,9 @@ public static class GameSettings
         ("perkTuning", nameof(GameplayConfig.PerkTuning)),
         ("worldEventTuning", nameof(GameplayConfig.WorldEventTuning)),
         ("skillTree", nameof(GameplayConfig.SkillTree)),
+        // Owner only, read by the game servers (IGameServerSettingsGroup): the bots and their brain (docs/research/CONFIG_ENGINE.md, section 4).
+        ("bots", nameof(GameplayConfig.Bots)),
+        ("botBrain", nameof(GameplayConfig.BotBrain)),
     ];
 
     /// <summary>The most points a sweep of <see cref="Evaluate"/> gives.</summary>

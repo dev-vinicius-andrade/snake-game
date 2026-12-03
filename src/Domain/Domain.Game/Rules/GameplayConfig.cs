@@ -73,6 +73,15 @@ public sealed record GameplayConfig
     public SkillTreeSettings SkillTree { get; init; } = new();
 
     /// <summary>
+    /// The computer players that fill rooms (<see cref="BotOptions"/>); a config written before them reads with the defaults. Owner only: the manager hands
+    /// it to the owner and to the game servers, which play by it, and to nobody else.
+    /// </summary>
+    public BotOptions Bots { get; init; } = new();
+
+    /// <summary>The constants of their brain (<see cref="BotBrainOptions"/>), Advanced; owner only like <see cref="Bots"/>, and sent to the game servers.</summary>
+    public BotBrainOptions BotBrain { get; init; } = new();
+
+    /// <summary>
     /// Mechanics an administrator added as trigger, condition and effects (docs/RULE_MECHANICS.md). A config written before them has none; a game
     /// server of an older build ignores them.
     /// </summary>
@@ -174,6 +183,8 @@ public sealed record GameplayConfig
         (BotCareer ?? throw new ArgumentException("The bot career settings are missing.", nameof(BotCareer))).EnsureValid();
         (CosmeticDrops ?? throw new ArgumentException("The cosmetic drop settings are missing.", nameof(CosmeticDrops))).EnsureValid();
         (SkillTree ?? throw new ArgumentException("The skill tree is missing.", nameof(SkillTree))).EnsureValid();
+        (Bots ?? throw new ArgumentException("The bot settings are missing.", nameof(Bots))).EnsureValid();
+        (BotBrain ?? throw new ArgumentException("The bot brain settings are missing.", nameof(BotBrain))).EnsureValid();
         _ = new PerkRules(Perks, PerkTuning ?? throw new ArgumentException("The perk side numbers are missing.", nameof(PerkTuning)));
         _ = new PrizeRules(Prize);
         EnsurePerksGrantedExist();

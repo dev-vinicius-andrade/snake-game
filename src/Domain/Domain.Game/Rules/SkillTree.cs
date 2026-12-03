@@ -265,8 +265,10 @@ public sealed class SkillTree
     /// branch it likes. Always the same for the same seed. What the bot snakes do with their points (docs/BOTS.md), so a bot of a level
     /// has spent its points like a person of that level who spends them all.
     /// </summary>
-    public IReadOnlyDictionary<string, int> AutoSpend(int level, int seed)
+    /// <param name="brain">How much more often a point goes to the liked branch (<see cref="BotBrainOptions.LikedBranchWeight"/>); the defaults when left out.</param>
+    public IReadOnlyDictionary<string, int> AutoSpend(int level, int seed, BotBrainOptions? brain = null)
     {
+        var likedWeight = (brain ?? BotBrainOptions.Defaults).LikedBranchWeight;
         var random = new Random(seed);
         var branches = Skills.Select(skill => skill.Branch).Distinct().ToArray();
         var liked = branches[random.Next(branches.Length)];
@@ -275,7 +277,7 @@ public sealed class SkillTree
         {
             var open = Skills.Where(skill => ranks.GetValueOrDefault(skill.Id) < skill.MaxRanks && HasPrerequisite(skill, ranks)).ToArray();
             if (open.Length == 0) break;
-            var weights = open.Select(skill => skill.Branch == liked ? 3 : 1).ToArray();
+            var weights = open.Select(skill => skill.Branch == liked ? likedWeight : 1).ToArray();
             var pick = random.Next(weights.Sum());
             var index = 0;
             while (pick >= weights[index]) pick -= weights[index++];

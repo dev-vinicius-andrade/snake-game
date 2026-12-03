@@ -21,6 +21,7 @@ public static class DependencyInjection
         PerkOptions? perkOptions = null, PrizeOptions? prizeOptions = null, WorldEventOptions? worldEventOptions = null,
         BotOptions? botOptions = null)
     {
+        // botOptions: the bot settings to start with, for tests; the game server starts with the defaults and takes the gameplay config's (docs/GAME_SETTINGS.md).
         if (directions is not null)
             services.AddKnowDirections(directions);
         else
@@ -66,17 +67,20 @@ public static class DependencyInjection
             provider.GetRequiredService<WorldEventRules>(), provider.GetRequiredService<CustomEventCatalog>(), provider.GetRequiredService<IGameStateService>(),
             provider.GetService<TimeProvider>() ?? TimeProvider.System, failed: provider.GetService<Action<CustomEventFailure>>()));
         AddRuleMechanics(services);
-        services.AddSingleton(botOptions ?? new BotOptions());
-        services.AddSingleton<BotBrain>();
+        // The bots and their brain (owner-only settings groups bots and botBrain): the defaults until the gameplay config is fetched, then what it says.
+        services.AddSingleton(new LiveSettings<BotOptions>(botOptions ?? new BotOptions()));
+        services.AddSingleton(new LiveSettings<BotBrainOptions>(BotBrainOptions.Defaults));
+        services.AddSingleton<BotBrain>(provider => new BotBrain(
+            provider.GetRequiredService<LiveSettings<BotOptions>>(), provider.GetRequiredService<LiveSettings<BotBrainOptions>>()));
         services.AddSingleton<ReservedNames>();
         services.AddSingleton<BotAccounts>();
         services.AddSingleton<BotRunner>(provider => new BotRunner(
-            provider.GetRequiredService<BotOptions>(), provider.GetRequiredService<BotBrain>(), provider.GetRequiredService<IGameStateService>(),
+            provider.GetRequiredService<LiveSettings<BotOptions>>(), provider.GetRequiredService<BotBrain>(), provider.GetRequiredService<IGameStateService>(),
             provider.GetRequiredService<IPlayerRoomService>(),
             provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<Library.Commons.Game.Domain.Entities.Configurations.SnakeConfiguration>>(),
             provider.GetService<TimeProvider>() ?? TimeProvider.System, reserved: provider.GetRequiredService<ReservedNames>(), accounts: provider.GetRequiredService<BotAccounts>(),
             rules: provider.GetRequiredService<LiveSettings<SnakeRulesOptions>>(), perks: provider.GetRequiredService<PerkRules>(),
-            roomMap: provider.GetRequiredService<LiveSettings<RoomMapOptions>>()));
+            roomMap: provider.GetRequiredService<LiveSettings<RoomMapOptions>>(), botBrain: provider.GetRequiredService<LiveSettings<BotBrainOptions>>()));
         services.AddSingleton<MassDamageRules>();
         services.AddSingleton<SnakeBodyRules>();
         services.AddSingleton<BodyShotRules>();

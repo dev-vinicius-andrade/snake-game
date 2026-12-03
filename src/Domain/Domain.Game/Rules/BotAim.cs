@@ -5,34 +5,31 @@ namespace Domain.Game.Rules;
 /// <summary>
 /// How a bot aims, as a person does: it leads a moving target by about the right amount (the better its aim, the closer to right), and its
 /// hand is off by an error that shrinks with its skill and grows with the distance and with how fast the target turns. Pure: the random
-/// numbers are the bot's own, passed in.
+/// numbers are the bot's own, passed in. Its numbers are those of the options it is made with (<see cref="BotOptions"/>,
+/// <see cref="BotBrainOptions"/>); <see cref="BotBrain"/> makes a new one when they change.
 /// </summary>
 public sealed class BotAim
 {
-    /// <summary>The share of the error the sharpest aim keeps.</summary>
-    private const double SharpestShare = 0.15;
-    /// <summary>The share of the right lead the clumsiest aim takes; the sharpest takes all of it.</summary>
-    private const double ClumsiestLead = 0.4;
-    /// <summary>How much the lead of the clumsiest aim wanders either way, as a share of the right one.</summary>
-    private const double LeadWobble = 0.2;
-
     private readonly double _maxError;
+    private readonly BotBrainOptions _brain;
 
-    public BotAim(BotOptions options)
+    /// <param name="brain">The constants of the brain; the defaults when left out.</param>
+    public BotAim(BotOptions options, BotBrainOptions? brain = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         _maxError = Radians(options.MaxAimErrorDegrees);
+        _brain = brain ?? BotBrainOptions.Defaults;
     }
 
     /// <summary>
     /// How far off a bot's aim is, in radians: about two shots in three land within it. At half the range of a shot the clumsiest bot errs
-    /// by <see cref="BotOptions.MaxAimErrorDegrees"/>, the sharpest by 0.15 of it; a target twice as far doubles the part the distance adds,
-    /// and one that turns half a turn a second doubles all of it.
+    /// by <see cref="BotOptions.MaxAimErrorDegrees"/>, the sharpest by <see cref="BotBrainOptions.SharpestAimShare"/> of it; a target twice as
+    /// far doubles the part the distance adds, and one that turns half a turn a second doubles all of it.
     /// </summary>
     /// <param name="turnRate">How fast the target turns, in radians a second, as the bot saw it between two thoughts.</param>
     public double Error(BotSkill skill, double distance, double range, double turnRate)
         => _maxError
-           * (1 - (1 - SharpestShare) * Math.Clamp(skill.Aim, 0, 1))
+           * (1 - (1 - _brain.SharpestAimShare) * Math.Clamp(skill.Aim, 0, 1))
            * (0.5 + Math.Max(0, distance) / Math.Max(1, range))
            * (1 + Math.Abs(turnRate) / Math.PI);
 
@@ -47,7 +44,7 @@ public sealed class BotAim
         var delta = Delta(view, target.Head);
         var distance = Length(delta);
         var aim = Math.Clamp(skill.Aim, 0, 1);
-        var lead = ClumsiestLead + (1 - ClumsiestLead) * aim + dice.Bell() * LeadWobble * (1 - aim);
+        var lead = _brain.ClumsiestLead + (1 - _brain.ClumsiestLead) * aim + dice.Bell() * _brain.LeadWobble * (1 - aim);
         var flight = view.ShotSpeed > 0 ? distance / view.ShotSpeed : 0;
         var travel = view.Speed * (target.Boosting ? view.BoostSpeed : 1) * flight * lead;
         var aimX = delta.X + Math.Cos(target.Heading) * travel;
@@ -64,13 +61,14 @@ public sealed class BotAim
     }
 
     /// <summary>
-    /// The heading the bot believes it is shooting along: the one it has, off by its error at a quarter of the range (judging a line
-    /// straight ahead is easier than leading a target), so it sometimes fires at what is not quite in line and holds fire at what is.
+    /// The heading the bot believes it is shooting along: the one it has, off by its error at a share of the range
+    /// (<see cref="BotBrainOptions.PerceivedRangeShare"/>, a quarter: judging a line straight ahead is easier than leading a target), so it
+    /// sometimes fires at what is not quite in line and holds fire at what is.
     /// </summary>
     public double Perceived(BotView view, BotSkill skill, ref BotDice dice)
     {
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(skill);
-        return view.Heading + dice.Bell() * Error(skill, view.ShotRange / 4, view.ShotRange, 0);
+        return view.Heading + dice.Bell() * Error(skill, view.ShotRange * _brain.PerceivedRangeShare, view.ShotRange, 0);
     }
 }

@@ -114,8 +114,9 @@ namespace Application.Game.Server
             services.AddGameServices(
                 perkOptions: configuration.GetSection(PerkOptions.SectionName).Get<PerkOptions>(),
                 prizeOptions: configuration.GetSection(PrizeOptions.SectionName).Get<PrizeOptions>(),
-                worldEventOptions: configuration.GetSection(WorldEventOptions.SectionName).Get<WorldEventOptions>(),
-                botOptions: configuration.GetSection(BotOptions.SectionName).Get<BotOptions>());
+                // The bots are the settings groups bots and botBrain of the gameplay config (docs/GAME_SETTINGS.md): the defaults until it is fetched.
+                // The old section BotConfiguration is not read any more.
+                worldEventOptions: configuration.GetSection(WorldEventOptions.SectionName).Get<WorldEventOptions>());
             services.AddGameState();
             services.AddRooms();
             services.AddPlayers();
@@ -134,7 +135,9 @@ namespace Application.Game.Server
                 survival: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SurvivalOptions>>(),
                 keptLives: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<Domain.Game.Keeping.LifeKeepingOptions>>(),
                 skillTree: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SkillTreeSettings>>(),
-                ruleMechanics: provider.GetRequiredService<Domain.Game.Services.RuleMechanicCatalog>()));
+                ruleMechanics: provider.GetRequiredService<Domain.Game.Services.RuleMechanicCatalog>(),
+                bots: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<BotOptions>>(),
+                botBrain: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<BotBrainOptions>>()));
             services.AddSingleton<IEventTriggers, EventTriggers>();
             services.AddSingleton<RoomGameplayService>();
             services.AddHostedService<GameplaySyncWorkerService>();

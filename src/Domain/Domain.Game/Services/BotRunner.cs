@@ -19,18 +19,14 @@ namespace Domain.Game.Services;
 /// </summary>
 public sealed class BotRunner
 {
-    /// <summary>What a bot sees of the bodies of the others and of what is in its way: farther than the longest lookahead and the range of a shot.</summary>
-    private const double SightRadius = 460;
     /// <summary>The most decisions a bot can have made and not acted on yet: it thinks about as often as it reacts.</summary>
     private const int MostPending = 4;
     /// <summary>How long what a bot knows of its own cooldown perks is kept before it is worked out again.</summary>
     private static readonly TimeSpan AbilitiesKept = TimeSpan.FromSeconds(5);
-    /// <summary>Where the head of another snake will be, in head sizes ahead of it: a bot keeps out of its way, not only off its body.</summary>
-    private static readonly double[] HeadsAhead = [2, 4, 6];
-    private static readonly double[] ShotHeadsAhead = [0, 3, 6, 9, 12, 15];
 
-    private readonly BotOptions _options;
-    private readonly BotBrain _brain;
+    private readonly LiveSettings<BotOptions> _options;
+    private readonly LiveSettings<BotBrainOptions> _brain;
+    private readonly BotBrain _thinker;
     private readonly IGameStateService _gameStates;
     private readonly IPlayerRoomService _playerRooms;
     private readonly IOptions<SnakeConfiguration> _snake;
@@ -109,9 +105,12 @@ public sealed class BotRunner
     /// <param name="rules">The rules of the snakes in force, for the range of a shot and the boost speed; the defaults when left out.</param>
     /// <param name="perks">The perks, for the cooldown perks a bot has; none when left out, and then bots never use them.</param>
     /// <param name="roomMap">The map rules in force, for how far a shot flies in a room; the defaults when left out.</param>
-    public BotRunner(BotOptions options, BotBrain brain, IGameStateService gameStates, IPlayerRoomService playerRooms,
+    /// <param name="options">The bot settings in force (<c>bots.*</c>), read at every call, so a change counts from the next tick.</param>
+    /// <param name="botBrain">The constants of the brain in force (<c>botBrain.*</c>): how far a bot sees and how its personality is drawn; the defaults when left out.</param>
+    public BotRunner(LiveSettings<BotOptions> options, BotBrain brain, IGameStateService gameStates, IPlayerRoomService playerRooms,
         IOptions<SnakeConfiguration> snake, TimeProvider time, Func<double>? random = null, ReservedNames? reserved = null, BotAccounts? accounts = null,
-        LiveSettings<SnakeRulesOptions>? rules = null, PerkRules? perks = null, LiveSettings<RoomMapOptions>? roomMap = null)
+        LiveSettings<SnakeRulesOptions>? rules = null, PerkRules? perks = null, LiveSettings<RoomMapOptions>? roomMap = null,
+        LiveSettings<BotBrainOptions>? botBrain = null)
     {
         _roomMap = roomMap ?? new LiveSettings<RoomMapOptions>(new RoomMapOptions());
         ArgumentNullException.ThrowIfNull(options);
@@ -121,7 +120,8 @@ public sealed class BotRunner
         ArgumentNullException.ThrowIfNull(snake);
         ArgumentNullException.ThrowIfNull(time);
         _options = options;
-        _brain = brain;
+        _brain = botBrain ?? new LiveSettings<BotBrainOptions>(BotBrainOptions.Defaults);
+        _thinker = brain;
         _gameStates = gameStates;
         _playerRooms = playerRooms;
         _snake = snake;
@@ -200,7 +200,7 @@ public sealed class BotRunner
     private int Wanted(IRoom room, int people)
         => OpenBots.Asked(room) is > 0 and var asked
             ? OpenBots.Wanted(asked, people, _playerRooms.CapacityOf(room))
-            : _options.BotsWanted(people, _playerRooms.CapacityOf(room), _playerRooms.ServerCapacity);
+            : _options.Current.BotsWanted(people, _playerRooms.CapacityOf(room), _playerRooms.ServerCapacity);
 
     /// <summary>Forgets a room that was closed.</summary>
     public void Forget(Guid roomId) => _rooms.TryRemove(roomId, out _);
@@ -216,15 +216,15 @@ public sealed class BotRunner
     /// a survival room (docs/SURVIVAL_MODE.md): no snake that is not a person plays there.
     /// </summary>
     private bool MayHaveBots(IRoom room)
-        => _options.Enabled && !room.GameplayOf().IsSurvival && (!room.IsPrivate || _options.InPrivateRooms || OpenBots.Asked(room) > 0);
+        => _options.Current.Enabled && !room.GameplayOf().IsSurvival && (!room.IsPrivate || _options.Current.InPrivateRooms || OpenBots.Asked(room) > 0);
 
     private bool HasLingered(RoomBots room, DateTimeOffset now)
-        => room.EmptySince is { } since && now - since >= TimeSpan.FromSeconds(_options.LingerSeconds);
+        => room.EmptySince is { } since && now - since >= TimeSpan.FromSeconds(_options.Current.LingerSeconds);
 
     /// <summary>Notes whether people are in the room. A room seen for the first time waits one interval for its first bot.</summary>
     private RoomBots Seen(IRoom room, int people, DateTimeOffset now)
     {
-        var known = _rooms.GetOrAdd(room.Guid, _ => new RoomBots(now.AddSeconds(_options.SpawnIntervalSeconds)));
+        var known = _rooms.GetOrAdd(room.Guid, _ => new RoomBots(now.AddSeconds(_options.Current.SpawnIntervalSeconds)));
         known.EmptySince = people > 0 ? null : known.EmptySince ?? now;
         return known;
     }
@@ -241,13 +241,13 @@ public sealed class BotRunner
         IGameState gameState, RoomBots room, int bots, int people, int wanted, DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (people == 0) return;
-        if (_options.FillAtOnce && !room.Filled)
+        if (_options.Current.FillAtOnce && !room.Filled)
         {
             await FillAsync(gameState, room, wanted - bots, now, cancellationToken);
             return;
         }
         if (now < room.NextSpawnAt || bots >= wanted) return;
-        room.NextSpawnAt = now.AddSeconds(_options.SpawnIntervalSeconds);
+        room.NextSpawnAt = now.AddSeconds(_options.Current.SpawnIntervalSeconds);
         await SpawnAsync(gameState, room, now, cancellationToken);
     }
 
@@ -258,11 +258,11 @@ public sealed class BotRunner
     private async Task FillAsync(IGameState gameState, RoomBots room, int missing, DateTimeOffset now, CancellationToken cancellationToken)
     {
         room.Filled = true;
-        room.NextSpawnAt = now.AddSeconds(_options.SpawnIntervalSeconds);
+        room.NextSpawnAt = now.AddSeconds(_options.Current.SpawnIntervalSeconds);
         for (var coming = 0; coming < missing; coming++)
         {
             var bot = await SpawnAsync(gameState, room, now, cancellationToken);
-            if (bot is not null) bot.Score = (long)(_random() * (Math.Max(0, _options.MaxStartScore) + 1));
+            if (bot is not null) bot.Score = (long)(_random() * (Math.Max(0, _options.Current.MaxStartScore) + 1));
         }
     }
 
@@ -303,7 +303,7 @@ public sealed class BotRunner
     {
         var dice = new BotDice(BotDice.SeedFrom(_random()));
         var level = difficulty ?? (OpenBots.Asked(room) > 0 ? room.GameplayOf().BotDifficulty : BotDifficulty.Normal);
-        var skill = BotDifficulties.Draw(level, ref dice);
+        var skill = BotDifficulties.Draw(level, ref dice, _brain.Current);
         return new BotMind(skill, dice, bot.Heading, now);
     }
 
@@ -314,7 +314,7 @@ public sealed class BotRunner
     private string FreeName(IGameState gameState)
     {
         var taken = gameState.Players.Values.Select(player => player.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var names = (_accounts.Names.Count > 0 ? _accounts.Names : _options.NamesInForce()).Where(name => !OpenBots.HasName(name)).ToArray();
+        var names = (_accounts.Names.Count > 0 ? _accounts.Names : _options.Current.NamesInForce()).Where(name => !OpenBots.HasName(name)).ToArray();
         if (names.Length == 0) names = BotNames.Default.ToArray();
         var free = names.Where(name => !taken.Contains(name) && !_reserved.Contains(name)).ToArray();
         return free.Length > 0 ? Pick(free) : $"{Pick(names)} {taken.Count + 1}";
@@ -324,7 +324,7 @@ public sealed class BotRunner
     private string FreeOpenName(IGameState gameState)
     {
         var taken = gameState.Players.Values.Select(player => player.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var names = _options.NamesInForce().Where(name => !OpenBots.HasName(name)).Select(OpenBots.NameFor).ToArray();
+        var names = _options.Current.NamesInForce().Where(name => !OpenBots.HasName(name)).Select(OpenBots.NameFor).ToArray();
         if (names.Length == 0) names = BotNames.Default.Select(OpenBots.NameFor).ToArray();
         var free = names.Where(name => !taken.Contains(name)).ToArray();
         return free.Length > 0 ? Pick(free) : $"{Pick(names)} {taken.Count + 1}";
@@ -341,7 +341,7 @@ public sealed class BotRunner
         if (!room.Minds.TryGetValue(bot.Guid, out var mind)) room.Minds[bot.Guid] = mind = NewMind(gameState.Room, bot, now);
         while (mind.TryTakeDue(now, out var due)) await ActAsync(gameState, bot, due);
         if (now < mind.NextThinkAt) return;
-        var thought = _brain.Think(ViewOf(gameState, bot, mind, now), mind.Skill, mind.Memory, ref mind.Dice);
+        var thought = _thinker.Think(ViewOf(gameState, bot, mind, now), mind.Skill, mind.Memory, ref mind.Dice);
         mind.Memory = thought.Memory;
         mind.NextThinkAt = now + thought.ThinkAgainAfter;
         mind.Plan(thought.Decision, now + thought.ReactAfter);
@@ -410,7 +410,7 @@ public sealed class BotRunner
     [ThreadStatic] private static List<BotStrike>? _strikesNear;
 
     /// <summary>The strikes marked near it (every player sees them), with the seconds until each falls.</summary>
-    private static List<BotStrike> StrikesNear(IGameState gameState, Point head, DateTimeOffset now)
+    private List<BotStrike> StrikesNear(IGameState gameState, Point head, DateTimeOffset now)
     {
         var near = _strikesNear ??= new List<BotStrike>(8);
         near.Clear();
@@ -546,7 +546,7 @@ public sealed class BotRunner
         {
             if (!other.IsAlive || other.Guid == bot.Guid) continue;
             var width = WidthOf(other);
-            var reach = SightRadius + width;
+            var reach = _brain.Current.SightRadius + width;
             if (other.Path is Entities.PointPath path)
             {
                 // The box around the body tells of most snakes that no part of them is near, without a look at each segment.
@@ -599,8 +599,10 @@ public sealed class BotRunner
     {
         var (at, width) = (ToPoint(snake.CurrentPosition), WidthOf(snake));
         var (cos, sin) = (Math.Cos(snake.Heading), Math.Sin(snake.Heading));
-        foreach (var heads in HeadsAhead)
+        var brain = _brain.Current;
+        for (var step = 1; step <= brain.HeadWaySteps; step++)
         {
+            var heads = step * brain.HeadWayStepHeads;
             var threat = new BotThreat(new Point(at.X + cos * heads * width, at.Y + sin * heads * width), width, BotSnakePart.Way);
             if (IsNear(room, head, threat)) into.Add(threat);
         }
@@ -611,8 +613,10 @@ public sealed class BotRunner
     {
         var (at, size) = (ToPoint(shot.CurrentPosition), (double)_snake.Value.HeadSize);
         var (dx, dy) = (shot.Direction.Axis.X, shot.Direction.Axis.Y);
-        foreach (var heads in ShotHeadsAhead)
+        var brain = _brain.Current;
+        for (var step = 0; step < brain.ShotWaySteps; step++)
         {
+            var heads = step * brain.ShotWayStepHeads;
             var threat = new BotThreat(new Point(at.X + dx * heads * size, at.Y + dy * heads * size), size);
             if (IsNear(room, head, threat)) into.Add(threat);
         }
@@ -638,15 +642,15 @@ public sealed class BotRunner
         return near;
     }
 
-    private static void AddIfNear(IRoom room, Point head, BotThreat threat, List<BotThreat> into)
+    private void AddIfNear(IRoom room, Point head, BotThreat threat, List<BotThreat> into)
     {
         if (IsNear(room, head, threat)) into.Add(threat);
     }
 
     /// <summary>Close enough to matter, the short way round the world.</summary>
-    private static bool IsNear(IRoom room, Point head, BotThreat threat)
+    private bool IsNear(IRoom room, Point head, BotThreat threat)
     {
-        var reach = SightRadius + threat.Radius;
+        var reach = _brain.Current.SightRadius + threat.Radius;
         return Gap(threat.At.X - head.X, room.Width) <= reach && Gap(threat.At.Y - head.Y, room.Height) <= reach;
     }
 

@@ -98,4 +98,6 @@ public static class SettingUnits
     public const string Percent = "%";
     public const string Experience = "xp";
     public const string Coins = "coins";
+    public const string Degrees = "deg";
+    public const string Radians = "rad";
 }
