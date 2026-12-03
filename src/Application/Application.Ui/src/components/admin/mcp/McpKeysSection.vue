@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import SortableHeader from "@/components/admin/SortableHeader.vue";
 import type { useAdminMcpKeys } from "@/composables/useAdminMcpKeys";
+import { useSortableTable, type SortColumn } from "@/composables/useSortableTable";
 import { useLocale } from "@/composables/useLocale";
 import { canRevoke, ownerChip, sortKeys, type McpKeyEntry } from "@/game/mcpKeys";
 import { whenLabel } from "@/game/mcpTab";
@@ -23,6 +25,21 @@ const entries = computed(() => sortKeys(list.value?.keys ?? []));
 const canManage = computed(() => list.value?.canManage === true && list.value.available);
 const hasSettingsKeys = computed(() => entries.value.some((entry) => entry.source === "settings"));
 const errorText = computed(() => (props.keys.error.value ? getText({ key: `adminMcp.keys.errors.${props.keys.error.value}` }) : ""));
+
+/**
+ * The table sorts by every column but the revoke button. A key of the deploy settings has no dates, and a key that never expires no
+ * expiry: those cells are empty, so last. Its own order (`sortKeys`) is the one a third click puts back.
+ */
+const columns: SortColumn<McpKeyEntry>[] = [
+  { key: "label", type: "text" },
+  { key: "level", type: "text", value: (entry) => getText({ key: `adminMcp.keys.level.${entry.level}` }) },
+  { key: "prefix", type: "text" },
+  { key: "createdAt", type: "date", value: (entry) => (entry.source === "page" ? entry.createdAt : null) },
+  { key: "lastUsedAt", type: "date", value: (entry) => (entry.source === "page" ? entry.lastUsedAt : null) },
+  { key: "expiresAt", type: "date", value: (entry) => (entry.source === "page" ? entry.expiresAt : null) },
+  { key: "state", type: "text", value: (entry) => getText({ key: `adminMcp.keys.state.${entry.state}` }) },
+];
+const table = useSortableTable(entries, columns);
 
 const creating = ref(false);
 const revoking = ref<McpKeyEntry | null>(null);
@@ -73,18 +90,18 @@ async function confirmRevoke() {
     <VTable v-else-if="entries.length > 0" density="compact">
       <thead>
         <tr>
-          <th>{{ getText({ key: "adminMcp.keys.colLabel" }) }}</th>
-          <th>{{ getText({ key: "adminMcp.keys.colLevel" }) }}</th>
-          <th>{{ getText({ key: "adminMcp.keys.colKey" }) }}</th>
-          <th>{{ getText({ key: "adminMcp.keys.colCreated" }) }}</th>
-          <th>{{ getText({ key: "adminMcp.keys.colLastUsed" }) }}</th>
-          <th>{{ getText({ key: "adminMcp.keys.colExpires" }) }}</th>
-          <th>{{ getText({ key: "adminMcp.keys.colState" }) }}</th>
+          <SortableHeader :label="getText({ key: 'adminMcp.keys.colLabel' })" v-bind="table.header('label')" @toggle="table.toggle('label')" />
+          <SortableHeader :label="getText({ key: 'adminMcp.keys.colLevel' })" v-bind="table.header('level')" @toggle="table.toggle('level')" />
+          <SortableHeader :label="getText({ key: 'adminMcp.keys.colKey' })" v-bind="table.header('prefix')" @toggle="table.toggle('prefix')" />
+          <SortableHeader :label="getText({ key: 'adminMcp.keys.colCreated' })" v-bind="table.header('createdAt')" @toggle="table.toggle('createdAt')" />
+          <SortableHeader :label="getText({ key: 'adminMcp.keys.colLastUsed' })" v-bind="table.header('lastUsedAt')" @toggle="table.toggle('lastUsedAt')" />
+          <SortableHeader :label="getText({ key: 'adminMcp.keys.colExpires' })" v-bind="table.header('expiresAt')" @toggle="table.toggle('expiresAt')" />
+          <SortableHeader :label="getText({ key: 'adminMcp.keys.colState' })" v-bind="table.header('state')" @toggle="table.toggle('state')" />
           <th v-if="canManage" />
         </tr>
       </thead>
       <tbody>
-        <tr v-for="entry in entries" :key="entry.id ?? `settings-${entry.label}`" :data-test="`mcp-key-${entry.source}-${entry.label}`">
+        <tr v-for="entry in table.sortedRows.value" :key="entry.id ?? `settings-${entry.label}`" :data-test="`mcp-key-${entry.source}-${entry.label}`">
           <td class="wrap">{{ entry.label }}</td>
           <td class="nowrap">
             {{ getText({ key: `adminMcp.keys.level.${entry.level}` }) }}
