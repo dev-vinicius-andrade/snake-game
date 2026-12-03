@@ -1601,6 +1601,9 @@ namespace Application.Manager.Api.Persistence.Migrations
                     b.HasKey("AccountId")
                         .HasName("pk_progress");
 
+                    b.HasIndex("RuleXpOn")
+                        .HasDatabaseName("ix_progress_rule_xp_on");
+
                     b.ToTable("progress", (string)null);
                 });
 
@@ -1936,6 +1939,9 @@ namespace Application.Manager.Api.Persistence.Migrations
 
                     b.HasKey("AccountId")
                         .HasName("pk_wallets");
+
+                    b.HasIndex("RuleCoinsOn")
+                        .HasDatabaseName("ix_wallets_rule_coins_on");
 
                     b.ToTable("wallets", (string)null);
                 });

@@ -213,6 +213,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
             wallet.HasKey(row => row.AccountId);
             wallet.Property(row => row.LastDailyOn).HasMaxLength(10);
             wallet.Property(row => row.RuleCoinsOn).HasMaxLength(10);
+            // rule_rewards counts the wallets rules paid on one day (docs/RULE_MECHANICS.md).
+            wallet.HasIndex(row => row.RuleCoinsOn);
             wallet.Property(row => row.Version).IsConcurrencyToken();
         });
         model.Entity<ProgressRow>(progress =>
@@ -221,6 +223,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
             progress.HasKey(row => row.AccountId);
             progress.Property(row => row.LastDailyOn).HasMaxLength(10);
             progress.Property(row => row.RuleXpOn).HasMaxLength(10);
+            // rule_rewards counts the progress rules paid on one day (docs/RULE_MECHANICS.md).
+            progress.HasIndex(row => row.RuleXpOn);
             progress.Property(row => row.Version).IsConcurrencyToken();
         });
         model.Entity<SkillAllocationRow>(skills =>
