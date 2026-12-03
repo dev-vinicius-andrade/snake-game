@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Application.Manager.Api.Gameplay;
 using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Entities.Eventbus.Payloads;
 
@@ -45,8 +46,13 @@ public interface IRoomCreatePublisher
 
 public sealed record RoomCreationResult(bool Success, string? Code = null, string? Error = null);
 
-/// <summary>Validates what a host asked for, picks an invite code and asks the game servers to make the room.</summary>
-public sealed class RoomCreationService(RoomRegistry registry, InviteCodeGenerator codes, IRoomCreatePublisher publisher)
+/// <summary>
+/// Validates what a host asked for, picks an invite code and asks the game servers to make the room. A host (no sign-in) may switch <b>on</b> only what
+/// <c>GET /gameplay/toggles</c> offers: of the events, the built-in ones and the Live custom events, and no rule mechanic; any other <c>event:</c> or
+/// <c>rule:</c> toggle set to on is dropped, so a Trial one runs only where an administrator switched it on (docs/CUSTOM_EVENTS.md, Off / Trial / Live).
+/// Switching one off is always kept. Without <paramref name="config"/> no custom event is switched on.
+/// </summary>
+public sealed class RoomCreationService(RoomRegistry registry, InviteCodeGenerator codes, IRoomCreatePublisher publisher, IGameplayConfigStore? config = null)
 {
     public const int MaxNameLength = 32;
     public const int MaxPlayersLimit = 64;
@@ -61,13 +67,32 @@ public sealed class RoomCreationService(RoomRegistry registry, InviteCodeGenerat
         var code = codes.Generate(registry.IsCodeTaken);
         try
         {
-            publisher.Publish(new RoomCreatePayload { RequesterId = requesterId, Name = CleanName(name), Code = code, MaxPlayers = LimitPlayers(maxPlayers), Gameplay = RoomGameplay.FromMap(Capped(gameplay)) });
+            publisher.Publish(new RoomCreatePayload { RequesterId = requesterId, Name = CleanName(name), Code = code, MaxPlayers = LimitPlayers(maxPlayers), Gameplay = OfferedOnly(RoomGameplay.FromMap(Capped(gameplay))) });
         }
         catch (Exception)
         {
             return new RoomCreationResult(false, Error: "unavailable");
         }
         return new RoomCreationResult(true, code);
+    }
+
+    /// <summary>The host's choices without a toggle that switches on what a host is not offered (a rule mechanic, a Trial, Off or unknown event).</summary>
+    private RoomGameplay OfferedOnly(RoomGameplay chosen)
+    {
+        var refused = chosen.Toggles.Where(pair => pair.Value && !MayHostSwitchOn(pair.Key)).Select(pair => pair.Key).ToHashSet(StringComparer.Ordinal);
+        return refused.Count == 0 ? chosen : chosen with { Toggles = chosen.Toggles.Where(pair => !refused.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value) };
+    }
+
+    /// <summary>Whether a host may switch on the toggle <c>kind:id</c> (<see cref="RoomGameplay.ToggleKey"/>, the kind already in its known spelling).</summary>
+    private bool MayHostSwitchOn(string key)
+    {
+        var split = key.IndexOf(':');
+        var kind = key[..split];
+        var id = key[(split + 1)..];
+        if (kind == Domain.Game.Rules.RuleMechanicRules.ToggleKind) return false;
+        if (kind != "event") return true;
+        if (Mcp.GameplayParts.EventIds.Contains(id, StringComparer.Ordinal)) return true;
+        return config?.Current.Config.CustomEvents.Any(definition => definition.Status == Domain.Game.Rules.CustomEventStatus.Live && string.Equals(definition.Id, id, StringComparison.Ordinal)) == true;
     }
 
     private static IReadOnlyDictionary<string, string>? Capped(IReadOnlyDictionary<string, string>? gameplay)

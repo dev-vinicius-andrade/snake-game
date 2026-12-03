@@ -386,7 +386,9 @@ step and, recommended, **owner only** ([decided](#10-decided)).
 
 Per room, the existing switches work: private-room hosts and admins already choose events as `event:<id>` toggles (`GET
 /gameplay/toggles` lists them), so the toggles list gains the **Live** custom events with no change to the dialog. In v1 a custom event is
-only **On or Off** in a room; the calm/wild strength of the built-in storms is not offered.
+only **On or Off** in a room; the calm/wild strength of the built-in storms is not offered. The host path holds this: `POST /rooms` keeps an
+`event:<id>` set to on only for a built-in event or a **Live** custom event (what `GET /gameplay/toggles` offers) and drops every other one, and
+every `rule:<id>` set to on (`RoomCreationService`); an `off` is always kept. Only **Configure** (`RoomAdminService`) switches a Trial one on.
 
 ### Do the built-ins stay hard-coded?
 

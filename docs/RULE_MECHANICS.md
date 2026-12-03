@@ -29,7 +29,7 @@ out). An expression field may also be sent as a JSON number (`"seconds": 3` read
 | Field | What | Limits (`RuleMechanicLimits`) |
 |---|---|---|
 | `id` | `[a-z0-9-]`, unique; a room switches it as `rule:<id>` | 2 to 40 characters; at most 30 rules |
-| `status` | `Off` (never runs), `Trial` (only in rooms switched on), `Live` (every room unless switched off) | |
+| `status` | `Off` (never runs), `Trial` (only in rooms an administrator switched on in **Configure**), `Live` (every room unless switched off). A private room's host may switch a rule off, never on: `POST /rooms` drops every `rule:<id>` set to on | |
 | `version` | counts the saves of the rule: the manager makes a rule at 1, raises it on every change, and refuses a save sent with another than the stored one | 1 or more |
 | `nameEn`, `namePt`, `description` | for the administrators; optional (the id stands in for the name) | names 40, description 300 characters; no control characters, no `<` `>` |
 | `trigger` | one of the table below | |

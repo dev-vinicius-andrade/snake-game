@@ -203,6 +203,73 @@ public sealed class RoomGameplayPassingTests
         _publisher.Received(1).Publish(Arg.Is<RoomCreatePayload>(payload => payload.Gameplay!.Toggles.Count == RoomCreationService.MaxToggles));
     }
 
+    /// <summary>A store with a Live and a Trial custom event (docs/CUSTOM_EVENTS.md, Off / Trial / Live).</summary>
+    private static Application.Manager.Api.Gameplay.GameplayConfigStore StoreWithEvents()
+    {
+        var store = new Application.Manager.Api.Gameplay.GameplayConfigStore();
+        Domain.Game.Rules.CustomEventDefinition Event(string id, Domain.Game.Rules.CustomEventStatus status) => new()
+        {
+            Id = id, Status = status, NameEn = id, Radius = 400, DurationSeconds = 40,
+            Effects = [new Domain.Game.Rules.CustomEventEffect { Block = Domain.Game.Rules.CustomEventBlock.FoodRain, PerSecond = 12, ValueFactor = 4 }],
+        };
+        store.Update(store.Current.Config with { CustomEvents = [Event("gold-rush", Domain.Game.Rules.CustomEventStatus.Live), Event("secret-test", Domain.Game.Rules.CustomEventStatus.Trial)] });
+        return store;
+    }
+
+    [Fact]
+    public void Request_AHostCannotSwitchOnATrialEventOrARule_ButMaySwitchThemOff_AndSwitchesOnWhatIsOffered()
+    {
+        var service = new RoomCreationService(_registry, new InviteCodeGenerator(), _publisher, StoreWithEvents());
+
+        service.Request("c1", "Friends", 6, new Dictionary<string, string>
+        {
+            ["event:secret-test"] = "on", ["event:unknown-thing"] = "on", ["rule:giant-slayer"] = "on", ["RULE:other"] = "on",
+            ["event:gold-rush"] = "on", ["event:maze"] = "on", ["rule:snack"] = "off", ["event:lightning"] = "off", ["perk:magnet"] = "on",
+        });
+
+        _publisher.Received(1).Publish(Arg.Is<RoomCreatePayload>(payload =>
+            payload.Gameplay!.ToggleOf("event", "secret-test") == null && payload.Gameplay.ToggleOf("event", "unknown-thing") == null
+            && payload.Gameplay.ToggleOf("rule", "giant-slayer") == null && payload.Gameplay.ToggleOf("rule", "other") == null
+            && payload.Gameplay.ToggleOf("event", "gold-rush") == true && payload.Gameplay.ToggleOf("event", "maze") == true
+            && payload.Gameplay.ToggleOf("rule", "snack") == false && payload.Gameplay.ToggleOf("event", "lightning") == false
+            && payload.Gameplay.ToggleOf("perk", "magnet") == true && payload.Gameplay.Toggles.Count == 5));
+    }
+
+    [Fact]
+    public void Request_AHostMaySwitchATrialEventOff()
+    {
+        var service = new RoomCreationService(_registry, new InviteCodeGenerator(), _publisher, StoreWithEvents());
+
+        service.Request("c1", "Friends", 6, new Dictionary<string, string> { ["event:secret-test"] = "off" });
+
+        _publisher.Received(1).Publish(Arg.Is<RoomCreatePayload>(payload => payload.Gameplay!.ToggleOf("event", "secret-test") == false));
+    }
+
+    [Fact]
+    public void Request_WithoutTheConfig_StillNeverSwitchesOnACustomEventOrARule()
+    {
+        var service = new RoomCreationService(_registry, new InviteCodeGenerator(), _publisher);
+
+        service.Request("c1", "Friends", 6, new Dictionary<string, string> { ["event:gold-rush"] = "on", ["rule:snack"] = "on", ["event:zone"] = "on" });
+
+        _publisher.Received(1).Publish(Arg.Is<RoomCreatePayload>(payload =>
+            payload.Gameplay!.ToggleOf("event", "gold-rush") == null && payload.Gameplay.ToggleOf("rule", "snack") == null && payload.Gameplay.ToggleOf("event", "zone") == true));
+    }
+
+    [Fact]
+    public async Task AnAdminsConfigure_KeepsItsFullPower_OverTrialEventsAndRules()
+    {
+        var servers = Substitute.For<IGameServerClient>();
+        servers.SetGameplayAsync(default!, default, default!).ReturnsForAnyArgs(ServerCall.Done);
+        var id = Guid.NewGuid();
+        _registry.Register(new RoomCreatedRequest { RoomId = id, Code = "ABC234", BaseUrl = "http://a", GameServerUrl = "http://a/g" });
+
+        await new RoomAdminService(_registry, servers).SetGameplayAsync(id, new Dictionary<string, string> { ["event:secret-test"] = "on", ["rule:giant-slayer"] = "on" });
+
+        await servers.Received(1).SetGameplayAsync("http://a", id,
+            Arg.Is<IReadOnlyDictionary<string, string>>(choices => choices["event:secret-test"] == "on" && choices["rule:giant-slayer"] == "on"), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public void Request_WithoutChoices_LeavesTheRoomOnTheDefault()
     {

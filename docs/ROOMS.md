@@ -71,7 +71,10 @@ so nothing about it is stored.
 The dialog also has a **Gameplay** panel: the perks, prizes, rewards and world events **the administrator made**, each *Default*, *On* or *Off* for
 this room, the storms, the turret boss and the vault with a strength (calm, on, wild), and all perks or all prizes at once. The host only
 switches what exists; creating or editing a perk, a prize, a reward or an event is for administrators (the Gameplay tab). It is sent
-with the room and kept with it. An administrator can change it later from **Configure** in the rooms list: one dialog for the whole
+with the room and kept with it. A host may switch **on** only what `GET /gameplay/toggles` offers: of the events, the built-in ones and the **Live**
+custom events, never a Trial or Off one, and no rule mechanic (`rule:<id>`); the manager drops any other `event:<id>` or `rule:<id>` set to on
+from `POST /rooms` (`RoomCreationService`). Switching one **off** is always kept. Trial events and rules run only where an administrator switched
+them on in **Configure**, which keeps its full power. An administrator can change it later from **Configure** in the rooms list: one dialog for the whole
 room, which can also start an event in it. See [WORLD_EVENTS.md](WORLD_EVENTS.md#gameplay-per-room) and
 [PERKS.md](PERKS.md#perks-prizes-rewards-and-events-per-room).
 
