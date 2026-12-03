@@ -27,6 +27,15 @@ public sealed record GameplayConfig
     /// </summary>
     public List<CustomEventDefinition> CustomEvents { get; init; } = [];
 
+    /// <summary>
+    /// Movement, size, boost and shots (<see cref="SnakeRulesOptions"/>), tuned key by key through <see cref="Settings.GameSettings"/>.
+    /// A config written before them reads with the defaults, which are the numbers the game always had.
+    /// </summary>
+    public SnakeRulesOptions SnakeRules { get; init; } = new();
+
+    /// <summary>The damage and healing numbers (<see cref="MassDamageOptions"/>); a config written before them reads with the defaults.</summary>
+    public MassDamageOptions MassDamage { get; init; } = new();
+
     /// <summary>How the config is written and read: camel case names, and effects by name.</summary>
     public static JsonSerializerOptions Json { get; } = new()
     {
@@ -108,9 +117,11 @@ public sealed record GameplayConfig
         return unique;
     }
 
-    /// <summary>Throws when the perks or the prize could not run.</summary>
+    /// <summary>Throws when the perks, the prize, the events or the snake and damage rules could not run.</summary>
     public void EnsureValid()
     {
+        (SnakeRules ?? throw new ArgumentException("The snake rules are missing.", nameof(SnakeRules))).EnsureValid();
+        (MassDamage ?? throw new ArgumentException("The damage rules are missing.", nameof(MassDamage))).EnsureValid();
         _ = new PerkRules(Perks);
         _ = new PrizeRules(Prize);
         EnsurePerksGrantedExist();
