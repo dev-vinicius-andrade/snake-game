@@ -186,6 +186,48 @@ numbers fail the build.
 
 Each phase is its own commits, tested, deployed after the owner says so. Migrations applied only when the owner says so.
 
+## 3a. Phase 2 contract
+
+What the three pieces of phase 2 (domain and game server, manager, admin page) agree on. Formulas (`[Formula]`) are phase 3 and not
+here.
+
+### Domain (`src/Domain/Domain.Game/Settings/`)
+
+- `SettingAttribute(string label)` on a property of a settings record: `Category` (string, required, one of the categories of 2.1),
+  `Description`, `Min`, `Max`, `Step` (double, NaN when not set), `Unit` (string: `mass`, `share`, `ms`, `s`, `deg/s`, `units`,
+  `x`, `count`, or empty), `Applies` (`SettingApplies.Live` by default, `NextLife`, `NewRooms`, `Restart`), `Advanced` (bool),
+  `OwnerOnly` (bool).
+- `GameplayConfig` gains `SnakeRules` (`SnakeRulesOptions`) and `MassDamage` (`MassDamageOptions`), defaults `new()`. A config written
+  before them reads with the defaults. `EnsureValid` checks both.
+- `GameSettings` (static): `Schema` (every `[Setting]` of every group, in declaration order), `Read(config)` (key to value),
+  `Defaults` (key to value), `Apply(config, changes)` (new config, all or nothing; throws `GameSettingsException` carrying a list of
+  `(key, message)`), `Check(config, changes)` (the same errors, no throw). Unknown key, wrong type, out of range and the group's own
+  `EnsureValid` all become per-key errors.
+- Key = group name + `.` + property, camel case: `snakeRules.shotCostMass`, `massDamage.bodyShare`. Values are JSON numbers or
+  booleans; an integer setting refuses a fraction.
+
+### HTTP (manager, same auth as `/admin/gameplay`)
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /admin/gameplay/schema` | | `{ categories: string[], settings: Setting[] }` |
+| `GET /admin/gameplay/settings` | | `{ revision, values: { key: value }, defaults: { key: value } }` |
+| `PATCH /admin/gameplay/settings` | `{ expectedRevision, changes: [{ key, value }] }` | 200 as GET; 400 `{ errors: [{ key, message }] }`; 409 `{ error: "revisionChanged", revision }` |
+| `POST /admin/gameplay/settings/check` | `{ changes: [{ key, value }] }` | 200 `{ errors: [{ key, message }] }` (empty when fine) |
+| `POST /admin/gameplay/settings/reset` | `{ expectedRevision, keys?: string[], category?: string, all?: bool }` | as PATCH |
+
+`Setting` = `{ key, category, label, description, type: "number" | "integer" | "boolean", min, max, step, unit, applies: "live" |
+"nextLife" | "newRooms" | "restart", default, advanced }` (camel case, `min`/`max`/`step` left out when not set). `ownerOnly`
+settings are left out of the schema and of `values`/`defaults` for anyone who is not the owner, and refused on write as an unknown key.
+
+A `PUT /admin/gameplay` (the old whole-config save) that does not carry `snakeRules` or `massDamage` keeps the stored ones.
+
+### MCP (same service, two-call writes as the other write tools)
+
+`game_settings_schema` (read, optional `category`), `game_settings` (read, optional `category`, `key`, `changedOnly`),
+`check_game_settings` (read, `changes`), `change_game_settings` (write, `changes`), `reset_game_settings` (write, `keys` / `category` /
+`all`). Every change, from any channel, is written to the change log `mcp_changes` reads.
+
 ## 4. Decisions (owner, 2026-12-02)
 
 1. **Bots: owner only.** The Bots and bot-brain groups are shown and changed only by the owner on the admin page, and through MCP keys
