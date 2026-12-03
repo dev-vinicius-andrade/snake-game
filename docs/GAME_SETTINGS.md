@@ -129,6 +129,12 @@ arguments and answer of the evaluate route), `change_game_settings` and `reset_g
 old to new and a confirm token, then the save on the revision the summary was made on). A formula's value is a string in every tool; the
 schema tool shows its inputs and names. See [MCP.md](MCP.md).
 
+Besides these, every category has a pair of **generated tools** (decision 6 of the RFC): `rules_<category>` (read: the category's settings
+with their argument names, values, defaults, ranges, units, when they apply, formulas with inputs) and `change_rules_<category>` (write, two
+calls, one optional typed argument per setting named as the key's property, `change_rules_shots { shotCostMass: 2 }`), category in snake case
+(`rules_kept_lives`). They go through the same service as `change_game_settings` and are made from the schema, so a new setting or category
+gets them with no tool code ([MCP.md](MCP.md), "Generated tools").
+
 ## Storage
 
 With a database, one row per group in `gameplay_sections` (name, json, updated_at), saved with the rest of the config in one transaction;

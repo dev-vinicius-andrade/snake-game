@@ -234,6 +234,52 @@ a text that does not parse is refused at the first call with its key and `at pos
 `position` and a few sample points of each formula changed. `evaluate_game_formula` works out a formula (the saved one or an `expression` to
 try) at given `inputs` or along a `sweep`, against the settings in force; it is a read tool, so a read key may use it, and changes nothing.
 
+## Generated tools
+
+Besides the tools written as methods (the attribute tools of `McpToolGate.ToolTypes`), the server offers **tools made from data**
+([research/CONFIG_ENGINE.md](research/CONFIG_ENGINE.md), 2.5 and decision 6), so an assistant finds a rule by name and changes it with typed
+arguments instead of guessing keys. Code: `Mcp/Generated/`.
+
+**One pair per settings category**, made from the schema (`GameSettingsToolSource`):
+
+| Tool | Kind | What |
+|---|---|---|
+| `rules_<category>` | read | the category's settings as they are: for each its `argument` (the name the change tool takes), key, label, description, kind, least and largest value, step, unit, when a change applies, default, value in force and `changed`; a formula also its `inputs`, `names` and `integer`; and the `revision`. Takes no arguments |
+| `change_rules_<category>` | write | one optional typed argument per setting (left out: unchanged), plus `confirm`; two calls exactly as `change_game_settings` |
+
+- The category is in snake case: `rules_shots`, `rules_damage`, `change_rules_kept_lives`, `rules_rooms_and_map`. Names stay inside MCP's
+  64 characters of `[a-zA-Z0-9_-]`; one that does not, or that an attribute tool already has, is left out (and logged).
+- An argument is named as the key's property, camel case: `change_rules_shots { shotCostMass: 2, shotCostFormula: "max(shotCostMass, floor(mass * 0.01))" }`.
+  When two settings of a category share a property (two groups in one category), or a property is `confirm`, the group goes in front:
+  `snakeRulesShotCostMass`. Its JSON schema type follows the setting: `number`, `integer`, `boolean`, or `string` for a formula (at most
+  500 characters); `minimum` and `maximum` are the setting's range, and the description says the label, range, unit, when it applies, the
+  default and the key. Nothing is required, and `additionalProperties` is false.
+- **A typed front, never a second path.** The change tool turns its arguments into `{ key, value }` changes and hands them to the same
+  `McpGameSettingsWrites` and `GameSettingsService` as `change_game_settings`: the same validation (kind, range, the group's rules, formulas on
+  their grid), the same summary lines, the same confirm token code (bound to the key, the tool and the changes, so a token of
+  `change_game_settings` does not confirm a `change_rules_*` call), the same revision check, and the same change log, where the entry names the
+  generated tool. An argument the tool does not have is refused with the list of the ones it has, and nothing changes.
+- **Who sees them**: `McpToolGate.MaySee`, the attribute tools' rule: a read key the `rules_*` tools, an admin key the `change_rules_*` too.
+  A read key calling a write is told it needs the admin key, as for the attribute writes. A setting marked owner only is left out of a
+  non-owner's tools (no argument, no row), and a category whose settings are all owner only (Bots) has owner-only tools: listed only to the
+  owner's admin keys (`McpAccess.IsOwner`; **no key is the owner's today**, so through MCP they exist for nobody), and called by anyone else they
+  answer exactly as a name that does not exist.
+- **A setting added to a record shows up in its category's tools with no tool code**; a new category gets its pair.
+
+**How it is served.** A source implements `IMcpGeneratedToolSource` (its tools as a caller sees them, owner or not; the answer to a call; a
+`Changed` event) and is registered as one; `McpGeneratedTools` gathers every source. The server keeps the SDK's attribute tools and adds the
+generated ones through its own handlers (`WithListToolsHandler`, `WithCallToolHandler`): `tools/list` gives the attribute tools and then the
+generated ones the caller may see; `tools/call` serves an attribute tool first and hands any other name to the generated tools. Answers are
+`McpResults` as for every tool. A later source (the per-rule tools of phase 7) is one more registration.
+
+**The list changes with the config.** `McpConfigRevisionWatcher` looks at the config's revision every second (whatever changed it: the Rules
+tab, an MCP write, another manager); when it moves, the sources say `Changed`, and the server's tool collection (`McpToolCollection`, which
+holds the attribute tools) raises its change, on which the SDK sends `notifications/tools/list_changed` to its sessions. **This server keeps no
+session** (stateless HTTP), so there is no channel to push that on today: a client sees new tools the next time it lists them. A test proves the
+push on a server that keeps sessions; reaching clients of this one would take a `subscriptions/listen` handler (MCP 2026-07-28) or sessions.
+
+**The MCP tab** lists the generated tools with the others (`McpToolCatalog.With`), as an admin key that is not the owner's is offered them.
+
 ## The HUD tally (no tool)
 
 The life bar and the tally of the life on the HUD ([GAME_DESIGN.md](GAME_DESIGN.md), "On the HUD") are display only: the counts live and die with a
@@ -293,7 +339,7 @@ and both see the same thing; the MCP keys are not accepted there). Only its **Ke
 - **tools**: every tool the server offers, with its kind (read or write), the key level it needs, whether it takes two calls, and its inputs (name, type, description,
   required). They are read from the server's own tools: the same classes (`McpToolGate.ToolTypes`) made into tools by the SDK's own factory with the same serializer
   options, and the same `McpToolGate.WriteToolNames` that decides who sees a tool, so the list cannot drift from what `tools/list` gives, and it works while the server
-  is off. A test compares it with what an admin-key client and a read-key client are offered (names, count, descriptions, inputs, required). A write tool "takes two
+  is off. The generated tools (see "Generated tools") come from the very definitions `tools/list` serves. A test compares it with what an admin-key client and a read-key client are offered (names, count, descriptions, inputs, required). A write tool "takes two
   calls" when it has a `confirm` input (so `check_custom_event`, which only checks, does not).
 - **guarantees**: the short plain-words lines of `McpDescriptions.Guarantees` (what it never tells, that the MCP admin key cannot put an event Live, that writes take two
   calls and a token lasts 2 minutes...). One place in code, shown as they are (in English, like the tool descriptions).
@@ -368,3 +414,7 @@ administrator can change. The one exception is the MCP keys themselves (see "No 
 3. **Tests.** Add the name to the pinned lists in `McpServerTests`, a two-call test for a write, and the read tool's calls to
    `McpNeverExposeTests.EveryReadAnswerAsync` (the write tools' first calls go in `TheCustomEventWriteTools_NeverTellASecret_WithEitherKey`'s style).
 4. **Docs.** A row in the table above.
+
+A **new setting or settings category** needs none of this: its generated `rules_*` / `change_rules_*` tools come from the schema (see
+"Generated tools"). Tools made from other data (the per-rule tools of phase 7) are an `IMcpGeneratedToolSource` registered in
+`AddSnakeMcp`; the pinned lists of `McpServerTests` add the generated names from `McpGeneratedToolsTests.GeneratedNames`.
