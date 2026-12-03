@@ -119,6 +119,7 @@ public static partial class RuleMechanicRules
         var errors = new List<RuleMechanicError>();
         if (!Enum.IsDefined(trigger))
             return new RuleExpressionValue(null, [new RuleMechanicError("", "trigger", $"The trigger must be one of {string.Join(", ", Enum.GetNames<RuleTrigger>())}.")]);
+        if (InputsSizeError(inputs?.Count ?? 0, inputs?.Keys) is { } tooMany) return new RuleExpressionValue(null, [tooMany]);
         var known = RuleMechanicInputs.AllOf(trigger);
         foreach (var name in inputs?.Keys ?? Enumerable.Empty<string>())
             if (!known.Any(input => input.Name == name)) errors.Add(new RuleMechanicError("", $"inputs.{name}", $"A {trigger} rule has no input {name}."));
@@ -151,6 +152,18 @@ public static partial class RuleMechanicRules
             : new RuleExpressionValue(null, [new RuleMechanicError("", "expression", $"Gives {Text(result)} at these inputs; it must give a number.")]);
     }
 
+    /// <summary>
+    /// Why the inputs of a call of the calculator are too many to read (more than <see cref="RuleMechanicLimits.MaxEvaluateInputs"/>, or a name longer than
+    /// <see cref="RuleMechanicLimits.MaxInputNameLength"/>); null when they are not. Checked before anything is worked out.
+    /// </summary>
+    public static RuleMechanicError? InputsSizeError(int count, IEnumerable<string>? names)
+    {
+        if (count > RuleMechanicLimits.MaxEvaluateInputs) return new RuleMechanicError("", "inputs", $"At most {RuleMechanicLimits.MaxEvaluateInputs} inputs are taken.");
+        return names?.Any(name => name is null || name.Length > RuleMechanicLimits.MaxInputNameLength) == true
+            ? new RuleMechanicError("", "inputs", $"An input's name is at most {RuleMechanicLimits.MaxInputNameLength} characters.")
+            : null;
+    }
+
     /// <summary>Throws <see cref="RuleMechanicInvalidException"/> with every error when the rules would not be accepted.</summary>
     /// <param name="settings">The config whose settings the expressions read (the one being saved); null: the defaults.</param>
     public static void EnsureValid(IReadOnlyList<RuleMechanicDefinition> rules, GameplayConfig? settings = null)
@@ -159,19 +172,22 @@ public static partial class RuleMechanicRules
         if (errors.Count > 0) throw new RuleMechanicInvalidException(errors);
     }
 
-    /// <summary>Every error of the rules: those of each rule first, then those of the list (too many, ids used twice).</summary>
+    /// <summary>
+    /// Every error of the rules: those of each rule first, then those of the list (ids used twice). Too many rules is the only error said: none of them is
+    /// checked, so a list far too long costs nothing to refuse.
+    /// </summary>
     public static IReadOnlyList<RuleMechanicError> Errors(IReadOnlyList<RuleMechanicDefinition> rules, GameplayConfig? settings = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         var errors = new List<RuleMechanicError>();
         if (rules.Count == 0) return errors;
+        if (rules.Count > RuleMechanicLimits.MaxRules) return [new RuleMechanicError("", "", $"There may be at most {RuleMechanicLimits.MaxRules} rule mechanics.")];
         var values = RuleMechanicSettings.ValuesOf(settings);
         foreach (var rule in rules)
         {
             if (rule is null) errors.Add(new RuleMechanicError("", "", "A rule is empty."));
             else errors.AddRange(Errors(rule, values));
         }
-        if (rules.Count > RuleMechanicLimits.MaxRules) errors.Add(new RuleMechanicError("", "", $"There may be at most {RuleMechanicLimits.MaxRules} rule mechanics."));
         var repeated = rules.Where(rule => rule is not null).GroupBy(rule => rule.Id, StringComparer.OrdinalIgnoreCase).Where(group => group.Count() > 1);
         errors.AddRange(repeated.Select(group => new RuleMechanicError(group.Key, "id", "Two rules share this id.")));
         return errors;
@@ -203,10 +219,47 @@ public static partial class RuleMechanicRules
             return errors;
         }
         PaceErrors(rule, Add);
+        // A rule too big to check is refused for its size alone: no expression of it is parsed nor run on the grid.
+        if (SizeErrors(rule, id, Add)) return errors;
         var check = new ExpressionCheck(rule.Trigger, settings);
         if (!string.IsNullOrWhiteSpace(rule.When)) check.Run("when", rule.When, double.NegativeInfinity, double.PositiveInfinity, Add);
         EffectErrors(rule, check, Add);
         return errors;
+    }
+
+    /// <summary>The fields of an effect that hold an expression.</summary>
+    private static readonly string[] ExpressionFields = ["amount", "seconds", "count", "value", "radius", "warningMilliseconds"];
+
+    /// <summary>
+    /// Whether the rule is too big to check: an id, a name or a description too long (their errors are said where they are checked), more than
+    /// <see cref="RuleMechanicLimits.MaxEffects"/> effects, or an expression longer than the formulas' <see cref="Formula.MaxLength"/>; the last two are said here.
+    /// </summary>
+    private static bool SizeErrors(RuleMechanicDefinition rule, string id, Action<string, string, int?> add)
+    {
+        var effects = rule.Effects ?? [];
+        if (effects.Count > RuleMechanicLimits.MaxEffects)
+        {
+            add("effects", $"A rule has {RuleMechanicLimits.MinEffects} to {RuleMechanicLimits.MaxEffects} effects.", null);
+            return true;
+        }
+        var oversize = id.Length > RuleMechanicLimits.MaxIdLength || (rule.NameEn?.Length ?? 0) > RuleMechanicLimits.MaxNameLength
+                       || (rule.NamePt?.Length ?? 0) > RuleMechanicLimits.MaxNameLength || (rule.Description?.Length ?? 0) > RuleMechanicLimits.MaxDescriptionLength;
+        var tooLong = $"It is longer than {Formula.MaxLength} characters.";
+        if (rule.When is { Length: > Formula.MaxLength })
+        {
+            add("when", tooLong, null);
+            oversize = true;
+        }
+        for (var index = 0; index < effects.Count; index++)
+        {
+            if (effects[index] is not { } effect) continue;
+            foreach (var field in ExpressionFields.Where(field => TextOf(effect, field) is { Length: > Formula.MaxLength }))
+            {
+                add($"effects[{index}].{field}", tooLong, null);
+                oversize = true;
+            }
+        }
+        return oversize;
     }
 
     private static void IdErrors(string id, Action<string, string, int?> add)

@@ -327,6 +327,26 @@ public sealed class GameSettingsEndpointTests
     }
 
     [Fact]
+    public async Task Evaluate_ARequestTooBig_IsOneErrorBeforeAnythingIsWorkedOut()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        var manyInputs = Enumerable.Range(0, 5000).ToDictionary(index => $"x{index}", index => (object)index);
+
+        var (_, many) = await SendAsync(host, Request(HttpMethod.Post, "/admin/gameplay/settings/evaluate", Evaluate(ShotCost, manyInputs)));
+        var (_, longName) = await SendAsync(host, Request(HttpMethod.Post, "/admin/gameplay/settings/evaluate", Evaluate(ShotCost, new Dictionary<string, object> { [new string('m', 65)] = 1 })));
+        var (_, longKey) = await SendAsync(host, Request(HttpMethod.Post, "/admin/gameplay/settings/evaluate", Evaluate(new string('k', 129))));
+        var (_, longText) = await SendAsync(host, Request(HttpMethod.Post, "/admin/gameplay/settings/evaluate", Evaluate(ShotCost, expression: new string('1', 100_000))));
+
+        foreach (var body in new[] { many, longName, longKey, longText })
+        {
+            Assert.Single(body.GetProperty("errors").EnumerateArray());
+            Assert.Empty(body.GetProperty("outputs").EnumerateArray());
+        }
+        Assert.Equal("inputs", many.GetProperty("errors")[0].GetProperty("key").GetString());
+        Assert.Equal("expression", longText.GetProperty("errors")[0].GetProperty("key").GetString());
+    }
+
+    [Fact]
     public async Task Evaluate_AnInputThatIsNotANumber_AndABadExpression_AreErrors_TheBadExpressionWithAPosition()
     {
         await using var host = await McpTestHost.StartAsync();

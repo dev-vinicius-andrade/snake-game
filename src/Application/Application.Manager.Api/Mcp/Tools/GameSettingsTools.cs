@@ -126,7 +126,9 @@ public sealed class GameSettingsReadTools(IGameSettingsService settings, IHttpCo
         [Description("A formula text to try instead of the saved one, for example max(shotCostMass, floor(mass * 0.01)); left out, the saved one.")] string? expression = null,
         [Description("The inputs by name, for example {\"mass\": 2000}; an input left out is at its example.")] IReadOnlyDictionary<string, JsonElement>? inputs = null,
         [Description("A sweep of one input instead of one point: {\"input\":\"mass\",\"from\":0,\"to\":5000,\"points\":41} (points 2 to 101).")] FormulaSweepInput? sweep = null)
-        => McpResults.Ok(FormulaEvaluationInput.AnswerOf(settings.Evaluate(FormulaEvaluationInput.RequestOf(key, expression, inputs, sweep), IsOwner)));
+        => McpResults.Ok(FormulaEvaluationInput.SizeError(key, expression, inputs) is { } tooBig
+            ? FormulaEvaluationInput.Refused(tooBig)
+            : FormulaEvaluationInput.AnswerOf(settings.Evaluate(FormulaEvaluationInput.RequestOf(key, expression, inputs, sweep), IsOwner)));
 
     private static string Shorten(string text) => text.Length <= 64 ? text : text[..64] + "…";
 }

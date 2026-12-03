@@ -221,6 +221,59 @@ public sealed class RuleMechanicRulesTests
     public void ARule_HasOneToFourEffects(int count)
         => Assert.Equal("effects", Single(rule => rule with { Effects = Enumerable.Repeat(rule.Effects[0], count).ToList() }).Field);
 
+    /// <summary>An effect whose amount gives no number anywhere: an error of its own when it is checked.</summary>
+    private static readonly RuleMechanicEffect Broken = new() { Effect = RuleEffectKind.GiveMass, Amount = "1 / 0" };
+
+    [Fact]
+    public void ThousandsOfEffects_AreRefusedForTheirCount_BeforeAnyExpressionIsChecked()
+    {
+        var errors = ErrorsOf(rule => rule with { When = "1 / 0", Effects = Enumerable.Repeat(Broken, 5000).ToList() });
+
+        Assert.Equal("effects", Assert.Single(errors).Field);
+    }
+
+    [Fact]
+    public void ThousandsOfRules_AreRefusedForTheirCount_BeforeAnyRuleIsChecked()
+    {
+        var many = Enumerable.Range(0, 5000).Select(index => Rule(rule => rule with { Id = $"rule-{index}", Effects = [Broken] })).ToList();
+
+        var error = Assert.Single(RuleMechanicRules.Errors(many));
+        Assert.Contains("at most 30", error.Message);
+    }
+
+    [Theory]
+    [InlineData("id")]
+    [InlineData("nameEn")]
+    [InlineData("description")]
+    [InlineData("when")]
+    [InlineData("amount")]
+    public void AnOversizeText_IsRefusedForItsSize_AndNoExpressionIsChecked(string field)
+    {
+        var huge = new string('1', 100_000);
+        var errors = ErrorsOf(rule => (field switch
+        {
+            "id" => rule with { Id = new string('a', 100_000) },
+            "nameEn" => rule with { NameEn = huge },
+            "description" => rule with { Description = huge },
+            "when" => rule with { When = huge },
+            _ => rule with { Effects = [Broken with { Amount = huge }] },
+        }) with { Effects = field == "amount" ? [Broken with { Amount = huge }] : [Broken] });
+
+        Assert.Single(errors);
+        Assert.DoesNotContain(errors, error => error.Message.StartsWith("Gives", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Evaluate_RefusesTooManyInputs_BeforeWorkingAnythingOut()
+    {
+        var inputs = Enumerable.Range(0, 5000).ToDictionary(index => $"x{index}", index => (double)index);
+
+        var result = RuleMechanicRules.Evaluate(RuleTrigger.Eat, "mass", inputs);
+
+        Assert.Null(result.Value);
+        Assert.Equal("inputs", Assert.Single(result.Errors).Field);
+    }
+
     [Fact]
     public void UnknownTriggerOrEffect_AreRefused()
     {

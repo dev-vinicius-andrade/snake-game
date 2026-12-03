@@ -41,6 +41,9 @@ public static class RuleMechanicParts
         {
             var effects = rule[effectsName];
             if (effects.ValueKind != JsonValueKind.Array) return new(null, false, "The effects of a rule are a list, each one an object with an effect.");
+            // Refused for the size before anything of it is read or checked.
+            if (effects.GetArrayLength() > RuleMechanicLimits.MaxEffects)
+                return new(null, false, $"A rule has {RuleMechanicLimits.MinEffects} to {RuleMechanicLimits.MaxEffects} effects.");
             foreach (var effect in effects.EnumerateArray())
             {
                 if (effect.ValueKind != JsonValueKind.Object) return new(null, false, "Each effect of a rule is an object with an effect (GiveMass, TakeMass, PowerUp, ...).");

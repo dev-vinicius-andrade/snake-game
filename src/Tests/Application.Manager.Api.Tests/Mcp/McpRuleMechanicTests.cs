@@ -85,6 +85,44 @@ public sealed class McpRuleMechanicTests
     }
 
     [Fact]
+    public async Task AReadKey_SendingThousandsOfEffectsOrInputs_IsRefusedForTheSize_BeforeAnythingIsChecked()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        await using var reader = await host.ClientAsync(McpTestHost.ReadKey);
+        var rule = Written(RuleMechanicSamples.GiantSlayer());
+        rule["effects"] = Enumerable.Repeat(new Dictionary<string, object?> { ["effect"] = "GiveMass", ["amount"] = "1 / 0" }, 5000).ToList();
+        var inputs = Enumerable.Range(0, 5000).ToDictionary(index => $"x{index}", index => (object?)index);
+
+        var check = await reader.CallToolAsync("check_rule_mechanic", Args(("rule", rule)));
+        var evaluate = Json(await reader.CallToolAsync("evaluate_rule_expression", Args(("trigger", "Eat"), ("expression", "mass"), ("inputs", inputs))));
+
+        Assert.True(check.IsError);
+        Assert.Contains($"{RuleMechanicLimits.MinEffects} to {RuleMechanicLimits.MaxEffects} effects", McpTestHost.TextOf(check));
+        Assert.StartsWith("inputs: ", Assert.Single(evaluate.GetProperty("problems").EnumerateArray()).GetString());
+    }
+
+    [Fact]
+    public void AChecked_RuleWithTooManyEffects_OrAListTooLong_IsOneProblem()
+    {
+        var store = new GameplayConfigStore();
+        var rules = new RuleMechanicsAdmin(store);
+        store.Update(store.Current.Config with
+        {
+            RuleMechanics = Enumerable.Range(0, RuleMechanicLimits.MaxRules).Select(index => RuleMechanicSamples.GiantSlayer() with { Id = $"rule-{index}" }).ToList(),
+        });
+        var tooMany = RuleMechanicSamples.GiantSlayer() with { Effects = Enumerable.Repeat(RuleMechanicSamples.GiantSlayer().Effects[0], 5000).ToList() };
+
+        var listTooLong = rules.Check(RuleMechanicSamples.GiantSlayer() with { Id = "one-more" });
+        store.Update(store.Current.Config with { RuleMechanics = [] });
+        var effects = rules.Check(tooMany);
+        var (_, inputs) = rules.Evaluate("Eat", "mass", Enumerable.Range(0, 5000).Select(index => new KeyValuePair<string, JsonElement>($"x{index}", JsonSerializer.SerializeToElement(index))));
+
+        Assert.Contains("at most 30", Assert.Single(listTooLong));
+        Assert.StartsWith("effects: ", Assert.Single(effects));
+        Assert.StartsWith("inputs: ", Assert.Single(inputs));
+    }
+
+    [Fact]
     public async Task AFieldARuleDoesNotHave_IsRefused_NotIgnored()
     {
         await using var host = await McpTestHost.StartAsync();

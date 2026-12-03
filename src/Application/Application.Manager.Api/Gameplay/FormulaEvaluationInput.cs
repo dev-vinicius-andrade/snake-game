@@ -14,6 +14,29 @@ public sealed record FormulaSweepInput(string? Input, JsonElement From, JsonElem
 /// </summary>
 public static class FormulaEvaluationInput
 {
+    /// <summary>The longest key, the most inputs and the longest input name a request may have; past them it is refused before anything is worked out.</summary>
+    public const int MaxKeyLength = 128;
+    public const int MaxInputs = 64;
+    public const int MaxInputNameLength = 64;
+
+    /// <summary>
+    /// Why the request is too big to work out (a key, an expression or an input name too long, too many inputs), as the one error of the answer; null when it is
+    /// not. A read key may call the tool, so this is checked before anything is parsed.
+    /// </summary>
+    public static SettingError? SizeError(string? key, string? expression, IReadOnlyDictionary<string, JsonElement>? inputs)
+    {
+        if (key is { Length: > MaxKeyLength }) return new SettingError("key", $"A key is at most {MaxKeyLength} characters.");
+        if (expression is { Length: > Formula.MaxLength }) return new SettingError("expression", $"The formula is longer than {Formula.MaxLength} characters.");
+        if (inputs is null) return null;
+        if (inputs.Count > MaxInputs) return new SettingError("inputs", $"At most {MaxInputs} inputs are taken.");
+        return inputs.Keys.Any(name => name is null || name.Length > MaxInputNameLength)
+            ? new SettingError("inputs", $"An input's name is at most {MaxInputNameLength} characters.")
+            : null;
+    }
+
+    /// <summary>The answer to a request refused for its size: <c>{ errors: [that one], outputs: [] }</c>.</summary>
+    public static object Refused(SettingError error) => AnswerOf(new FormulaEvaluation([error], []));
+
     public static FormulaEvaluationRequest RequestOf(string? key, string? expression, IReadOnlyDictionary<string, JsonElement>? inputs, FormulaSweepInput? sweep)
         => new((key ?? "").Trim(), expression,
             (inputs ?? new Dictionary<string, JsonElement>()).ToDictionary(input => input.Key, input => NumberOf(input.Value), StringComparer.Ordinal),

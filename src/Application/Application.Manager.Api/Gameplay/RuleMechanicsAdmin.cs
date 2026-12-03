@@ -74,6 +74,11 @@ public sealed class RuleMechanicsAdmin(IGameplayConfigStore store, McpChangeLog?
     /// </summary>
     public (double? Value, IReadOnlyList<string> Problems) Evaluate(string? trigger, string? expression, IEnumerable<KeyValuePair<string, JsonElement>>? inputs)
     {
+        // Refused for the size before anything is read or worked out (a read key may call this).
+        var given = inputs?.Take(RuleMechanicLimits.MaxEvaluateInputs + 1).ToList() ?? [];
+        if (RuleMechanicRules.InputsSizeError(given.Count, given.Select(input => input.Key)) is { } tooMany) return (null, RuleMechanicWords.Problems([tooMany], null));
+        if (expression is { Length: > Domain.Game.Settings.Formulas.Formula.MaxLength })
+            return (null, [$"expression: It is longer than {Domain.Game.Settings.Formulas.Formula.MaxLength} characters."]);
         var problems = new List<string>();
         if (string.IsNullOrWhiteSpace(trigger) || int.TryParse(trigger, out _) || !Enum.TryParse<RuleTrigger>(trigger.Trim(), ignoreCase: true, out var known) || !Enum.IsDefined(known))
         {
@@ -81,7 +86,7 @@ public sealed class RuleMechanicsAdmin(IGameplayConfigStore store, McpChangeLog?
             known = default;
         }
         var numbers = new Dictionary<string, double>(StringComparer.Ordinal);
-        foreach (var (name, value) in inputs ?? [])
+        foreach (var (name, value) in given)
         {
             if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number)) numbers[name] = number;
             else problems.Add($"inputs.{name}: It is a number.");

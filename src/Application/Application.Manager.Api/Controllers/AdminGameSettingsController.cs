@@ -69,6 +69,7 @@ public class AdminGameSettingsController(IGameSettingsService settings) : Contro
     public IActionResult Evaluate([FromBody] EvaluateBody? body)
     {
         if (body is null) return Ok(new { errors = new[] { ErrorBody(new SettingError("", "Send { key, expression?, inputs, sweep? }.")) }, outputs = Array.Empty<object>() });
+        if (FormulaEvaluationInput.SizeError(body.Key, body.Expression, body.Inputs) is { } tooBig) return Ok(FormulaEvaluationInput.Refused(tooBig));
         var request = FormulaEvaluationInput.RequestOf(body.Key, body.Expression, body.Inputs, body.Sweep);
         return Ok(FormulaEvaluationInput.AnswerOf(settings.Evaluate(request, IsOwner)));
     }

@@ -17,6 +17,10 @@ public static class RuleMechanicLimits
     public const int MinEffects = 1;
     public const int MaxEffects = 4;
 
+    /// <summary>The most inputs the calculator (<see cref="RuleMechanicRules.Evaluate"/>) takes in one call, and the longest name of one: more is refused unread.</summary>
+    public const int MaxEvaluateInputs = 64;
+    public const int MaxInputNameLength = 64;
+
     public const double MaxCooldownSeconds = 3600;
 
     /// <summary>The most times one rule fires for one snake in one life.</summary>
