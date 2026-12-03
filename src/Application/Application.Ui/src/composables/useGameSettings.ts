@@ -112,14 +112,16 @@ export interface GameSettingsHttp {
 
 export type GameSettingsStatus = "idle" | "loading" | "ready" | "saving" | "saved" | "signedOut" | "error";
 
-type Failure = Error & { status?: number; body?: unknown };
+/** A failed call: the HTTP status and the body the server answered with. */
+export type Failure = Error & { status?: number; body?: unknown };
 
 function withStatus(failure: unknown): Failure {
   const response = axios.isAxiosError(failure) ? failure.response : undefined;
   return Object.assign(new Error(failure instanceof Error ? failure.message : "Request failed"), { status: response?.status, body: response?.data });
 }
 
-async function call<T>(request: () => Promise<{ data: T }>): Promise<T> {
+/** Runs an admin request; a failure is thrown as a {@link Failure}. */
+export async function call<T>(request: () => Promise<{ data: T }>): Promise<T> {
   try {
     return (await request()).data;
   } catch (failure) {
@@ -148,7 +150,7 @@ export interface UseGameSettingsOptions {
   storage?: KeyStorage | null;
 }
 
-function defaultStorage(): KeyStorage | null {
+export function defaultStorage(): KeyStorage | null {
   try {
     return typeof sessionStorage === "undefined" ? null : sessionStorage;
   } catch {
@@ -156,7 +158,8 @@ function defaultStorage(): KeyStorage | null {
   }
 }
 
-const errorsOf = (body: unknown): SettingError[] => {
+/** The errors of a refused change, as the server lists them. */
+export const errorsOf = (body: unknown): SettingError[] => {
   const errors = (body as { errors?: unknown } | null)?.errors;
   return Array.isArray(errors) ? errors.filter((entry): entry is SettingError => typeof entry?.key === "string" && typeof entry?.message === "string") : [];
 };
@@ -238,6 +241,12 @@ export function useGameSettings(options: UseGameSettingsOptions = {}) {
     defaults.value = { ...state.defaults };
     revision.value = state.revision;
     conflictKeys.value = conflicts;
+  }
+
+  /** Takes values the server answered with elsewhere (a preset applied, an import); edits here stay, and those that clash become conflicts. */
+  function accept(state: SettingsState) {
+    take(state);
+    if (status.value === "saved") status.value = "ready";
   }
 
   /** Takes the answer of a save or a reset: the keys it covered are no longer edits. */
@@ -493,6 +502,8 @@ export function useGameSettings(options: UseGameSettingsOptions = {}) {
     pendingCount,
     hasErrors,
     valueOf,
+    credential,
+    accept,
     load,
     edit,
     takeServerValue,
