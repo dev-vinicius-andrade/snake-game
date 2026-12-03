@@ -47,6 +47,7 @@ public sealed record GameplayConfig
 
     /// <summary>The swarm and the Mite of survival rooms (<see cref="SurvivalOptions"/>); a config written before it reads with the defaults.</summary>
     public SurvivalOptions Survival { get; init; } = new();
+
     /// <summary>Experience and levels of accounts (<see cref="Accounts.ProgressionOptions"/>), read by the manager only; a config written before it reads with the defaults.</summary>
     public Accounts.ProgressionOptions Progression { get; init; } = new();
 
@@ -61,6 +62,7 @@ public sealed record GameplayConfig
 
     /// <summary>The cosmetics the manager makes every day (<see cref="Accounts.CosmeticDropOptions"/>), read by the manager only.</summary>
     public Accounts.CosmeticDropOptions CosmeticDrops { get; init; } = new();
+
     /// <summary>The side numbers of the perks (<see cref="PerkTuningOptions"/>); a config written before them reads with the defaults.</summary>
     public PerkTuningOptions PerkTuning { get; init; } = new();
 
@@ -69,6 +71,12 @@ public sealed record GameplayConfig
 
     /// <summary>The numbers of the skill tree (<see cref="SkillTreeSettings"/>); a config written before them reads with the defaults.</summary>
     public SkillTreeSettings SkillTree { get; init; } = new();
+
+    /// <summary>
+    /// Mechanics an administrator added as trigger, condition and effects (docs/RULE_MECHANICS.md). A config written before them has none; a game
+    /// server of an older build ignores them.
+    /// </summary>
+    public List<RuleMechanicDefinition> RuleMechanics { get; init; } = [];
 
     /// <summary>How the config is written and read: camel case names, and effects by name.</summary>
     public static JsonSerializerOptions Json { get; } = new()
@@ -173,6 +181,7 @@ public sealed record GameplayConfig
         _ = new RoomLifetimeSettings(Rooms);
         _ = new WorldEventRules(WorldEvents, tuning: WorldEventTuning ?? throw new ArgumentException("The fixed parts of the world events are missing.", nameof(WorldEventTuning)));
         CustomEventRules.EnsureValid(CustomEvents ?? []);
+        RuleMechanicRules.EnsureValid(RuleMechanics ?? [], this);
     }
 
     /// <summary>A prize can only give a perk that is in the list (the built-in set when no list was given), and its rewards must be sane.</summary>

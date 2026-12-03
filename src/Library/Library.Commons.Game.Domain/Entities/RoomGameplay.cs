@@ -83,8 +83,8 @@ public sealed record RoomGameplay
     /// </summary>
     public double Skills { get; init; } = 1;
 
-    /// <summary>The kinds of thing a room can switch, as the first part of a toggle key (<c>perk:magnet</c>).</summary>
-    public static IReadOnlyList<string> ToggleKinds { get; } = ["perk", "prize", "reward", "event"];
+    /// <summary>The kinds of thing a room can switch, as the first part of a toggle key (<c>perk:magnet</c>); <c>rule</c> is a rule mechanic.</summary>
+    public static IReadOnlyList<string> ToggleKinds { get; } = ["perk", "prize", "reward", "event", "rule"];
 
     /// <summary>
     /// What the room switched on (true) or off (false), by <c>kind:id</c>. A thing that is not here follows the default, so a room can
