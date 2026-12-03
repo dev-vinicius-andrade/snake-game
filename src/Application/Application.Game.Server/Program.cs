@@ -115,7 +115,6 @@ namespace Application.Game.Server
             services.AddPlayers();
             services.AddPlayerRooms();
             services.AddServerConfiguration(configuration);
-            services.AddFoodConfiguration(configuration);
             services.AddSnakeConfiguration(configuration,$"{ServerConfiguration.SectionName}:{SnakeConfiguration.SectionName}");
             services.AddSingleton<GameplayApplier>(provider => new GameplayApplier(
                 provider.GetRequiredService<PerkRules>(), provider.GetRequiredService<PrizeRules>(), provider.GetRequiredService<RoomLifetimeSettings>(),

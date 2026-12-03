@@ -44,11 +44,6 @@ public static class GameDependencyInjection
         services.Configure<SnakeConfiguration>(configuration.GetSection(sectionName));
         return services;
     }
-    public static IServiceCollection AddFoodConfiguration(this IServiceCollection services, IConfiguration configuration, string sectionName = SnakeConfiguration.SectionName)
-    {
-        services.Configure<SnakeConfiguration>(configuration.GetSection(sectionName));
-        return services;
-    }
     public static IServiceCollection AddServerConfiguration(this IServiceCollection services, IConfiguration configuration, string sectionName = ServerConfiguration.SectionName)
     {
         services.Configure<ServerConfiguration>(configuration.GetSection(sectionName));

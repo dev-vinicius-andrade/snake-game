@@ -100,7 +100,6 @@ The server configurations are used to define the core configurations of the game
 
 - [Server Configurations Host Information](#server-configurations-host-information)
 - [Server Configuration Rooms Configuration](#server-configuration-rooms-configuration)
-- [Server Configuration Food Generation Configuration](#server-configuration-food-generation-configuration)
 - [Server Configuration Snake Configuration](#server-configuration-snake-configuration)
 
 
@@ -150,21 +149,6 @@ The Rooms Configuration is mainly used to define the dimensions of the room and 
 | RoomHeight | The height of the room | null | true |
 
 
-## Server Configuration Food Generation Configuration
-
-The Food Generation Configuration is used to define the food generation configurations of the game server.
-
-```csharp
-	public int FoodGenerationInterval { get; set; } = null!;
-	public int FoodSize { get; set; } = null!;
-```
-
-| Property | Description | Default Value | Required |
-| --- | --- | --- | --- |
-| FoodGenerationInterval | The interval of the food generation in milliseconds | null | true |
-| FoodSize | The size of the food | null | true |
-
-
 ## Server Configuration Snake Configuration
 
 The Snake Configuration is used to define the snake configurations of the game server.
@@ -195,4 +179,5 @@ config the manager serves ([GAME_SETTINGS.md](../GAME_SETTINGS.md)); until it ha
 
 # Notes
 
-Normally the **SnakeConfiguration.HeadSize** should be equals to the **FoodConfiguration.FoodSize** to avoid any collision issues between the snake head and the food.
+The tick is fixed at 60 Hz (`TickRateService`) and has no setting. The old `FoodConfiguration` section
+and `ServerConfiguration.TickRateTimeSpan` were read by nothing and are gone; a deploy that still sets them is harmless (an unknown key is ignored).

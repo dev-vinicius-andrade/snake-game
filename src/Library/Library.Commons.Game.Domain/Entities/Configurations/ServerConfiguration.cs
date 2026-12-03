@@ -8,8 +8,4 @@ public class ServerConfiguration
 
     [JsonPropertyName("roomsConfiguration")]
     public RoomsConfiguration RoomsConfiguration { get; set; }
-
-    [JsonPropertyName("tickRateTimeSpan")]
-    public TimeSpanConfiguration? TickRateTimeSpan { get; set; }
-
 }

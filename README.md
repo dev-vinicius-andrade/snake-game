@@ -130,10 +130,6 @@ But the main ones are:
           "Width": 1920,
           "Height": 1080
         },
-        "FoodConfiguration": {
-          "FoodGenerationInterval": 50,
-          "FoodSize": 15
-        },
         "SnakeConfiguration": {
           "RotationSpeed": 5,
           "Speed": 15,
