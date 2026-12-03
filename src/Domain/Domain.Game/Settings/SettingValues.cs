@@ -7,7 +7,7 @@ namespace Domain.Game.Settings;
 /// <summary>Reads the value of a change into the type of its property, and names the schema type of a property.</summary>
 internal static class SettingValues
 {
-    /// <summary>The schema type of a property: integer for int and long, number for double, boolean for bool.</summary>
+    /// <summary>The schema type of a setting's property: integer for int and long, number for double, boolean for bool. Formulas are typed by their attribute.</summary>
     public static string TypeOf(PropertyInfo property) => property.PropertyType switch
     {
         var type when type == typeof(int) || type == typeof(long) => SettingTypes.Integer,
@@ -16,7 +16,7 @@ internal static class SettingValues
         var type => throw new InvalidOperationException($"{property.DeclaringType?.Name}.{property.Name}: a setting cannot be a {type.Name}.")
     };
 
-    /// <summary>An int, long, double or bool as the schema gives it: long, double or bool.</summary>
+    /// <summary>An int, long, double, bool or formula text as the schema gives it: long, double, bool or string.</summary>
     public static object Normalized(object value) => value switch
     {
         int number => (long)number,
@@ -31,6 +31,12 @@ internal static class SettingValues
     {
         value = 0;
         var descriptor = setting.Descriptor;
+        if (descriptor.Type == SettingTypes.Formula)
+        {
+            if (!TryText(raw, out var text)) return "Must be a formula, written as text.";
+            value = text;
+            return null;
+        }
         if (descriptor.Type == SettingTypes.Boolean)
         {
             if (!TryBoolean(raw, out var flag)) return "Must be true or false.";
@@ -65,6 +71,22 @@ internal static class SettingValues
                 return true;
             default:
                 flag = false;
+                return false;
+        }
+    }
+
+    private static bool TryText(object? raw, out string text)
+    {
+        switch (raw)
+        {
+            case string plain:
+                text = plain;
+                return true;
+            case JsonElement { ValueKind: JsonValueKind.String } element:
+                text = element.GetString()!;
+                return true;
+            default:
+                text = "";
                 return false;
         }
     }

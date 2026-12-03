@@ -1,4 +1,5 @@
 using Domain.Game.Settings;
+using Domain.Game.Settings.Formulas;
 
 namespace Domain.Game.Rules;
 
@@ -51,7 +52,19 @@ public sealed record MassDamageOptions : ISettingsGroup
     [Setting("Most one heal gives", Category = SettingCategories.Healing, Description = "The most mass one heal gives, whatever the snake's size: a heal answers a hit, it is not a way to grow.", Min = 1, Max = 10000, Step = 1, Unit = SettingUnits.Mass)]
     public long HealMost { get; init; } = 40;
 
-    /// <summary>Throws an <see cref="ArgumentException"/> naming the first property out of its range, or a most below its share.</summary>
+    /// <summary>The mass a hit on the body takes before armor and rounding (<see cref="MassDamageRules.MassLost"/>); at even sizes, the base of a heal.</summary>
+    [Formula("Body hit formula", Category = SettingCategories.Damage, Description = "Mass a hit on the body takes, before armor and rounding; a hit still takes at least 1 while it takes anything and never more than the mass.", Min = 0, Max = 1_000_000_000, Inputs = typeof(DamageInputs))]
+    public string BodyDamageFormula { get; init; } = "max(bodyMinimum, min(bodyMaxShare, bodyShare * (shooterSize / targetSize) ^ sizeRatioExponent) * mass)";
+
+    /// <summary>The mass a hit on the head takes before armor and rounding (<see cref="MassDamageRules.MassLost"/>); at even sizes, a mend.</summary>
+    [Formula("Head hit formula", Category = SettingCategories.Damage, Description = "Mass a hit on the head takes, before armor and rounding; at even sizes it is also what a mend gives.", Min = 0, Max = 1_000_000_000, Inputs = typeof(DamageInputs))]
+    public string HeadDamageFormula { get; init; } = "max(headMinimum, min(headMaxShare, headShare * (shooterSize / targetSize) ^ sizeRatioExponent) * mass)";
+
+    /// <summary>The mass a heal of this many points gives (<see cref="MassDamageRules.HealMass"/>); bodyHit is the body hit formula at even sizes.</summary>
+    [Formula("Heal formula", Category = SettingCategories.Healing, Description = "Mass a heal of this many points gives; bodyHit is what the body hit formula takes between snakes of the same size.", Min = 0, Max = 1_000_000_000, Integer = true, Inputs = typeof(HealInputs))]
+    public string HealFormula { get; init; } = "min(healMost, round(points / healPointsPerBodyHit * bodyHit))";
+
+    /// <summary>Throws an <see cref="ArgumentException"/> naming the first property out of its range, a most below its share, or a formula that does not parse.</summary>
     public void EnsureValid()
     {
         EnsureShare(BodyShare, nameof(BodyShare));
@@ -68,6 +81,7 @@ public sealed record MassDamageOptions : ISettingsGroup
             throw new ArgumentOutOfRangeException(nameof(HealMost), HealMost, "Must be at least 1.");
         if (HealPointsPerBodyHit <= 0)
             throw new ArgumentOutOfRangeException(nameof(HealPointsPerBodyHit), HealPointsPerBodyHit, "Must be greater than zero.");
+        FormulaDefinitions<MassDamageOptions>.EnsureParsed(this);
     }
 
     private static void EnsureShare(double value, string name)

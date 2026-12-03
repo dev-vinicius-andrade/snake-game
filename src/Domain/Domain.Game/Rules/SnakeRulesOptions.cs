@@ -1,4 +1,5 @@
 using Domain.Game.Settings;
+using Domain.Game.Settings.Formulas;
 
 namespace Domain.Game.Rules;
 
@@ -85,7 +86,30 @@ public sealed record SnakeRulesOptions : ISettingsGroup
     [Setting("Spawn protection", Category = SettingCategories.Spawn, Description = "Seconds a new snake cannot be hurt; shooting ends it at once.", Min = 0, Max = 30, Step = 0.5, Unit = SettingUnits.Seconds)]
     public double SpawnProtectionSeconds { get; init; } = 3;
 
-    /// <summary>Throws an <see cref="ArgumentException"/> naming the first property out of its range, or the shot cost when a shot would cost nothing.</summary>
+    /// <summary>What one shot costs a snake of this mass, worked out before the volley (<see cref="ShotCostRules.CostPerShot"/>).</summary>
+    [Formula("Shot cost formula", Category = SettingCategories.Shots, Description = "Mass one shot costs a snake of this mass, before the volley; by default the shot cost, or the shot cost share of the mass rounded down, whichever is more.", Min = 0, Max = 1_000_000, Integer = true, Inputs = typeof(ShotCostInputs))]
+    public string ShotCostFormula { get; init; } = "max(shotCostMass, floor(mass * shotCostShare + 1e-9))";
+
+    /// <summary>How big a snake of this mass is, in segments, before any limit on its length (<see cref="SnakeSizeRules.Size"/>).</summary>
+    [Formula("Length formula", Category = SettingCategories.Size, Description = "Segments a snake of this mass has before the longest limits it; it is also the size the damage rules compare.", Min = 1, Max = 1_000_000, Integer = true, Inputs = typeof(LengthInputs))]
+    public string LengthFormula { get; init; } = "initialLength + floor(mass / massPerSegment)";
+
+    /// <summary>How many times wider than a new snake a snake of this mass is (<see cref="SnakeSizeRules.WidthScale"/>).</summary>
+    [Formula("Width formula", Category = SettingCategories.Size, Description = "How many times wider than a new snake a snake of this mass is; by default the square root of mass over the width doubles at mass, plus 1, up to the widest.", Min = 1, Max = 100, Inputs = typeof(WidthInputs))]
+    public string WidthFormula { get; init; } = "min(maxWidthScale, 1 + sqrt(mass / widthDoublesAtMass))";
+
+    /// <summary>How many pellets a dying snake of this mass leaves (<see cref="DeathDropRules.Plan"/>); never more than its mass, which they share.</summary>
+    [Formula("Death pellets formula", Category = SettingCategories.Food, Description = "How many pellets a dying snake of this mass leaves; never more than its mass, which they always add up to.", Min = 1, Max = 10_000, Integer = true, Inputs = typeof(DeathPelletsInputs))]
+    public string DeathPelletsFormula { get; init; } = "min(mass, maxDeathPellets)";
+
+    /// <summary>Ticks of boosting that cost one mass (<see cref="BoostRules.Step"/>).</summary>
+    [Formula("Boost ticks per mass formula", Category = SettingCategories.Boost, Description = "Ticks of boosting that cost one mass; by default the boost ticks per mass times how much longer perks make a mass last.", Min = 1, Max = 10_000, Integer = true, Inputs = typeof(BoostTicksInputs))]
+    public string BoostTicksPerMassFormula { get; init; } = "ceil(boostTicksPerMass * max(1, boostLengthFactor))";
+
+    /// <summary>
+    /// Throws an <see cref="ArgumentException"/> naming the first property out of its range, the shot cost when a shot would cost nothing, or a
+    /// formula that is missing or does not parse.
+    /// </summary>
     public void EnsureValid()
     {
         if (SpawnProtectionSeconds is < 0 or > 30 || double.IsNaN(SpawnProtectionSeconds))
@@ -120,5 +144,6 @@ public sealed record SnakeRulesOptions : ISettingsGroup
             throw new ArgumentException("ShotCostMass and ShotCostShare cannot both be 0: a shot must cost something.", nameof(ShotCostMass));
         if (BoostTicksPerMass < 1)
             throw new ArgumentOutOfRangeException(nameof(BoostTicksPerMass), BoostTicksPerMass, "Must be at least 1.");
+        FormulaDefinitions<SnakeRulesOptions>.EnsureParsed(this);
     }
 }

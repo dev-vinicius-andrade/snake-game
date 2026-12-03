@@ -31,14 +31,14 @@ public sealed class SnakeSizeRules
         => Math.Min(Size(initialLength, mass), FullLength(initialLength, longest));
 
     /// <summary>
-    /// How big a snake of this mass is, in segments it would have if nothing limited its length:
-    /// initialLength + floor(max(mass, 0) / massPerSegment). It is what the damage rules compare: a snake at its full length goes on
+    /// How big a snake of this mass is, in segments it would have if nothing limited its length: <see cref="SnakeRulesOptions.LengthFormula"/>, by
+    /// default initialLength + floor(max(mass, 0) / massPerSegment). It is what the damage rules compare: a snake at its full length goes on
     /// getting tougher as it eats.
     /// </summary>
     public int Size(int initialLength, long mass)
     {
         EnsureAtLeastOne(initialLength, nameof(initialLength));
-        return (int)Math.Min(int.MaxValue, initialLength + Math.Floor(Math.Max(mass, 0) / Options.MassPerSegment));
+        return (int)SnakeRulesFormulas.Length.Evaluate(Options, new LengthInputs(initialLength, Math.Max(mass, 0)));
     }
 
     /// <summary>
@@ -64,11 +64,10 @@ public sealed class SnakeSizeRules
             : Options.MassPerSegment;
 
     /// <summary>
-    /// How many times wider than a new snake a snake of this mass is: 1 + sqrt(mass / widthDoublesAtMass), up to the limit. The root makes
-    /// the first fruits show and a huge snake stop short of filling the screen.
+    /// How many times wider than a new snake a snake of this mass is: <see cref="SnakeRulesOptions.WidthFormula"/>, by default
+    /// 1 + sqrt(mass / widthDoublesAtMass), up to the limit. The root makes the first fruits show and a huge snake stop short of filling the screen.
     /// </summary>
-    public double WidthScale(long mass)
-        => Math.Min(Options.MaxWidthScale, 1 + Math.Sqrt(Math.Max(mass, 0) / Options.WidthDoublesAtMass));
+    public double WidthScale(long mass) => SnakeRulesFormulas.Width.Evaluate(Options, new WidthInputs(Math.Max(mass, 0)));
 
     private static void EnsureAtLeastOne(int value, string name)
     {

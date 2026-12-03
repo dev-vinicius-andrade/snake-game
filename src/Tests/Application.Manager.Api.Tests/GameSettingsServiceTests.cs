@@ -67,6 +67,47 @@ public sealed class GameSettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void Change_AFormula_SavesTheText_AndLogsIt()
+    {
+        var outcome = Service().Change([Change("snakeRules.shotCostFormula", "max(shotCostMass, floor(mass / 100))")], Revision, Admin, isOwner: false);
+
+        Assert.Equal(GameSettingsStatus.Saved, outcome.Status);
+        Assert.Equal("max(shotCostMass, floor(mass / 100))", _store.Current.Config.SnakeRules.ShotCostFormula);
+        Assert.Equal("max(shotCostMass, floor(mass / 100))", outcome.State!.Values["snakeRules.shotCostFormula"]);
+        Assert.Equal(GameSettings.Defaults["snakeRules.shotCostFormula"], outcome.State.Defaults["snakeRules.shotCostFormula"]);
+        Assert.Contains("snakeRules.shotCostFormula: from max(shotCostMass, floor(mass * shotCostShare + 1e-9)) to max(shotCostMass, floor(mass / 100)).",
+            Assert.Single(_history.Page(0, 10).Items).Summary);
+    }
+
+    [Fact]
+    public void Change_ABadFormula_IsRefusedOnItsKey_WithThePosition()
+    {
+        var before = Revision;
+
+        var outcome = Service().Change([Change("snakeRules.lengthFormula", "initialLength + mas")], before, Admin, isOwner: false);
+
+        Assert.Equal(GameSettingsStatus.Invalid, outcome.Status);
+        var error = Assert.Single(outcome.Errors);
+        Assert.Equal("snakeRules.lengthFormula", error.Key);
+        Assert.Contains("Unknown name 'mas' at position 16.", error.Message);
+        Assert.Equal(before, Revision);
+    }
+
+    [Fact]
+    public void Reset_AFormula_PutsTheDefaultTextBack()
+    {
+        var service = Service();
+        service.Change([Change("massDamage.healFormula", "min(healMost, points)")], Revision, Admin, isOwner: false);
+
+        var (changes, errors) = service.ResetChanges(new GameSettingsReset(["massDamage.healFormula"]), isOwner: false);
+        var outcome = service.Change(changes, Revision, Admin, isOwner: false);
+
+        Assert.Empty(errors);
+        Assert.Equal(GameSettingsStatus.Saved, outcome.Status);
+        Assert.Equal(new Domain.Game.Rules.MassDamageOptions().HealFormula, _store.Current.Config.MassDamage.HealFormula);
+    }
+
+    [Fact]
     public void Change_AnUnknownKey_IsRefused_AndNothingIsSaved_NotEvenTheGoodOne()
     {
         var before = _store.Current;

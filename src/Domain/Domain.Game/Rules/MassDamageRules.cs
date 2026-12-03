@@ -1,4 +1,5 @@
 using Domain.Game.Settings;
+using Domain.Game.Settings.Formulas;
 
 namespace Domain.Game.Rules;
 
@@ -45,18 +46,18 @@ public sealed class MassDamageRules
     }
 
     /// <summary>
-    /// The mass a hit takes from a snake that has <paramref name="mass"/>: its share of the mass, never less than the part's minimum, times
+    /// The mass a hit takes from a snake that has <paramref name="mass"/>: the part's formula (<see cref="MassDamageOptions.BodyDamageFormula"/>,
+    /// <see cref="MassDamageOptions.HeadDamageFormula"/>; by default its share of the mass, never less than the part's minimum), times
     /// <paramref name="factor"/> (armor and the like), rounded, at least 1 while the hit takes anything, and never more than the mass it has.
     /// 0 for a snake with no mass.
     /// </summary>
     public long MassLost(HitPart part, int shooterSize, int targetSize, long mass, double factor = 1)
     {
         if (factor < 0) throw new ArgumentOutOfRangeException(nameof(factor), factor, "Must not be negative.");
-        var options = Options;
-        var share = Share(options, part, shooterSize, targetSize);
+        EnsureValidSize(shooterSize, nameof(shooterSize));
+        EnsureValidSize(targetSize, nameof(targetSize));
         if (mass <= 0) return 0;
-        var (_, minimum, _) = NumbersOf(options, part);
-        var taken = Math.Max(minimum, share * mass) * factor;
+        var taken = DamageFormula(part).Evaluate(Options, new DamageInputs(mass, shooterSize, targetSize)) * factor;
         if (taken <= 0) return 0;
         return Math.Min(mass, Math.Max(1, (long)Math.Round(taken, MidpointRounding.AwayFromZero)));
     }
@@ -69,25 +70,28 @@ public sealed class MassDamageRules
     public double RegenerationPerSecond(double points) => Math.Max(0, points) * Options.RegenerationMassPerPoint;
 
     /// <summary>
-    /// The mass a heal of this many points gives a snake that has <paramref name="mass"/>: what a hit on its body by a snake of its own size
-    /// would take, once for every <see cref="MassDamageOptions.HealPointsPerBodyHit"/> points, and never more than
-    /// <see cref="MassDamageOptions.HealMost"/>.
+    /// The mass a heal of this many points gives a snake that has <paramref name="mass"/>: <see cref="MassDamageOptions.HealFormula"/>, by default what
+    /// a hit on its body by a snake of its own size would take, once for every <see cref="MassDamageOptions.HealPointsPerBodyHit"/> points, and never
+    /// more than <see cref="MassDamageOptions.HealMost"/>.
     /// </summary>
     public long HealMass(double points, long mass)
     {
         if (points < 0) throw new ArgumentOutOfRangeException(nameof(points), points, "Must not be negative.");
         var options = Options;
-        var bodyHit = Math.Max(options.BodyMinimum, options.BodyShare * Math.Max(mass, 0));
-        var healed = (long)Math.Round(points / options.HealPointsPerBodyHit * bodyHit, MidpointRounding.AwayFromZero);
-        return Math.Min(healed, options.HealMost);
+        var held = Math.Max(mass, 0);
+        var bodyHit = MassDamageFormulas.BodyDamage.Evaluate(options, DamageInputs.Even(held));
+        return (long)MassDamageFormulas.Heal.Evaluate(options, new HealInputs(points, held, bodyHit));
     }
 
-    /// <summary>The mass a mend gives a snake that has <paramref name="mass"/>: what a hit on its head by a snake of its own size would take.</summary>
+    /// <summary>
+    /// The mass a mend gives a snake that has <paramref name="mass"/>: what a hit on its head by a snake of its own size would take
+    /// (<see cref="MassDamageOptions.HeadDamageFormula"/>), rounded.
+    /// </summary>
     public long MendMass(long mass)
-    {
-        var options = Options;
-        return (long)Math.Round(Math.Max(options.HeadMinimum, options.HeadShare * Math.Max(mass, 0)), MidpointRounding.AwayFromZero);
-    }
+        => (long)Math.Round(MassDamageFormulas.HeadDamage.Evaluate(Options, DamageInputs.Even(Math.Max(mass, 0))), MidpointRounding.AwayFromZero);
+
+    private static FormulaDefinition<MassDamageOptions> DamageFormula(HitPart part)
+        => part == HitPart.Head ? MassDamageFormulas.HeadDamage : MassDamageFormulas.BodyDamage;
 
     private static (double Share, long Minimum, double Most) NumbersOf(MassDamageOptions options, HitPart part) => part == HitPart.Head
         ? (options.HeadShare, options.HeadMinimum, options.HeadMaxShare)

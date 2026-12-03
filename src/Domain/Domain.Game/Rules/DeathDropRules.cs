@@ -25,15 +25,16 @@ public sealed class DeathDropRules
     private SnakeRulesOptions Options => _settings.Current;
 
     /// <summary>
-    /// Pellet count is min(mass, max pellets); values are split evenly, the remainder goes one by one to the first
-    /// pellets, so the total value always equals the mass. Positions are evenly spread over the body.
+    /// Pellet count is <see cref="SnakeRulesOptions.DeathPelletsFormula"/>, by default min(mass, max pellets), and never more than the mass;
+    /// values are split evenly, the remainder goes one by one to the first pellets, so the total value always equals the mass. Positions are
+    /// evenly spread over the body.
     /// </summary>
     public IReadOnlyList<PelletDrop> Plan(long mass, IReadOnlyList<Point> body)
     {
         ArgumentNullException.ThrowIfNull(body);
         if (mass <= 0 || body.Count == 0) return Array.Empty<PelletDrop>();
 
-        var count = (int)Math.Min(mass, Options.MaxDeathPellets);
+        var count = (int)Math.Min(mass, SnakeRulesFormulas.DeathPellets.Evaluate(Options, new DeathPelletsInputs(mass)));
         return Enumerable.Range(0, count)
             .Select(index => new PelletDrop(body[index * body.Count / count], ValueOf(index, mass, count)))
             .ToArray();

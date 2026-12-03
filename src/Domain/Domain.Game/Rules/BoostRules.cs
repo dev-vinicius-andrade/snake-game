@@ -8,7 +8,8 @@ public readonly record struct BoostResult(bool Active, int BoostTicks, long Mass
 public readonly record struct BoostTrail(long Drop, double Owed);
 
 /// <summary>
-/// Boost speeds a snake up and burns one mass every <see cref="SnakeRulesOptions.BoostTicksPerMass"/> ticks, and leaves
+/// Boost speeds a snake up and burns one mass every <see cref="SnakeRulesOptions.BoostTicksPerMassFormula"/> ticks (by default
+/// <see cref="SnakeRulesOptions.BoostTicksPerMass"/> times how much longer perks make a mass last), and leaves
 /// <see cref="SnakeRulesOptions.BoostTrailShare"/> of what it burns behind its tail as food.
 /// </summary>
 public sealed class BoostRules
@@ -59,7 +60,7 @@ public sealed class BoostRules
 
         var options = Options;
         var ticks = boostTicks + 1;
-        var ticksPerMass = (int)Math.Ceiling(options.BoostTicksPerMass * Math.Max(1.0, boostLengthFactor));
+        var ticksPerMass = (int)SnakeRulesFormulas.BoostTicksPerMass.Evaluate(options, new BoostTicksInputs(Math.Max(0, mass), boostLengthFactor));
         var speed = options.BoostSpeedMultiplier + Math.Max(0, speedBonus);
         if (free) return new BoostResult(true, 0, 0, speed);
         return ticks >= ticksPerMass

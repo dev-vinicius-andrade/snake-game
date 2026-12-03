@@ -48,6 +48,32 @@ public sealed class EfGameplaySectionsTests : IDisposable
     }
 
     [Fact]
+    public void Update_AFormula_IsAStringInTheRow_AndComesBackExactly()
+    {
+        const string formula = "max(bodyMinimum, min(bodyMaxShare, bodyShare * (shooterSize / targetSize) ^ 0.7) * mass)";
+        Store().Update(GameplayConfig.Defaults with { MassDamage = new MassDamageOptions { BodyDamageFormula = formula } });
+
+        using (var context = _host.Factory.CreateDbContext())
+            Assert.Contains("\"bodyDamageFormula\":" + JsonSerializer.Serialize(formula), context.GameplaySections.AsNoTracking().Single(row => row.Name == "massDamage").Json);
+        Assert.Equal(formula, Store().Current.Config.MassDamage.BodyDamageFormula);
+        Assert.Equal(new SnakeRulesOptions().ShotCostFormula, Store().Current.Config.SnakeRules.ShotCostFormula);
+    }
+
+    [Fact]
+    public void Current_ARowWrittenBeforeFormulas_ReadsThemAsTheDefaults()
+    {
+        Store().Update(Tuned(GameplayConfig.Defaults));
+        using (var context = _host.Factory.CreateDbContext())
+            context.GameplaySections.Where(row => row.Name == "snakeRules").ExecuteUpdate(row => row.SetProperty(section => section.Json, "{\"shotCostMass\":4}"));
+
+        var loaded = Store().Current.Config.SnakeRules;
+
+        Assert.Equal(4, loaded.ShotCostMass);
+        Assert.Equal(new SnakeRulesOptions().LengthFormula, loaded.LengthFormula);
+        Assert.Equal(new SnakeRulesOptions().BoostTicksPerMassFormula, loaded.BoostTicksPerMassFormula);
+    }
+
+    [Fact]
     public void Current_AGroupWithNoRow_ReadsAsItsDefaults()
     {
         Store().Update(Tuned(GameplayConfig.Defaults));
