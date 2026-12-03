@@ -11,6 +11,8 @@ public sealed class McpHistoryTools(McpChangeLog history)
     [McpServerTool(Name = "mcp_changes", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description("The history of the changes made through this MCP server, newest first, kept across restarts: when (UTC), which key (its label such as admin-1, never the key), "
                  + "the tool, the plain-words summary that was shown for confirmation, whether it was applied or refused (and why), and the gameplay revision before and after. "
+                 + "Changes of the game settings are here from every channel: their keyLevel is the channel (mcp, or admin for the admin page) and their keyLabel "
+                 + "the key's label, or owner / admin for the page. "
                  + "Paged. 'stored' is false when the manager keeps no history (no database, or its table is not there yet). " + McpDescriptions.Data)]
     public CallToolResult McpChanges(
         [Description("How many of the newest changes to skip. Default 0.")] int skip = 0,

@@ -177,6 +177,11 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `cosmetics` | read | the shop catalogue: id, kind, style, price, colours, names, and for a sound cosmetic (`music`, `eat`, `kill`) who hears it (`heardBy`, only the wearer) and how it is unlocked (`unlock`); filters by `kind`, pages with `skip` and `take` (up to 100) |
 | `save_cosmetic` | write | makes or changes a cosmetic by id, through the same checks as the admin page (colour brightness, style of its kind; a sound has no colours and needs a style). The summary says what it is, or each changed field from old to new; recorded in the history |
 | `start_custom_event` | write | start an event now in one room, to try it; the room is the `id` the `rooms` tool gives (or a public room's name) |
+| `game_settings_schema` | read | the schema of the game settings ([GAME_SETTINGS.md](GAME_SETTINGS.md)): categories, and per setting key, label, description, kind, least and largest value, step, unit, when it applies, default; optional `category` |
+| `game_settings` | read | the values in force with their defaults and the revision; optional `category`, `key`, `changedOnly` (only what differs from the default) |
+| `check_game_settings` | read | checks `changes` (`[{ key, value }]`) as a save would, one error per key, and what they would change; saves nothing |
+| `change_game_settings` | write | `changes` (`[{ key, value }]`), all or none, through `GameSettingsService` like the Rules tab; the summary is one line per value, old to new; refused at the confirm when the settings changed in between |
+| `reset_game_settings` | write | puts `keys`, a `category` or `all` settings back to their defaults (exactly one of them) |
 
 The change tools take `changes`: setting name to new value, by the names `gameplay_config` shows (camel case, as the gameplay config is
 written). Only plain settings (numbers, switches, short texts, lists of room names) can be changed; an unknown name or a value of the wrong
@@ -214,13 +219,14 @@ and `survival_settings` gives the numbers of the mode. `SurvivalOptions` is not 
 binds it to configuration), so the manager knows no live value: the tool says plainly that these are the **defaults built into the game** (as of the manager's build).
 When survival gets settings an admin can change, they get write tools in the same change.
 
-## The snake rules (shot cost, boost trail): nothing to add
+## The snake rules and damage: the game settings tools
 
-`SnakeRulesOptions` (`ShotCostMass`, `ShotCostShare`, `BoostTrailShare` and the rest) is not a setting anywhere: the game servers use
-`new SnakeRulesOptions()`, nothing binds it to configuration, and it is not part of the gameplay config the manager stores. So the manager
-knows no live value, no read tool reports the snake rules (`survival_settings` is the one tool that gives defaults built into the game,
-and it is the numbers of the survival mode), and there is nothing for an administrator to change, so no write tool. The numbers are in
-[GAME_DESIGN.md](GAME_DESIGN.md), section 2. When the snake rules get settings an admin can change, they get their tools in the same change.
+`SnakeRulesOptions` (shot cost, boost, turn rate, size) and `MassDamageOptions` (damage and healing) are part of the gameplay config, key by key
+(`snakeRules.shotCostMass`, `massDamage.bodyShare`), read and changed with `game_settings_schema`, `game_settings`, `check_game_settings`,
+`change_game_settings` and `reset_game_settings` ([GAME_SETTINGS.md](GAME_SETTINGS.md)). They go through the same `GameSettingsService` as the
+Rules tab of the admin page, and every change, from either, is in the history: `keyLevel` is then the channel (`mcp`, or `admin` for the admin
+page) and `keyLabel` the key's label, or `owner` / `admin` for the page (never an account). An MCP key is never the owner, so a setting marked
+owner only is neither shown nor changed through MCP.
 ## The HUD tally (no tool)
 
 The life bar and the tally of the life on the HUD ([GAME_DESIGN.md](GAME_DESIGN.md), "On the HUD") are display only: the counts live and die with a
