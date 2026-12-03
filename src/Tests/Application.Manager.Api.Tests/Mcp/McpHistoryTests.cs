@@ -192,7 +192,11 @@ public sealed class McpHistoryTests
             ("set_custom_event_status", Args(("id", "gold-rush"), ("status", "off"))),
             ("delete_custom_event", Args(("id", "gold-rush"))),
             ("change_game_settings", Args(("changes", new[] { new Dictionary<string, object?> { ["key"] = "snakeRules.shotCostMass", ["value"] = 3 } }))),
+            ("save_game_preset", Args(("name", "three"))),
             ("reset_game_settings", Args(("keys", new[] { "snakeRules.shotCostMass" }))),
+            ("apply_game_preset", Args(("name", "three"))),
+            ("import_game_settings", Args(("settings", new { version = 1, values = new Dictionary<string, object> { ["massDamage.bodyShare"] = 0.1 } }))),
+            ("delete_game_preset", Args(("name", "three"))),
         };
 
         foreach (var (tool, arguments) in calls) await TwoCallsAsync(client, tool, arguments, tokens);
