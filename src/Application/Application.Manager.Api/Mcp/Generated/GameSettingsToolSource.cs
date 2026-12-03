@@ -114,8 +114,8 @@ public sealed class GameSettingsToolSource : IMcpGeneratedToolSource, IDisposabl
             var pair = new CategoryTools(category, ReadPrefix + snake, WritePrefix + snake,
                 arguments.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal));
             var ownerOnly = everyone is not null && !everyone.Contains(category);
-            tools.Add(new McpGeneratedTool(pair.ReadName, ReadDescription(category, pair.WriteName, settings, arguments), ReadSchema(), Write: false, ownerOnly));
-            tools.Add(new McpGeneratedTool(pair.WriteName, WriteDescription(category, pair.ReadName), WriteSchema(settings, arguments), Write: true, ownerOnly));
+            tools.Add(new McpGeneratedTool(pair.ReadName, ReadDescription(category, pair.WriteName, settings, arguments), ReadSchema(), Write: false, ownerOnly) { Pair = pair.ReadName });
+            tools.Add(new McpGeneratedTool(pair.WriteName, WriteDescription(category, pair.ReadName), WriteSchema(settings, arguments), Write: true, ownerOnly) { Pair = pair.ReadName });
             byName[pair.ReadName] = pair;
             byName[pair.WriteName] = pair;
         }

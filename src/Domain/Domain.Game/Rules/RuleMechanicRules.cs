@@ -271,7 +271,16 @@ public static partial class RuleMechanicRules
         }
         if (id.Length is < RuleMechanicLimits.MinIdLength or > RuleMechanicLimits.MaxIdLength || !IdPattern().IsMatch(id))
             add("id", $"The id must be {RuleMechanicLimits.MinIdLength} to {RuleMechanicLimits.MaxIdLength} small letters, digits or dashes.", null);
+        else if (ReservedIds.Contains(id))
+            add("id", $"The id '{id}' is taken: its tool rule_{id.Replace('-', '_')} is a tool of the MCP server already. Pick another.", null);
     }
+
+    /// <summary>
+    /// The ids a rule may not have: each makes <c>rule_&lt;id&gt;</c> or <c>change_rule_&lt;id&gt;</c> (dashes as underscores) the name of a tool the MCP server
+    /// already has (<c>rule_mechanics</c>, <c>rule_mechanic_options</c>, <c>rule_rewards</c>), so the rule could have no tools of its own. A test of the manager
+    /// works them out from the tools it registers and holds this list to them (docs/MCP.md).
+    /// </summary>
+    public static IReadOnlySet<string> ReservedIds { get; } = new HashSet<string>(StringComparer.Ordinal) { "mechanics", "mechanic-options", "rewards" };
 
     private static void TextErrors(string field, string? text, int maxLength, Action<string, string, int?> add)
     {

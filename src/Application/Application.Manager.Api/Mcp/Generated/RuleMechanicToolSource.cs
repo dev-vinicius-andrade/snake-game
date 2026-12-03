@@ -106,8 +106,8 @@ public sealed class RuleMechanicToolSource : IMcpGeneratedToolSource, IDisposabl
         {
             var arguments = ArgumentsOf(rule);
             var pair = new RuleTools(rule.Id, ReadName(rule.Id), WriteName(rule.Id), arguments.ToDictionary(argument => argument.Name, StringComparer.Ordinal));
-            tools.Add(new McpGeneratedTool(pair.ReadName, ReadDescription(rule, pair.WriteName), ReadSchema(), Write: false));
-            tools.Add(new McpGeneratedTool(pair.WriteName, WriteDescription(rule, pair.ReadName), WriteSchema(rule, arguments), Write: true));
+            tools.Add(new McpGeneratedTool(pair.ReadName, ReadDescription(rule, pair.WriteName), ReadSchema(), Write: false) { Pair = pair.ReadName });
+            tools.Add(new McpGeneratedTool(pair.WriteName, WriteDescription(rule, pair.ReadName), WriteSchema(rule, arguments), Write: true) { Pair = pair.ReadName });
             byName[pair.ReadName] = pair;
             byName[pair.WriteName] = pair;
         }

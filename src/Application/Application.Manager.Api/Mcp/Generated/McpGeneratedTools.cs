@@ -101,19 +101,30 @@ public sealed partial class McpGeneratedTools : IDisposable
         foreach (var source in _sources) source.Changed -= OnSourceChanged;
     }
 
-    /// <summary>Every source's tools in the view asked for: valid names only, never an attribute tool's name, the first source to use a name keeping it.</summary>
+    /// <summary>
+    /// Every source's tools in the view asked for: valid names only, never an attribute tool's name, the first source to use a name keeping it. The tools of a
+    /// pair (<see cref="McpGeneratedTool.Pair"/>) are kept together or left out together, so a read tool is never served without its change tool, nor the other way.
+    /// </summary>
     private IEnumerable<(IMcpGeneratedToolSource Source, McpGeneratedTool Tool)> Entries(bool isOwner)
     {
         var taken = new HashSet<string>(McpToolGate.AllToolNames, StringComparer.Ordinal);
         foreach (var source in _sources)
-        foreach (var tool in source.Tools(isOwner))
         {
-            if (!IsValidName(tool.Name) || !taken.Add(tool.Name))
+            // A tool on its own is a group of one; the order the source lists its tools in is kept.
+            var listed = source.Tools(isOwner).Select((tool, index) => (Tool: tool, Group: tool.Pair ?? $"\0{index}")).ToList();
+            var kept = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var group in listed.GroupBy(entry => entry.Group, StringComparer.Ordinal))
             {
-                _logger?.LogWarning("The generated MCP tool {Tool} is left out: its name is not valid for MCP or is already taken", tool.Name);
-                continue;
+                var names = group.Select(entry => entry.Tool.Name).ToList();
+                if (!names.All(IsValidName) || names.Any(taken.Contains) || names.Distinct(StringComparer.Ordinal).Count() != names.Count)
+                {
+                    _logger?.LogWarning("The generated MCP tools {Tools} are left out: a name is not valid for MCP or is already taken", string.Join(", ", names));
+                    continue;
+                }
+                taken.UnionWith(names);
+                kept.Add(group.Key);
             }
-            yield return (source, tool);
+            foreach (var entry in listed.Where(entry => kept.Contains(entry.Group))) yield return (source, entry.Tool);
         }
     }
 

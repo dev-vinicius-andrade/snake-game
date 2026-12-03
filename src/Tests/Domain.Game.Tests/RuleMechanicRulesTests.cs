@@ -130,6 +130,18 @@ public sealed class RuleMechanicRulesTests
     public void AnIdThatIsNotTwoToFortySmallLettersDigitsOrDashes_IsRefused(string id)
         => Assert.Equal("id", Single(rule => rule with { Id = id }).Field);
 
+    [Theory]
+    [InlineData("mechanics")]
+    [InlineData("mechanic-options")]
+    [InlineData("rewards")]
+    public void AnIdWhoseToolNameIsAnMcpToolAlready_IsRefused(string id)
+    {
+        var error = Single(rule => rule with { Id = id });
+
+        Assert.Equal("id", error.Field);
+        Assert.Contains(id, RuleMechanicRules.ReservedIds);
+    }
+
     [Fact]
     public void AnIdOf40_IsFine_41IsRefused()
     {

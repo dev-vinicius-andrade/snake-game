@@ -10,6 +10,12 @@ namespace Application.Manager.Api.Mcp.Generated;
 /// </summary>
 public sealed record McpGeneratedTool(string Name, string Description, JsonElement InputSchema, bool Write, bool OwnerOnly = false)
 {
+    /// <summary>
+    /// The pair the tool belongs to (a read tool and its change tool share one), or null for a tool on its own. The tools of a pair are served together or
+    /// not at all: when one of them cannot be (a name not valid for MCP or already taken), the other is left out too (<see cref="McpGeneratedTools"/>).
+    /// </summary>
+    public string? Pair { get; init; }
+
     public bool TwoCalls => Write && InputSchema.ValueKind == JsonValueKind.Object && InputSchema.TryGetProperty("properties", out var properties)
                             && properties.ValueKind == JsonValueKind.Object && properties.TryGetProperty("confirm", out _);
 }

@@ -310,7 +310,7 @@ arguments instead of guessing keys. Code: `Mcp/Generated/`.
 | `change_rules_<category>` | write | one optional typed argument per setting (left out: unchanged), plus `confirm`; two calls exactly as `change_game_settings` |
 
 - The category is in snake case: `rules_shots`, `rules_damage`, `change_rules_kept_lives`, `rules_rooms_and_map`. Names stay inside MCP's
-  64 characters of `[a-zA-Z0-9_-]`; one that does not, or that an attribute tool already has, is left out (and logged).
+  64 characters of `[a-zA-Z0-9_-]`; one that does not, or that an attribute tool already has, is left out with the other tool of its pair (and logged).
 - An argument is named as the key's property, camel case: `change_rules_shots { shotCostMass: 2, shotCostFormula: "max(shotCostMass, floor(mass * 0.01))" }`.
   When two settings of a category share a property (two groups in one category), or a property is `confirm`, the group goes in front:
   `snakeRulesShotCostMass`. Its JSON schema type follows the setting: `number`, `integer`, `boolean`, or `string` for a formula (at most
@@ -336,8 +336,10 @@ arguments instead of guessing keys. Code: `Mcp/Generated/`.
 | `change_rule_<id>` | write | optional typed arguments: `when` (text), `chance`, `cooldownSeconds` (numbers), `mostPerLife` (whole), `everySeconds` (a Tick rule only), `status` (`Off`, `Trial`, `Live`), and for each effect its numbers, `effect<N><Field>` with effect 1 the first (`effect1Amount`, `effect1Seconds`, `effect2Count`, `effect2WarningMilliseconds`; text or a plain number), plus `confirm` |
 
 - Dashes of the id become underscores: `rule_giant_slayer`, `change_rule_giant_slayer` (ids are at most 40 characters, so names stay inside 64; ids have no
-  underscore, so no two rules share a name). A rule whose id makes the name of an attribute tool (a rule `mechanics` would be `rule_mechanics`) has no pair:
-  the attribute tool keeps the name and the clash is logged.
+  underscore, so no two rules share a name). An id whose `rule_<id>` or `change_rule_<id>` is the name of an attribute tool is **refused on save**
+  (`RuleMechanicRules.ReservedIds`: `mechanics`, `mechanic-options`, `rewards`; a test works them out from the registered tool names, so a new
+  `rule_*` tool must add its id there). A rule stored before that still has **no pair at all**: `McpGeneratedTools` serves the two tools of a pair
+  (`McpGeneratedTool.Pair`) together or neither, never half of one, the attribute tool keeps its name, and the clash is logged.
 - **A typed front, never a second path.** The change tool applies its arguments to the stored rule and plans that whole rule exactly as `save_rule_mechanic`
   does (`RuleMechanicWriteTools.PlanSave`, at the stored version), through the same `McpRuleMechanicWrites` and `RuleMechanicsAdmin`: the same checks (a
   value out of range is refused with its path), the same summary lines, the same change log (the entry names `change_rule_<id>`). A test makes the same
