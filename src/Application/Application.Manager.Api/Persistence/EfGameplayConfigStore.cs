@@ -9,6 +9,12 @@ namespace Application.Manager.Api.Persistence;
 /// docs/DATABASE.md). The config in force is kept in memory and looked at again when <see cref="RefreshEvery"/> has passed, by its revision only, so a change
 /// made on another manager (or by hand in the tables, with a new revision) reaches this one soon. A save checks the config as the file store does, then replaces
 /// every row in one transaction. An empty database is filled from the seed (the old gameplay file, when there is one) or the defaults.
+/// <para>
+/// Reading <see cref="Current"/> takes no lock and, once a config was read, never waits for another caller: the config kept is answered at once, and the one
+/// caller that finds the time up looks at the database itself (the others go on with what is kept meanwhile). When the database does not answer, what is kept
+/// stays in use and each next look waits twice as long, up to <see cref="MostBetweenTries"/>. A change is worked out and checked before the lock of the writers
+/// is taken; only the save on the expected revision (compared in the database, in the save's transaction) happens under it.
+/// </para>
 /// </summary>
 public sealed class EfGameplayConfigStore(IDbContextFactory<SnakeDbContext> factory, TimeProvider time, Func<GameplayConfig>? seed = null, ILogger? logger = null)
     : IGameplayConfigStore
@@ -16,19 +22,40 @@ public sealed class EfGameplayConfigStore(IDbContextFactory<SnakeDbContext> fact
     /// <summary>How long what was read stays in use before the revision in the database is looked at again.</summary>
     public static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(5);
 
-    private readonly object _lock = new();
-    private GameplayDocument? _current;
-    private DateTimeOffset _checkedAt;
+    /// <summary>The longest wait between two looks at a database that does not answer.</summary>
+    public static readonly TimeSpan MostBetweenTries = TimeSpan.FromMinutes(1);
+
+    /// <summary>The most times <see cref="RefreshEvery"/> is doubled: far past <see cref="MostBetweenTries"/>, and no overflow.</summary>
+    private const int MostDoublings = 16;
+
+    private readonly object _writeLock = new();
+    private readonly object _firstReadLock = new();
+    private volatile GameplayDocument? _current;
+    private volatile Exception? _firstReadFailure;
+
+    /// <summary>When the database is looked at next, in UTC ticks.</summary>
+    private long _lookAt;
+
+    /// <summary>The looks in a row that the database did not answer.</summary>
+    private int _failures;
+
+    /// <summary>1 while a caller of <see cref="Current"/> looks at the database.</summary>
+    private int _looking;
 
     public GameplayDocument Current
     {
         get
         {
-            lock (_lock)
+            var current = _current;
+            if (current is null) return FirstRead();
+            if (time.GetUtcNow().UtcTicks < Volatile.Read(ref _lookAt) || Interlocked.CompareExchange(ref _looking, 1, 0) != 0) return current;
+            try
             {
-                if (_current is null || time.GetUtcNow() - _checkedAt >= RefreshEvery)
-                    Refresh();
-                return _current!;
+                return Look() ?? current;
+            }
+            finally
+            {
+                Volatile.Write(ref _looking, 0);
             }
         }
     }
@@ -37,51 +64,119 @@ public sealed class EfGameplayConfigStore(IDbContextFactory<SnakeDbContext> fact
     {
         ArgumentNullException.ThrowIfNull(config);
         var complete = GameplayConfigStore.Prepare(config);
-        lock (_lock)
+        lock (_writeLock)
         {
             var document = new GameplayDocument(NewRevision(), complete);
             Save(document, expectedRevision: null);
-            _current = document;
-            _checkedAt = time.GetUtcNow();
+            Publish(document);
             return document;
         }
     }
 
     /// <summary>
     /// Reads the revision in the database before comparing (another manager may have saved), and saves only if the row of the revision still holds the expected
-    /// one when the transaction changes it: a writer that lost the race changes nothing.
+    /// one when the transaction changes it: a writer that lost the race changes nothing. The change is worked out and the changed config checked before the lock
+    /// is taken, so neither readers nor other writers wait for them; when the revision moved on meanwhile, what was worked out is dropped and null is answered.
     /// </summary>
     public GameplayDocument? UpdateIf(string expectedRevision, Func<GameplayConfig, GameplayConfig?> change)
     {
         ArgumentNullException.ThrowIfNull(change);
-        lock (_lock)
+        var current = ReadNow();
+        if (current.Revision != expectedRevision) return null;
+        var changed = change(current.Config);
+        if (changed is null) return current;
+        var document = new GameplayDocument(NewRevision(), GameplayConfigStore.Prepare(changed));
+        lock (_writeLock)
         {
-            Refresh();
-            var current = _current!;
-            if (current.Revision != expectedRevision) return null;
-            var changed = change(current.Config);
-            if (changed is null) return current;
-            var document = new GameplayDocument(NewRevision(), GameplayConfigStore.Prepare(changed));
-            if (!Save(document, expectedRevision))
+            if (Save(document, expectedRevision))
             {
-                Refresh();
-                return null;
+                Publish(document);
+                return document;
             }
-            _current = document;
-            _checkedAt = time.GetUtcNow();
-            return document;
+        }
+        ReadNow();
+        return null;
+    }
+
+    /// <summary>
+    /// The first read, which the callers wait for since there is nothing to answer before it. After one that failed, the next try waits
+    /// <see cref="RefreshEvery"/>: meanwhile a caller is refused at once.
+    /// </summary>
+    private GameplayDocument FirstRead()
+    {
+        lock (_firstReadLock)
+        {
+            if (_current is { } current) return current;
+            if (_firstReadFailure is { } failure && time.GetUtcNow().UtcTicks < Volatile.Read(ref _lookAt))
+                throw new InvalidOperationException("The gameplay config could not be read from the database yet; trying again soon.", failure);
+            try
+            {
+                var read = ReadNow();
+                _firstReadFailure = null;
+                return read;
+            }
+            catch (Exception exception)
+            {
+                _firstReadFailure = exception;
+                Volatile.Write(ref _lookAt, (time.GetUtcNow() + RefreshEvery).UtcTicks);
+                throw;
+            }
         }
     }
 
-    private void Refresh()
+    /// <summary>One look at the database: the config in force when it answered; null, what is kept staying in use, when it did not.</summary>
+    private GameplayDocument? Look()
+    {
+        try
+        {
+            var read = ReadNow();
+            if (Interlocked.Exchange(ref _failures, 0) > 0) logger?.LogInformation("The gameplay config can be read from the database again");
+            return read;
+        }
+        catch (Exception exception)
+        {
+            var failures = Interlocked.Increment(ref _failures);
+            var wait = TimeSpan.FromTicks(Math.Min(MostBetweenTries.Ticks, RefreshEvery.Ticks << Math.Min(failures, MostDoublings)));
+            Volatile.Write(ref _lookAt, (time.GetUtcNow() + wait).UtcTicks);
+            if (failures == 1)
+                logger?.LogWarning(exception, "The gameplay config could not be read from the database; the one read before stays in use, next try in {Wait}", wait);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The config in force in the database now, which becomes the one kept, unless a save of this store replaced the kept one while it was read: then the saved
+    /// one, which is the newer, stays and is answered. Waits for the database; takes no lock.
+    /// </summary>
+    private GameplayDocument ReadNow()
+    {
+        var known = _current;
+        var read = Fresh(known);
+        var kept = read;
+        if (!ReferenceEquals(read, known))
+        {
+            var was = Interlocked.CompareExchange(ref _current, read, known);
+            if (!ReferenceEquals(was, known)) kept = was!;
+        }
+        Volatile.Write(ref _lookAt, (time.GetUtcNow() + RefreshEvery).UtcTicks);
+        return kept;
+    }
+
+    /// <summary>A config this store saved becomes the one kept.</summary>
+    private void Publish(GameplayDocument document)
+    {
+        _current = document;
+        Volatile.Write(ref _lookAt, (time.GetUtcNow() + RefreshEvery).UtcTicks);
+    }
+
+    /// <summary>What the database holds: <paramref name="known"/> itself while its revision is still the one in force.</summary>
+    private GameplayDocument Fresh(GameplayDocument? known)
     {
         using var context = factory.CreateDbContext();
         var revision = GameplayConfigMapper.ReadRevision(context);
-        _checkedAt = time.GetUtcNow();
-        if (revision is null)
-            _current = SeedAndRead();
-        else if (_current is null || _current.Revision != revision)
-            _current = WithOwnTables(context, GameplayConfigMapper.Read(context)) ?? SeedAndRead();
+        if (revision is null) return SeedAndRead();
+        if (known is not null && known.Revision == revision) return known;
+        return WithOwnTables(context, GameplayConfigMapper.Read(context)) ?? SeedAndRead();
     }
 
     /// <summary>

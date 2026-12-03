@@ -15,7 +15,8 @@ public interface IGameplayConfigStore
     /// Saves what <paramref name="change"/> makes of the config in force, provided its revision is still <paramref name="expectedRevision"/>; the revision is
     /// compared where the save happens, so two writers cannot both win. Null, saving nothing, when the revision moved on. When <paramref name="change"/>
     /// gives null there is nothing to save, and the config in force is answered as it is. Throws, and changes nothing, when <paramref name="change"/> throws
-    /// or the changed config does not hold up.
+    /// or the changed config does not hold up. <paramref name="change"/> and the check run before the store is locked, so <see cref="Current"/> never waits
+    /// for them: when another writer moves the revision on meanwhile, what <paramref name="change"/> made is dropped and null is answered.
     /// </summary>
     GameplayDocument? UpdateIf(string expectedRevision, Func<GameplayConfig, GameplayConfig?> change);
 }

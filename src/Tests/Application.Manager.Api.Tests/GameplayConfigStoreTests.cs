@@ -215,4 +215,52 @@ public sealed class GameplayConfigStoreTests : IDisposable
         Assert.Equal(new MineFieldOptions().MinMines, events.Mines.MinMines);
         Assert.Equal(new SugarRushOptions().DurationSeconds, events.SugarRush.DurationSeconds);
     }
+
+    [Fact]
+    public void UpdateIf_WhileTheChangeIsWorkedOut_CurrentAndOtherWritersAreNotHeld()
+    {
+        var store = new GameplayConfigStore();
+        var before = store.Current;
+        using var inside = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+
+        var writer = Task.Run(() => store.UpdateIf(before.Revision, config =>
+        {
+            inside.Set();
+            release.Wait(TimeSpan.FromSeconds(10));
+            return config with { Prize = config.Prize with { Value = 42 } };
+        }));
+        Assert.True(inside.Wait(TimeSpan.FromSeconds(10)));
+
+        var read = Task.Run(() => store.Current);
+        var other = Task.Run(() => store.UpdateIf("not-the-revision", config => config));
+        Assert.True(read.Wait(TimeSpan.FromSeconds(5)), "Current waited for a change being worked out.");
+        Assert.True(other.Wait(TimeSpan.FromSeconds(5)), "Another writer waited for a change being worked out.");
+        Assert.Same(before, read.Result);
+        Assert.Null(other.Result);
+
+        release.Set();
+        Assert.Equal(42, writer.Result!.Config.Prize.Value);
+        Assert.Same(writer.Result, store.Current);
+    }
+
+    [Fact]
+    public void UpdateIf_TheRevisionMovesOnWhileTheChangeIsWorkedOut_SavesNothing()
+    {
+        var store = new GameplayConfigStore();
+        var before = store.Current;
+        GameplayDocument? meanwhile = null;
+
+        var saved = store.UpdateIf(before.Revision, config =>
+        {
+            var other = Task.Run(() => store.Update(Config(prizeValue: 7)));
+            Assert.True(other.Wait(TimeSpan.FromSeconds(5)), "Another writer waited for a change being worked out.");
+            meanwhile = other.Result;
+            return config with { Prize = config.Prize with { Value = 42 } };
+        });
+
+        Assert.Null(saved);
+        Assert.Same(meanwhile, store.Current);
+        Assert.Equal(7, store.Current.Config.Prize.Value);
+    }
 }

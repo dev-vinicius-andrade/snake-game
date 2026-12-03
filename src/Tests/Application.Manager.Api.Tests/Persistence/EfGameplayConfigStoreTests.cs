@@ -510,4 +510,138 @@ public sealed class EfGameplayConfigStoreTests : IDisposable
 
         Assert.Same(store.Current, store.Current);
     }
+
+    /// <summary>The test database behind a switch: it can fail, or hold every context made until let go, and counts the contexts made.</summary>
+    private sealed class Switchable(IDbContextFactory<SnakeDbContext> inner) : IDbContextFactory<SnakeDbContext>
+    {
+        public volatile bool Fails;
+        public volatile ManualResetEventSlim? Gate;
+        public ManualResetEventSlim Entered { get; } = new();
+        private int _made;
+
+        public int Made => Volatile.Read(ref _made);
+
+        public SnakeDbContext CreateDbContext()
+        {
+            Interlocked.Increment(ref _made);
+            Entered.Set();
+            Gate?.Wait(TimeSpan.FromSeconds(10));
+            if (Fails) throw new InvalidOperationException("The database is away.");
+            return inner.CreateDbContext();
+        }
+    }
+
+    [Fact]
+    public void Current_WhileTheDatabaseIsAway_ServesWhatItHas_AndTriesAgainLessAndLessOften()
+    {
+        var database = new Switchable(_host.Factory);
+        var store = new EfGameplayConfigStore(database, _time);
+        var served = store.Current;
+        database.Fails = true;
+        var made = database.Made;
+
+        _time.Advance(EfGameplayConfigStore.RefreshEvery);
+        Assert.Same(served, store.Current);
+        Assert.Equal(made + 1, database.Made);
+        // Read again at once, and after the usual time: no new try until the doubled wait is over.
+        Assert.Same(served, store.Current);
+        _time.Advance(EfGameplayConfigStore.RefreshEvery);
+        Assert.Same(served, store.Current);
+        Assert.Equal(made + 1, database.Made);
+        _time.Advance(EfGameplayConfigStore.RefreshEvery);
+        Assert.Same(served, store.Current);
+        Assert.Equal(made + 2, database.Made);
+
+        database.Fails = false;
+        var saved = new EfGameplayConfigStore(_host.Factory, _time).Update(Custom());
+        _time.Advance(EfGameplayConfigStore.RefreshEvery * 4);
+        Assert.Equal(saved.Revision, store.Current.Revision);
+        // Back to the usual pace once it answered.
+        made = database.Made;
+        _time.Advance(EfGameplayConfigStore.RefreshEvery);
+        _ = store.Current;
+        Assert.Equal(made + 1, database.Made);
+    }
+
+    [Fact]
+    public void Current_WhileOneCallerLooksAtTheDatabase_TheOthersAreAnsweredAtOnceWithWhatIsKept()
+    {
+        var database = new Switchable(_host.Factory);
+        var store = new EfGameplayConfigStore(database, _time);
+        var served = store.Current;
+        using var gate = new ManualResetEventSlim();
+        database.Entered.Reset();
+        database.Gate = gate;
+        _time.Advance(EfGameplayConfigStore.RefreshEvery);
+
+        var looking = Task.Run(() => store.Current);
+        Assert.True(database.Entered.Wait(TimeSpan.FromSeconds(10)));
+        var others = Enumerable.Range(0, 4).Select(_ => Task.Run(() => store.Current)).ToArray();
+
+        Assert.True(Task.WaitAll(others, TimeSpan.FromSeconds(5)), "Readers waited for a slow database.");
+        Assert.All(others, other => Assert.Same(served, other.Result));
+        database.Gate = null;
+        gate.Set();
+        Assert.Same(served, looking.Result);
+    }
+
+    [Fact]
+    public void UpdateIf_WhileTheChangeIsWorkedOut_CurrentIsNotHeld()
+    {
+        var store = Store();
+        var before = store.Current;
+        using var inside = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+
+        var writer = Task.Run(() => store.UpdateIf(before.Revision, config =>
+        {
+            inside.Set();
+            release.Wait(TimeSpan.FromSeconds(10));
+            return Custom();
+        }));
+        Assert.True(inside.Wait(TimeSpan.FromSeconds(10)));
+
+        var read = Task.Run(() => store.Current);
+        Assert.True(read.Wait(TimeSpan.FromSeconds(5)), "Current waited for a change being worked out.");
+        Assert.Same(before, read.Result);
+
+        release.Set();
+        Assert.Equal(77, writer.Result!.Config.WorldEvents.Turret.HitPoints);
+        Assert.Same(writer.Result, store.Current);
+    }
+
+    [Fact]
+    public void UpdateIf_AnotherManagerSavesWhileTheChangeIsWorkedOut_SavesNothing()
+    {
+        var store = Store();
+        var before = store.Current;
+        GameplayDocument? meanwhile = null;
+
+        var saved = store.UpdateIf(before.Revision, config =>
+        {
+            meanwhile = Store().Update(Custom());
+            return WithTurret(config, 55);
+        });
+
+        Assert.Null(saved);
+        Assert.Equal(meanwhile!.Revision, store.Current.Revision);
+        Assert.Equal(meanwhile.Revision, Store().Current.Revision);
+        Assert.Equal(77, Store().Current.Config.WorldEvents.Turret.HitPoints);
+    }
+
+    private static GameplayConfig WithTurret(GameplayConfig config, int hitPoints)
+        => config with { WorldEvents = config.WorldEvents with { Turret = config.WorldEvents.Turret with { HitPoints = hitPoints } } };
+
+    [Fact]
+    public void UpdateIf_OnTheRevisionAnotherManagerSaved_SeesItEvenBeforeTheRefreshTime()
+    {
+        var store = Store();
+        _ = store.Current;
+        var other = Store().Update(Custom());
+
+        var saved = store.UpdateIf(other.Revision, config => WithTurret(config, 55));
+
+        Assert.NotNull(saved);
+        Assert.Equal(55, Store().Current.Config.WorldEvents.Turret.HitPoints);
+    }
 }

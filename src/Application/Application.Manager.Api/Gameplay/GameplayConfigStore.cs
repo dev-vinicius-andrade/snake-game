@@ -37,16 +37,21 @@ public sealed class GameplayConfigStore : IGameplayConfigStore
         }
     }
 
+    /// <summary>
+    /// The change is worked out and the changed config checked before the lock is taken, so neither readers nor other writers wait for them; under the lock
+    /// the revision is compared again, and when it moved on meanwhile what was worked out is dropped and null is answered.
+    /// </summary>
     public GameplayDocument? UpdateIf(string expectedRevision, Func<GameplayConfig, GameplayConfig?> change)
     {
         ArgumentNullException.ThrowIfNull(change);
+        var current = _current;
+        if (current.Revision != expectedRevision) return null;
+        var changed = change(current.Config);
+        if (changed is null) return current;
+        var document = new GameplayDocument(NewRevision(), Prepare(changed));
         lock (_lock)
         {
-            var current = _current;
-            if (current.Revision != expectedRevision) return null;
-            var changed = change(current.Config);
-            if (changed is null) return current;
-            var document = new GameplayDocument(NewRevision(), Prepare(changed));
+            if (_current.Revision != expectedRevision) return null;
             Save(document);
             _current = document;
             return document;
