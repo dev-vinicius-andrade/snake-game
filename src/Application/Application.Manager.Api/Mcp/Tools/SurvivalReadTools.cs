@@ -16,7 +16,7 @@ public sealed class SurvivalReadTools(IGameplayConfigStore store)
     private static readonly int[] Minutes = [0, 1, 2, 5, 10];
 
     [McpServerTool(Name = "survival_settings", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("The numbers of survival mode (waves of enemies coming at one to four players in a private room, docs/SURVIVAL_MODE.md): the swarm's size and speed curve, where enemies "
+    [Description("The numbers of survival mode (waves of enemies coming at one player or a party of up to settings.maxPlayers, 4 by default, in a private room, docs/SURVIVAL_MODE.md): the swarm's size and speed curve, where enemies "
                  + "are born, the Mite's speed, bite and drop, and the mass a snake starts with, AS THEY ARE IN FORCE in the gameplay config (the game settings group survival, "
                  + "category Survival). Change them with the game settings tools (keys survival.*). Which rooms are survival rooms is in the rooms tool (mode).")]
     public CallToolResult SurvivalSettings()
@@ -39,7 +39,7 @@ public sealed class SurvivalReadTools(IGameplayConfigStore store)
             rooms = new[]
             {
                 "A survival room is a private room whose mode is survival (see mode in the rooms tool); the mode is fixed when the room is made.",
-                "It takes 1 to 4 people, has no bot snakes, no world events, and a snake is born there with settings.startMass.",
+                "It takes 1 to settings.maxPlayers people (a room made without a number takes that many), has no bot snakes, no world events, and a snake is born there with settings.startMass.",
                 "Step 1 only: the swarm is Mites; a survival life pays no coins or experience and is on no board yet.",
             },
         });

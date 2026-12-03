@@ -33,6 +33,20 @@ public sealed record WorldEventTuningOptions : ISettingsGroupWithin
     [Setting("Aimed strike spread", Category = SettingCategories.WorldEvents, Description = "An aimed strike lands within this share of its radius from the head it aims at.", Min = 0, Max = 2, Step = 0.05, Unit = SettingUnits.Share)]
     public double StrikeAimSpread { get; init; } = 0.6;
 
+    // The maze (docs/WORLD_EVENTS.md, Maze): how often a wall costs mass, and where a maze may rise. Its own numbers stay in MazeOptions with its editor.
+
+    /// <summary>A snake that presses on a wall of a maze pays the wall's cost at most this often, so scraping along one is not charged every frame.</summary>
+    [Setting("Maze: time between wall costs", Category = SettingCategories.WorldEvents, Description = "A snake pressing on a wall of a maze pays the wall's cost at most this often, so scraping along one is not charged every frame; 0 charges every touch.", Min = 0, Max = 10_000, Step = 50, Unit = SettingUnits.Milliseconds)]
+    public int MazeWallHitCooldownMilliseconds { get; init; } = 500;
+
+    /// <summary>Free space left between a maze and the edges of the room, in head sizes, so snakes can go round it. Read when a maze rises.</summary>
+    [Setting("Maze: space from the edges", Category = SettingCategories.WorldEvents, Description = "Head sizes of free space a maze leaves between itself and the edges of the room, so snakes can go round it; read when a maze rises. A room too small for it gets a smaller maze, or none.", Min = 0, Max = 100, Step = 1, Unit = SettingUnits.Count)]
+    public int MazeEdgeMarginHeads { get; init; } = 4;
+
+    /// <summary>A maze does not rise this close to a living head, in head sizes. Read when a maze rises.</summary>
+    [Setting("Maze: space from heads", Category = SettingCategories.WorldEvents, Description = "A maze does not rise within this many head sizes of a living snake's head; read when a maze rises, and when no spot is clear it does not rise that time.", Min = 0, Max = 100, Step = 1, Unit = SettingUnits.Count)]
+    public int MazeHeadClearanceHeads { get; init; } = 2;
+
     // The presets a room's host picks (calm, wild) scale the administrator's numbers by these factors; normal is the numbers as they are.
 
     /// <summary>What calm multiplies the strikes of a storm and the meteors of a rain by.</summary>

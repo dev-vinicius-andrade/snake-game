@@ -13,17 +13,13 @@ namespace Domain.Game.Services;
 /// A maze: every now and then a procedurally generated maze rises in a clear part of a room for a while, with a big prize at its far
 /// end. The walls stop heads (at a cost of mass, see <see cref="IGameStateService"/>'s simulation) and shots. The maze goes when its time
 /// is up or the prize is taken, and its prize goes with it if it is still there. Fruit inside is left where it lies.
-/// Sizes are in head sizes; the walls are one head size thick.
+/// Sizes are in head sizes; the walls are one head size thick. The space it keeps from the edges of the room and from heads is
+/// <c>worldEventTuning.mazeEdgeMarginHeads</c> and <c>mazeHeadClearanceHeads</c> (docs/GAME_SETTINGS.md), read when it rises.
 /// </summary>
 public sealed class MazeRunner(WorldEventRules rules, EventSchedule schedule, IOptions<SnakeConfiguration> snake, TimeProvider time)
     : ScheduledEventRunner(rules, schedule, time)
 {
-    /// <summary>Free space left between the maze and the edges of the room, in head sizes, so snakes can go round it.</summary>
-    private const int MarginHeads = 4;
-
-    /// <summary>A maze does not rise this close to a living head, in head sizes.</summary>
-    private const int ClearanceHeads = 2;
-
+    /// <summary>Spots drawn for a maze before it gives up rising this time: how hard the search tries, not where a maze may stand.</summary>
     private const int PlacementAttempts = 30;
 
     protected override IScheduledEvent SettingsOf(WorldEventOptions options) => options.Maze;
@@ -36,14 +32,15 @@ public sealed class MazeRunner(WorldEventRules rules, EventSchedule schedule, IO
         var unit = snake.Value.HeadSize;
         var room = gameState.Room;
         var pitch = (maze.CorridorHeads + 1) * unit;
-        var margin = MarginHeads * unit;
+        var tuning = Rules.Tuning;
+        var margin = tuning.MazeEdgeMarginHeads * unit;
         var columns = Math.Min(maze.Columns, (room.Width - 2 * margin - unit) / pitch);
         var rows = Math.Min(maze.Rows, (room.Height - 2 * margin - unit) / pitch);
         if (columns < MazeGenerator.MinCells || rows < MazeGenerator.MinCells) return;
 
         var spanWidth = columns * pitch + unit;
         var spanHeight = rows * pitch + unit;
-        if (PlaceAwayFromHeads(gameState, unit, spanWidth, spanHeight, margin) is not var (x, y)) return;
+        if (PlaceAwayFromHeads(gameState, unit, spanWidth, spanHeight, margin, tuning.MazeHeadClearanceHeads * unit) is not var (x, y)) return;
 
         var seed = (uint)Math.Min(Schedule.Next() * 4294967296.0, 4294967295.0);
         var layout = MazeGenerator.Generate(seed, columns, rows, maze.Twistiness, maze.CorridorHeads);
@@ -54,11 +51,10 @@ public sealed class MazeRunner(WorldEventRules rules, EventSchedule schedule, IO
     }
 
     /// <summary>A spot for the maze that keeps off the heads of living snakes, or null when none of a few tries is clear.</summary>
-    private (double X, double Y)? PlaceAwayFromHeads(IGameState gameState, int unit, int width, int height, int margin)
+    private (double X, double Y)? PlaceAwayFromHeads(IGameState gameState, int unit, int width, int height, int margin, int clearance)
     {
         var room = gameState.Room;
         var heads = gameState.Players.Values.Where(player => player.IsAlive).Select(player => player.CurrentPosition).ToArray();
-        var clearance = ClearanceHeads * unit;
         for (var attempt = 0; attempt < PlacementAttempts; attempt++)
         {
             var x = Math.Floor(margin + Schedule.Next() * (room.Width - 2 * margin - width));

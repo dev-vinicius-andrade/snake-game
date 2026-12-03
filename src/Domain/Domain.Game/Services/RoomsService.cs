@@ -19,12 +19,15 @@ public class RoomsService : IRoomsService
     private readonly IPlayerRoomService _playerRoomService;
     private readonly IOptions<ServerConfiguration> _serverConfiguration;
     private readonly LiveSettings<RoomMapOptions> _roomMap;
+    private readonly LiveSettings<SurvivalOptions> _survival;
 
     /// <param name="roomMap">The map rules in force, read when a room is made; the defaults when left out.</param>
+    /// <param name="survival">The survival rules in force, for the most people of a run, read when a survival room is made; the defaults when left out.</param>
     public RoomsService(IOptions<ServerConfiguration> serverConfiguration, ConcurrentDictionary<Guid, IRoom> rooms, IPlayerRoomService playerRoomService,
-        LiveSettings<RoomMapOptions>? roomMap = null)
+        LiveSettings<RoomMapOptions>? roomMap = null, LiveSettings<SurvivalOptions>? survival = null)
     {
         _roomMap = roomMap ?? new LiveSettings<RoomMapOptions>(new RoomMapOptions());
+        _survival = survival ?? new LiveSettings<SurvivalOptions>(new SurvivalOptions());
         _rooms = rooms;
         _playerRoomService = playerRoomService;
         _serverConfiguration = serverConfiguration;
@@ -88,10 +91,15 @@ public class RoomsService : IRoomsService
         return bots == gameplay.Bots ? gameplay : gameplay with { Bots = bots };
     }
 
-    /// <summary>The most people of a survival room: a run is solo or co-op for up to 4 (docs/SURVIVAL_MODE.md, section 1); none said is 4.</summary>
-    public const int SurvivalMaxPlayers = 4;
-
-    private static int SurvivalParty(int requested) => requested <= 0 ? SurvivalMaxPlayers : Math.Min(requested, SurvivalMaxPlayers);
+    /// <summary>
+    /// The people of a survival room: a run is solo or co-op for up to <see cref="SurvivalOptions.MaxPlayers"/> (4 by default, docs/SURVIVAL_MODE.md,
+    /// section 1); none said is that many.
+    /// </summary>
+    private int SurvivalParty(int requested)
+    {
+        var most = _survival.Current.MaxPlayers;
+        return requested <= 0 ? most : Math.Min(requested, most);
+    }
 
     private int LimitMaxPlayers(int requested) =>
         requested <= 0 ? 0 : Math.Min(requested, _serverConfiguration.Value.RoomsConfiguration.MaxPlayersPerRoom);

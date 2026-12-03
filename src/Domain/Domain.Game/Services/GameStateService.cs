@@ -56,6 +56,7 @@ public partial class GameStateService : IGameStateService
 
     /// <summary>What a player's perks did when last worked out, kept for a moment: scripts are not asked 60 times a second.</summary>
     private readonly ConcurrentDictionary<Guid, (DateTimeOffset At, PerkEffects Effects)> _scriptedEffects = new();
+    /// <summary>How long what a player's perk scripts said is used again before they are asked anew. Engine timing that spares the scripts, not a rule.</summary>
     private static readonly TimeSpan ScriptedEffectsLifetime = TimeSpan.FromMilliseconds(250);
 
     /// <summary>What a script needs to know about a snake's life: when it began, whom it killed, and what the scripts remember.</summary>
@@ -79,9 +80,10 @@ public partial class GameStateService : IGameStateService
     /// <summary>What is left of the snakes that died, by the dead snake: who ate how much of it, to tell who ate one whole.</summary>
     private readonly ConcurrentDictionary<Guid, Remains> _remains = new();
 
-    /// <summary>A dead snake that left fewer pellets than this is not a whole snake worth counting.</summary>
-    private const int MinPelletsOfAWholeSnake = 3;
-    /// <summary>Remains kept track of at a time; past it the oldest tracking is dropped, which only costs a count nobody may ever reach.</summary>
+    /// <summary>
+    /// Remains kept track of at a time; past it the tracking is dropped, which only costs a count nobody may ever reach. A safety limit on memory;
+    /// how many pellets make a whole snake is the setting <c>snakeRules.wholeSnakeLeastPellets</c>.
+    /// </summary>
     private const int MaxRemainsTracked = 2000;
 
     private sealed class Remains(int pellets)
@@ -119,9 +121,11 @@ public partial class GameStateService : IGameStateService
         LiveSettings<RoomMapOptions>? roomMap = null,
         LiveSettings<SpawnOptions>? spawn = null,
         LiveSettings<SkillTreeSettings>? skillTree = null,
-        RuleMoments? ruleMoments = null)
+        RuleMoments? ruleMoments = null,
+        WorldEventRules? worldEvents = null)
     {
         _ruleMoments = ruleMoments;
+        _worldEvents = worldEvents;
         _shotCost = shotCost ?? new ShotCostRules(rulesOptions);
         _food = food ?? new LiveSettings<FoodOptions>(new FoodOptions());
         _roomMap = roomMap ?? new LiveSettings<RoomMapOptions>(new RoomMapOptions());
@@ -363,8 +367,11 @@ public partial class GameStateService : IGameStateService
         AddPellet(gameState, new PelletDrop(new Point(Wrapped(tail.X, room.Width), Wrapped(tail.Y, room.Height)), trail.Drop), player.BackgroundColor);
     }
 
-    /// <summary>A snake that touches a wall pays at most this often, so scraping along one is not charged every frame.</summary>
-    private static readonly TimeSpan WallHitCooldown = TimeSpan.FromMilliseconds(500);
+    /// <summary>
+    /// The world events in force, for their fixed parts (<c>worldEventTuning</c>): how often a wall of a maze costs mass
+    /// (<see cref="WorldEventTuningOptions.MazeWallHitCooldownMilliseconds"/>), read at every touch. The defaults when left out.
+    /// </summary>
+    private readonly WorldEventRules? _worldEvents;
 
     /// <summary>
     /// Keeps a head out of the walls of a maze: when the step would put it in one, it slides along the wall if it can, else stays where
@@ -392,7 +399,8 @@ public partial class GameStateService : IGameStateService
     private void PayForWall(IGameState gameState, WorldMaze maze, IPlayer player, IPointAxis at)
     {
         var now = _clock.GetUtcNow();
-        if (maze.WallHits.TryGetValue(player.Guid, out var last) && now - last < WallHitCooldown) return;
+        var cooldown = TimeSpan.FromMilliseconds((_worldEvents?.Tuning ?? WorldEventTuningOptions.Defaults).MazeWallHitCooldownMilliseconds);
+        if (maze.WallHits.TryGetValue(player.Guid, out var last) && now - last < cooldown) return;
         maze.WallHits[player.Guid] = now;
         var lost = Math.Min(Math.Max(player.Score, 0), maze.WallMassLoss);
         if (lost <= 0) return;
@@ -1607,7 +1615,7 @@ public partial class GameStateService : IGameStateService
     private void DropPellets(IGameState gameState, IPlayer player)
     {
         var drops = _deathDropRules.Plan(player.Score, ToPoints(player.Path)).ToList();
-        if (drops.Count >= MinPelletsOfAWholeSnake)
+        if (drops.Count >= _rulesOptions.Current.WholeSnakeLeastPellets)
         {
             if (_remains.Count >= MaxRemainsTracked) _remains.Clear();
             _remains[player.Guid] = new Remains(drops.Count);

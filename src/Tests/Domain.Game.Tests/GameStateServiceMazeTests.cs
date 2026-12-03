@@ -1,4 +1,5 @@
 using Domain.Game.Entities;
+using Domain.Game.Rules;
 using Library.Commons.Game.Domain.Enums;
 using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Interfaces.Entities;
@@ -89,6 +90,27 @@ public sealed partial class GameStateServiceTests
 
         _clock.Advance(TimeSpan.FromMilliseconds(600));
         await MoveRight(player, 5);
+        Assert.Equal(14, player.Score);
+    }
+
+    [Fact]
+    public async Task MovePlayer_PushingOnAWall_PaysAsOftenAsTheSettingSays()
+    {
+        // worldEventTuning.mazeWallHitCooldownMilliseconds at 1000: 600 ms later (enough at the default 500, above) is not enough any more.
+        var tuning = WorldEventTuningOptions.Defaults with { MazeWallHitCooldownMilliseconds = 1000 };
+        var service = Build(_perks, worldEvents: new WorldEventRules(new WorldEventOptions(), tuning: tuning));
+        PutMaze(wallMassLoss: 3);
+        var player = AddPlayer("a", 500, 415, score: 20);
+
+        for (var tick = 0; tick < 120; tick++) await service.MovePlayer(_state, player);
+        Assert.Equal(17, player.Score);
+
+        _clock.Advance(TimeSpan.FromMilliseconds(600));
+        for (var tick = 0; tick < 5; tick++) await service.MovePlayer(_state, player);
+        Assert.Equal(17, player.Score);
+
+        _clock.Advance(TimeSpan.FromMilliseconds(500));
+        for (var tick = 0; tick < 5; tick++) await service.MovePlayer(_state, player);
         Assert.Equal(14, player.Score);
     }
 

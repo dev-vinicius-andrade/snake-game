@@ -83,9 +83,10 @@ public sealed partial class GameStateServiceTests
         _service = Build(_perks);
     }
 
-    private GameStateService Build(PerkRules perks, IStatsReporter? statsReporter = null, IScoreReporter? scoreReporter = null, MassDamageRules? damage = null, ServerConfiguration? server = null)
+    private GameStateService Build(PerkRules perks, IStatsReporter? statsReporter = null, IScoreReporter? scoreReporter = null, MassDamageRules? damage = null, ServerConfiguration? server = null,
+        SnakeRulesOptions? snakeRules = null, WorldEventRules? worldEvents = null)
     {
-        var rules = _rules;
+        var rules = snakeRules ?? _rules;
         var states = _states;
         var tickRate = _tickRate;
         return new GameStateService(
@@ -114,7 +115,8 @@ public sealed partial class GameStateServiceTests
             _clock,
             statsReporter,
             scoreReporter,
-            skillTree: _skillTree);
+            skillTree: _skillTree,
+            worldEvents: worldEvents);
     }
 
     private IPointAxis At(double x, double y)
@@ -2370,13 +2372,13 @@ public sealed partial class GameStateServiceTests
 
     private sealed record Reported(Guid AccountId, LifeStatsReport Report);
 
-    private (GameStateService Service, List<Reported> Reports) Reporting()
+    private (GameStateService Service, List<Reported> Reports) Reporting(SnakeRulesOptions? snakeRules = null)
     {
         var reporter = Substitute.For<IStatsReporter>();
         var reports = new List<Reported>();
         reporter.When(sent => sent.Report(Arg.Any<Guid>(), Arg.Any<LifeStatsReport>()))
             .Do(call => reports.Add(new Reported(call.ArgAt<Guid>(0), call.ArgAt<LifeStatsReport>(1))));
-        return (Build(_perks, reporter), reports);
+        return (Build(_perks, reporter, snakeRules: snakeRules), reports);
     }
 
     private Player AddAccountPlayer(GameStateService service, Guid accountId, string name, double headX, double headY, int length = InitialLength, long score = 0)
@@ -2459,6 +2461,36 @@ public sealed partial class GameStateServiceTests
 
         Assert.Equal(0, ReportOf(reports, AccountA).Counters[StatKeys.SnakesEaten]);
         Assert.Equal(0, ReportOf(reports, AccountB).Counters[StatKeys.SnakesEaten]);
+    }
+
+    [Fact]
+    public async Task ADeadSnakeOfFewerPelletsThanTheSettingSays_IsNotASnakeEatenWhole()
+    {
+        // snakeRules.wholeSnakeLeastPellets at 6: the five pellets that counted by default (above) are no whole snake any more.
+        var (service, reports) = Reporting(new SnakeRulesOptions { WholeSnakeLeastPellets = 6 });
+        var eater = AddAccountPlayer(service, AccountA, "vini", 100, 900);
+        var pellets = await KillAsync(service, eater, AddPlayer("target", 500, 500, length: 11, score: 5));
+        Assert.Equal(5, pellets.Length);
+
+        foreach (var pellet in pellets) await EatAsync(service, eater, pellet);
+        await service.DisconnectPlayer(_room, eater);
+
+        Assert.Equal(0, ReportOf(reports, AccountA).Counters[StatKeys.SnakesEaten]);
+    }
+
+    [Fact]
+    public async Task ADeadSnakeAsSmallAsTheSettingSays_IsASnakeEatenWhole()
+    {
+        // At 2, a drop of two pellets (one under the default 3) counts.
+        var (service, reports) = Reporting(new SnakeRulesOptions { WholeSnakeLeastPellets = 2 });
+        var eater = AddAccountPlayer(service, AccountA, "vini", 100, 900);
+        var pellets = await KillAsync(service, eater, AddPlayer("target", 500, 500, length: 11, score: 2));
+        Assert.Equal(2, pellets.Length);
+
+        foreach (var pellet in pellets) await EatAsync(service, eater, pellet);
+        await service.DisconnectPlayer(_room, eater);
+
+        Assert.Equal(1, ReportOf(reports, AccountA).Counters[StatKeys.SnakesEaten]);
     }
 
     [Fact]

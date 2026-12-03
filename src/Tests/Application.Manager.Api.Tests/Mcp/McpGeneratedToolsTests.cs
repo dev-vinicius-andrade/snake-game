@@ -150,6 +150,25 @@ public sealed partial class McpGeneratedToolsTests
         }
     }
 
+    /// <summary>The rules that were constants of the services (docs/GAME_SETTINGS.md, "Magic numbers") are listed by their category's read tool, for a read key.</summary>
+    [Theory]
+    [InlineData("rules_world_events", "worldEventTuning.mazeWallHitCooldownMilliseconds", 500)]
+    [InlineData("rules_world_events", "worldEventTuning.mazeEdgeMarginHeads", 4)]
+    [InlineData("rules_world_events", "worldEventTuning.mazeHeadClearanceHeads", 2)]
+    [InlineData("rules_food", "snakeRules.wholeSnakeLeastPellets", 3)]
+    [InlineData("rules_survival", "survival.maxPlayers", 4)]
+    public async Task TheReadToolOfItsCategory_ListsASettingThatWasAConstant(string tool, string key, double value)
+    {
+        await using var host = await McpTestHost.StartAsync();
+        await using var reader = await host.ClientAsync(McpTestHost.ReadKey);
+
+        var rows = Json(await reader.CallToolAsync(tool, Args())).GetProperty("settings").EnumerateArray().ToDictionary(row => row.GetProperty("key").GetString()!);
+
+        Assert.Equal(tool, "rules_" + Snake(CategoryOf(key)));
+        Assert.Equal(value, rows[key].GetProperty("value").GetDouble());
+        Assert.Equal(value, rows[key].GetProperty("default").GetDouble());
+    }
+
     // A change through a generated tool is the same change as through change_game_settings
 
     [Fact]

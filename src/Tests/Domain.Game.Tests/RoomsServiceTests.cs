@@ -1,4 +1,6 @@
+using Domain.Game.Rules;
 using Domain.Game.Services;
+using Domain.Game.Settings;
 using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Entities.Configurations;
 using Library.Commons.Game.Domain.Exceptions;
@@ -239,6 +241,35 @@ public sealed class PlayerRoomCapacityTests
         Assert.Equal(0, room.Gameplay.Bots);
     }
 
+    [Theory]
+    [InlineData(0, 6)]
+    [InlineData(5, 5)]
+    [InlineData(30, 6)]
+    public void CreateRoom_ASurvivalRoom_TakesAsManyPeopleAsTheSettingSays(int maxPlayers, int expected)
+    {
+        // survival.maxPlayers at 6 instead of 4: a run takes up to 6, and a room made without a number takes 6.
+        var rooms = WithSurvival(new LiveSettings<SurvivalOptions>(new SurvivalOptions { MaxPlayers = 6 }));
+
+        var room = rooms.CreateRoom(new RoomOptions { IsPrivate = true, MaxPlayers = maxPlayers, Gameplay = new RoomGameplay { Mode = GameMode.Survival } });
+
+        Assert.Equal(expected, room.MaxPlayers);
+    }
+
+    [Fact]
+    public void CreateRoom_TheMostPeopleOfASurvivalRun_ChangedLive_CountsFromTheNextRoom()
+    {
+        var survival = new LiveSettings<SurvivalOptions>(new SurvivalOptions());
+        var rooms = WithSurvival(survival);
+        RoomOptions Survival() => new() { IsPrivate = true, Gameplay = new RoomGameplay { Mode = GameMode.Survival } };
+        var before = rooms.CreateRoom(Survival());
+        Assert.Equal(4, before.MaxPlayers);
+
+        survival.Reconfigure(new SurvivalOptions { MaxPlayers = 2 });
+
+        Assert.Equal(2, rooms.CreateRoom(Survival()).MaxPlayers);
+        Assert.Equal(4, before.MaxPlayers);
+    }
+
     [Fact]
     public void CreateRoom_TheMapOfARoom_DoesNotChangeWithThePeopleInIt()
     {
@@ -260,6 +291,17 @@ public sealed class PlayerRoomCapacityTests
 
         Assert.Equal((1920, 1080), (full.Width, full.Height));
         Assert.Equal((720, 480), (small.Width, small.Height));
+    }
+
+    /// <summary>Rooms for up to 30 people with the survival rules <paramref name="survival"/>.</summary>
+    private static RoomsService WithSurvival(LiveSettings<SurvivalOptions> survival)
+    {
+        var configuration = Options.Create(new ServerConfiguration
+        {
+            RoomsConfiguration = new RoomsConfiguration { MaxRooms = 3, MaxPlayersPerRoom = 30, Width = 5760, Height = 3240 },
+        });
+        var players = new PlayerRoomService(configuration, Substitute.For<IManagementApiService>(), Substitute.For<ITrackableIdGeneratorService>());
+        return new RoomsService(configuration, new(), players, survival: survival);
     }
 
     private static (PlayerRoomService players, RoomsService rooms) Create(int maxPlayersPerRoom = 4, int? width = null, int? height = null)

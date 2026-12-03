@@ -57,8 +57,8 @@ public sealed class MazeRunnerTests
         Maze = maze,
     };
 
-    private MazeRunner Runner(MazeOptions? options = null, Func<double>? random = null)
-        => new(new WorldEventRules(Quiet(options ?? Small()), () => 0.5), new EventSchedule(random ?? (() => 0.5)),
+    private MazeRunner Runner(MazeOptions? options = null, Func<double>? random = null, WorldEventTuningOptions? tuning = null)
+        => new(new WorldEventRules(Quiet(options ?? Small()), () => 0.5, tuning), new EventSchedule(random ?? (() => 0.5)),
             Options.Create(new SnakeConfiguration { Speed = 15, HeadSize = HeadSize, InitialSnakeSize = 5 }), _time);
 
     private Player AddPlayer(string name, double x, double y)
@@ -74,9 +74,9 @@ public sealed class MazeRunnerTests
         runner.Update(_state);
     }
 
-    private MazeRunner Risen(MazeOptions? options = null, Func<double>? random = null)
+    private MazeRunner Risen(MazeOptions? options = null, Func<double>? random = null, WorldEventTuningOptions? tuning = null)
     {
-        var runner = Runner(options, random);
+        var runner = Runner(options, random, tuning);
         runner.Update(_state);
         Pass(runner, 30);
         return runner;
@@ -144,6 +144,43 @@ public sealed class MazeRunnerTests
             Assert.True(maze.Y + layout.BlockRows * maze.Unit <= _room.Height - 4 * HeadSize, $"bottom of {value}");
             _ = runner;
         }
+    }
+
+    [Fact]
+    public void TheSpaceFromTheEdges_IsTheSetting()
+    {
+        // worldEventTuning.mazeEdgeMarginHeads: at the first spot drawn (0) the maze stands exactly that far from the left and top edges.
+        Risen(random: () => 0.0);
+        Assert.Equal((4.0 * HeadSize, 4.0 * HeadSize), (_state.Maze!.X, _state.Maze.Y));
+
+        _state.Maze = null;
+        _state.Foods.Clear();
+        Risen(random: () => 0.0, tuning: WorldEventTuningOptions.Defaults with { MazeEdgeMarginHeads = 10 });
+
+        Assert.Equal((10.0 * HeadSize, 10.0 * HeadSize), (_state.Maze!.X, _state.Maze.Y));
+    }
+
+    [Fact]
+    public void ARoomWithoutSpaceForTheMarginTheSettingAsks_GetsNoMaze()
+    {
+        // 30 heads (450 units) from the top and the bottom leave a 1080 high room under three rows of cells.
+        Risen(tuning: WorldEventTuningOptions.Defaults with { MazeEdgeMarginHeads = 30 });
+
+        Assert.Null(_state.Maze);
+    }
+
+    [Fact]
+    public void TheSpaceFromHeads_IsTheSetting()
+    {
+        // The heads are at (10, 10) and (20, 10); the first spot drawn is (60, 60). Two head sizes keep clear of them, four reach the head at (20, 10).
+        Risen(random: () => 0.0);
+        Assert.NotNull(_state.Maze);
+
+        _state.Maze = null;
+        _state.Foods.Clear();
+        Risen(random: () => 0.0, tuning: WorldEventTuningOptions.Defaults with { MazeHeadClearanceHeads = 4 });
+
+        Assert.Null(_state.Maze);
     }
 
     [Fact]

@@ -13,6 +13,10 @@ public sealed record SurvivalOptions : ISettingsGroup
     [Setting("Most enemies", Category = SettingCategories.Survival, Description = "The most enemies alive in a survival room at once, whatever the party; a room keeps the room it was made with.", Min = 1, Max = 2000, Step = 10, Unit = SettingUnits.Count, Applies = SettingApplies.NewRooms)]
     public int Cap { get; init; } = 300;
 
+    /// <summary>The most people of a survival room: a run is solo or co-op for up to this many (docs/SURVIVAL_MODE.md, section 1); a room made without a number takes this many.</summary>
+    [Setting("Most people in a run", Category = SettingCategories.Survival, Description = "The most people a survival room takes; a room made without a number takes this many, never more than a room of the server holds. A room keeps the number it was made with.", Min = 1, Max = 100, Step = 1, Unit = SettingUnits.Count, Applies = SettingApplies.NewRooms)]
+    public int MaxPlayers { get; init; } = 4;
+
     /// <summary>The enemies alive the swarm aims at for one person: <c>start + perMinute t + perMinuteSquared t^2</c>, t in minutes.</summary>
     [Setting("Enemies at the start", Category = SettingCategories.Survival, Description = "Enemies alive the swarm aims at for one person when a run starts: start + per minute t + per minute squared t^2, t in minutes.", Min = 0, Max = 1000, Step = 1, Unit = SettingUnits.Count)]
     public double TargetStart { get; init; } = 12;

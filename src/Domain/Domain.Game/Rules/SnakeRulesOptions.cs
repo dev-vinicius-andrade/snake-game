@@ -16,6 +16,10 @@ public sealed record SnakeRulesOptions : ISettingsGroup
     [Setting("Pellets a death drops", Category = SettingCategories.Food, Description = "The most food pellets a dying snake leaves; its mass is shared among them.", Min = 1, Max = 500, Step = 1, Unit = SettingUnits.Count)]
     public int MaxDeathPellets { get; init; } = 40;
 
+    /// <summary>A dead snake that left fewer pellets than this is not a whole snake: eating all of them counts as no snake eaten (the stat "snakes eaten").</summary>
+    [Setting("Pellets of a whole snake", Category = SettingCategories.Food, Description = "A death drop of at least this many pellets, every one eaten by the same snake, counts for it as a snake eaten whole; a smaller drop never does.", Min = 1, Max = 500, Step = 1, Unit = SettingUnits.Count)]
+    public int WholeSnakeLeastPellets { get; init; } = 3;
+
     /// <summary>Speed factor while boosting.</summary>
     [Setting("Boost speed", Category = SettingCategories.Boost, Description = "How many times faster a snake goes while boosting.", Min = 1.05, Max = 5, Step = 0.05, Unit = SettingUnits.Times)]
     public double BoostSpeedMultiplier { get; init; } = 1.8;
