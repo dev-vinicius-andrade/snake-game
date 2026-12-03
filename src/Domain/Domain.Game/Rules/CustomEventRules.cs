@@ -322,10 +322,11 @@ public static partial class CustomEventRules
     }
 
     /// <summary>
-    /// Where a strike lands: inside the area, or, for an aimed one, near the head of a random living snake inside the area (within 60% of the
-    /// strike's radius of it, as lightning aims).
+    /// Where a strike lands: inside the area, or, for an aimed one, near the head of a random living snake inside the area (within
+    /// <paramref name="aimSpread"/> of the strike's radius of it, as lightning aims: <see cref="WorldEventTuningOptions.StrikeAimSpread"/>, its default when left out).
     /// </summary>
-    public static Point StrikeSpot(CustomEventEffect effect, CustomEventArea area, double width, double height, IReadOnlyList<Point> heads, Func<double> random)
+    public static Point StrikeSpot(CustomEventEffect effect, CustomEventArea area, double width, double height, IReadOnlyList<Point> heads, Func<double> random,
+        double? aimSpread = null)
     {
         ArgumentNullException.ThrowIfNull(effect);
         ArgumentNullException.ThrowIfNull(random);
@@ -333,7 +334,7 @@ public static partial class CustomEventRules
         if (inside.Length == 0 || random() >= effect.AimedShare) return SpotIn(area, width, height, random);
         var aimed = inside[Math.Min((int)(random() * inside.Length), inside.Length - 1)];
         var angle = random() * 2 * Math.PI;
-        var distance = random() * effect.StrikeRadius * 0.6;
+        var distance = random() * effect.StrikeRadius * (aimSpread ?? WorldEventTuningOptions.Defaults.StrikeAimSpread);
         return new Point(Math.Clamp(aimed.X + Math.Cos(angle) * distance, 0, width), Math.Clamp(aimed.Y + Math.Sin(angle) * distance, 0, height));
     }
 
