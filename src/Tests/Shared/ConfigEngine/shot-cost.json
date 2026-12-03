@@ -1,0 +1,7 @@
+// Phase 6 of docs/research/CONFIG_ENGINE.md: the shot cost changed through MCP (change_rules_shots), as GET /gameplay then serves it.
+// Only what changed; the rest of the feed is the defaults (Tests.Shared.ConfigEngineFeed). The default is 1.
+{
+  "config": {
+    "snakeRules": { "shotCostMass": 5 }
+  }
+}

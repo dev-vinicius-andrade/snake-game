@@ -1,0 +1,10 @@
+// Phase 7 of docs/research/CONFIG_ENGINE.md: the example rule of section 3c, as written there, made through MCP (save_rule_mechanic) in Trial,
+// as GET /gameplay then serves it. The manager's test sends this very rule; the fields left out (names, chance, version, ...) take their defaults.
+{
+  "config": {
+    "ruleMechanics": [
+      { "id": "giant-slayer", "status": "Trial", "trigger": "Kill", "when": "otherMass >= 2 * mass", "cooldownSeconds": 10,
+        "effects": [{ "effect": "PowerUp", "target": "Self", "kind": "BoostSpeed", "seconds": "3", "amount": "2" }] }
+    ]
+  }
+}
