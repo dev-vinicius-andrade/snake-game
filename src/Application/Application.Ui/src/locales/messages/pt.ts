@@ -240,7 +240,7 @@ export const messages = {
   },
   survival: {
     switch: "Sobrevivência (teste)",
-    hint: "Uma sala de até 4 pessoas contra um enxame. Em teste: ainda não conta para nada.",
+    hint: "Uma sala pequena de pessoas contra um enxame. Em teste: ainda não conta para nada.",
     enemies: "Enxame: {count}",
   },
   account: {

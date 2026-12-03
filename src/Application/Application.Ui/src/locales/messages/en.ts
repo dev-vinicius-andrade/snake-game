@@ -240,7 +240,7 @@ export const messages = {
   },
   survival: {
     switch: "Survival (test)",
-    hint: "A room of up to 4 people against a swarm. Being tried out: it counts for nothing yet.",
+    hint: "A small room of people against a swarm. Being tried out: it counts for nothing yet.",
     enemies: "Swarm: {count}",
   },
   account: {
