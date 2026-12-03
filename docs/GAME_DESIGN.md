@@ -30,6 +30,9 @@ options class each and tuned by playtest.
   again when the snake dies or is born. A free boost (a sugar rush) spends nothing and leaves nothing. The pellet is dropped whatever the
   room's food limit, like the mass a hit takes (the limit only slows the food the room makes). Half, not all, so that a snake cannot boost
   in circles for ever eating its own trail: a round trip always loses mass.
+- These numbers (shot cost, cooldown and range, boost speed, cost and trail, turn rate, size, spawn protection: every `SnakeRulesOptions`
+  setting) are the defaults; an admin tunes them live, from the next tick, on the admin Rules tab or with the MCP tool
+  `change_game_settings` (keys `snakeRules.*`, docs/research/CONFIG_ENGINE.md).
 
 Worked examples (a shot costs `max(1, floor(mass x 0.005))` at the mass before the volley):
 
@@ -103,7 +106,8 @@ lost  = min(mass, max(1, round(max(least, share * mass) * factor)))
   as many segments as the mass fills, in at most 40 pellets (`DeathDropRules`). Then the snake is shorter, or thinner (section 3).
 - A hit that takes all the mass left, or finds none, **kills**: the snake dies and all its mass falls along its body, as in any death.
 - The numbers are the starting values, one place to tune them (`MassDamageOptions`, validated: shares from above 0 to 1, the most never
-  under the base, minimums not negative). A `HeadMaxShare` of 1 lets a big enough shooter kill with one hit on the head.
+  under the base, minimums not negative). A `HeadMaxShare` of 1 lets a big enough shooter kill with one hit on the head. They are tunable
+  live, from the next tick, on the admin Rules tab or with the MCP tool `change_game_settings` (keys `massDamage.*`).
 
 **Worked examples** (sizes in the full room: a snake of mass `m` that has grown into it is `6 + m`; the shots to kill count the target
 getting smaller as it is hit, the shooter as it is):

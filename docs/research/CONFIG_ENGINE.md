@@ -1,7 +1,9 @@
 # Config engine: every rule tunable from the admin page and the MCP (RFC)
 
-Status: **approved design, not built**. Phase 1 of the "unified game configuration engine" request (2026-12-02); the owner's
-decisions are in section 4.
+Status: **approved design; phase 2 domain and game-server part built** (`Domain.Game/Settings`: `[Setting]`, `GameSettings` schema,
+read, check and apply by key; `SnakeRulesOptions` and `MassDamageOptions` in `GameplayConfig`, their rules reconfigured live by
+`GameplayApplier` through `LiveSettings<T>`). Manager routes, MCP tools and the Rules tab are not built yet. Phase 1 of the "unified
+game configuration engine" request (2026-12-02); the owner's decisions are in section 4.
 
 Goal: every number and formula that decides how the game plays (movement, size, boost, shots, damage, healing, food, rooms and map,
 spawn, world events, perks, bots, survival, experience, coins, kept lives) lives in one place, has a schema, changes while the game
