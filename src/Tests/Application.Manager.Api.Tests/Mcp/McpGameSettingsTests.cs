@@ -134,6 +134,83 @@ public sealed class McpGameSettingsTests
         Assert.True(unknown.IsError);
     }
 
+    // Formulas (docs/research/CONFIG_ENGINE.md, 3b)
+
+    private const string ShotCost = "snakeRules.shotCostFormula";
+
+    private const string NewShotCost = "max(shotCostMass, floor(mass * 0.01))";
+
+    private static Dictionary<string, object?> Mass(double mass) => new() { ["mass"] = mass };
+
+    [Fact]
+    public async Task TheShotCostFormula_ChangedInTwoCalls_ReadsBack_AndEvaluatesToTheNewNumber()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        await using var client = await host.ClientAsync(McpTestHost.AdminKey);
+        var before = Json(await client.CallToolAsync("evaluate_game_formula", Args(("key", ShotCost), ("inputs", Mass(2000)))));
+        var arguments = Args(("changes", Changes((ShotCost, NewShotCost))));
+
+        var plan = Json(await client.CallToolAsync("change_game_settings", arguments));
+        var applied = await client.CallToolAsync("change_game_settings", new Dictionary<string, object?>(arguments) { ["confirm"] = plan.GetProperty("confirmToken").GetString() });
+        var read = Json(await client.CallToolAsync("game_settings", Args(("key", ShotCost))));
+        var after = Json(await client.CallToolAsync("evaluate_game_formula", Args(("key", ShotCost), ("inputs", Mass(2000)))));
+
+        Assert.Equal(10, before.GetProperty("outputs").EnumerateArray().Single().GetProperty("output").GetDouble());
+        Assert.Equal($"{ShotCost}: from max(shotCostMass, floor(mass * shotCostShare + 1e-9)) to {NewShotCost}.", plan.GetProperty("summary").EnumerateArray().Single().GetString());
+        Assert.True(applied.IsError is not true, McpTestHost.TextOf(applied));
+        var row = read.GetProperty("settings").EnumerateArray().Single();
+        Assert.Equal(("formula", NewShotCost, true), (row.GetProperty("type").GetString(), row.GetProperty("value").GetString(), row.GetProperty("changed").GetBoolean()));
+        Assert.Empty(after.GetProperty("errors").EnumerateArray());
+        var point = after.GetProperty("outputs").EnumerateArray().Single();
+        Assert.Equal((2000.0, 20.0), (point.GetProperty("inputs").GetProperty("mass").GetDouble(), point.GetProperty("output").GetDouble()));
+        Assert.Equal(NewShotCost, host.Store.Current.Config.SnakeRules.ShotCostFormula);
+    }
+
+    [Fact]
+    public async Task ABadFormula_IsRefusedAtTheFirstCall_WithItsKeyAndPosition_AndCheckSaysThePosition()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        await using var client = await host.ClientAsync(McpTestHost.AdminKey);
+        var revision = host.Store.Current.Revision;
+
+        var refused = await client.CallToolAsync("change_game_settings", Args(("changes", Changes((ShotCost, "mass * nope")))));
+        var check = Json(await client.CallToolAsync("check_game_settings", Args(("changes", Changes((ShotCost, "mass * nope"))))));
+        var numberForFormula = await client.CallToolAsync("change_game_settings", Args(("changes", Changes((ShotCost, 3)))));
+
+        Assert.True(refused.IsError);
+        Assert.Contains($"{ShotCost}:", McpTestHost.TextOf(refused));
+        Assert.Contains("position 7", McpTestHost.TextOf(refused));
+        Assert.False(check.GetProperty("ok").GetBoolean());
+        var error = check.GetProperty("errors").EnumerateArray().Single();
+        Assert.Equal((ShotCost, 7), (error.GetProperty("key").GetString(), error.GetProperty("position").GetInt32()));
+        Assert.True(numberForFormula.IsError);
+        Assert.Contains(ShotCost, McpTestHost.TextOf(numberForFormula));
+        Assert.Equal(revision, host.Store.Current.Revision);
+    }
+
+    [Fact]
+    public async Task TheReadKey_SeesAFormulasInputsAndNames_ChecksWithSamples_AndEvaluatesASweep()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        await using var client = await host.ClientAsync(McpTestHost.ReadKey);
+
+        var schema = Json(await client.CallToolAsync("game_settings_schema", Args(("category", "Shots"))));
+        var check = Json(await client.CallToolAsync("check_game_settings", Args(("changes", Changes((ShotCost, NewShotCost))))));
+        var sweep = Json(await client.CallToolAsync("evaluate_game_formula", Args(("key", ShotCost), ("expression", NewShotCost),
+            ("sweep", new Dictionary<string, object?> { ["input"] = "mass", ["from"] = 0, ["to"] = 4000, ["points"] = 5 }))));
+        var wrong = Json(await client.CallToolAsync("evaluate_game_formula", Args(("key", "snakeRules.shotCostMass"))));
+
+        var formula = schema.GetProperty("settings").EnumerateArray().Single(setting => setting.GetProperty("key").GetString() == ShotCost);
+        Assert.Equal("formula", formula.GetProperty("type").GetString());
+        Assert.Equal("mass", formula.GetProperty("inputs").EnumerateArray().Single().GetProperty("name").GetString());
+        Assert.Contains("shotCostShare", formula.GetProperty("names").EnumerateArray().Select(name => name.GetString()));
+        Assert.True(check.GetProperty("ok").GetBoolean());
+        Assert.Equal(ShotCost, check.GetProperty("samples").EnumerateArray().Single().GetProperty("key").GetString());
+        Assert.Equal([1.0, 10, 20, 30, 40], sweep.GetProperty("outputs").EnumerateArray().Select(point => point.GetProperty("output").GetDouble()));
+        Assert.Equal("snakeRules.shotCostMass", wrong.GetProperty("errors").EnumerateArray().Single().GetProperty("key").GetString());
+        Assert.Empty(wrong.GetProperty("outputs").EnumerateArray());
+    }
+
     [Fact]
     public async Task TheWholeConfigWriteTools_KeepTheSettingsGroups()
     {

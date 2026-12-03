@@ -10,7 +10,7 @@ namespace Application.Manager.Api.Tests.Mcp;
 /// <summary>The MCP server of the manager end to end (docs/MCP.md): switched on by a key, behind the key check, read and admin levels, the two-call writes.</summary>
 public sealed class McpServerTests
 {
-    private static readonly string[] ReadTools = ["achievements", "check_game_settings", "control_preferences_summary", "cosmetics", "custom_event", "custom_event_options", "custom_events", "game_settings", "game_settings_schema", "gameplay_config", "icons", "kept_lives", "mcp_changes", "perf_reports", "player_profile", "rankings", "roles", "rooms", "server_health", "skill_tree", "survival_settings"];
+    private static readonly string[] ReadTools = ["achievements", "check_game_settings", "control_preferences_summary", "cosmetics", "custom_event", "custom_event_options", "custom_events", "evaluate_game_formula", "game_settings", "game_settings_schema", "gameplay_config", "icons", "kept_lives", "mcp_changes", "perf_reports", "player_profile", "rankings", "roles", "rooms", "server_health", "skill_tree", "survival_settings"];
 
     private static readonly string[] WriteTools =
     [
