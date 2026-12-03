@@ -120,6 +120,58 @@ public sealed class RuleMechanicsAdminTests : IDisposable
         Assert.Equal(revision, _store.Current.Revision);
     }
 
+    /// <summary>A store that serves one document as it is, unchecked, the way a hand-edited database could.</summary>
+    private sealed class Fixed(GameplayDocument document) : IGameplayConfigStore
+    {
+        public GameplayDocument Current => document;
+        public GameplayDocument Update(GameplayConfig config) => throw new NotSupportedException();
+        public GameplayDocument? UpdateIf(string expectedRevision, Func<GameplayConfig, GameplayConfig?> change) => throw new NotSupportedException();
+    }
+
+    private static RuleMechanicDefinition Numbered(int index) => RuleMechanicSamples.GiantSlayer() with { Id = $"rule-{index}" };
+
+    /// <summary>What checking the whole list with the rule in it says: what <see cref="RuleMechanicsAdmin.Check"/> must keep saying.</summary>
+    private static IReadOnlyList<string> WholeList(GameplayConfig config, RuleMechanicDefinition rule)
+    {
+        var list = (config.RuleMechanics ?? []).ToList();
+        var index = list.FindIndex(other => string.Equals(other.Id, rule.Id, StringComparison.OrdinalIgnoreCase));
+        if (index >= 0) list[index] = rule;
+        else list.Add(rule);
+        return RuleMechanicWords.Problems(RuleMechanicRules.Errors(list, config), rule.Id);
+    }
+
+    [Fact]
+    public void Check_WithTheMostRulesStored_SaysWhatCheckingTheWholeListSays()
+    {
+        var config = GameplayConfig.Defaults with { RuleMechanics = Enumerable.Range(0, RuleMechanicLimits.MaxRules).Select(Numbered).ToList() };
+        _store.Update(config);
+        var stored = _store.Current.Config;
+        var edits = new[]
+        {
+            Numbered(3), Numbered(4) with { Chance = 2 }, Numbered(5) with { When = "mass +" }, Numbered(6) with { Id = "RULE-7" },
+            Numbered(99), Numbered(99) with { Chance = 2 }, Numbered(0) with { Id = "Bad Id" },
+        };
+
+        foreach (var rule in edits)
+        {
+            Assert.Equal(WholeList(stored, rule), _rules.Check(rule));
+            Assert.Equal(WholeList(stored, rule), _rules.Check(rule));
+        }
+        Assert.Contains(_rules.Check(Numbered(99)), problem => problem.Contains(RuleMechanicLimits.MaxRules.ToString(), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Check_AStoredRuleThatDoesNotHoldUp_IsStillTold()
+    {
+        var config = GameplayConfig.Defaults with { RuleMechanics = [Numbered(1), Numbered(2) with { Chance = 2 }] };
+        var rules = new RuleMechanicsAdmin(new Fixed(new GameplayDocument("r1", config)));
+
+        var problems = rules.Check(Numbered(1));
+
+        Assert.Equal(WholeList(config, Numbered(1)), problems);
+        Assert.Contains(problems, problem => problem.StartsWith("Rule 'rule-2', chance: ", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void SetStatus_Live_IsForAnyAdmin_OneVersionUp_AndLogged()
     {

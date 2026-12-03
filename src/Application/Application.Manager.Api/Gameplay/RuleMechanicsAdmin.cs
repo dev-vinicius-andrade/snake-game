@@ -58,12 +58,35 @@ public sealed class RuleMechanicsAdmin(IGameplayConfigStore store, McpChangeLog?
 
     public RuleMechanicDefinition? Get(string id) => Find(List(), id);
 
-    /// <summary>The reasons the rule would be refused if saved now (<c>path: message</c>, a stale version aside); none when it would be accepted. Nothing is saved.</summary>
+    /// <summary>
+    /// The reasons the rule would be refused if saved now (<c>path: message</c>, a stale version aside); none when it would be accepted. Nothing is saved.
+    /// What the whole list would say: but when the rules stored hold up (looked at once per revision) and the list stays within
+    /// <see cref="RuleMechanicLimits.MaxRules"/>, only the rule checked can have an error (the others are the stored ones, and the rule takes the place of the
+    /// one with its id, so no id is used twice), so only it is checked: the editor checks as the administrator types.
+    /// </summary>
     public IReadOnlyList<string> Check(RuleMechanicDefinition rule)
     {
         ArgumentNullException.ThrowIfNull(rule);
-        var config = store.Current.Config;
-        return RuleMechanicWords.Problems(RuleMechanicRules.Errors(Replaced(config.RuleMechanics ?? [], rule), config), rule.Id);
+        var document = store.Current;
+        var config = document.Config;
+        var list = Replaced(config.RuleMechanics ?? [], rule);
+        var errors = list.Count <= RuleMechanicLimits.MaxRules && StoredHoldUp(document)
+            ? RuleMechanicRules.Errors(rule, config)
+            : RuleMechanicRules.Errors(list, config);
+        return RuleMechanicWords.Problems(errors, rule.Id);
+    }
+
+    /// <summary>The document whose stored rules were last looked at, and whether they held up.</summary>
+    private volatile Tuple<GameplayDocument, bool>? _storedHoldUp;
+
+    /// <summary>Whether the rules of <paramref name="document"/> hold up as they are, worked out once per document.</summary>
+    private bool StoredHoldUp(GameplayDocument document)
+    {
+        if (_storedHoldUp is { } known && ReferenceEquals(known.Item1, document)) return known.Item2;
+        var rules = document.Config.RuleMechanics ?? [];
+        var holdUp = rules.All(rule => rule is not null) && RuleMechanicRules.Errors(rules, document.Config).Count == 0;
+        _storedHoldUp = Tuple.Create(document, holdUp);
+        return holdUp;
     }
 
     /// <summary>
