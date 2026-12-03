@@ -61,7 +61,7 @@ public sealed class GameSettingsTransferTests : IDisposable
 
         Assert.Equal(PresetSaveStatus.Saved, saved.Status);
         var only = Assert.Single(listed);
-        Assert.Equal(("Event night", "admin", _time.GetUtcNow(), GameSettings.Schema.Count), (only.Name, only.CreatedBy, only.CreatedAt, only.Settings));
+        Assert.Equal(("Event night", "admin", _time.GetUtcNow(), settings.Schema(isOwner: false).Settings.Count), (only.Name, only.CreatedBy, only.CreatedAt, only.Settings));
         Assert.Empty(plan.Skipped);
         Assert.Equal(GameSettingsStatus.Saved, outcome!.Status);
         Assert.Equal(4, _store.Current.Config.SnakeRules.ShotCostMass);
@@ -183,7 +183,7 @@ public sealed class GameSettingsTransferTests : IDisposable
 
         Assert.DoesNotContain(Cost, export.Values.Keys);
         Assert.Contains(Cost, transfer.Export(isOwner: true).Values.Keys);
-        Assert.Equal(GameSettings.Schema.Count - 1, listed.Settings);
+        Assert.Equal(settings.Schema(isOwner: false).Settings.Count, listed.Settings);
         Assert.DoesNotContain(Cost, preset.Values.Keys);
         Assert.Contains(Cost, transfer.Preset("owners", isOwner: true)!.Values.Keys);
         Assert.Equal(GameSettings.Schema.Count, Assert.Single(transfer.Presets(isOwner: true)).Settings);

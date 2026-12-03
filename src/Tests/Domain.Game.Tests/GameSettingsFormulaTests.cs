@@ -30,7 +30,7 @@ public sealed class GameSettingsFormulaTests
     public void Schema_HasTheEightFormulas_WithTheirDefaultsAndRanges()
     {
         Assert.Equal(FormulaKeys, GameSettings.Schema
-            .Where(setting => setting.Type == SettingTypes.Formula && setting.Key.Split('.')[0] is "snakeRules" or "massDamage").Select(setting => setting.Key));
+            .Where(setting => setting.Type == SettingTypes.Formula && setting.Key.Split('.')[0] is "snakeRules" or "massDamage" or "food").Select(setting => setting.Key));
         AssertFormula("snakeRules.shotCostFormula", "max(shotCostMass, floor(mass * shotCostShare + 1e-9))", 0, 1e6, true, ["mass"]);
         AssertFormula("snakeRules.lengthFormula", "initialLength + floor(mass / massPerSegment)", 1, 1e6, true, ["initialLength", "mass"]);
         AssertFormula("snakeRules.widthFormula", "min(maxWidthScale, 1 + sqrt(mass / widthDoublesAtMass))", 1, 100, false, ["mass"]);
