@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import type { useAdminMcpKeys } from "@/composables/useAdminMcpKeys";
 import { useLocale } from "@/composables/useLocale";
-import { canRevoke, sortKeys, type McpKeyEntry } from "@/game/mcpKeys";
+import { canRevoke, ownerChip, sortKeys, type McpKeyEntry } from "@/game/mcpKeys";
 import { whenLabel } from "@/game/mcpTab";
 import { getText } from "@/helpers";
 import McpNewKeyDialog from "./McpNewKeyDialog.vue";
@@ -10,7 +10,8 @@ import McpRevokeKeyDialog from "./McpRevokeKeyDialog.vue";
 
 /**
  * The keys of the MCP server: the list (label, level, how the key starts, dates, state) for any administrator, and for the owner (the site admin key) a new key
- * and revoking one. A key of the deploy settings is listed but changed there. Nothing secret is ever in the list.
+ * and revoking one. An admin key the owner made carries the owner chip: it acts as the owner. A key of the deploy settings is listed but changed there.
+ * Nothing secret is ever in the list.
  */
 const props = defineProps<{ keys: ReturnType<typeof useAdminMcpKeys>; path: string }>();
 const emit = defineEmits<{ (event: "changed"): void; (event: "askKey"): void }>();
@@ -85,7 +86,20 @@ async function confirmRevoke() {
       <tbody>
         <tr v-for="entry in entries" :key="entry.id ?? `settings-${entry.label}`" :data-test="`mcp-key-${entry.source}-${entry.label}`">
           <td class="wrap">{{ entry.label }}</td>
-          <td>{{ getText({ key: `adminMcp.keys.level.${entry.level}` }) }}</td>
+          <td class="nowrap">
+            {{ getText({ key: `adminMcp.keys.level.${entry.level}` }) }}
+            <VChip
+              v-if="ownerChip(entry)"
+              size="x-small"
+              label
+              color="primary"
+              class="ml-1"
+              :title="getText({ key: 'adminMcp.keys.ownerChipHint' })"
+              :data-test="`mcp-key-owner-${entry.id}`"
+            >
+              {{ getText({ key: "adminMcp.keys.ownerChip" }) }}
+            </VChip>
+          </td>
           <td>
             <code v-if="entry.prefix">{{ entry.prefix }}…</code>
             <span v-else class="text-caption">{{ getText({ key: "adminMcp.keys.fromSettings" }) }}</span>

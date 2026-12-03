@@ -7,9 +7,11 @@ import {
   DEFAULT_EXPIRIES,
   errorCodeOf,
   labelProblem,
+  ownerChip,
   parseCreated,
   parseKeyList,
   sortKeys,
+  speaksForOwnerWhenMade,
   type McpKeyEntry,
 } from "./mcpKeys";
 
@@ -25,10 +27,12 @@ const stored = (label: string, state: McpKeyEntry["state"] = "active", createdAt
   expiresAt: null,
   revokedAt: state === "revoked" ? createdAt : null,
   state,
+  speaksForOwner: false,
 });
 
 const settings: McpKeyEntry = {
   id: null, label: "admin-1", level: "admin", source: "settings", prefix: null, createdAt: null, createdBy: null, lastUsedAt: null, expiresAt: null, revokedAt: null, state: "active",
+  speaksForOwner: false,
 };
 
 describe("parseKeyList", () => {
@@ -66,6 +70,41 @@ describe("parseKeyList", () => {
 
     expect(list?.keys[0].id).toBeNull();
     expect(canRevoke(list!.keys[0])).toBe(false);
+  });
+});
+
+describe("keys that speak for the owner", () => {
+  const list = parseKeyList({
+    keys: [
+      { id: "a", label: "Owner laptop", level: "admin", source: "page", state: "active", speaksForOwner: true },
+      { id: "b", label: "Owner reader", level: "read", source: "page", state: "active", speaksForOwner: true },
+      { id: "c", label: "Laptop", level: "admin", source: "page", state: "active" },
+      { id: null, label: "admin-1", level: "admin", source: "settings", state: "active", speaksForOwner: true },
+      { id: "d", label: "Text", level: "admin", source: "page", state: "active", speaksForOwner: "yes" },
+      { id: "e", label: "Old owner laptop", level: "admin", source: "page", state: "revoked", speaksForOwner: true },
+    ],
+  });
+
+  it("get the owner chip: an admin key made on the page and marked so, and nothing else", () => {
+    expect(list!.keys.map((entry) => [entry.label, ownerChip(entry)])).toEqual([
+      ["Owner laptop", true],
+      ["Owner reader", false],
+      ["Laptop", false],
+      ["admin-1", false],
+      ["Text", false],
+      ["Old owner laptop", true],
+    ]);
+  });
+
+  it("are what an admin key made by the owner becomes, never a read key", () => {
+    expect(speaksForOwnerWhenMade("admin")).toBe(true);
+    expect(speaksForOwnerWhenMade("read")).toBe(false);
+  });
+
+  it("are read from the answer to a create too", () => {
+    const made = parseCreated({ key: "snk_admin_secret", entry: { id: "x", label: "Owner laptop", level: "admin", source: "page", state: "active", speaksForOwner: true } });
+
+    expect(made && ownerChip(made.entry)).toBe(true);
   });
 });
 

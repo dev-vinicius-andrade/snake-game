@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
 import type { useAdminMcpKeys } from "@/composables/useAdminMcpKeys";
-import { DEFAULT_LIMITS, clientCommandWithKey, labelProblem, type McpKeyLevel } from "@/game/mcpKeys";
+import { DEFAULT_LIMITS, clientCommandWithKey, labelProblem, speaksForOwnerWhenMade, type McpKeyLevel } from "@/game/mcpKeys";
 import { mcpUrl } from "@/game/mcpTab";
 import { getText } from "@/helpers";
 
 /**
- * Makes a key: a label, a level and an expiry; then shows the key once, with the command that connects Claude Code with it, each to copy. The key lives only in
+ * Makes a key: a label, a level and an expiry; then shows the key once, with the command that connects Claude Code with it, each to copy. Only the owner opens
+ * it, so an admin key made here acts as the owner, and the dialog says so when that level is chosen. The key lives only in
  * the composable's `revealed` while this dialog is open, and is forgotten when it closes (or goes away): it is never stored, put in the URL or logged.
  */
 const props = defineProps<{ keys: ReturnType<typeof useAdminMcpKeys>; path: string }>();
@@ -74,6 +75,9 @@ onBeforeUnmount(() => props.keys.forget());
           @keyup.enter="submit"
         />
         <VSelect v-model="level" :items="levels" :label="getText({ key: 'adminMcp.keys.levelLabel' })" data-test="mcp-key-level" class="mb-1" />
+        <VAlert v-if="speaksForOwnerWhenMade(level)" type="info" variant="tonal" density="compact" class="mb-3" data-test="mcp-key-owner-note">
+          {{ getText({ key: "adminMcp.keys.ownerKeyNote" }) }}
+        </VAlert>
         <VSelect v-model="expiry" :items="expiries" :label="getText({ key: 'adminMcp.keys.expiryLabel' })" data-test="mcp-key-expiry" />
         <div v-if="errorText" class="text-error mt-2" role="alert" data-test="mcp-key-error">{{ errorText }}</div>
       </VCardText>

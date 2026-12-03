@@ -22,6 +22,8 @@ export interface McpKeyEntry {
   expiresAt: string | null;
   revokedAt: string | null;
   state: McpKeyState;
+  /** An admin key the owner made on the page: it acts as the owner, owner-only settings included (docs/MCP.md, "Keys of the owner"). */
+  speaksForOwner: boolean;
 }
 
 export interface McpKeyLimits {
@@ -53,10 +55,11 @@ function entryOf(value: unknown): McpKeyEntry | null {
   if (!isObject(value) || typeof value.label !== "string") return null;
   const source: McpKeySource = value.source === "page" ? "page" : "settings";
   const state: McpKeyState = value.state === "revoked" || value.state === "expired" ? value.state : "active";
+  const level: McpKeyLevel = value.level === "admin" ? "admin" : "read";
   return {
     id: source === "page" ? optionalText(value.id) : null,
     label: value.label,
-    level: value.level === "admin" ? "admin" : "read",
+    level,
     source,
     prefix: optionalText(value.prefix),
     createdAt: optionalText(value.createdAt),
@@ -65,6 +68,8 @@ function entryOf(value: unknown): McpKeyEntry | null {
     expiresAt: optionalText(value.expiresAt),
     revokedAt: optionalText(value.revokedAt),
     state,
+    // Only a key made on the page with the admin level can speak for the owner, whatever else the answer says.
+    speaksForOwner: value.speaksForOwner === true && source === "page" && level === "admin",
   };
 }
 
@@ -101,6 +106,12 @@ export function sortKeys(keys: McpKeyEntry[]): McpKeyEntry[] {
 
 /** How many keys made on the page work now. */
 export const activeStored = (keys: McpKeyEntry[]): number => keys.filter((entry) => entry.source === "page" && entry.state === "active").length;
+
+/** Whether the list marks the key with the owner chip: an admin key the owner made on the page, which acts as the owner. */
+export const ownerChip = (entry: McpKeyEntry): boolean => entry.speaksForOwner && entry.source === "page" && entry.level === "admin";
+
+/** Whether a key the owner makes at this level acts as the owner (the new-key dialog says so): an admin key does, a read key never. */
+export const speaksForOwnerWhenMade = (level: McpKeyLevel): boolean => level === "admin";
 
 /** Only a working key made on the page can be revoked here. */
 export const canRevoke = (entry: McpKeyEntry): boolean => entry.source === "page" && entry.state === "active" && entry.id !== null;
