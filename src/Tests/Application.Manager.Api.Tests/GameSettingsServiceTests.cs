@@ -280,7 +280,7 @@ public sealed class GameSettingsServiceTests : IDisposable
     }
 
     [Fact]
-    public void BotCareers_AreTheOwnersOnly_TheRestIsSeenByEveryone()
+    public void TheBotGroups_AreTheOwnersOnly_TheRestIsSeenByEveryone()
     {
         var service = Service();
 
@@ -288,7 +288,8 @@ public sealed class GameSettingsServiceTests : IDisposable
         var other = service.Schema(isOwner: false);
 
         Assert.Equal(GameSettings.Schema.Select(setting => setting.Key), owner.Settings.Select(setting => setting.Key));
-        Assert.Equal(GameSettings.Schema.Where(setting => !setting.Key.StartsWith("botCareer.", StringComparison.Ordinal)).Select(setting => setting.Key),
+        Assert.Equal(GameSettings.Schema.Where(setting => !new[] { "botCareer.", "bots.", "botBrain." }.Any(prefix => setting.Key.StartsWith(prefix, StringComparison.Ordinal)))
+                .Select(setting => setting.Key),
             other.Settings.Select(setting => setting.Key));
         Assert.Contains(owner.Settings, setting => setting.Key == "botCareer.maxGames");
         Assert.Contains(SettingCategories.Bots, owner.Categories);

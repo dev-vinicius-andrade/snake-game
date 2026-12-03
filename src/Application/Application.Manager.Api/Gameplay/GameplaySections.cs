@@ -55,8 +55,9 @@ public static class GameplaySections
         .ToArray();
 
     /// <summary>
-    /// The groups with a setting only the owner may see (<c>botCareer</c>): left out, whole, of every config handed to anyone else (the admin page of a
-    /// plain admin, the game servers), and never changed by a whole-config save of anyone else.
+    /// The groups with a setting only the owner may see (<c>botCareer</c>, <c>bots</c>, <c>botBrain</c>): left out, whole, of every config handed to anyone
+    /// else (the admin page of a plain admin; the game servers get the ones they play by, <see cref="ForGameServers"/>), and never changed by a whole-config
+    /// save of anyone else.
     /// </summary>
     public static IReadOnlyList<Section> OwnerOnly { get; } = All
         .Where(section => GameSettings.Schema.Any(setting => setting.OwnerOnly && setting.Key.StartsWith(section.Name + ".", StringComparison.Ordinal)))
@@ -74,12 +75,28 @@ public static class GameplaySections
     /// </summary>
     public static IReadOnlyList<Section> Stored { get; } = [.. All, RuleMechanics];
 
+    /// <summary>
+    /// The <see cref="OwnerOnly"/> groups only the manager reads (<c>botCareer</c>): left out of the config handed to the game servers too. The owner-only
+    /// groups the game servers play by (<see cref="IGameServerSettingsGroup"/>: <c>bots</c>, <c>botBrain</c>) are not among them.
+    /// </summary>
+    public static IReadOnlyList<Section> ManagerOnly { get; } = OwnerOnly
+        .Where(section => !typeof(IGameServerSettingsGroup).IsAssignableFrom(section.Property.PropertyType))
+        .ToArray();
+
     /// <summary><paramref name="document"/> as JSON, the way the config is written, with the <see cref="OwnerOnly"/> groups left out of its config.</summary>
-    public static JsonNode WithoutOwnerOnly(GameplayDocument document)
+    public static JsonNode WithoutOwnerOnly(GameplayDocument document) => Without(document, OwnerOnly);
+
+    /// <summary>
+    /// <paramref name="document"/> as the game servers fetch it (<c>GET /gameplay</c>, the game servers' API key): without the <see cref="ManagerOnly"/>
+    /// groups, with the owner-only groups they play by. Never for anyone else.
+    /// </summary>
+    public static JsonNode ForGameServers(GameplayDocument document) => Without(document, ManagerOnly);
+
+    private static JsonNode Without(GameplayDocument document, IReadOnlyList<Section> sections)
     {
         ArgumentNullException.ThrowIfNull(document);
         var node = JsonSerializer.SerializeToNode(document, GameplayConfig.Json)!;
-        if (node["config"] is JsonObject config) Strip(config);
+        if (node["config"] is JsonObject config) Strip(config, sections);
         return node;
     }
 
@@ -88,13 +105,13 @@ public static class GameplaySections
     {
         ArgumentNullException.ThrowIfNull(config);
         var node = JsonSerializer.SerializeToNode(config, GameplayConfig.Json)!;
-        if (node is JsonObject json) Strip(json);
+        if (node is JsonObject json) Strip(json, OwnerOnly);
         return node;
     }
 
-    private static void Strip(JsonObject config)
+    private static void Strip(JsonObject config, IReadOnlyList<Section> sections)
     {
-        foreach (var section in OwnerOnly)
+        foreach (var section in sections)
         {
             var name = config.Select(property => property.Key).FirstOrDefault(key => string.Equals(key, section.Name, StringComparison.OrdinalIgnoreCase));
             if (name is not null) config.Remove(name);

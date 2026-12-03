@@ -64,6 +64,33 @@ public sealed class AccountsWiringTests : IDisposable
     }
 
     [Fact]
+    public void AddAccounts_TheSkillsOfABot_FollowTheBotBrainOfTheGameplayConfigInForce()
+    {
+        var gameplay = NSubstitute.Substitute.For<Application.Manager.Api.Gameplay.IGameplayConfigStore>();
+        var config = new Domain.Game.Rules.GameplayConfig();
+        gameplay.Current.Returns(_ => new Domain.Game.Rules.GameplayDocument("r1", config));
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [AccountsServiceCollectionExtensions.StorePathKey] = string.Empty })
+            .Build();
+        using var provider = new ServiceCollection().AddLogging().AddSingleton(gameplay).AddAccounts(configuration).BuildServiceProvider();
+        var skills = provider.GetRequiredService<SkillService>();
+        var accounts = Enumerable.Range(1, 30).Select(index => new Guid(index, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7)).ToArray();
+        var before = accounts.Select(account => skills.BotRanks(account, 20)).ToArray();
+        Assert.Equal(accounts.Select(account => Domain.Game.Rules.SkillRanks.Format(skills.Tree.AutoSpend(20, Seed(account)))), before);
+
+        config = Domain.Game.Settings.GameSettings.Apply(config, [new Domain.Game.Settings.SettingChange("botBrain.likedBranchWeight", 50)]);
+
+        Assert.NotEqual(before, accounts.Select(account => skills.BotRanks(account, 20)).ToArray());
+    }
+
+    /// <summary>The seed the skill service draws a bot's points from, as it works it out.</summary>
+    private static int Seed(Guid accountId)
+    {
+        var bytes = accountId.ToByteArray();
+        return BitConverter.ToInt32(bytes, 0) ^ BitConverter.ToInt32(bytes, 8);
+    }
+
+    [Fact]
     public void AddAccounts_WithoutAGameplayStore_TheSkillTreeIsTheBuiltIn()
     {
         using var provider = Provider(string.Empty);

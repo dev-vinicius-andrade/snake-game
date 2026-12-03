@@ -105,7 +105,8 @@ public static class AccountsServiceCollectionExtensions
             // The tree of the gameplay config in force (skillTree.*, docs/GAME_SETTINGS.md): the game servers read the same numbers.
             var gameplay = provider.GetService<IGameplayConfigStore>();
             return new SkillService(provider.GetRequiredService<ISkillStore>(), provider.GetRequiredService<ProgressionService>(),
-                () => gameplay is null ? SkillTree.Default : SkillTree.Of(gameplay.Current.Config.SkillTree ?? SkillTreeSettings.Defaults));
+                () => gameplay is null ? SkillTree.Default : SkillTree.Of(gameplay.Current.Config.SkillTree ?? SkillTreeSettings.Defaults),
+                () => gameplay?.Current.Config.BotBrain ?? BotBrainOptions.Defaults);
         });
         if (configuration.HasDatabase())
             services.AddSingleton<IControlPreferenceStore, EfControlPreferenceStore>();

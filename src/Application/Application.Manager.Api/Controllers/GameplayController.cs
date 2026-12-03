@@ -16,10 +16,13 @@ public class GameplayController(IGameplayConfigStore store, GameplayRevisions? r
     /// <summary>The longest a game server's request for a new revision is held.</summary>
     public const int MaxWaitSeconds = 30;
 
-    /// <summary>The config in force, without the owner-only groups (bot careers): a game server has no use for them (docs/GAME_SETTINGS.md).</summary>
+    /// <summary>
+    /// The config in force as the game servers play by it: with the owner-only groups they need (bots, botBrain), without the ones only the manager
+    /// reads (bot careers) (docs/GAME_SETTINGS.md). The game servers' API key only: no admin page, MCP key or browser reads this.
+    /// </summary>
     [HttpGet]
     [ApiKeyAuth]
-    public IActionResult Get() => Json(GameplaySections.WithoutOwnerOnly(store.Current));
+    public IActionResult Get() => Json(GameplaySections.ForGameServers(store.Current));
 
     /// <summary>
     /// <c>{ revision }</c> as soon as the revision in force is not <paramref name="after"/>, or after <paramref name="wait"/> seconds (at most

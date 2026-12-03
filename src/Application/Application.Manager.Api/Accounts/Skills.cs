@@ -63,6 +63,7 @@ public sealed class SkillService
     private readonly ISkillStore _store;
     private readonly ProgressionService _progression;
     private readonly Func<SkillTree> _treeInForce;
+    private readonly Func<BotBrainOptions> _botBrainInForce;
 
     public SkillService(ISkillStore store, ProgressionService progression, SkillTree? tree = null)
         : this(store, progression, () => tree ?? SkillTree.Default)
@@ -70,7 +71,8 @@ public sealed class SkillService
     }
 
     /// <param name="treeInForce">The tree now, asked on every call: the one of the gameplay config in force, so a change of its numbers counts at once.</param>
-    public SkillService(ISkillStore store, ProgressionService progression, Func<SkillTree> treeInForce)
+    /// <param name="botBrainInForce">The bot brain settings now (<c>botBrain.*</c>, owner only), asked on every call; the defaults when left out.</param>
+    public SkillService(ISkillStore store, ProgressionService progression, Func<SkillTree> treeInForce, Func<BotBrainOptions>? botBrainInForce = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(progression);
@@ -78,6 +80,7 @@ public sealed class SkillService
         _store = store;
         _progression = progression;
         _treeInForce = treeInForce;
+        _botBrainInForce = botBrainInForce ?? (() => BotBrainOptions.Defaults);
     }
 
     /// <summary>The tree in force.</summary>
@@ -129,7 +132,7 @@ public sealed class SkillService
     /// The ranks of a bot snake's account (docs/BOTS.md): every point its level gives, spent the way a player might, always the same for
     /// the account. A bot has the skills of a person of its level who spends them all, and nothing of it is stored.
     /// </summary>
-    public string? BotRanks(Guid accountId, int level) => SkillRanks.Format(Tree.AutoSpend(level, SeedOf(accountId)));
+    public string? BotRanks(Guid accountId, int level) => SkillRanks.Format(Tree.AutoSpend(level, SeedOf(accountId), _botBrainInForce() ?? BotBrainOptions.Defaults));
 
     private static int SeedOf(Guid accountId)
     {
