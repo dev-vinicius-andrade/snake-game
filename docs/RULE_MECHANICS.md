@@ -1,4 +1,4 @@
-# Rule mechanics (domain and game server built; storage, routes, MCP and admin page to come)
+# Rule mechanics (domain, game server and manager built; admin page to come)
 
 An administrator **adds a mechanic with no deploy**: "a kill of a much bigger snake gives 3 s of speed", "eating while boosting heals a little",
 "every 30 s near the zone's rim costs 2 mass". A **rule** is one **trigger** (a moment the game already has) + one **condition** (an expression
@@ -10,10 +10,9 @@ fail-safe.
 **Built** (Domain.Game and the game server): the model and its JSON, the checks (`RuleMechanicRules`), the ten triggers hooked in the game, the
 seven effects through the paths the game has, the runner of the room loop with its limits, `GameplayConfig.RuleMechanics` applied with the
 config revision, the coins and experience of rules counted per life and sent in the life's report, the level-up kept until the next spawn.
-**Not built yet** (wave 2): the manager's table `rule_mechanics` and its routes, the MCP tools (`rule_mechanics`, `save_rule_mechanic`, ... and
-one pair per rule, `rule_<id>` / `change_rule_<id>`), the **Mechanics** tab, the room switch `rule:<id>` in **Configure**, and the payout of
-`ruleCoins` / `ruleXp` by the manager with its caps per account and day. Until then a rule reaches the game only in a config saved whole with
-a `ruleMechanics` list (the file store keeps it; the database store does not yet).
+**Built in the manager** (see [The manager](#the-manager)): storage as a row of `gameplay_sections` (no table of its own), `RuleMechanicsAdmin`, the
+routes under `/admin/rule-mechanics`, the MCP tools and one pair of tools per rule. **Not built yet**: the **Mechanics** tab, the room switch
+`rule:<id>` in **Configure**, and the payout of `ruleCoins` / `ruleXp` by the manager with its caps per account and day.
 
 ## A rule
 
@@ -30,7 +29,7 @@ out). An expression field may also be sent as a JSON number (`"seconds": 3` read
 |---|---|---|
 | `id` | `[a-z0-9-]`, unique; a room switches it as `rule:<id>` | 2 to 40 characters; at most 30 rules |
 | `status` | `Off` (never runs), `Trial` (only in rooms switched on), `Live` (every room unless switched off) | |
-| `version` | the shape of the rule, `1` | |
+| `version` | counts the saves of the rule: the manager makes a rule at 1, raises it on every change, and refuses a save sent with another than the stored one | 1 or more |
 | `nameEn`, `namePt`, `description` | for the administrators; optional (the id stands in for the name) | names 40, description 300 characters; no control characters, no `<` `>` |
 | `trigger` | one of the table below | |
 | `when` | condition: not 0 fires; empty or left out: always | the formula limits (500 characters, depth 32) |
@@ -116,14 +115,56 @@ with the life's other coins (`CoinRules`, a part `rules`) and experience (`XpRul
 only the names of its trigger and, on the formulas' sample grid over the inputs it reads (with the settings at the config's values), give finite
 values inside its field's range (the condition: finite). At run time the caps hold anyway, also where the grid did not look.
 
+## The manager
+
+**Storage.** The rules are `GameplayConfig.RuleMechanics`, so they reach the game servers with the config's revision like everything else. With a database
+they are one row of `gameplay_sections`, `ruleMechanics`, the list as JSON (`GameplaySections.RuleMechanics`, saved and read with the settings groups by
+`GameplaySectionMapper`): no table and no migration of their own. Without the `GameplaySections` migration a save that holds rules is refused with the reason.
+A whole-config save that does not carry `ruleMechanics` (the old Gameplay tab's `PUT /admin/gameplay`, an import of the game settings, a preset) keeps the
+stored rules, as it keeps the settings groups and custom events.
+
+**`RuleMechanicsAdmin`** (`Gameplay/`) is the one service: list, get, check, save, set the status, delete, evaluate. A save creates a rule at version 1, or
+replaces the one with its id when it carries the stored `version` (then one more); another version is refused as stale; the same rule again changes
+nothing. Any administrator may do everything, Live included (decision 7). Every change goes to the change log (`mcp_changes`, read by `mcp_changes` and
+`game_setting_changes`) with who made it: `admin` / `owner` for the admin page, `mcp` and the key's label for MCP, and the tool (`save_rule_mechanic`,
+`set_rule_mechanic_status`, `delete_rule_mechanic`, or `change_rule_<id>`). A problem is always `path: message`, the path as the checks name the field
+(`when`, `effects[1].amount`, `everySeconds`; none for the list's own, "There may be at most 30 rule mechanics.").
+
+**Routes** (`AdminRuleMechanicsController`, admin auth; JSON camel case, enums by name as `GameplayConfig.Json`):
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /admin/rule-mechanics` | | `{ rules: RuleMechanicDefinition[], options }` |
+| `GET /admin/rule-mechanics/options` | | `options` (below) |
+| `GET /admin/rule-mechanics/{id}` | | the rule, or 404 |
+| `POST /admin/rule-mechanics/check` | a rule | `{ problems: string[] }` (empty: it would be accepted); 400 `{ problems }` when the body is no rule |
+| `POST /admin/rule-mechanics/evaluate` | `{ trigger, expression, inputs: { name: number } }` | `{ value }`; 400 `{ problems }` for an unknown trigger, an input the trigger does not have (or not a number), an expression that does not parse or gives no number. An input left out is at its example; every input is kept in its range as at run time; the settings are those in force |
+| `PUT /admin/rule-mechanics/{id}` | a rule (its `id` is the route's) | 200 `{ rule }` (version raised); 400 `{ problems }`; 409 `{ problems }` when `version` is stale |
+| `PUT /admin/rule-mechanics/{id}/status` | `{ status }` | 200 `{ rule }`; 404; 400 `{ problems }` for no status |
+| `DELETE /admin/rule-mechanics/{id}` | | 204; 404 |
+
+`options` = `{ triggers: [{ name, inputs: [{ name, min, max }] }], commonInputs: [{ name, min, max }], effects: [{ name, fields: string[] }], targets,
+statuses, powerUpKinds, settingInputs, limits }`: a trigger's `inputs` are its own (the common ones are `commonInputs`); an effect's `fields` are the ones it
+reads, `kind` first for a power-up, then its expressions, then its switch (`canKill`, `headsToo`); `settingInputs` are the number settings an expression may
+read by name (`RuleMechanicSettings`, never an owner-only one); `limits` every public constant of `RuleMechanicLimits` by its name in camel case
+(`maxRules`, `maxGiveMass`, ...). Built from the domain (`RuleMechanicOptions`), so a trigger, effect or limit added there shows with no code.
+
+**MCP** ([MCP.md](MCP.md)): `rule_mechanics`, `rule_mechanic_options`, `check_rule_mechanic`, `evaluate_rule_expression` (read); `save_rule_mechanic`,
+`set_rule_mechanic_status`, `delete_rule_mechanic` (two calls, any admin key); and for each stored rule its own pair, `rule_<id>` and `change_rule_<id>`
+(dashes as underscores; typed arguments `when`, `chance`, `cooldownSeconds`, `mostPerLife`, `everySeconds`, `status`, and `effect<N><Field>` for each
+effect's numbers, effect 1 the first), a typed front over the same plan and service as `save_rule_mechanic`.
+
 ## Code
 
 | Piece | Where |
 |---|---|
+| Manager: storage, service, words, options | `GameplaySections.RuleMechanics`, `Persistence/GameplaySectionMapper.cs`, `Gameplay/RuleMechanicsAdmin.cs`, `RuleMechanicWords.cs`, `RuleMechanicOptions.cs` |
+| Manager: routes | `Controllers/AdminRuleMechanicsController.cs` |
+| Manager: MCP | `Mcp/Tools/RuleMechanicReadTools.cs`, `RuleMechanicWriteTools.cs`, `Mcp/McpRuleMechanicWrites.cs`, `RuleMechanicParts.cs`, `Mcp/Generated/RuleMechanicToolSource.cs` |
 | Model, limits, inputs, checks | `Domain.Game/Rules/RuleMechanicDefinition.cs`, `RuleMechanicLimits.cs`, `RuleMechanicInputs.cs`, `RuleMechanicRules.cs` |
 | Rules in force, compiled | `Domain.Game/Services/RuleMechanicCatalog.cs` (applied by `GameplayApplier`) |
 | Moments, level-ups | `Domain.Game/Services/RuleMoments.cs` (level-ups set by `HttpStatsReporter`) |
 | Runner | `Domain.Game/Services/RuleRunner.cs` (called by `GameWorkerService`) |
 | Hooks and effect paths | `Domain.Game/Services/GameStateService.Rules.cs` (`IRuleWorld`) |
 | Coins and experience of a life | `Domain.Game/Stats/LifeStats.cs`, `LifeStatsReport`, `StatsReportBody` |
-| Tests | `RuleMechanicRulesTests`, `RuleRunnerTests`, `GameStateServiceRulesTests`, `LifeStatsRuleRewardsTests` (Domain.Game.Tests); `RuleMechanicsTests` (game server, the example of the design) |
+| Tests | `RuleMechanicRulesTests`, `RuleRunnerTests`, `GameStateServiceRulesTests`, `LifeStatsRuleRewardsTests` (Domain.Game.Tests); `RuleMechanicsTests` (game server, the example of the design); `RuleMechanicsAdminTests`, `RuleMechanicsEndpointTests`, `McpRuleMechanicTests`, `McpRuleMechanicGeneratedToolsTests`, `EfGameplaySectionsTests` (manager) |

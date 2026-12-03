@@ -341,11 +341,12 @@ a calculator (one number field per input, starting at its example, and the outpu
 `shooterSize` with `targetSize` at its example for the damage formulas; 41 points from the evaluate route; small inline SVG, axis ends
 labelled). Reset to default as any setting.
 
-## 3c. Phase 7: rule mechanics (owner's answers in; domain and game server built)
+## 3c. Phase 7: rule mechanics (owner's answers in; domain, game server and manager built)
 
 **Status**: domain and game server built ([RULE_MECHANICS.md](../RULE_MECHANICS.md): the JSON shape, where each trigger is hooked, the caps);
-the example below passes as a game-server test (`RuleMechanicsTests`). Not built: the manager's table, routes and MCP tools, the Mechanics tab, and
-the payout of `ruleCoins` / `ruleXp` with the caps per account and day. Choices made while building: names are optional (the id stands in);
+the example below passes as a game-server test (`RuleMechanicsTests`). Manager built: storage as a row of `gameplay_sections` (no table, no migration),
+`RuleMechanicsAdmin`, the routes (plus `POST .../evaluate` for the calculator), the generic MCP tools and one pair per rule; `version` now counts a rule's
+saves, so a stale edit is refused (409). Not built: the Mechanics tab, and the payout of `ruleCoins` / `ruleXp` with the caps per account and day. Choices made while building: names are optional (the id stands in);
 the language has no `and`/`or` (a product of comparisons is "both"); `EnterEvent` counts the circles of custom events and the maze;
 `Tick`'s `distanceToEdge` is from the safe zone's rim; `livesKept` is 1 when the snake came back with a kept life; expressions may also read the
 number settings of the game by name.
@@ -421,7 +422,7 @@ Achievements stay out of reach of rules. No effect names a player or shows text:
 
 ### Storage, HTTP, MCP, admin page
 
-- `GameplayConfig.RuleMechanics` (list), one table `rule_mechanics` (one migration, applied when the owner says), delivered with the
+- `GameplayConfig.RuleMechanics` (list), stored as one row of `gameplay_sections` (built so: no table of its own, no migration), delivered with the
   config revision like custom events. A save without the field keeps the stored ones.
 - Routes under the admin auth: `GET /admin/rule-mechanics`, `GET /admin/rule-mechanics/options` (triggers, inputs, effects and caps),
   `POST .../check` (errors with position, sample outputs per expression), `PUT .../{id}`, `PUT .../{id}/status`, `DELETE .../{id}`.

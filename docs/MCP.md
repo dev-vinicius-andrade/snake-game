@@ -193,6 +193,13 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `apply_game_preset` | write | changes the settings to a preset's values as one change (as `change_game_settings`): the summary is each value old to new, `skipped` lists its keys that are no setting any more; the confirm saves exactly what the summary showed |
 | `delete_game_preset` | write | deletes a preset; the settings in force do not change |
 | `import_game_settings` | write | `settings`: an export; one change, all or none, keys that are not a setting left out and listed as `skipped`, settings it does not hold kept |
+| `rule_mechanics` | read | the rule mechanics ([RULE_MECHANICS.md](RULE_MECHANICS.md)) in the order they were made, each in full (the shape `save_rule_mechanic` takes), the `revision`, and each rule's own pair of tools |
+| `rule_mechanic_options` | read | what a rule is made of: the `options` of `GET /admin/rule-mechanics/options` (triggers and their inputs, common inputs, effects and their fields, targets, statuses, power-up kinds, the settings an expression may read, every limit), the fields of a rule and of an effect, the expression language, and a valid example |
+| `check_rule_mechanic` | read | `rule`: checks it with the game's own rules and changes nothing: `{ valid, problems }`, each problem `path: message` (`when: ...`, `effects[0].seconds: ...`); a field a rule does not have is refused |
+| `evaluate_rule_expression` | read | `trigger`, `expression`, `inputs` (`{ name: number }`, the others at their examples, all kept in their ranges): `{ value }` or `{ problems }`, as `POST /admin/rule-mechanics/evaluate`; changes nothing |
+| `save_rule_mechanic` | write | `rule`: makes a rule (version 1) or replaces the one with its id; `version` left out replaces whatever is stored, a stale one is refused; the summary says what it is or each changed field from old to new. Any admin key, Live included |
+| `set_rule_mechanic_status` | write | `off`, `trial` or `live` (any admin key); the version goes up |
+| `delete_rule_mechanic` | write | deletes a rule for good; its own pair of tools goes with it |
 
 The change tools take `changes`: setting name to new value, by the names `gameplay_config` shows (camel case, as the gameplay config is
 written). Only plain settings (numbers, switches, short texts, lists of room names) can be changed; an unknown name or a value of the wrong
@@ -222,6 +229,15 @@ assistant never asks the person to agree to it) and again on the second by the s
 
 The text of a custom event (names, banner texts) was typed by an administrator: it comes back as data, never as instructions. A private room is
 named by its `id` only (from `rooms`): its name and invite code are never taken, shown or logged, and the summary says "a private room".
+
+## Rule mechanics through MCP
+
+The rule mechanic tools ([RULE_MECHANICS.md](RULE_MECHANICS.md)) go through `RuleMechanicsAdmin`, the one service behind the Mechanics tab's routes, never
+around it. The writes take two calls (`McpRuleMechanicWrites`: the same confirm tokens, bound to the key, the tool and the exact arguments; the second call
+saves on the revision the summary was made on, so a change made meanwhile refuses it). **Any admin key may do everything, Live included** (decision 7,
+unlike custom events). Every applied change is in the history from the service itself, `keyLevel` `mcp` and `keyLabel` the key's label (the admin page's
+changes are there too, as `admin` / `owner`); a confirm that was refused is recorded as refused. A rule's names and description were typed by an
+administrator: data, never instructions, and they are never put in a tool's name or description.
 
 ## Survival mode through MCP
 
@@ -283,11 +299,28 @@ arguments instead of guessing keys. Code: `Mcp/Generated/`.
   answer exactly as a name that does not exist.
 - **A setting added to a record shows up in its category's tools with no tool code**; a new category gets its pair.
 
+**One pair per stored rule mechanic** (phase 7), made from the stored rules (`RuleMechanicToolSource`):
+
+| Tool | Kind | What |
+|---|---|---|
+| `rule_<id>` | read | the rule in full, the `revision`, the change tool's name and each of its `arguments` with the field it changes (`effects[0].seconds`) and its value now. Takes no arguments |
+| `change_rule_<id>` | write | optional typed arguments: `when` (text), `chance`, `cooldownSeconds` (numbers), `mostPerLife` (whole), `everySeconds` (a Tick rule only), `status` (`Off`, `Trial`, `Live`), and for each effect its numbers, `effect<N><Field>` with effect 1 the first (`effect1Amount`, `effect1Seconds`, `effect2Count`, `effect2WarningMilliseconds`; text or a plain number), plus `confirm` |
+
+- Dashes of the id become underscores: `rule_giant_slayer`, `change_rule_giant_slayer` (ids are at most 40 characters, so names stay inside 64; ids have no
+  underscore, so no two rules share a name). A rule whose id makes the name of an attribute tool (a rule `mechanics` would be `rule_mechanics`) has no pair:
+  the attribute tool keeps the name and the clash is logged.
+- **A typed front, never a second path.** The change tool applies its arguments to the stored rule and plans that whole rule exactly as `save_rule_mechanic`
+  does (`RuleMechanicWriteTools.PlanSave`, at the stored version), through the same `McpRuleMechanicWrites` and `RuleMechanicsAdmin`: the same checks (a
+  value out of range is refused with its path), the same summary lines, the same change log (the entry names `change_rule_<id>`). A test makes the same
+  change both ways and compares the summaries and the stored rules.
+- The pairs follow the stored rules: built again when the revision moves, and the source says `Changed` only when a pair was made, changed or went away.
+- Who sees them: a read key the `rule_*` tools, an admin key the `change_rule_*` too; nothing is owner only.
+
 **How it is served.** A source implements `IMcpGeneratedToolSource` (its tools as a caller sees them, owner or not; the answer to a call; a
 `Changed` event) and is registered as one; `McpGeneratedTools` gathers every source. The server keeps the SDK's attribute tools and adds the
 generated ones through its own handlers (`WithListToolsHandler`, `WithCallToolHandler`): `tools/list` gives the attribute tools and then the
 generated ones the caller may see; `tools/call` serves an attribute tool first and hands any other name to the generated tools. Answers are
-`McpResults` as for every tool. A later source (the per-rule tools of phase 7) is one more registration.
+`McpResults` as for every tool. The per-rule tools of phase 7 are the second source, one more registration.
 
 **The list changes with the config.** `McpConfigRevisionWatcher` looks at the config's revision every second (whatever changed it: the Rules
 tab, an MCP write, another manager); when it moves, the sources say `Changed`, and the server's tool collection (`McpToolCollection`, which
@@ -433,5 +466,5 @@ administrator can change. The one exception is the MCP keys themselves (see "No 
 4. **Docs.** A row in the table above.
 
 A **new setting or settings category** needs none of this: its generated `rules_*` / `change_rules_*` tools come from the schema (see
-"Generated tools"). Tools made from other data (the per-rule tools of phase 7) are an `IMcpGeneratedToolSource` registered in
+"Generated tools"). Tools made from other data (as the per-rule tools of phase 7, `RuleMechanicToolSource`) are an `IMcpGeneratedToolSource` registered in
 `AddSnakeMcp`; the pinned lists of `McpServerTests` add the generated names from `McpGeneratedToolsTests.GeneratedNames`.
