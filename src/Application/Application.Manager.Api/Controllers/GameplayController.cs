@@ -140,42 +140,73 @@ public class AdminGameplayController(IGameplayConfigStore store, CustomEventsAdm
         return Json(PerkScriptChecker.Check(script));
     }
 
+    /// <summary>The most times a save that names no revision is tried again when another save lands between reading the config and saving it.</summary>
+    private const int SaveAttempts = 5;
+
+    /// <summary>
+    /// Saves the whole config (the Gameplay tab): 200 with the document saved; 400 <c>{ error }</c>; 403 for a Live custom event by anyone but the owner;
+    /// 409 <c>{ error: "revisionChanged", revision }</c> when <paramref name="expectedRevision"/> (the query, or <c>expectedRevision</c> in the body) is not
+    /// the revision in force. The settings groups and the rule mechanics (<see cref="GameplaySections.Stored"/>) are never changed here: the stored ones
+    /// are kept, read where the save happens, so nothing saved meanwhile through their own services is put back.
+    /// </summary>
     [HttpPut]
-    public async Task<IActionResult> Put(CancellationToken cancellationToken = default)
+    public async Task<IActionResult> Put([FromQuery] string? expectedRevision = null, CancellationToken cancellationToken = default)
     {
         GameplayConfig? config;
         HashSet<string> sent;
+        string? bodyRevision = null;
         try
         {
             using var body = await JsonDocument.ParseAsync(Request.Body, cancellationToken: cancellationToken);
-            config = body.RootElement.ValueKind == JsonValueKind.Object ? body.RootElement.Deserialize<GameplayConfig>(GameplayConfig.Json) : null;
-            sent = body.RootElement.ValueKind == JsonValueKind.Object
-                ? body.RootElement.EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.OrdinalIgnoreCase)
-                : [];
+            var isObject = body.RootElement.ValueKind == JsonValueKind.Object;
+            config = isObject ? body.RootElement.Deserialize<GameplayConfig>(GameplayConfig.Json) : null;
+            sent = isObject ? body.RootElement.EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.OrdinalIgnoreCase) : [];
+            if (isObject)
+            {
+                var revision = body.RootElement.EnumerateObject()
+                    .FirstOrDefault(property => string.Equals(property.Name, ExpectedRevisionField, StringComparison.OrdinalIgnoreCase));
+                if (revision.Value.ValueKind == JsonValueKind.String) bodyRevision = revision.Value.GetString();
+            }
         }
         catch (JsonException)
         {
             return BadRequest(new { error = "That is not a valid gameplay config." });
         }
         if (config is null) return BadRequest(new { error = "The gameplay config is missing." });
-        var stored = store.Current.Config;
+        var wanted = !string.IsNullOrWhiteSpace(expectedRevision) ? expectedRevision : string.IsNullOrWhiteSpace(bodyRevision) ? null : bodyRevision;
         var hasCustomEvents = sent.Contains("customEvents");
-        // A save that says nothing of the custom events (the Gameplay tab, an older page) keeps them; they are edited on the Events tab.
-        if (!hasCustomEvents) config = config with { CustomEvents = stored.CustomEvents };
-        else if (customEvents is not null && !customEvents.MaySave(config.CustomEvents, new CustomEventActor(AdminAuth.IsOwner(HttpContext))))
+        if (hasCustomEvents && customEvents is not null && !customEvents.MaySave(config.CustomEvents, new CustomEventActor(AdminAuth.IsOwner(HttpContext))))
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "ownerOnly", message = "Only the owner (with the admin key) can put an event Live or change a Live one." });
-        // The settings groups (snakeRules, massDamage, ...: the Rules tab, through GameSettingsService) and the rule mechanics (the Mechanics tab, through
-        // RuleMechanicsAdmin) are never changed here, whatever the body carries: those services validate, log and push every change, and a page that
-        // loaded the whole config before a change made there would otherwise put the old values back. The stored ones always stay.
-        config = GameplaySections.Keep(config, stored, GameplaySections.Stored);
+        var received = config;
+        GameplayDocument? saved = null;
         try
         {
-            return Json(Shown(store.Update(config)));
+            // Without a revision the save is made on the one in force, and tried again if another save lands in between: what it keeps is read inside.
+            for (var attempt = 0; saved is null && attempt < (wanted is null ? SaveAttempts : 1); attempt++)
+                saved = store.UpdateIf(wanted ?? store.Current.Revision, stored => Merged(received, stored, hasCustomEvents));
         }
         catch (ArgumentException exception)
         {
             return BadRequest(new { error = exception.Message });
         }
+        return saved is null
+            ? Conflict(new { error = "revisionChanged", revision = store.Current.Revision })
+            : Json(Shown(saved));
+    }
+
+    /// <summary>The body field a <see cref="Put"/> may name its revision in, as <c>PATCH /admin/gameplay/settings</c> does.</summary>
+    public const string ExpectedRevisionField = "expectedRevision";
+
+    /// <summary>
+    /// What a whole-config save makes of the config in force, <paramref name="stored"/>: what was sent, but the custom events when it says nothing of them
+    /// (the Gameplay tab, an older page: they are edited on the Events tab), and always the stored settings groups and rule mechanics. Those change through
+    /// GameSettingsService (the Rules tab) and RuleMechanicsAdmin (the Mechanics tab), which validate, log and push every change; a page that loaded the whole
+    /// config before a change made there would otherwise put the old values back.
+    /// </summary>
+    internal static GameplayConfig Merged(GameplayConfig sent, GameplayConfig stored, bool hasCustomEvents)
+    {
+        var merged = hasCustomEvents ? sent : sent with { CustomEvents = stored.CustomEvents };
+        return GameplaySections.Keep(merged, stored, GameplaySections.Stored);
     }
 
     private new JsonResult Json(object value) => new(value, GameplayConfig.Json);

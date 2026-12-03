@@ -58,12 +58,14 @@ public sealed class CustomEventsAdmin(IGameplayConfigStore store, RoomAdminServi
         ArgumentNullException.ThrowIfNull(actor);
         lock (_lock)
         {
-            var current = store.Current.Config.CustomEvents;
-            var index = current.FindIndex(other => SameId(other.Id, definition.Id));
-            var next = current.ToList();
-            if (index >= 0) next[index] = definition;
-            else next.Add(definition);
-            return Commit(current, next, actor, definition.Id);
+            return Commit(current =>
+            {
+                var index = current.FindIndex(other => SameId(other.Id, definition.Id));
+                var next = current.ToList();
+                if (index >= 0) next[index] = definition;
+                else next.Add(definition);
+                return next;
+            }, actor, definition.Id);
         }
     }
 
@@ -73,12 +75,17 @@ public sealed class CustomEventsAdmin(IGameplayConfigStore store, RoomAdminServi
         ArgumentNullException.ThrowIfNull(actor);
         lock (_lock)
         {
-            var current = store.Current.Config.CustomEvents;
-            var index = current.FindIndex(other => SameId(other.Id, id));
-            if (index < 0) return new CustomEventResult(CustomEventOutcome.NotFound);
-            var next = current.ToList();
-            next[index] = next[index] with { Status = status };
-            return Commit(current, next, actor, next[index].Id);
+            var found = Find(store.Current.Config.CustomEvents, id);
+            if (found is null) return new CustomEventResult(CustomEventOutcome.NotFound);
+            return Commit(current =>
+            {
+                var index = current.FindIndex(other => SameId(other.Id, id));
+                // Deleted in between (not through this service, which holds the lock): nothing to set.
+                if (index < 0) return null;
+                var next = current.ToList();
+                next[index] = next[index] with { Status = status };
+                return next;
+            }, actor, found.Id);
         }
     }
 
@@ -87,12 +94,25 @@ public sealed class CustomEventsAdmin(IGameplayConfigStore store, RoomAdminServi
     {
         lock (_lock)
         {
-            var current = store.Current.Config.CustomEvents;
-            if (Find(current, id) is null) return new CustomEventResult(CustomEventOutcome.NotFound);
-            store.Update(store.Current.Config with { CustomEvents = current.Where(other => !SameId(other.Id, id)).ToList() });
-            return new CustomEventResult(CustomEventOutcome.Done);
+            for (var attempt = 0; attempt < SaveAttempts; attempt++)
+            {
+                var document = store.Current;
+                var current = document.Config.CustomEvents;
+                if (Find(current, id) is null) return new CustomEventResult(CustomEventOutcome.NotFound);
+                var next = current.Where(other => !SameId(other.Id, id)).ToList();
+                if (store.UpdateIf(document.Revision, config => config with { CustomEvents = next }) is not null) return new CustomEventResult(CustomEventOutcome.Done);
+            }
+            return new CustomEventResult(CustomEventOutcome.Invalid, Problems: [Busy]);
         }
     }
+
+    /// <summary>
+    /// The most times a change is worked out again when another save (the Rules tab, a rule mechanic, the MCP server) lands between reading the config and
+    /// saving it: each save is made on the revision it was worked out on, so nothing saved meanwhile is put back.
+    /// </summary>
+    private const int SaveAttempts = 5;
+
+    private const string Busy = "The gameplay config kept changing while the custom events were being saved; nothing was saved.";
 
     /// <summary>
     /// Starts the event in the room now ("Start now"), for trying it: it must be on in the room (a Trial one switched on there with
@@ -117,20 +137,32 @@ public sealed class CustomEventsAdmin(IGameplayConfigStore store, RoomAdminServi
     public bool MaySave(IReadOnlyList<CustomEventDefinition> next, CustomEventActor actor)
         => actor.IsOwner || CustomEventRules.LiveChanges(store.Current.Config.CustomEvents, next).Count == 0;
 
-    private CustomEventResult Commit(List<CustomEventDefinition> current, List<CustomEventDefinition> next, CustomEventActor actor, string id)
+    /// <summary>
+    /// Works <paramref name="change"/> out of the custom events in force (null: there is nothing to change any more) and saves it on the revision it was
+    /// worked out on; again, from the new config, when another save landed in between.
+    /// </summary>
+    private CustomEventResult Commit(Func<List<CustomEventDefinition>, List<CustomEventDefinition>?> change, CustomEventActor actor, string id)
     {
-        if (!actor.IsOwner && CustomEventRules.LiveChanges(current, next).Count > 0) return new CustomEventResult(CustomEventOutcome.OwnerOnly);
-        var problems = CustomEventRules.Problems(next);
-        if (problems.Count > 0) return new CustomEventResult(CustomEventOutcome.Invalid, Problems: problems);
-        try
+        for (var attempt = 0; attempt < SaveAttempts; attempt++)
         {
-            var saved = store.Update(store.Current.Config with { CustomEvents = next });
-            return new CustomEventResult(CustomEventOutcome.Done, Find(saved.Config.CustomEvents, id));
+            var document = store.Current;
+            var current = document.Config.CustomEvents;
+            var next = change(current);
+            if (next is null) return new CustomEventResult(CustomEventOutcome.NotFound);
+            if (!actor.IsOwner && CustomEventRules.LiveChanges(current, next).Count > 0) return new CustomEventResult(CustomEventOutcome.OwnerOnly);
+            var problems = CustomEventRules.Problems(next);
+            if (problems.Count > 0) return new CustomEventResult(CustomEventOutcome.Invalid, Problems: problems);
+            try
+            {
+                var saved = store.UpdateIf(document.Revision, config => config with { CustomEvents = next });
+                if (saved is not null) return new CustomEventResult(CustomEventOutcome.Done, Find(saved.Config.CustomEvents, id));
+            }
+            catch (ArgumentException exception)
+            {
+                return new CustomEventResult(CustomEventOutcome.Invalid, Problems: exception is CustomEventInvalidException invalid ? invalid.Problems : [exception.Message]);
+            }
         }
-        catch (ArgumentException exception)
-        {
-            return new CustomEventResult(CustomEventOutcome.Invalid, Problems: exception is CustomEventInvalidException invalid ? invalid.Problems : [exception.Message]);
-        }
+        return new CustomEventResult(CustomEventOutcome.Invalid, Problems: [Busy]);
     }
 
     private static CustomEventDefinition? Find(IEnumerable<CustomEventDefinition> events, string id) => events.FirstOrDefault(other => SameId(other.Id, id));

@@ -14,7 +14,9 @@ public static class DefaultRewardsSeed
     {
         var current = store.Current;
         if (!DefaultRewards.IsUntouched(current.Config)) return false;
-        store.Update(DefaultRewards.Apply(current.Config));
+        // On the revision it looked at, so a change saved meanwhile is never put back; then the config is not untouched any more as far as it knows.
+        if (store.UpdateIf(current.Revision, config => DefaultRewards.IsUntouched(config) ? DefaultRewards.Apply(config) : null) is not { } saved
+            || saved.Revision == current.Revision) return false;
         logger?.LogInformation("The gameplay config had no rewards; the default power-up rewards were put in");
         return true;
     }

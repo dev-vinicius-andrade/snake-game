@@ -17,7 +17,8 @@ public sealed record GameplayPlan(GameplayConfig? Config, IReadOnlyList<string> 
 /// The two calls of every gameplay write of the MCP server (docs/MCP.md). The first works out the change, runs it through the manager's own validation
 /// (<see cref="GameplayConfigStore.Prepare"/>, the same <c>EnsureValid</c> the admin page's save goes through) and answers with a plain-words summary and a
 /// confirm token bound to that change; nothing is saved. The second, with the token, saves exactly the config that was described, through
-/// <see cref="IGameplayConfigStore.Update"/> as the admin page does, provided the config did not change in between. Every applied write is logged with the
+/// <see cref="IGameplayConfigStore.UpdateIf"/> on the revision it was worked out on (compared where the save happens), so it is refused when the config
+/// changed in between; the settings groups and rule mechanics stay as stored. Every applied write is logged with the
 /// key level and label, what changed and the revisions; never a key or a token.
 /// </summary>
 public sealed class McpGameplayWrites(IGameplayConfigStore store, McpConfirmTokens tokens, McpChangeLog history, ILogger<McpGameplayWrites> logger)
@@ -84,24 +85,26 @@ public sealed class McpGameplayWrites(IGameplayConfigStore store, McpConfirmToke
                 return McpResults.Error($"That confirm token was given for another change, so it was refused and is now spent. Nothing was changed. A token only applies the exact change it was given for: call {tool} again without confirm.");
         }
         var pending = (Pending)redeemed.Payload!;
-        GameplayDocument saved;
+        GameplayDocument? saved;
         lock (_applyLock)
         {
-            if (store.Current.Revision != pending.Revision)
-            {
-                var changed = $"The gameplay config changed since this change was proposed, so nothing was applied. Call {tool} again without confirm to see the change against the config as it is now.";
-                history.Record(caller, tool, pending.Lines, applied: false, changed, pending.Revision, null);
-                return McpResults.Error(changed);
-            }
             try
             {
-                saved = store.Update(pending.Config);
+                // Saved only while the config is still at the revision the change was worked out on, compared where the save happens, so nothing saved in
+                // between (through any channel) is put back. The settings groups and the rule mechanics are never changed here: they are kept as stored.
+                saved = store.UpdateIf(pending.Revision, stored => GameplaySections.Keep(pending.Config, stored, GameplaySections.Stored));
             }
             catch (ArgumentException exception)
             {
                 var refusal = Refusal(exception);
                 history.Record(caller, tool, pending.Lines, applied: false, refusal, pending.Revision, null);
                 return McpResults.Error(refusal);
+            }
+            if (saved is null)
+            {
+                var changed = $"The gameplay config changed since this change was proposed, so nothing was applied. Call {tool} again without confirm to see the change against the config as it is now.";
+                history.Record(caller, tool, pending.Lines, applied: false, changed, pending.Revision, null);
+                return McpResults.Error(changed);
             }
         }
         history.Record(caller, tool, pending.Lines, applied: true, null, pending.Revision, saved.Revision);

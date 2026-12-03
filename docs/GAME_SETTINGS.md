@@ -179,6 +179,10 @@ The old whole-config save, `PUT /admin/gameplay` (the Gameplay tab), **never cha
 always stay, so a page that loaded the config before a change on the Rules tab cannot put the old values back, unlogged. They change only through
 the routes above (and the rule mechanics' own), which validate, log and push them. It keeps the custom events when it does not carry them.
 `GET /admin/gameplay` names those sections in `storedSections`, and the Gameplay tab leaves them out of its save.
+It may name the revision it was made on, as `?expectedRevision=` or an `expectedRevision` field of the body (as a PATCH): when the config moved on it is
+refused, `409 { error: "revisionChanged", revision }`, and nothing is saved. Without one it is made on the revision in force. Either way, what it keeps
+is read where the save happens (`UpdateIf`), and so it is for every other write of the whole config (the MCP gameplay tools such as `change_perk`, which
+are refused when the config moved on since their summary, and the custom events' service): a change saved in between is never put back.
 
 ### Presets, export, import, change log
 
