@@ -37,6 +37,22 @@ public sealed class GameplayConfigStore : IGameplayConfigStore
         }
     }
 
+    public GameplayDocument? UpdateIf(string expectedRevision, Func<GameplayConfig, GameplayConfig?> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        lock (_lock)
+        {
+            var current = _current;
+            if (current.Revision != expectedRevision) return null;
+            var changed = change(current.Config);
+            if (changed is null) return current;
+            var document = new GameplayDocument(NewRevision(), Prepare(changed));
+            Save(document);
+            _current = document;
+            return document;
+        }
+    }
+
     /// <summary>The config with the built-in perks spelled out, or an <see cref="ArgumentException"/> when it could not run.</summary>
     internal static GameplayConfig Prepare(GameplayConfig config)
     {

@@ -14,6 +14,13 @@ internal static class GameplayModel
             settings.Property(row => row.Id).ValueGeneratedNever();
             settings.Property(row => row.Revision).HasMaxLength(64).IsRequired();
         });
+        model.Entity<GameplaySectionRow>(section =>
+        {
+            section.ToTable("gameplay_sections");
+            section.HasKey(row => row.Name);
+            section.Property(row => row.Name).HasMaxLength(GameplaySectionRow.MaxName);
+            section.Property(row => row.Json).HasColumnType("jsonb").IsRequired();
+        });
         model.Entity<PerkRow>(perk =>
         {
             perk.ToTable("perks");

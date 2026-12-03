@@ -3,6 +3,23 @@ namespace Application.Manager.Api.Persistence;
 // The gameplay config as tables (docs/DATABASE.md): the perks, the prizes, the world events and the boss, and the few settings they share.
 // A save replaces all of it in one transaction, so the tables always hold one whole config, which <see cref="GameplaySettingsRow.Revision"/> names.
 
+/// <summary>
+/// One settings group of the gameplay config (<c>snakeRules</c>, <c>massDamage</c>: docs/GAME_SETTINGS.md) as JSON, in <c>gameplay_sections</c>. A new
+/// setting, or a new group, needs no new column. A group with no row reads as its defaults. Saved with the rest of the config, under its revision.
+/// </summary>
+public sealed class GameplaySectionRow
+{
+    public const int MaxName = 64;
+
+    /// <summary>The group's name, the prefix of its keys.</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>The group's record, written as the config is (camel case; jsonb on Postgres).</summary>
+    public string Json { get; set; } = "{}";
+
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
 /// <summary>The one row (<see cref="Id"/> is 1) of what is not a perk, a prize, an event or a boss: the switches, the room lifetimes and the revision.</summary>
 public sealed class GameplaySettingsRow
 {

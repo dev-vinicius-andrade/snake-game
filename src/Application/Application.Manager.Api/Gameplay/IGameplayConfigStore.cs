@@ -10,4 +10,12 @@ public interface IGameplayConfigStore
 
     /// <summary>Saves a config that holds up and makes it the current one. Throws, and changes nothing, when it does not.</summary>
     GameplayDocument Update(GameplayConfig config);
+
+    /// <summary>
+    /// Saves what <paramref name="change"/> makes of the config in force, provided its revision is still <paramref name="expectedRevision"/>; the revision is
+    /// compared where the save happens, so two writers cannot both win. Null, saving nothing, when the revision moved on. When <paramref name="change"/>
+    /// gives null there is nothing to save, and the config in force is answered as it is. Throws, and changes nothing, when <paramref name="change"/> throws
+    /// or the changed config does not hold up.
+    /// </summary>
+    GameplayDocument? UpdateIf(string expectedRevision, Func<GameplayConfig, GameplayConfig?> change);
 }

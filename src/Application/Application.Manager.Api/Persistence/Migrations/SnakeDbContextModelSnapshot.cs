@@ -752,6 +752,28 @@ namespace Application.Manager.Api.Persistence.Migrations
                     b.ToTable("world_event_fruit_shower", (string)null);
                 });
 
+            modelBuilder.Entity("Application.Manager.Api.Persistence.GameplaySectionRow", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Json")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("json");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Name")
+                        .HasName("pk_gameplay_sections");
+
+                    b.ToTable("gameplay_sections", (string)null);
+                });
+
             modelBuilder.Entity("Application.Manager.Api.Persistence.GameplaySettingsRow", b =>
                 {
                     b.Property<int>("Id")

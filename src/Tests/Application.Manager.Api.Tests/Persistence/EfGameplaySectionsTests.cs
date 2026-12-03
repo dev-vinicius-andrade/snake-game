@@ -1,0 +1,130 @@
+using System.Text.Json;
+using Application.Manager.Api.Gameplay;
+using Application.Manager.Api.Persistence;
+using Domain.Game.Rules;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Application.Manager.Api.Tests.Persistence;
+
+/// <summary>The settings groups of the gameplay config in <c>gameplay_sections</c> (docs/GAME_SETTINGS.md): one row per group, defaults when missing.</summary>
+public sealed class EfGameplaySectionsTests : IDisposable
+{
+    private readonly PersistenceTestHost _host = new();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero));
+
+    public void Dispose() => _host.Dispose();
+
+    private EfGameplayConfigStore Store() => new(_host.Factory, _time);
+
+    private static string Written(object value) => JsonSerializer.Serialize(value, GameplayConfig.Json);
+
+    private static GameplayConfig Tuned(GameplayConfig config) => config with
+    {
+        SnakeRules = config.SnakeRules with { ShotCostMass = 4, BoostSpeedMultiplier = 2.5, MaxLength = 150 },
+        MassDamage = config.MassDamage with { BodyShare = 0.1, HeadMinimum = 12 },
+    };
+
+    [Fact]
+    public void Update_EveryRegisteredGroup_IsOneRowOfJson_AndComesBackExactly()
+    {
+        var saved = Store().Update(Tuned(GameplayConfig.Defaults));
+
+        using (var context = _host.Factory.CreateDbContext())
+        {
+            var rows = context.GameplaySections.AsNoTracking().ToList();
+            Assert.Equal(GameplaySections.All.Select(section => section.Name).Order(), rows.Select(row => row.Name).Order());
+            Assert.Contains("\"shotCostMass\":4", rows.Single(row => row.Name == "snakeRules").Json);
+            Assert.All(rows, row => Assert.Equal(_time.GetUtcNow(), row.UpdatedAt));
+        }
+        var fresh = Store().Current;
+        Assert.Equal(saved.Revision, fresh.Revision);
+        Assert.Equal(4, fresh.Config.SnakeRules.ShotCostMass);
+        Assert.Equal(2.5, fresh.Config.SnakeRules.BoostSpeedMultiplier);
+        Assert.Equal(150, fresh.Config.SnakeRules.MaxLength);
+        Assert.Equal(0.1, fresh.Config.MassDamage.BodyShare);
+        Assert.Equal(12, fresh.Config.MassDamage.HeadMinimum);
+        Assert.Equal(Written(saved.Config), Written(fresh.Config));
+    }
+
+    [Fact]
+    public void Current_AGroupWithNoRow_ReadsAsItsDefaults()
+    {
+        Store().Update(Tuned(GameplayConfig.Defaults));
+        using (var context = _host.Factory.CreateDbContext())
+            context.GameplaySections.Where(row => row.Name == "massDamage").ExecuteDelete();
+
+        var loaded = Store().Current.Config;
+
+        Assert.Equal(4, loaded.SnakeRules.ShotCostMass);
+        Assert.Equal(Written(new MassDamageOptions()), Written(loaded.MassDamage));
+    }
+
+    [Fact]
+    public void Current_ARowThatIsNotItsJson_ReadsAsTheDefaults()
+    {
+        Store().Update(Tuned(GameplayConfig.Defaults));
+        using (var context = _host.Factory.CreateDbContext())
+            context.GameplaySections.Where(row => row.Name == "snakeRules").ExecuteUpdate(row => row.SetProperty(section => section.Json, "not json"));
+
+        Assert.Equal(Written(new SnakeRulesOptions()), Written(Store().Current.Config.SnakeRules));
+    }
+
+    [Fact]
+    public void WithoutTheTable_TheConfigReadsWithTheDefaults_SavesAsBefore_AndRefusesTunedGroupsWithTheReason()
+    {
+        Store().Update(GameplayConfig.Defaults);
+        using (var context = _host.Factory.CreateDbContext())
+            context.Database.ExecuteSqlRaw("DROP TABLE gameplay_sections");
+
+        var store = Store();
+        Assert.Equal(Written(new SnakeRulesOptions()), Written(store.Current.Config.SnakeRules));
+        store.Update(GameplayConfig.Defaults with { Rooms = new RoomLifetimeOptions { EmptyPrivateRoomMinutes = 9, MaxPrivateRoomMinutes = 90 } });
+        Assert.Equal(9, Store().Current.Config.Rooms.EmptyPrivateRoomMinutes);
+
+        var refused = Assert.Throws<ArgumentException>(() => store.Update(Tuned(GameplayConfig.Defaults)));
+        Assert.Contains("GameplaySections", refused.Message);
+        Assert.Equal(9, Store().Current.Config.Rooms.EmptyPrivateRoomMinutes);
+    }
+
+    [Fact]
+    public void UpdateIf_TheExpectedRevision_SavesTheChange()
+    {
+        var store = Store();
+        var before = store.Current;
+
+        var saved = store.UpdateIf(before.Revision, config => Tuned(config));
+
+        Assert.NotNull(saved);
+        Assert.NotEqual(before.Revision, saved.Revision);
+        Assert.Equal(4, Store().Current.Config.SnakeRules.ShotCostMass);
+    }
+
+    [Fact]
+    public void UpdateIf_ARevisionAnotherManagerMovedOn_SavesNothing_EvenBeforeTheRefreshTime()
+    {
+        var mine = Store();
+        var seen = mine.Current.Revision;
+        var theirs = Store().Update(GameplayConfig.Defaults with { Rooms = new RoomLifetimeOptions { EmptyPrivateRoomMinutes = 7, MaxPrivateRoomMinutes = 70 } });
+
+        var saved = mine.UpdateIf(seen, config => Tuned(config));
+
+        Assert.Null(saved);
+        var current = Store().Current;
+        Assert.Equal(theirs.Revision, current.Revision);
+        Assert.Equal(1, current.Config.SnakeRules.ShotCostMass);
+        Assert.Equal(theirs.Revision, mine.Current.Revision);
+    }
+
+    [Fact]
+    public void UpdateIf_NothingToSave_KeepsTheRevision()
+    {
+        var store = Store();
+        var before = store.Current;
+
+        var answered = store.UpdateIf(before.Revision, _ => null);
+
+        Assert.Same(before, answered);
+        Assert.Equal(before.Revision, Store().Current.Revision);
+    }
+}

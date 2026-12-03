@@ -30,6 +30,8 @@ public sealed class SnakeDbContext(DbContextOptions<SnakeDbContext> options) : D
 
     public DbSet<GameplaySettingsRow> GameplaySettings => Set<GameplaySettingsRow>();
 
+    public DbSet<GameplaySectionRow> GameplaySections => Set<GameplaySectionRow>();
+
     public DbSet<PerkRow> Perks => Set<PerkRow>();
 
     public DbSet<PerkEffectRow> PerkEffects => Set<PerkEffectRow>();
