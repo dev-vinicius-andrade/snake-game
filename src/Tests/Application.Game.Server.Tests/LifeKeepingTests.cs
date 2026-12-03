@@ -81,14 +81,16 @@ public sealed class LifeKeepingTests
         public HttpContext? HttpContext { get; set; }
     }
 
-    private GameHub Hub(int graceSeconds = 10)
+    private GameHub Hub(int graceSeconds = 10) => Hub(new LifeKeepingOptions { GraceSeconds = graceSeconds });
+
+    private GameHub Hub(Domain.Game.Settings.LiveSettings<LifeKeepingOptions> keeping)
     {
         var clients = Substitute.For<IHubCallerClients<IGameHubSendEvents>>();
         clients.Client(ConnectionId).Returns(_caller);
         clients.Caller.Returns(_caller);
         return new GameHub(_players, _playerRooms, _rooms, Ids(), _gameStates, _queue, Substitute.For<Serilog.ILogger>(),
             new JoinTickets(_time), new AccountConnections(), new PlayerViews(), new FoodsTold(), new SnakesTold(), _keeper,
-            new LifeKeepingOptions { GraceSeconds = graceSeconds }, _time)
+            keeping, _time)
         {
             Context = _context, Clients = clients, Groups = Substitute.For<IGroupManager>(),
         };
@@ -134,6 +136,22 @@ public sealed class LifeKeepingTests
 
         await Hub(graceSeconds: 0).OnDisconnectedAsync(null);
 
+        Assert.IsType<LeaveCommand>(Assert.Single(_enqueued));
+    }
+
+    [Fact]
+    public async Task TheGraceSetInTheGameplayConfig_IsTheOneTheNextDroppedLinkGets()
+    {
+        PlayerIsInRoom();
+        var keeping = new Domain.Game.Settings.LiveSettings<LifeKeepingOptions>(new LifeKeepingOptions());
+        var applier = new GameplayApplier(new Domain.Game.Rules.PerkRules(new Domain.Game.Rules.PerkOptions()), new Domain.Game.Rules.PrizeRules(new Domain.Game.Rules.PrizeOptions()),
+            new Domain.Game.Rules.RoomLifetimeSettings(), new Domain.Game.Rules.WorldEventRules(new Domain.Game.Rules.WorldEventOptions()), keptLives: keeping);
+        var config = Domain.Game.Settings.GameSettings.Apply(new Domain.Game.Rules.GameplayConfig(), [new Domain.Game.Settings.SettingChange("keptLives.graceSeconds", 0)]);
+
+        Assert.True(applier.Apply(System.Text.Json.JsonSerializer.Serialize(new Domain.Game.Rules.GameplayDocument("r1", config), Domain.Game.Rules.GameplayConfig.Json)));
+        await Hub(keeping).OnDisconnectedAsync(null);
+
+        Assert.Equal(0, keeping.Current.GraceSeconds);
         Assert.IsType<LeaveCommand>(Assert.Single(_enqueued));
     }
 

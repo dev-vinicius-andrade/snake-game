@@ -22,6 +22,12 @@ public static class GameSettings
         ("roomMap", nameof(GameplayConfig.RoomMap)),
         ("spawn", nameof(GameplayConfig.Spawn)),
         ("survival", nameof(GameplayConfig.Survival)),
+        // Manager-side groups (docs/research/CONFIG_ENGINE.md, 2.2): the manager reads them from the same config; keptLives is read by the game servers too.
+        ("progression", nameof(GameplayConfig.Progression)),
+        ("coins", nameof(GameplayConfig.Coins)),
+        ("keptLives", nameof(GameplayConfig.KeptLives)),
+        ("botCareer", nameof(GameplayConfig.BotCareer)),
+        ("cosmeticDrops", nameof(GameplayConfig.CosmeticDrops)),
     ];
 
     /// <summary>The most points a sweep of <see cref="Evaluate"/> gives.</summary>

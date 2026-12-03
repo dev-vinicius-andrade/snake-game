@@ -47,6 +47,20 @@ public sealed record GameplayConfig
 
     /// <summary>The swarm and the Mite of survival rooms (<see cref="SurvivalOptions"/>); a config written before it reads with the defaults.</summary>
     public SurvivalOptions Survival { get; init; } = new();
+    /// <summary>Experience and levels of accounts (<see cref="Accounts.ProgressionOptions"/>), read by the manager only; a config written before it reads with the defaults.</summary>
+    public Accounts.ProgressionOptions Progression { get; init; } = new();
+
+    /// <summary>The coins playing gives and the offer of the day (<see cref="Accounts.CoinOptions"/>), read by the manager only.</summary>
+    public Accounts.CoinOptions Coins { get; init; } = new();
+
+    /// <summary>Keeping lives (<see cref="Keeping.LifeKeepingOptions"/>): the grace and the time between steps away for the game servers, how long a life is kept for the manager.</summary>
+    public Keeping.LifeKeepingOptions KeptLives { get; init; } = new();
+
+    /// <summary>When a bot's career ends (<see cref="Accounts.BotCareerOptions"/>), read by the manager only. Owner only: the manager never hands it to anyone else, game servers included.</summary>
+    public Accounts.BotCareerOptions BotCareer { get; init; } = new();
+
+    /// <summary>The cosmetics the manager makes every day (<see cref="Accounts.CosmeticDropOptions"/>), read by the manager only.</summary>
+    public Accounts.CosmeticDropOptions CosmeticDrops { get; init; } = new();
 
     /// <summary>How the config is written and read: camel case names, and effects by name.</summary>
     public static JsonSerializerOptions Json { get; } = new()
@@ -138,6 +152,11 @@ public sealed record GameplayConfig
         (RoomMap ?? throw new ArgumentException("The map rules are missing.", nameof(RoomMap))).EnsureValid();
         (Spawn ?? throw new ArgumentException("The spawn rules are missing.", nameof(Spawn))).EnsureValid();
         (Survival ?? throw new ArgumentException("The survival rules are missing.", nameof(Survival))).EnsureValid();
+        (Progression ?? throw new ArgumentException("The progression settings are missing.", nameof(Progression))).EnsureValid();
+        (Coins ?? throw new ArgumentException("The coin settings are missing.", nameof(Coins))).EnsureValid();
+        (KeptLives ?? throw new ArgumentException("The kept lives settings are missing.", nameof(KeptLives))).EnsureValid();
+        (BotCareer ?? throw new ArgumentException("The bot career settings are missing.", nameof(BotCareer))).EnsureValid();
+        (CosmeticDrops ?? throw new ArgumentException("The cosmetic drop settings are missing.", nameof(CosmeticDrops))).EnsureValid();
         _ = new PerkRules(Perks);
         _ = new PrizeRules(Prize);
         EnsurePerksGrantedExist();

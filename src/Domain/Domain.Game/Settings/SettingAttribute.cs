@@ -93,4 +93,9 @@ public static class SettingUnits
     public const string WorldUnits = "units";
     public const string Times = "x";
     public const string Count = "count";
+    public const string Minutes = "min";
+    public const string Hours = "h";
+    public const string Percent = "%";
+    public const string Experience = "xp";
+    public const string Coins = "coins";
 }

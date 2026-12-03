@@ -69,12 +69,12 @@ namespace Application.Game.Server
         /// <summary>
         /// Keeping lives (docs/GAME_DESIGN.md, 5c): the grace of a dropped snake, the lives held by the manager, and the hand-over when the server is told to
         /// stop. Registered last, so the hand-over is stopped first, while the game loop and the hub still run; the host waits for it up to 25 seconds
-        /// (the pod is given 45, deploy/homelab/values/game-server.yaml).
+        /// (the pod is given 45, deploy/homelab/values/game-server.yaml). The grace and the time between steps away are the settings group keptLives of the
+        /// gameplay config (docs/GAME_SETTINGS.md): the defaults until the manager's config is fetched, then what it says.
         /// </summary>
         private static void AddLifeKeeping(IServiceCollection services, IConfiguration configuration, AppSettings appSettings)
         {
-            services.AddSingleton(configuration.GetSection(Domain.Game.Keeping.LifeKeepingOptions.SectionName).Get<Domain.Game.Keeping.LifeKeepingOptions>()
-                                  ?? new Domain.Game.Keeping.LifeKeepingOptions());
+            services.AddSingleton(new Domain.Game.Settings.LiveSettings<Domain.Game.Keeping.LifeKeepingOptions>(new Domain.Game.Keeping.LifeKeepingOptions()));
             Keeping.ManagerKeptLivesClient.Register(services, appSettings.ManagementApiConfiguration);
             services.AddSingleton(provider => new Keeping.LifeKeeper(
                 provider.GetRequiredService<Keeping.IKeptLivesClient>(), provider.GetRequiredService<TimeProvider>(),
@@ -126,7 +126,8 @@ namespace Application.Game.Server
                 food: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<FoodOptions>>(),
                 roomMap: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<RoomMapOptions>>(),
                 spawn: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SpawnOptions>>(),
-                survival: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SurvivalOptions>>()));
+                survival: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<SurvivalOptions>>(),
+                keptLives: provider.GetRequiredService<Domain.Game.Settings.LiveSettings<Domain.Game.Keeping.LifeKeepingOptions>>()));
             services.AddSingleton<IEventTriggers, EventTriggers>();
             services.AddSingleton<RoomGameplayService>();
             services.AddHostedService<GameplaySyncWorkerService>();

@@ -13,7 +13,7 @@ public sealed class GameplayApplier(PerkRules perks, PrizeRules prize, RoomLifet
     Domain.Game.Services.CustomEventCatalog? customEvents = null, LiveSettings<SnakeRulesOptions>? snakeRules = null,
     LiveSettings<MassDamageOptions>? massDamage = null,
     LiveSettings<FoodOptions>? food = null, LiveSettings<RoomMapOptions>? roomMap = null, LiveSettings<SpawnOptions>? spawn = null,
-    LiveSettings<SurvivalOptions>? survival = null)
+    LiveSettings<SurvivalOptions>? survival = null, LiveSettings<Domain.Game.Keeping.LifeKeepingOptions>? keptLives = null)
 {
     /// <summary>The revision now in force, or null while the server runs on its own settings.</summary>
     public string? Revision { get; private set; }
@@ -39,6 +39,8 @@ public sealed class GameplayApplier(PerkRules perks, PrizeRules prize, RoomLifet
             roomMap?.Reconfigure(config.RoomMap);
             spawn?.Reconfigure(config.Spawn);
             survival?.Reconfigure(config.Survival);
+            // The grace of a dropped link and the time between steps away; the rest of the manager-side groups is not used here.
+            keptLives?.Reconfigure(config.KeptLives);
         }
         catch (ArgumentException exception)
         {

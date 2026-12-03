@@ -1,13 +1,16 @@
 using Library.Commons.Game.Domain.Entities;
 using Library.Commons.Game.Domain.Interfaces.Entities;
+using Domain.Game.Settings;
 
 namespace Domain.Game.Keeping;
 
-/// <summary>How long a snake whose player dropped stays in the world, from <c>LifeKeeping:GraceSeconds</c> (docs/GAME_DESIGN.md, 5c).</summary>
-public sealed record LifeKeepingOptions
+/// <summary>
+/// Keeping lives (docs/GAME_DESIGN.md, 5c and 5d), the settings group <c>keptLives</c> of the gameplay config: the grace of a dropped snake and the time
+/// between steps away are read by the game servers (from the config they fetch, at each dropped link and each step away), how long a life is kept by the
+/// manager (at each life it keeps).
+/// </summary>
+public sealed record LifeKeepingOptions : ISettingsGroup
 {
-    public const string SectionName = "LifeKeeping";
-
     /// <summary>The longest grace that may be set: a snake coasting for longer would only be a free target.</summary>
     public const int MaxGraceSeconds = 60;
 
@@ -15,20 +18,38 @@ public sealed record LifeKeepingOptions
     /// Seconds a snake stays in the world, going straight on, after its player's connection dropped (10). 0 is the old way: the snake leaves at
     /// once and its life ends, nothing is kept.
     /// </summary>
+    [Setting("Grace after a dropped link", Category = SettingCategories.KeptLives, Description = "Seconds a snake stays in the world, going straight on, after its player's link dropped; coming back in time takes it over. 0: it leaves at once and nothing is kept.", Min = 0, Max = MaxGraceSeconds, Step = 1, Unit = SettingUnits.Seconds)]
     public int GraceSeconds { get; init; } = 10;
 
-    public TimeSpan Grace => TimeSpan.FromSeconds(Math.Clamp(GraceSeconds, 0, MaxGraceSeconds));
-
     /// <summary>Minutes from coming back after stepping away to the next step away (3): nobody blinks in and out of the room to shake off pursuers.</summary>
+    [Setting("Time between steps away", Category = SettingCategories.KeptLives, Description = "Minutes from coming back after stepping away to the next step away, so nobody blinks in and out of the room to shake off pursuers.", Min = 0, Max = 120, Step = 1, Unit = SettingUnits.Minutes)]
     public int PauseCooldownMinutes { get; init; } = 3;
 
-    public TimeSpan PauseCooldown => TimeSpan.FromMinutes(Math.Clamp(PauseCooldownMinutes, 0, 120));
+    /// <summary>Minutes a life lost to a dropped connection or a restart of the server is kept (10; 1 to 120).</summary>
+    [Setting("Kept after a drop or restart", Category = SettingCategories.KeptLives, Description = "Minutes the manager keeps a life lost to a dropped link or a restart of the server; a change counts for lives kept from then on.", Min = 1, Max = 120, Step = 1, Unit = SettingUnits.Minutes)]
+    public int KeepMinutes { get; init; } = 10;
+
+    /// <summary>Hours a life the player put away on purpose is kept (24; 1 to 168).</summary>
+    [Setting("Kept when put away", Category = SettingCategories.KeptLives, Description = "Hours the manager keeps a life its player put away on purpose; a change counts for lives kept from then on.", Min = 1, Max = 168, Step = 1, Unit = SettingUnits.Hours)]
+    public int PausedHours { get; init; } = 24;
+
+    public TimeSpan Grace() => TimeSpan.FromSeconds(Math.Clamp(GraceSeconds, 0, MaxGraceSeconds));
+
+    public TimeSpan PauseCooldown() => TimeSpan.FromMinutes(Math.Clamp(PauseCooldownMinutes, 0, 120));
 
     /// <summary>
     /// How long a step away counts down before the snake leaves: the grace, or 10 seconds when there is no grace for a lost link, so stepping away is never
     /// instant (docs/GAME_DESIGN.md, 5d).
     /// </summary>
-    public TimeSpan StepAwayCountdown => Grace > TimeSpan.Zero ? Grace : TimeSpan.FromSeconds(10);
+    public TimeSpan StepAwayCountdown() => Grace() > TimeSpan.Zero ? Grace() : TimeSpan.FromSeconds(10);
+
+    /// <summary>How long the manager keeps a life: <see cref="PausedHours"/> when its player put it away, else <see cref="KeepMinutes"/>.</summary>
+    public TimeSpan KeepFor(bool paused) => paused
+        ? TimeSpan.FromHours(Math.Clamp(PausedHours, 1, 168))
+        : TimeSpan.FromMinutes(Math.Clamp(KeepMinutes, 1, 120));
+
+    /// <summary>Throws an <see cref="ArgumentOutOfRangeException"/> naming the first setting out of its range.</summary>
+    public void EnsureValid() => SettingRanges.EnsureWithin(this);
 }
 
 /// <summary>

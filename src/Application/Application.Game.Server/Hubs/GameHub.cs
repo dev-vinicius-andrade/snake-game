@@ -28,12 +28,12 @@ namespace Application.Game.Server.Hubs
         private readonly SnakesTold _snakesTold;
         private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(3);
         private readonly LifeKeeper? _keeper;
-        private readonly LifeKeepingOptions? _keeping;
+        private readonly Domain.Game.Settings.LiveSettings<LifeKeepingOptions>? _keeping;
         private readonly TimeProvider _time;
 
         public GameHub(IPlayerService playerService, IPlayerRoomService playerRoomService, IRoomsService roomsService, ITrackableIdGeneratorService trackableIdGeneratorService, IGameStateService gameStateService, IRoomInputQueue roomInputQueue, Serilog.ILogger logger,
             JoinTickets joinTickets, AccountConnections accountConnections, PlayerViews views, FoodsTold foodsTold, SnakesTold snakesTold,
-            LifeKeeper? keeper = null, LifeKeepingOptions? keeping = null, TimeProvider? time = null)
+            LifeKeeper? keeper = null, Domain.Game.Settings.LiveSettings<LifeKeepingOptions>? keeping = null, TimeProvider? time = null)
         {
             _keeper = keeper;
             _keeping = keeping;
@@ -212,8 +212,9 @@ namespace Application.Game.Server.Hubs
             if (_keeper is null || _keeping is null || player is null || gameState is null || room is null) return Refused(StepAwayAnswer.NotPlaying);
             if ((_gameStateService as ILifeKeeper)?.OwnerOf(player) is { } owner && await _keeper.WaitingAsync(owner, Context.ConnectionAborted))
                 return Refused(StepAwayAnswer.AlreadyKept);
+            var keeping = _keeping.Current;
             var stepping = await RunInRoomAsync(room.Guid,
-                new StepAwayCommand(Context.ConnectionId, _time.GetUtcNow() + _keeping.StepAwayCountdown, _keeping.PauseCooldown), Context.ConnectionAborted);
+                new StepAwayCommand(Context.ConnectionId, _time.GetUtcNow() + keeping.StepAwayCountdown(), keeping.PauseCooldown()), Context.ConnectionAborted);
             return stepping.Answer == StepAwayAnswer.Started
                 ? new StepAwayResponse { Started = true, Seconds = Math.Round(stepping.Left?.TotalSeconds ?? 0, 1) }
                 : Refused(stepping.Answer);
@@ -306,7 +307,7 @@ namespace Application.Game.Server.Hubs
             try
             {
                 // The connection is already aborted, so the leave must not be tied to its cancellation token.
-                if (_keeping is { Grace: var grace } && grace > TimeSpan.Zero) await DropCurrentConnectionAsync(grace);
+                if (_keeping?.Current.Grace() is { } grace && grace > TimeSpan.Zero) await DropCurrentConnectionAsync(grace);
                 else await LeaveCurrentRoomAsync(CancellationToken.None);
             }
             catch (Exception failure)
