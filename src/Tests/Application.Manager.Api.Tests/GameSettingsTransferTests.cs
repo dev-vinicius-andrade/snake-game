@@ -68,9 +68,9 @@ public sealed class GameSettingsTransferTests : IDisposable
         Assert.Equal(0.12, _store.Current.Config.MassDamage.BodyShare);
         Assert.Equal(GameSettingsTransfer.ApplyPresetTool, _history.Page(0, 1).Items.Single().Tool);
 
-        Assert.True(transfer.DeletePreset("EVENT night", Admin));
+        Assert.Equal(PresetDeleteResult.Deleted, transfer.DeletePreset("EVENT night", Admin, isOwner: false));
         Assert.Empty(transfer.Presets(isOwner: false));
-        Assert.False(transfer.DeletePreset("Event night", Admin));
+        Assert.Equal(PresetDeleteResult.NotFound, transfer.DeletePreset("Event night", Admin, isOwner: false));
         Assert.Equal(GameSettingsTransfer.DeletePresetTool, _history.Page(0, 1).Items.Single().Tool);
     }
 
@@ -213,20 +213,42 @@ public sealed class GameSettingsTransferTests : IDisposable
     }
 
     [Fact]
-    public void ANonOwnerReplacingAnOwnersPreset_KeepsItsOwnerOnlyValues()
+    public void ANonOwner_CannotReplaceNorDelete_APresetHoldingOwnerOnlyValues_AndNothingChanges()
     {
         var settings = Settings(costOwnerOnly: true);
         var transfer = Transfer(settings);
         Set(settings, true, (Cost, 5));
         transfer.SavePreset("shared", false, Owner, isOwner: true);
         Set(settings, true, (Cost, 1), (Body, 0.2));
+        var logged = _history.Page(0, 50).Total;
 
-        var saved = transfer.SavePreset("shared", replace: true, Admin, isOwner: false);
+        var replaced = transfer.SavePreset("shared", replace: true, Admin, isOwner: false);
+        var deleted = transfer.DeletePreset("SHARED", Admin, isOwner: false);
 
-        Assert.Equal(PresetSaveStatus.Saved, saved.Status);
+        Assert.Equal(PresetSaveStatus.OwnerOnly, replaced.Status);
+        Assert.Contains("owner", replaced.Error);
+        Assert.Equal(PresetDeleteResult.OwnerOnly, deleted);
         var values = transfer.Preset("shared", isOwner: true)!.Values;
         Assert.Equal(5, values[Cost].GetInt64());
-        Assert.Equal(0.2, values[Body].GetDouble());
+        Assert.Equal(0.08, values[Body].GetDouble());
+        Assert.Equal(logged, _history.Page(0, 50).Total);
+        // Not asked to replace, it is told the name is taken, as any preset.
+        Assert.Equal(PresetSaveStatus.Exists, transfer.SavePreset("shared", replace: false, Admin, isOwner: false).Status);
+    }
+
+    [Fact]
+    public void TheOwner_ReplacesAndDeletesItsPresets_AndANonOwner_ThePresetsWithoutOwnerOnlyValues()
+    {
+        var settings = Settings(costOwnerOnly: true);
+        var transfer = Transfer(settings);
+        transfer.SavePreset("owners", false, Owner, isOwner: true);
+        transfer.SavePreset("admins", false, Admin, isOwner: false);
+
+        Assert.Equal(PresetSaveStatus.Saved, transfer.SavePreset("owners", replace: true, Owner, isOwner: true).Status);
+        Assert.Equal(PresetSaveStatus.Saved, transfer.SavePreset("admins", replace: true, Admin, isOwner: false).Status);
+        Assert.Equal(PresetDeleteResult.Deleted, transfer.DeletePreset("admins", Admin, isOwner: false));
+        Assert.Equal(PresetDeleteResult.Deleted, transfer.DeletePreset("owners", Owner, isOwner: true));
+        Assert.Empty(transfer.Presets(isOwner: true));
     }
 
     // The change log by key

@@ -186,8 +186,8 @@ as it keeps the custom events.
 |---|---|---|
 | `GET /admin/gameplay/presets` | | `{ stored, note, presets: [{ name, createdBy, createdAt, settings }] }`; `stored` false, with the reason, without the table |
 | `GET /admin/gameplay/presets/{name}` | | `{ name, createdBy, createdAt, values: { key: value } }`; 404 `{ error: "unknownPreset" }` |
-| `POST /admin/gameplay/presets` | `{ name, replace? }` | 200 `{ preset }`; 400 `{ errors }` (bad name, 100 presets already); 409 `{ error: "presetExists" }`; 503 `{ error: "presetsNotKept" }` without the table |
-| `DELETE /admin/gameplay/presets/{name}` | | 204; 404 |
+| `POST /admin/gameplay/presets` | `{ name, replace? }` | 200 `{ preset }`; 400 `{ errors }` (bad name, 100 presets already); 409 `{ error: "presetExists" }`; 403 `{ error: "ownerOnly" }` when replacing a preset that holds owner-only values without being the owner; 503 `{ error: "presetsNotKept" }` without the table |
+| `DELETE /admin/gameplay/presets/{name}` | | 204; 404; 403 `{ error: "ownerOnly" }` when the preset holds owner-only values and the caller is not the owner |
 | `POST /admin/gameplay/presets/{name}/apply` | `{ expectedRevision }` | 200 as PATCH plus `skipped: [{ key, message }]`; 400 `{ errors, skipped }`; 409 `{ error: "revisionChanged", revision }`; 404 |
 | `GET /admin/gameplay/export` | | `{ format: "snake-game-settings", version: 1, revision, exportedAt, values: { key: value } }` |
 | `POST /admin/gameplay/import` | the export plus `expectedRevision` | as apply |
@@ -204,10 +204,11 @@ as it keeps the custom events.
   or whose tool is a settings tool, with its keys parsed.
 - **Owner only**: for anyone but the owner, an export, a preset's values and count, and the change log (also `mcp_changes` and the MCP tab) leave out the
   owner-only settings; their import or preset apply neither shows nor changes them (an owner's preset applied leaves them as they are, without naming
-  them; in a file they are skipped as unknown, as any key that does not exist); a preset they save holds only what they see, and when it replaces one, the
-  owner-only values of the one replaced are kept. In the change log a non-owner never reads an owner-only key, in the lines nor in the `reason` of a
-  refused change: the parts of the reason about such a key are taken out, and a reason that would still name one reads only that it is about settings
-  only the owner sees.
+  them; in a file they are skipped as unknown, as any key that does not exist); a preset they save holds only what they see. A preset that holds
+  owner-only values (one the owner saved) is the owner's: anyone else is refused replacing or deleting it (403 `ownerOnly` on the page, an error
+  through MCP, nothing changed). In the change log a non-owner never reads an owner-only key, in the lines nor in the `reason` of a refused change:
+  the parts of the reason about such a key are taken out, and a reason that would still name one reads only that it is about settings only the
+  owner sees.
 
 ## Delivery
 

@@ -26,7 +26,7 @@ public sealed record GameplayPresetSaved(PresetSaveStatus Status, string? Error,
 /// Presets, export and import of the game settings (docs/GAME_SETTINGS.md), for the admin page and the MCP server alike. A change they make goes through
 /// <see cref="IGameSettingsService.Change"/>: all or nothing, validated as any change, against a revision, written to the change log under its own tool name.
 /// Settings marked owner only are never in what a non-owner reads (a preset's values, an export), and a non-owner's import or preset apply leaves them as
-/// they are; a preset a non-owner saves holds only what it sees, and when it replaces one, the owner-only values of the one replaced are kept.
+/// they are; a preset a non-owner saves holds only what it sees, and a preset that holds owner-only values is replaced or deleted by the owner only.
 /// </summary>
 public sealed class GameSettingsTransfer(IGameSettingsService settings, IGameplayPresetStore presets, TimeProvider? time = null, McpChangeLog? history = null)
 {
@@ -58,23 +58,29 @@ public sealed class GameSettingsTransfer(IGameSettingsService settings, IGamepla
     }
 
     /// <summary>
+    /// Whether only the owner may replace or delete the preset named <paramref name="name"/>: it holds a value only the owner sees (the owner saved it).
+    /// False when there is no such preset.
+    /// </summary>
+    public bool IsOwnersOnly(string? name) => !string.IsNullOrWhiteSpace(name) && presets.Get(name) is { } preset && HoldsOwnerOnly(preset);
+
+    /// <summary>What a caller who is not the owner is told when it tries to replace or delete a preset that holds owner-only values.</summary>
+    public static string OwnerOnlyError(string name, bool delete)
+        => $"Only the owner may {(delete ? "delete" : "replace")} the preset '{Shorten(name)}': it holds settings only the owner sees.";
+
+    /// <summary>
     /// Saves the values in force that the caller sees as a preset named <paramref name="name"/>; one of that name is replaced only when
-    /// <paramref name="replace"/>, keeping the owner-only values it had when the caller is not the owner.
+    /// <paramref name="replace"/>, and one that holds owner-only values only by the owner (<see cref="PresetSaveStatus.OwnerOnly"/> for anyone else).
     /// </summary>
     public GameplayPresetSaved SavePreset(string? name, bool replace, GameSettingsActor actor, bool isOwner)
     {
         ArgumentNullException.ThrowIfNull(actor);
         var (checkedName, error) = GameplayPresetRules.Check(name);
         if (checkedName is null) return new GameplayPresetSaved(PresetSaveStatus.Invalid, error, null);
+        var replaced = presets.Get(checkedName);
+        if (!isOwner && replace && replaced is not null && HoldsOwnerOnly(replaced))
+            return new GameplayPresetSaved(PresetSaveStatus.OwnerOnly, OwnerOnlyError(replaced.Name, delete: false), null);
         var state = settings.Current(isOwner);
         var values = state.Values.ToDictionary(pair => pair.Key, pair => JsonSerializer.SerializeToElement(pair.Value), StringComparer.Ordinal);
-        var replaced = presets.Get(checkedName);
-        if (!isOwner && replaced is not null)
-        {
-            var hidden = HiddenKeys();
-            foreach (var (key, value) in replaced.Values.Where(pair => !values.ContainsKey(pair.Key) && hidden.Contains(pair.Key)))
-                values[key] = value;
-        }
         var preset = new GameplayPreset(checkedName, values, actor.Label, Time.GetUtcNow());
         var status = presets.Save(preset, replace);
         if (status != PresetSaveStatus.Saved) return new GameplayPresetSaved(status, SaveError(status, checkedName), null);
@@ -85,13 +91,21 @@ public sealed class GameSettingsTransfer(IGameSettingsService settings, IGamepla
         return new GameplayPresetSaved(PresetSaveStatus.Saved, null, summary);
     }
 
-    /// <summary>Deletes the preset; false when there is none of that name.</summary>
-    public bool DeletePreset(string? name, GameSettingsActor actor)
+    /// <summary>Deletes the preset; one that holds owner-only values only when the caller is the owner.</summary>
+    public PresetDeleteResult DeletePreset(string? name, GameSettingsActor actor, bool isOwner)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        if (string.IsNullOrWhiteSpace(name) || presets.Get(name) is not { } preset || !presets.Delete(preset.Name)) return false;
+        if (string.IsNullOrWhiteSpace(name) || presets.Get(name) is not { } preset) return PresetDeleteResult.NotFound;
+        if (!isOwner && HoldsOwnerOnly(preset)) return PresetDeleteResult.OwnerOnly;
+        if (!presets.Delete(preset.Name)) return PresetDeleteResult.NotFound;
         history?.RecordSettings(actor.Channel, actor.Label, DeletePresetTool, [$"Preset '{preset.Name}' deleted."], applied: true, null, null, null);
-        return true;
+        return PresetDeleteResult.Deleted;
+    }
+
+    private bool HoldsOwnerOnly(GameplayPreset preset)
+    {
+        var hidden = HiddenKeys();
+        return preset.Values.Keys.Any(hidden.Contains);
     }
 
     /// <summary>What applying the preset would change: its values the caller may change; the others reported as skipped.</summary>

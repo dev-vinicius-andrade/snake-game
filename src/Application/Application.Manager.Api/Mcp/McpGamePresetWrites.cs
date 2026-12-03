@@ -27,6 +27,7 @@ public sealed class McpGamePresetWrites(GameSettingsTransfer transfer, IGameSett
             var existing = transfer.Preset(checkedName, isOwner);
             if (existing is not null && !replace)
                 return ($"There is a preset '{existing.Name}' already. Call again with replace true to replace it, or give another name.", null, []);
+            if (existing is not null && !isOwner && transfer.IsOwnersOnly(checkedName)) return (GameSettingsTransfer.OwnerOnlyError(existing.Name, delete: false), null, []);
             var line = existing is null
                 ? $"Save the game settings in force as the preset '{checkedName}'."
                 : $"Replace the preset '{existing.Name}' with the game settings in force.";
@@ -40,11 +41,21 @@ public sealed class McpGamePresetWrites(GameSettingsTransfer transfer, IGameSett
 
     /// <summary>Deletes the preset <paramref name="name"/>.</summary>
     public CallToolResult Delete(McpAccess? caller, string? name, string? confirm)
-        => Run(caller, GameSettingsTransfer.DeletePresetTool, new { name = (name ?? "").Trim() }, confirm, () =>
-            transfer.Preset(name, McpToolGate.IsOwner(caller)) is { } preset
-                ? (null, null, [$"Delete the preset '{preset.Name}' (saved by {preset.CreatedBy} on {preset.CreatedAt:yyyy-MM-dd HH:mm} UTC)."])
+    {
+        var isOwner = McpToolGate.IsOwner(caller);
+        return Run(caller, GameSettingsTransfer.DeletePresetTool, new { name = (name ?? "").Trim() }, confirm, () =>
+            transfer.Preset(name, isOwner) is { } preset
+                ? !isOwner && transfer.IsOwnersOnly(preset.Name)
+                    ? (GameSettingsTransfer.OwnerOnlyError(preset.Name, delete: true), null, [])
+                    : (null, null, [$"Delete the preset '{preset.Name}' (saved by {preset.CreatedBy} on {preset.CreatedAt:yyyy-MM-dd HH:mm} UTC)."])
                 : ($"There is no preset '{Shorten(name ?? "")}'. game_presets lists them.", null, []),
-            actor => transfer.DeletePreset(name, actor) ? null : "That preset is not there any more.");
+            actor => transfer.DeletePreset(name, actor, isOwner) switch
+            {
+                PresetDeleteResult.Deleted => null,
+                PresetDeleteResult.OwnerOnly => GameSettingsTransfer.OwnerOnlyError(name ?? "", delete: true),
+                _ => "That preset is not there any more.",
+            });
+    }
 
     private CallToolResult Run(McpAccess? caller, string tool, object arguments, string? confirm,
         Func<(string? Error, string? Revision, IReadOnlyList<string> Lines)> plan, Func<GameSettingsActor, string?> act)

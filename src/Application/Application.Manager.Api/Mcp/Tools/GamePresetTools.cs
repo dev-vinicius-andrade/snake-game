@@ -68,7 +68,7 @@ public sealed class GamePresetWriteTools(McpGamePresetWrites presets, McpGameSet
     private bool IsOwner => McpToolGate.IsOwner(Caller);
 
     [McpServerTool(Name = "save_game_preset", Destructive = false, Idempotent = false, ReadOnly = false, OpenWorld = false)]
-    [Description(GamePresetWords.Presets + "Saves the game settings in force as a preset. A preset of the same name is replaced only with replace true. "
+    [Description(GamePresetWords.Presets + "Saves the game settings in force as a preset. A preset of the same name is replaced only with replace true, and one that holds settings only the owner sees only by the owner. "
                  + McpDescriptions.TwoCalls)]
     public CallToolResult SaveGamePreset(
         [Description(GamePresetWords.Name)] string name,
@@ -86,7 +86,7 @@ public sealed class GamePresetWriteTools(McpGamePresetWrites presets, McpGameSet
         => writes.Planned(Caller, GameSettingsTransfer.ApplyPresetTool, new { name = (name ?? "").Trim() }, confirm, () => transfer.PresetChanges(name, IsOwner));
 
     [McpServerTool(Name = "delete_game_preset", Destructive = true, Idempotent = false, ReadOnly = false, OpenWorld = false)]
-    [Description(GamePresetWords.Presets + "Deletes a preset; the settings in force do not change. " + McpDescriptions.TwoCalls)]
+    [Description(GamePresetWords.Presets + "Deletes a preset; one that holds settings only the owner sees only the owner deletes. The settings in force do not change. " + McpDescriptions.TwoCalls)]
     public CallToolResult DeleteGamePreset(
         [Description(GamePresetWords.Name)] string name,
         [Description(McpDescriptions.Confirm)] string? confirm = null)

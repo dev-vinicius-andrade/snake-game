@@ -32,6 +32,24 @@ public sealed class McpGamePresetTests
             .Change([new SettingChange(key, JsonSerializer.SerializeToElement(value))], host.Store.Current.Revision, new GameSettingsActor(GameSettingsChannels.Admin, "admin"), false).Status);
 
     [Fact]
+    public async Task AKeyThatIsNotTheOwners_CannotReplaceNorDeleteTheOwnersPreset()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        await using var client = await host.ClientAsync(McpTestHost.AdminKey);
+        var transfer = host.Services.GetRequiredService<GameSettingsTransfer>();
+        Assert.Equal(PresetSaveStatus.Saved, transfer.SavePreset("owners", false, new GameSettingsActor(GameSettingsChannels.Admin, "owner"), isOwner: true).Status);
+
+        var replace = await client.CallToolAsync("save_game_preset", Args(("name", "owners"), ("replace", true)));
+        var delete = await client.CallToolAsync("delete_game_preset", Args(("name", "owners")));
+
+        Assert.True(replace.IsError);
+        Assert.True(delete.IsError);
+        Assert.Contains("Only the owner", McpTestHost.TextOf(replace));
+        Assert.Contains("Only the owner", McpTestHost.TextOf(delete));
+        Assert.NotNull(transfer.Preset("owners", isOwner: true));
+    }
+
+    [Fact]
     public async Task APreset_IsSaved_Listed_Applied_AndDeleted_InTwoCallsEach_AndTheLogHasThem()
     {
         using var database = new PersistenceTestHost();

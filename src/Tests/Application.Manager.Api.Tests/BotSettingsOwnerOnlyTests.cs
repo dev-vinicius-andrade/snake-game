@@ -172,6 +172,24 @@ public sealed class BotSettingsOwnerOnlyTests : IDisposable
     }
 
     [Fact]
+    public void ThePlainAdminsRoutes_CannotReplaceNorDeleteTheOwnersPreset_403OwnerOnly_TheOwnersCan()
+    {
+        OwnerTunesTheBots();
+        var admin = new AdminGameSettingsTransferController(_transfer, _history) { ControllerContext = Context(isOwner: false) };
+        var owner = new AdminGameSettingsTransferController(_transfer, _history) { ControllerContext = Context(isOwner: true) };
+
+        var replaced = Assert.IsAssignableFrom<ObjectResult>(admin.SavePreset(new AdminGameSettingsTransferController.SavePresetBody("owners", true)));
+        var deleted = Assert.IsAssignableFrom<ObjectResult>(admin.DeletePreset("owners"));
+
+        Assert.Equal((StatusCodes.Status403Forbidden, StatusCodes.Status403Forbidden), (replaced.StatusCode, deleted.StatusCode));
+        Assert.Contains("ownerOnly", Text(replaced));
+        Assert.Contains("ownerOnly", Text(deleted));
+        Assert.Contains("bots.targetSnakes", _transfer.Preset("owners", isOwner: true)!.Values.Keys);
+        Assert.IsType<OkObjectResult>(owner.SavePreset(new AdminGameSettingsTransferController.SavePresetBody("owners", true)));
+        Assert.IsType<NoContentResult>(owner.DeletePreset("owners"));
+    }
+
+    [Fact]
     public void TheReasonOfARefusedChange_ForANonOwner_KeepsWhatItSees_AndNamesNoBotSetting()
     {
         var revision = _store.Current.Revision;

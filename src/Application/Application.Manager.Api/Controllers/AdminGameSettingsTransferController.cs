@@ -38,7 +38,8 @@ public class AdminGameSettingsTransferController(GameSettingsTransfer transfer, 
 
     /// <summary>
     /// Saves the values in force as a preset: 200 <c>{ preset }</c>; 400 <c>{ errors }</c> for a bad name or too many presets; 409 <c>{ error: "presetExists" }</c>
-    /// when one of that name is there and <c>replace</c> is not true; 503 <c>{ error: "presetsNotKept", message }</c> without the table.
+    /// when one of that name is there and <c>replace</c> is not true; 403 <c>{ error: "ownerOnly", message }</c> when the one to replace holds owner-only values
+    /// and the caller is not the owner; 503 <c>{ error: "presetsNotKept", message }</c> without the table.
     /// </summary>
     [HttpPost("presets")]
     public IActionResult SavePreset([FromBody] SavePresetBody? body)
@@ -48,14 +49,20 @@ public class AdminGameSettingsTransferController(GameSettingsTransfer transfer, 
         {
             PresetSaveStatus.Saved => Ok(new { preset = PresetBody(saved.Preset!) }),
             PresetSaveStatus.Exists => Conflict(new { error = "presetExists", message = saved.Error }),
+            PresetSaveStatus.OwnerOnly => StatusCode(StatusCodes.Status403Forbidden, new { error = "ownerOnly", message = saved.Error }),
             PresetSaveStatus.NotKept => StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "presetsNotKept", message = saved.Error }),
             _ => BadRequest(new { errors = new[] { AdminGameSettingsController.ErrorBody(new SettingError("name", saved.Error ?? "")) } }),
         };
     }
 
-    /// <summary>204, or 404 when there is no preset of that name.</summary>
+    /// <summary>204; 404 when there is no preset of that name; 403 <c>{ error: "ownerOnly", message }</c> when it holds owner-only values and the caller is not the owner.</summary>
     [HttpDelete("presets/{name}")]
-    public IActionResult DeletePreset(string name) => transfer.DeletePreset(name, Actor) ? NoContent() : NotFound(new { error = "unknownPreset" });
+    public IActionResult DeletePreset(string name) => transfer.DeletePreset(name, Actor, IsOwner) switch
+    {
+        PresetDeleteResult.Deleted => NoContent(),
+        PresetDeleteResult.OwnerOnly => StatusCode(StatusCodes.Status403Forbidden, new { error = "ownerOnly", message = GameSettingsTransfer.OwnerOnlyError(name, delete: true) }),
+        _ => NotFound(new { error = "unknownPreset" }),
+    };
 
     /// <summary>
     /// Applies a preset as one change on <c>expectedRevision</c>: 200 as PATCH, with <c>skipped</c> (its keys that are not a setting the caller may change); 404

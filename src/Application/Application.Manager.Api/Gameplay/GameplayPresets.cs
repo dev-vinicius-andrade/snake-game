@@ -24,6 +24,21 @@ public enum PresetSaveStatus
 
     /// <summary>The name cannot be a preset's (<see cref="GameplayPresetRules.Check"/>). Nothing was saved.</summary>
     Invalid,
+
+    /// <summary>The preset to replace holds values only the owner sees, and the caller is not the owner: only the owner replaces it. Nothing was saved.</summary>
+    OwnerOnly,
+}
+
+/// <summary>How deleting a preset ended.</summary>
+public enum PresetDeleteResult
+{
+    Deleted,
+
+    /// <summary>There is no preset of that name.</summary>
+    NotFound,
+
+    /// <summary>The preset holds values only the owner sees, and the caller is not the owner: only the owner deletes it. Nothing was deleted.</summary>
+    OwnerOnly,
 }
 
 /// <summary>
