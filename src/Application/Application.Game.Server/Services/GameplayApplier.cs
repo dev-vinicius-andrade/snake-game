@@ -20,11 +20,17 @@ public sealed class GameplayApplier(PerkRules perks, PrizeRules prize, RoomLifet
     /// <summary>The revision now in force, or null while the server runs on its own settings.</summary>
     public string? Revision { get; private set; }
 
-    /// <summary>True when a new revision was applied.</summary>
+    /// <summary>
+    /// The last revision refused: a revision's config never changes, so it is not checked again while it is the one served (the poll would otherwise check
+    /// it every few seconds); the next revision is checked as usual.
+    /// </summary>
+    private string? _refused;
+
+    /// <summary>True when a new revision was applied. Called by the gameplay sync worker, never on a room's loop: the check of a revision takes time.</summary>
     public bool Apply(string? json)
     {
         var document = Read(json);
-        if (document is null || document.Revision == Revision) return false;
+        if (document is null || document.Revision == Revision || document.Revision == _refused) return false;
         try
         {
             // The picks of each prize and event are not sent, only their ids: settle them from the catalog before the rules take them.
@@ -47,11 +53,13 @@ public sealed class GameplayApplier(PerkRules perks, PrizeRules prize, RoomLifet
             // Owner-only groups the manager sends to the game servers alone (docs/GAME_SETTINGS.md): the bots and their brain, from the next tick.
             bots?.Reconfigure(config.Bots);
             botBrain?.Reconfigure(config.BotBrain);
-            ruleMechanics?.Reconfigure(config);
+            // Its rules were checked with the rest of the config above: not again.
+            ruleMechanics?.ReconfigureChecked(config);
         }
         catch (ArgumentException exception)
         {
-            logger?.Warning(exception, "Gameplay revision {Revision} was refused", document.Revision);
+            _refused = document.Revision;
+            logger?.Warning(exception, "Gameplay revision {Revision} was refused; it is not checked again until another revision comes", document.Revision);
             return false;
         }
         Revision = document.Revision;

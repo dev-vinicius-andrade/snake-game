@@ -140,6 +140,21 @@ public sealed class RuleMechanicsTests
     }
 
     [Fact]
+    public void TheCatalog_TakesTheRulesOfAConfigCheckedWhole_WithoutCheckingThemAgain()
+    {
+        var catalog = new RuleMechanicCatalog();
+        // Out of its range (a chance above 1), but compiles: only a check would refuse it.
+        var config = GameplayConfig.Defaults with { RuleMechanics = [Slayer() with { Chance = 2 }] };
+
+        Assert.ThrowsAny<ArgumentException>(() => catalog.Reconfigure(config));
+        Assert.Empty(catalog.Rules);
+
+        catalog.ReconfigureChecked(config);
+
+        Assert.Equal("giant-slayer", Assert.Single(catalog.Rules).Id);
+    }
+
+    [Fact]
     public void TheGameStateTheServerWires_IsTheWorldOfTheRules_AndTellsTheirMoments()
     {
         using var provider = Provider();

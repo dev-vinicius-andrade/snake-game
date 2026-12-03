@@ -117,11 +117,30 @@ public sealed class GameplayApplierTests
     }
 
     [Fact]
-    public void Apply_AfterARefusedRevision_TheSameOneIsTriedAgainLater()
+    public void Apply_ARefusedRevision_IsNotCheckedAgain_UntilANewOneComes()
     {
-        _applier.Apply(Document("r2", Config(foods: -1)));
+        Assert.False(_applier.Apply(Document("r2", Config(foods: -1))));
 
-        Assert.True(_applier.Apply(Document("r2", Config())));
+        // A revision's config never changes: the one refused is not looked at again (the document here would hold up, to show it is not checked).
+        Assert.False(_applier.Apply(Document("r2", Config(prizeValue: 5))));
+        Assert.NotEqual(5, _prize.Options.Value);
+        Assert.Null(_applier.Revision);
+
+        Assert.True(_applier.Apply(Document("r3", Config(prizeValue: 6))));
+        Assert.Equal(6, _prize.Options.Value);
+        Assert.Equal("r3", _applier.Revision);
+    }
+
+    [Fact]
+    public void Apply_ARefusedRevisionAfterAnApplied_KeepsTheAppliedOne_AndIsNotCheckedAgain()
+    {
+        Assert.True(_applier.Apply(Document("r1", Config(prizeValue: 7))));
+
+        Assert.False(_applier.Apply(Document("r2", Config(foods: -1))));
+        Assert.False(_applier.Apply(Document("r2", Config(prizeValue: 5))));
+
+        Assert.Equal(7, _prize.Options.Value);
+        Assert.Equal("r1", _applier.Revision);
     }
 
     [Fact]

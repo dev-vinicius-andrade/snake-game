@@ -167,6 +167,21 @@ public sealed class RuleMechanicCatalog
     {
         ArgumentNullException.ThrowIfNull(rules);
         RuleMechanicRules.EnsureValid(rules, settings);
+        Take(rules, settings);
+    }
+
+    /// <summary>
+    /// Takes the rules of a config that was checked whole (<see cref="GameplayConfig.EnsureValid"/>, which checks its rules with its settings) without
+    /// checking them again: a revision is checked once.
+    /// </summary>
+    public void ReconfigureChecked(GameplayConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        Take(config.RuleMechanics ?? [], config);
+    }
+
+    private void Take(IReadOnlyList<RuleMechanicDefinition> rules, GameplayConfig? settings)
+    {
         var values = rules.Count == 0 ? [] : RuleMechanicSettings.ValuesOf(settings);
         _set = RuleSet.Compile(rules, values);
         _rules = rules.ToArray();
