@@ -16,6 +16,18 @@ public sealed record GameplayPresetSummary(string Name, string CreatedBy, DateTi
 /// </summary>
 public sealed record GameSettingsPlan(IReadOnlyList<SettingChange> Changes, IReadOnlyList<SettingError> Skipped, IReadOnlyList<SettingError> Errors)
 {
+    /// <summary>
+    /// The rule mechanics that replace the ones in force in the same change (a game style, <see cref="IGameSettingsService.ReplaceAll"/>); null, the usual,
+    /// leaves them as they are.
+    /// </summary>
+    public IReadOnlyList<Domain.Game.Rules.RuleMechanicDefinition>? RuleMechanics { get; init; }
+
+    /// <summary>The first line of the change log's entry (<c>Game style 'classic' applied.</c>); none when null.</summary>
+    public string? Title { get; init; }
+
+    /// <summary>What a summary says before the changes, in plain words (a style: that settings it leaves out go back to their defaults).</summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
+
     public static GameSettingsPlan Refused(string key, string message) => new([], [], [new SettingError(key, message)]);
 }
 

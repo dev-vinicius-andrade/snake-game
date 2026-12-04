@@ -28,8 +28,14 @@ public sealed record GameSettingsState(string Revision, IReadOnlyDictionary<stri
 /// <summary>A value that a change would make different: the key, what it is and what it would be.</summary>
 public sealed record GameSettingsDifference(string Key, object Old, object New);
 
-/// <summary>What a change would do, worked out without saving: the errors (nothing can be saved while there are any) and what would differ.</summary>
-public sealed record GameSettingsPreview(string Revision, IReadOnlyList<SettingError> Errors, IReadOnlyList<GameSettingsDifference> Differences);
+/// <summary>
+/// What a change would do, worked out without saving: the errors (nothing can be saved while there are any) and what would differ; <see cref="RuleLines"/>
+/// what a change that also replaces the rule mechanics would do to them (<see cref="RuleMechanicReplacement"/>), empty otherwise.
+/// </summary>
+public sealed record GameSettingsPreview(string Revision, IReadOnlyList<SettingError> Errors, IReadOnlyList<GameSettingsDifference> Differences)
+{
+    public IReadOnlyList<string> RuleLines { get; init; } = [];
+}
 
 /// <summary>Which settings a reset puts back to their defaults: these keys, every setting of a category, or all of them. Exactly one is given.</summary>
 public sealed record GameSettingsReset(IReadOnlyList<string>? Keys = null, string? Category = null, bool All = false);
@@ -46,9 +52,11 @@ public enum GameSettingsStatus
     RevisionChanged,
 }
 
-/// <summary>How a change or a reset ended.</summary>
+/// <summary>How a change or a reset ended; <see cref="RuleLines"/> what a change that also replaced the rule mechanics did to them.</summary>
 public sealed record GameSettingsOutcome(GameSettingsStatus Status, GameSettingsState? State, IReadOnlyList<SettingError> Errors, string Revision, IReadOnlyList<GameSettingsDifference> Differences)
 {
+    public IReadOnlyList<string> RuleLines { get; init; } = [];
+
     public static GameSettingsOutcome Invalid(IReadOnlyList<SettingError> errors, string revision) => new(GameSettingsStatus.Invalid, null, errors, revision, []);
 }
 
@@ -66,8 +74,11 @@ public interface IGameSettingsService
     /// <summary>What is wrong with <paramref name="changes"/>, one error per key; empty when they would be saved. Saves nothing.</summary>
     IReadOnlyList<SettingError> Check(IReadOnlyCollection<SettingChange> changes, bool isOwner);
 
-    /// <summary>The errors of <paramref name="changes"/> and, when there are none, what they would change. Saves nothing.</summary>
-    GameSettingsPreview Preview(IReadOnlyCollection<SettingChange> changes, bool isOwner);
+    /// <summary>
+    /// The errors of <paramref name="changes"/> and, when there are none, what they would change. With <paramref name="ruleMechanics"/>, also what replacing
+    /// the rule mechanics with that list would do (<see cref="ReplaceAll"/>). Saves nothing.
+    /// </summary>
+    GameSettingsPreview Preview(IReadOnlyCollection<SettingChange> changes, bool isOwner, IReadOnlyList<RuleMechanicDefinition>? ruleMechanics = null);
 
     /// <summary>A few points of every formula among <paramref name="changes"/> that parses (<see cref="GameSettings.Samples"/>); keys the caller may not see are skipped. Saves nothing.</summary>
     IReadOnlyList<FormulaSamples> Samples(IReadOnlyCollection<SettingChange> changes, bool isOwner);
@@ -80,6 +91,15 @@ public interface IGameSettingsService
     /// the change in the change log (a generated MCP tool, <c>change_rules_shots</c>); left out, <see cref="GameSettingsService.ChangeTool"/>.
     /// </summary>
     GameSettingsOutcome Change(IReadOnlyCollection<SettingChange> changes, string? expectedRevision, GameSettingsActor actor, bool isOwner, string? tool = null);
+
+    /// <summary>
+    /// Saves <paramref name="changes"/> and replaces the rule mechanics with <paramref name="ruleMechanics"/> as one change, all or nothing, provided the config
+    /// is still at <paramref name="expectedRevision"/> (a game style, docs/GAME_STYLES.md). A rule that stays as it is keeps its version, a rule replaced gets
+    /// the next one, a new rule 1 (<see cref="RuleMechanicReplacement"/>); the whole config is checked as any save. <paramref name="title"/>, when given, is the
+    /// first line of the change log's entry.
+    /// </summary>
+    GameSettingsOutcome ReplaceAll(IReadOnlyCollection<SettingChange> changes, IReadOnlyList<RuleMechanicDefinition> ruleMechanics, string? expectedRevision,
+        GameSettingsActor actor, bool isOwner, string tool, string? title = null);
 
     /// <summary>The changes that put back what <paramref name="reset"/> names, or why it names nothing a caller may reset.</summary>
     (IReadOnlyList<SettingChange> Changes, IReadOnlyList<SettingError> Errors) ResetChanges(GameSettingsReset reset, bool isOwner);
@@ -98,7 +118,16 @@ public sealed class GameSettingsService(IGameplayConfigStore store, McpChangeLog
     /// <summary>What a change to a key the caller may not see is told: the same words as a key that does not exist.</summary>
     public const string UnknownSetting = "Unknown setting.";
 
+    /// <summary>The key a refusal about the rule mechanics of a change that replaces them is said on.</summary>
+    public const string RuleMechanicsKey = "ruleMechanics";
+
     private readonly IReadOnlyList<SettingDescriptor> _schema = schema ?? GameSettings.Schema;
+
+    /// <summary>What a change makes of a config: the config, the errors, the settings that differ and what it does to the rule mechanics.</summary>
+    private sealed record Worked(GameplayConfig Changed, IReadOnlyList<SettingError> Errors, IReadOnlyList<GameSettingsDifference> Differences, IReadOnlyList<string> RuleLines)
+    {
+        public bool Changes => Differences.Count > 0 || RuleLines.Count > 0;
+    }
 
     public GameSettingsSchemaView Schema(bool isOwner)
     {
@@ -111,12 +140,12 @@ public sealed class GameSettingsService(IGameplayConfigStore store, McpChangeLog
 
     public IReadOnlyList<SettingError> Check(IReadOnlyCollection<SettingChange> changes, bool isOwner) => Preview(changes, isOwner).Errors;
 
-    public GameSettingsPreview Preview(IReadOnlyCollection<SettingChange> changes, bool isOwner)
+    public GameSettingsPreview Preview(IReadOnlyCollection<SettingChange> changes, bool isOwner, IReadOnlyList<RuleMechanicDefinition>? ruleMechanics = null)
     {
         ArgumentNullException.ThrowIfNull(changes);
         var current = store.Current;
-        var (_, errors, differences) = Work(current.Config, changes, isOwner);
-        return new GameSettingsPreview(current.Revision, errors, differences);
+        var worked = Work(current.Config, changes, isOwner, ruleMechanics);
+        return new GameSettingsPreview(current.Revision, worked.Errors, worked.Differences) { RuleLines = worked.RuleLines };
     }
 
     public IReadOnlyList<FormulaSamples> Samples(IReadOnlyCollection<SettingChange> changes, bool isOwner)
@@ -136,7 +165,15 @@ public sealed class GameSettingsService(IGameplayConfigStore store, McpChangeLog
     }
 
     public GameSettingsOutcome Change(IReadOnlyCollection<SettingChange> changes, string? expectedRevision, GameSettingsActor actor, bool isOwner, string? tool = null)
-        => Save(string.IsNullOrWhiteSpace(tool) ? ChangeTool : tool, changes, expectedRevision, actor, isOwner);
+        => Save(string.IsNullOrWhiteSpace(tool) ? ChangeTool : tool, changes, null, expectedRevision, actor, isOwner, null);
+
+    public GameSettingsOutcome ReplaceAll(IReadOnlyCollection<SettingChange> changes, IReadOnlyList<RuleMechanicDefinition> ruleMechanics, string? expectedRevision,
+        GameSettingsActor actor, bool isOwner, string tool, string? title = null)
+    {
+        ArgumentNullException.ThrowIfNull(ruleMechanics);
+        ArgumentException.ThrowIfNullOrWhiteSpace(tool);
+        return Save(tool, changes, ruleMechanics, expectedRevision, actor, isOwner, title);
+    }
 
     public (IReadOnlyList<SettingChange> Changes, IReadOnlyList<SettingError> Errors) ResetChanges(GameSettingsReset reset, bool isOwner)
     {
@@ -162,70 +199,81 @@ public sealed class GameSettingsService(IGameplayConfigStore store, McpChangeLog
     public GameSettingsOutcome Reset(GameSettingsReset reset, string? expectedRevision, GameSettingsActor actor, bool isOwner)
     {
         var (changes, errors) = ResetChanges(reset, isOwner);
-        return errors.Count > 0 ? GameSettingsOutcome.Invalid(errors, store.Current.Revision) : Save(ResetTool, changes, expectedRevision, actor, isOwner);
+        return errors.Count > 0 ? GameSettingsOutcome.Invalid(errors, store.Current.Revision) : Save(ResetTool, changes, null, expectedRevision, actor, isOwner, null);
     }
 
-    private GameSettingsOutcome Save(string tool, IReadOnlyCollection<SettingChange> changes, string? expectedRevision, GameSettingsActor actor, bool isOwner)
+    private GameSettingsOutcome Save(string tool, IReadOnlyCollection<SettingChange> changes, IReadOnlyList<RuleMechanicDefinition>? ruleMechanics,
+        string? expectedRevision, GameSettingsActor actor, bool isOwner, string? title)
     {
         ArgumentNullException.ThrowIfNull(changes);
         ArgumentNullException.ThrowIfNull(actor);
         if (string.IsNullOrWhiteSpace(expectedRevision))
             return GameSettingsOutcome.Invalid([new SettingError("expectedRevision", "Send the revision the changes were made on.")], store.Current.Revision);
-        if (changes.Count == 0) return GameSettingsOutcome.Invalid([new SettingError("", "No changes were given.")], store.Current.Revision);
-        IReadOnlyList<SettingError> errors = [];
-        IReadOnlyList<GameSettingsDifference> differences = [];
+        if (changes.Count == 0 && ruleMechanics is null) return GameSettingsOutcome.Invalid([new SettingError("", "No changes were given.")], store.Current.Revision);
+        Worked? worked = null;
         GameplayDocument? saved;
         try
         {
             saved = store.UpdateIf(expectedRevision, config =>
             {
-                (var changed, errors, differences) = Work(config, changes, isOwner);
-                return errors.Count > 0 || differences.Count == 0 ? null : changed;
+                worked = Work(config, changes, isOwner, ruleMechanics);
+                return worked.Errors.Count > 0 || !worked.Changes ? null : worked.Changed;
             });
         }
         catch (ArgumentException exception)
         {
             // The changed config as a whole did not hold up (GameplayConfig.EnsureValid): said on every key changed.
             var message = McpGameplayWrites.Refusal(exception);
-            return GameSettingsOutcome.Invalid(changes.Select(change => new SettingError(change.Key ?? "", message)).ToList(), store.Current.Revision);
+            var keys = changes.Select(change => change.Key ?? "").ToList();
+            if (ruleMechanics is not null) keys.Add(RuleMechanicsKey);
+            return GameSettingsOutcome.Invalid(keys.Distinct(StringComparer.Ordinal).Select(key => new SettingError(key, message)).ToList(), store.Current.Revision);
         }
         if (saved is null)
         {
             var revision = store.Current.Revision;
             return new GameSettingsOutcome(GameSettingsStatus.RevisionChanged, null, [], revision, []);
         }
-        if (errors.Count > 0) return GameSettingsOutcome.Invalid(errors, saved.Revision);
-        if (differences.Count > 0)
+        if (worked is null) return new GameSettingsOutcome(GameSettingsStatus.Saved, StateOf(saved, isOwner), [], saved.Revision, []);
+        if (worked.Errors.Count > 0) return GameSettingsOutcome.Invalid(worked.Errors, saved.Revision);
+        if (worked.Changes)
         {
-            var lines = differences.Select(Line).ToList();
+            var lines = worked.Differences.Select(Line).Concat(worked.RuleLines).ToList();
+            if (!string.IsNullOrWhiteSpace(title)) lines.Insert(0, title);
             history?.RecordSettings(actor.Channel, actor.Label, tool, lines, applied: true, null, expectedRevision, saved.Revision);
             logger?.LogInformation("Game settings changed through {Channel} by {Actor} with {Tool}: {Summary}; revision {OldRevision} to {NewRevision}",
                 actor.Channel, actor.Label, tool, string.Join("; ", lines), expectedRevision, saved.Revision);
         }
-        return new GameSettingsOutcome(GameSettingsStatus.Saved, StateOf(saved, isOwner), [], saved.Revision, differences);
+        return new GameSettingsOutcome(GameSettingsStatus.Saved, StateOf(saved, isOwner), [], saved.Revision, worked.Differences) { RuleLines = worked.RuleLines };
     }
 
     /// <summary>
     /// The config <paramref name="changes"/> make of <paramref name="config"/>, the errors (keys the caller may not see refused as unknown, the rest by
-    /// <see cref="GameSettings.Apply"/>) and the values that would differ.
+    /// <see cref="GameSettings.Apply"/>) and the values that would differ; with <paramref name="ruleMechanics"/>, the rule mechanics replaced by that list.
     /// </summary>
-    private (GameplayConfig Changed, IReadOnlyList<SettingError> Errors, IReadOnlyList<GameSettingsDifference> Differences) Work(
-        GameplayConfig config, IReadOnlyCollection<SettingChange> changes, bool isOwner)
+    private Worked Work(GameplayConfig config, IReadOnlyCollection<SettingChange> changes, bool isOwner, IReadOnlyList<RuleMechanicDefinition>? ruleMechanics)
     {
         var hidden = Hidden(isOwner);
         var refused = changes.Where(change => hidden.Contains(change.Key ?? "")).Select(change => new SettingError(change.Key ?? "", UnknownSetting)).ToList();
         var allowed = changes.Where(change => !hidden.Contains(change.Key ?? "")).ToList();
         var errors = refused.Concat(GameSettings.Check(config, allowed)).ToList();
-        if (errors.Count > 0) return (config, errors, []);
-        var changed = GameSettings.Apply(config, allowed);
+        if (errors.Count > 0) return new Worked(config, errors, [], []);
+        var changed = allowed.Count > 0 ? GameSettings.Apply(config, allowed) : config;
         var before = GameSettings.Read(config);
         var after = GameSettings.Read(changed);
         var differences = _schema.Where(setting => before.ContainsKey(setting.Key) && !Equals(before[setting.Key], after[setting.Key]))
             .Select(setting => new GameSettingsDifference(setting.Key, before[setting.Key], after[setting.Key]))
             .ToList();
-        if (differences.Count == 0) return (changed, [], differences);
-        var whole = WholeConfigErrors(changed, differences);
-        return whole.Count > 0 ? (config, whole, []) : (changed, [], differences);
+        IReadOnlyList<string> ruleLines = [];
+        if (ruleMechanics is not null && RuleMechanicReplacement.Of(config.RuleMechanics ?? [], ruleMechanics) is { Changes: true } replacement)
+        {
+            changed = changed with { RuleMechanics = replacement.Next };
+            ruleLines = replacement.Lines;
+        }
+        if (differences.Count == 0 && ruleLines.Count == 0) return new Worked(changed, [], differences, ruleLines);
+        var keys = differences.Select(difference => difference.Key).ToList();
+        if (ruleLines.Count > 0) keys.Add(RuleMechanicsKey);
+        var whole = WholeConfigErrors(changed, keys);
+        return whole.Count > 0 ? new Worked(config, whole, [], []) : new Worked(changed, [], differences, ruleLines);
     }
 
     /// <summary>
@@ -233,7 +281,7 @@ public sealed class GameSettingsService(IGameplayConfigStore store, McpChangeLog
     /// changed setting and now leaves its range, a perk or an event a changed bound no longer holds. Said on every key that changed, naming the rule and its
     /// field (<c>With this change, Rule 'cost-gift', effects[0].amount: ...</c>), so the check, the preview and the MCP plan tell what the save would refuse.
     /// </summary>
-    private static IReadOnlyList<SettingError> WholeConfigErrors(GameplayConfig changed, IReadOnlyList<GameSettingsDifference> differences)
+    private static IReadOnlyList<SettingError> WholeConfigErrors(GameplayConfig changed, IReadOnlyList<string> keys)
     {
         string message;
         try
@@ -249,7 +297,7 @@ public sealed class GameSettingsService(IGameplayConfigStore store, McpChangeLog
         {
             message = McpGameplayWrites.Refusal(exception);
         }
-        return differences.Select(difference => new SettingError(difference.Key, message)).ToList();
+        return keys.Select(key => new SettingError(key, message)).ToList();
     }
 
     /// <summary>The keys the caller may not see, any case.</summary>

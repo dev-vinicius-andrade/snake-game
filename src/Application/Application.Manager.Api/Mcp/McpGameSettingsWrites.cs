@@ -53,32 +53,39 @@ public sealed class McpGameSettingsWrites(IGameSettingsService settings, McpConf
                 made = plan();
                 return (made.Changes, made.Errors);
             },
-            (revision, actor) => settings.Change(made!.Changes, revision, actor, isOwner, tool),
-            () => made?.Skipped ?? []);
+            (revision, actor) => made!.RuleMechanics is { } rules
+                ? settings.ReplaceAll(made.Changes, rules, revision, actor, isOwner, tool, made.Title)
+                : settings.Change(made.Changes, revision, actor, isOwner, tool),
+            () => made?.Skipped ?? [],
+            () => made);
     }
 
     private CallToolResult Run(McpAccess? caller, string tool, object arguments, string? confirm,
         Func<(IReadOnlyList<GameSettingChange> Changes, IReadOnlyList<SettingError> Errors)> plan, Func<string, GameSettingsActor, GameSettingsOutcome> save,
-        Func<IReadOnlyList<SettingError>>? skipped = null)
+        Func<IReadOnlyList<SettingError>>? skipped = null, Func<GameSettingsPlan?>? whole = null)
     {
         if (caller is not { IsAdmin: true }) return McpResults.Error(McpResults.NeedsAdmin);
         var fingerprint = McpConfirmTokens.Fingerprint(caller.Identity, tool, JsonSerializer.Serialize(arguments, McpResults.Json));
         return string.IsNullOrWhiteSpace(confirm)
-            ? Propose(tool, fingerprint, McpToolGate.IsOwner(caller), plan, save, skipped)
+            ? Propose(tool, fingerprint, McpToolGate.IsOwner(caller), plan, save, skipped, whole)
             : Apply(caller, tool, fingerprint, confirm);
     }
 
+    /// <param name="whole">The plan the changes came from, when it also replaces the rule mechanics or says notes first (a game style).</param>
     private CallToolResult Propose(string tool, string fingerprint, bool isOwner, Func<(IReadOnlyList<GameSettingChange> Changes, IReadOnlyList<SettingError> Errors)> plan,
-        Func<string, GameSettingsActor, GameSettingsOutcome> save, Func<IReadOnlyList<SettingError>>? skippedOf)
+        Func<string, GameSettingsActor, GameSettingsOutcome> save, Func<IReadOnlyList<SettingError>>? skippedOf, Func<GameSettingsPlan?>? whole)
     {
         var (changes, errors) = plan();
         var skipped = (skippedOf?.Invoke() ?? []).Select(error => $"{error.Key}: {error.Message} Left out.").ToList();
         if (errors.Count > 0) return Refused(errors);
-        if (changes.Count == 0) return McpResults.Error("No changes were given. Nothing was changed.");
-        var preview = settings.Preview(changes, isOwner);
+        var made = whole?.Invoke();
+        var rules = made?.RuleMechanics;
+        if (changes.Count == 0 && rules is null) return McpResults.Error("No changes were given. Nothing was changed.");
+        var preview = settings.Preview(changes, isOwner, rules);
         if (preview.Errors.Count > 0) return Refused(preview.Errors);
-        var lines = preview.Differences.Select(GameSettingsService.Line).ToList();
+        var lines = preview.Differences.Select(GameSettingsService.Line).Concat(preview.RuleLines).ToList();
         if (lines.Count == 0) return McpResults.Ok(new { status = "unchanged", summary = new[] { "Nothing would change: every setting already has that value." }, skipped });
+        lines.InsertRange(0, made?.Notes ?? []);
         var token = tokens.Issue(fingerprint, new Pending(preview.Revision, lines, save));
         return McpResults.Ok(new
         {
@@ -120,7 +127,9 @@ public sealed class McpGameSettingsWrites(IGameSettingsService settings, McpConf
         return McpResults.Ok(new
         {
             status = "applied",
-            summary = outcome.Differences.Count > 0 ? outcome.Differences.Select(GameSettingsService.Line).ToList() : pending.Lines,
+            summary = outcome.Differences.Count + outcome.RuleLines.Count > 0
+                ? outcome.Differences.Select(GameSettingsService.Line).Concat(outcome.RuleLines).ToList()
+                : pending.Lines,
             revision = outcome.Revision,
             note = "The game servers pick the new settings up within about a second.",
         });
