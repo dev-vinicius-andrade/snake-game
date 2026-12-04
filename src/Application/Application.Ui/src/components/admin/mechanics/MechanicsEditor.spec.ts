@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AppLocale } from "@/locales/locale";
 import { callsTo, fakeMechanics, fakeMechanicsHttp, mechanicFailure, MECHANICS_URL, mechanicOptions, mechanicRules } from "@/test/mechanicsFixtures";
-import { bodyFind, mountAdmin, settle } from "@/test/mountAdmin";
+import { bodyFind, bodyFindAll, mountAdmin, settle } from "@/test/mountAdmin";
 import MechanicsEditor from "./MechanicsEditor.vue";
 
 /** The Mechanics tab: the list from the manager, picking a rule or making a new one, and its status changed from the list. */
@@ -59,30 +59,83 @@ describe("MechanicsEditor", () => {
     expect(wrapper.find("[data-test=mechanics-error]").exists()).toBe(false);
   });
 
-  it("opens the picked rule in the editor", async () => {
+  it("opens the picked rule over the whole tab, the list folded into a picker", async () => {
     const { wrapper } = await mountEditor();
 
     await wrapper.get("[data-test=mechanic-row-tick-bonus]").trigger("click");
+    await settle();
 
     const form = wrapper.get("[data-test=mechanic-form]");
     expect(form.text()).toContain("Edit mechanic");
-    expect((form.get("[data-test=mechanic-id] input").element as HTMLInputElement).value).toBe("tick-bonus");
-    expect(wrapper.get("[data-test=mechanic-row-tick-bonus]").attributes("aria-selected")).toBe("true");
+    expect(form.get("[data-test=mechanic-header-id]").text()).toBe("tick-bonus");
+    expect(wrapper.find("[data-test=mechanic-list]").exists()).toBe(false);
+    expect(wrapper.get("[data-test=mechanic-picker-select]").text()).toContain("tick-bonus");
   });
 
-  it("starts a new rule, Off, with a free id, and closes it on cancel", async () => {
+  it("goes to another rule from the picker, which lists them with their status", async () => {
+    const { wrapper } = await mountEditor();
+    await wrapper.get("[data-test=mechanic-row-tick-bonus]").trigger("click");
+    await settle();
+
+    await wrapper.get("[data-test=mechanic-picker-select] .v-field").trigger("click");
+    await settle();
+    expect(bodyFindAll("[data-test^=mechanic-picker-item-]").map((item) => item.text())).toEqual(["Double foodLive", "tick-bonusTrial", "Boost taxOff"]);
+    await bodyFind("[data-test=mechanic-picker-item-boost-tax]")!.trigger("click");
+    await settle();
+
+    expect(wrapper.get("[data-test=mechanic-header-id]").text()).toBe("boost-tax");
+    expect(wrapper.get("[data-test=mechanic-header-name]").text()).toBe("Boost tax");
+  });
+
+  it("closes the editor and shows the list again on Back to list", async () => {
+    const { wrapper } = await mountEditor();
+    await wrapper.get("[data-test=mechanic-row-double-food]").trigger("click");
+    await settle();
+
+    await wrapper.get("[data-test=mechanic-back]").trigger("click");
+    await settle();
+
+    expect(wrapper.find("[data-test=mechanic-form]").exists()).toBe(false);
+    expect(wrapper.find("[data-test=mechanic-picker]").exists()).toBe(false);
+    expect(rowIds(wrapper)).toEqual(["double-food", "tick-bonus", "boost-tax"]);
+  });
+
+  it("starts a new rule, Off, with a free id in its identity first, and closes it on cancel", async () => {
     const { wrapper } = await mountEditor(fakeMechanicsHttp([...mechanicRules, { ...mechanicRules[2], id: "rule" }]));
 
     await wrapper.get("[data-test=mechanic-add]").trigger("click");
+    await settle();
 
     const form = wrapper.get("[data-test=mechanic-form]");
     expect(form.text()).toContain("New mechanic");
-    expect((form.get("[data-test=mechanic-id] input").element as HTMLInputElement).value).toBe("rule-2");
+    expect((bodyFind("[data-test=chain-dialog-identity] [data-test=mechanic-id] input")!.element as HTMLInputElement).value).toBe("rule-2");
     expect(form.get("[data-test=mechanic-status]").attributes("data-status")).toBe("Off");
 
-    await form.findAll("button").find((button) => button.text() === "Cancel")!.trigger("click");
+    await form.get("[data-test=mechanic-cancel]").trigger("click");
+    await settle();
 
     expect(wrapper.find("[data-test=mechanic-form]").exists()).toBe(false);
+  });
+
+  it("starts a new rule from the picker while another is open", async () => {
+    const { wrapper } = await mountEditor();
+    await wrapper.get("[data-test=mechanic-row-double-food]").trigger("click");
+    await settle();
+
+    await wrapper.get("[data-test=mechanic-picker] [data-test=mechanic-add]").trigger("click");
+    await settle();
+
+    expect(wrapper.get("[data-test=mechanic-form]").text()).toContain("New mechanic");
+    expect(wrapper.get("[data-test=mechanic-header-id]").text()).toBe("rule");
+  });
+
+  it("speaks Portuguese in the picker", async () => {
+    const { wrapper } = await mountEditor(fakeMechanicsHttp(), "pt");
+    await wrapper.get("[data-test=mechanic-row-double-food]").trigger("click");
+    await settle();
+
+    expect(wrapper.get("[data-test=mechanic-back]").text()).toBe("Voltar à lista");
+    expect(wrapper.get("[data-test=mechanic-picker-select]").text()).toContain("Ir para a mecânica");
   });
 
   it("offers no new rule when the list is full, and says so", async () => {

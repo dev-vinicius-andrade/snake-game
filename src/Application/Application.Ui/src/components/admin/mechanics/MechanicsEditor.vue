@@ -6,11 +6,13 @@ import { freeRuleId, listRows, newRule, type RuleMechanic, type RuleStatus } fro
 import { getText } from "@/helpers";
 import MechanicForm from "./MechanicForm.vue";
 import MechanicList from "./MechanicList.vue";
+import MechanicRulePicker from "./MechanicRulePicker.vue";
 import { effectLabel } from "./labels";
 
 /**
- * The Mechanics tab (docs/RULE_MECHANICS.md): the rule mechanics in a list, each with its trigger, status and effects, and the editor of the one
- * picked or of a new one. A rule is tried as Trial in a room (switched on in Configure), then put Live.
+ * The Mechanics tab (docs/RULE_MECHANICS.md): the rule mechanics in a list, each with its trigger, status and effects. Picking one, or making a
+ * new one, opens its editor over the whole width, the list folded into a picker above it to go to another rule or back to the list. A rule is
+ * tried as Trial in a room (switched on in Configure), then put Live.
  */
 const props = defineProps<{ mechanics: ReturnType<typeof useRuleMechanics> }>();
 
@@ -70,32 +72,39 @@ onMounted(() => void props.mechanics.load());
     <p class="text-caption mb-2">{{ getText({ key: "admin.mechanics.hint" }) }}</p>
     <div v-if="errorText" class="text-error mb-2" role="alert" data-test="mechanics-error">{{ errorText }}</div>
 
-    <VRow>
-      <VCol cols="12" md="5">
-        <div class="d-flex flex-wrap align-center ga-2 mb-2">
-          <VBtn size="small" color="primary" :disabled="full" data-test="mechanic-add" @click="add">{{ getText({ key: "admin.mechanics.add" }) }}</VBtn>
-          <span v-if="full" class="text-caption">{{ getText({ key: "admin.mechanics.full", params: { max: mechanics.options.value.limits.maxRules } }) }}</span>
-          <VSpacer />
-          <VBtn size="small" variant="text" :loading="loading" @click="mechanics.load">{{ getText({ key: "admin.refresh" }) }}</VBtn>
-        </div>
-        <div v-if="rows.length === 0 && !loading" class="my-3">{{ getText({ key: "admin.mechanics.empty" }) }}</div>
-        <MechanicList v-else :rows="rows" :selected-id="creating ? null : selectedId" @select="select" @status="changeStatus" />
-      </VCol>
-      <VCol cols="12" md="7">
-        <MechanicForm
-          v-if="editing"
-          :key="`${creating ? 'new' : editing.id}-${formRound}`"
-          :rule="editing"
-          :is-new="creating !== null"
-          :taken-ids="takenIds"
-          :mechanics="mechanics"
-          @saved="saved"
-          @deleted="close"
-          @close="close"
-          @reload="reload"
-        />
-        <p v-else class="text-caption my-3">{{ getText({ key: "admin.mechanics.pick" }) }}</p>
-      </VCol>
-    </VRow>
+    <template v-if="editing">
+      <MechanicRulePicker
+        :rows="rows"
+        :selected-id="creating ? null : selectedId"
+        :full="full"
+        :max-rules="mechanics.options.value.limits.maxRules"
+        class="mb-3"
+        @select="select"
+        @add="add"
+        @back="close"
+      />
+      <MechanicForm
+        :key="`${creating ? 'new' : editing.id}-${formRound}`"
+        :rule="editing"
+        :is-new="creating !== null"
+        :taken-ids="takenIds"
+        :mechanics="mechanics"
+        @saved="saved"
+        @deleted="close"
+        @close="close"
+        @reload="reload"
+      />
+    </template>
+    <template v-else>
+      <div class="d-flex flex-wrap align-center ga-2 mb-2">
+        <VBtn size="small" color="primary" :disabled="full" data-test="mechanic-add" @click="add">{{ getText({ key: "admin.mechanics.add" }) }}</VBtn>
+        <span v-if="full" class="text-caption">{{ getText({ key: "admin.mechanics.full", params: { max: mechanics.options.value.limits.maxRules } }) }}</span>
+        <VSpacer />
+        <VBtn size="small" variant="text" :loading="loading" @click="mechanics.load">{{ getText({ key: "admin.refresh" }) }}</VBtn>
+      </div>
+      <div v-if="rows.length === 0 && !loading" class="my-3">{{ getText({ key: "admin.mechanics.empty" }) }}</div>
+      <MechanicList v-else :rows="rows" :selected-id="null" @select="select" @status="changeStatus" />
+      <p class="text-caption my-3">{{ getText({ key: "admin.mechanics.pick" }) }}</p>
+    </template>
   </div>
 </template>
