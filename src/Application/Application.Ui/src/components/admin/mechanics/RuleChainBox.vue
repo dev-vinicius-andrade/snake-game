@@ -83,14 +83,11 @@ const emit = defineEmits<{ (event: "open"): void }>();
   text-transform: lowercase;
 }
 .chain-box__summary {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  overflow: hidden;
   font-family: Roboto, sans-serif;
   font-size: 0.75rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 .chain-box__alert {
   position: absolute;
