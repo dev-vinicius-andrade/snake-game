@@ -24,9 +24,7 @@ describe("translate", () => {
     expect(translate("no.such.key")).toBeNull();
   });
 
-  // bug: a path that names a group of texts, not one text, is found by `te` and comes back as the path itself ("admin.mechanics.triggers"),
-  // where the contract says null; a caller then shows the raw path instead of the server's text.
-  it.skip("gives null for a path that names a group of texts, not a text", () => {
+  it("gives null for a path that names a group of texts, not a text", () => {
     expect(translate("admin.mechanics.triggers")).toBeNull();
   });
 });
