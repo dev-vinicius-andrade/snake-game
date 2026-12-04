@@ -84,6 +84,11 @@ async function reload() {
 
 /** A status change is on its way: the status menus wait for it (F2). */
 const statusBusy = ref(false);
+
+/** Sets every mechanic the filter shows to one status, one call each (F10). */
+async function bulkStatus(status: RuleStatus) {
+  for (const row of [...filteredRows.value]) await changeStatus(row.id, status);
+}
 /** How the last status change from the list ended, so a failure is not silent (F1). */
 const statusOutcome = ref<string>("");
 

@@ -628,6 +628,7 @@ export const messages = {
       empty: "No mechanics yet.",
       emptyFirst: "No mechanics yet. New mechanic makes your first rule.",
       filterStatus: "Show status",
+      bulkSet: "Set shown to…",
       filterEmpty: "No mechanic with this status.",
       pick: "Pick a mechanic from the list, or make a new one.",
       colName: "Mechanic",
