@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import type { useRuleMechanics } from "@/composables/useRuleMechanics";
 import { useLocale } from "@/composables/useLocale";
 import { useSortableTable, type SortColumn } from "@/composables/useSortableTable";
@@ -22,6 +22,16 @@ const selectedId = ref<string | null>(null);
 const creating = ref<RuleMechanic | null>(null);
 /** Bumped to start the form again from the rule as the server has it. */
 const formRound = ref(0);
+
+/** The open editor has unsaved changes: leaving the page then would lose them. */
+const dirty = ref(false);
+const guardUnload = (event: BeforeUnloadEvent) => {
+  if (!dirty.value) return;
+  event.preventDefault();
+  event.returnValue = "";
+};
+onMounted(() => window.addEventListener("beforeunload", guardUnload));
+onBeforeUnmount(() => window.removeEventListener("beforeunload", guardUnload));
 
 const rules = computed(() => props.mechanics.rules.value);
 const takenIds = computed(() => rules.value.map((rule) => rule.id));
@@ -72,8 +82,16 @@ async function reload() {
   formRound.value++;
 }
 
+/** A status change is on its way: the status menus wait for it (F2). */
+const statusBusy = ref(false);
+
 async function changeStatus(id: string, status: RuleStatus) {
-  if ((await props.mechanics.setStatus(id, status)).outcome === "done" && id === selectedId.value) formRound.value++;
+  statusBusy.value = true;
+  try {
+    if ((await props.mechanics.setStatus(id, status)).outcome === "done" && id === selectedId.value) formRound.value++;
+  } finally {
+    statusBusy.value = false;
+  }
 }
 
 onMounted(() => void props.mechanics.load());
@@ -105,6 +123,7 @@ onMounted(() => void props.mechanics.load());
         @deleted="close"
         @close="close"
         @reload="reload"
+        @dirty="dirty = $event"
       />
     </template>
     <template v-else>
@@ -133,6 +152,7 @@ onMounted(() => void props.mechanics.load());
         :selected-id="null"
         :sort-key="table.sortKey.value"
         :sort-direction="table.sortDirection.value"
+        :status-busy="statusBusy"
         @select="select"
         @status="changeStatus"
         @toggle-sort="table.toggle"

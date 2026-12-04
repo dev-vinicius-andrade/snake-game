@@ -1,38 +1,39 @@
 <script setup lang="ts">
 import SortableHeader from "@/components/admin/SortableHeader.vue";
-import { useSortableTable, type SortColumn } from "@/composables/useSortableTable";
-import { RULE_STATUSES, type RuleListRow, type RuleStatus } from "@/game/ruleMechanics";
+import type { AriaSort, SortDirection } from "@/composables/useSortableTable";
+import type { RuleListRow, RuleStatus } from "@/game/ruleMechanics";
 import { getText } from "@/helpers";
 import MechanicStatusMenu from "./MechanicStatusMenu.vue";
 import { triggerLabel } from "./labels";
 
 /** The rule mechanics, one row each: name (or id), trigger, status (a menu) and what it does, each column sortable. A row picks the rule for the editor. */
-const props = defineProps<{ rows: RuleListRow[]; selectedId: string | null }>();
-const emit = defineEmits<{ (event: "select", id: string): void; (event: "status", id: string, status: RuleStatus): void }>();
+const props = defineProps<{
+  rows: RuleListRow[];
+  selectedId: string | null;
+  sortKey: string | null;
+  sortDirection: SortDirection | null;
+  /** A status change is on its way: no menu opens until it is done. */
+  statusBusy?: boolean;
+}>();
+const emit = defineEmits<{ (event: "select", id: string): void; (event: "status", id: string, status: RuleStatus): void; (event: "toggleSort", key: string): void }>();
 
-const columns: SortColumn<RuleListRow>[] = [
-  { key: "label", type: "text" },
-  { key: "trigger", type: "text", value: (row) => triggerLabel(row.trigger) },
-  // Off, Trial, Live: the order the status menu lists them in.
-  { key: "status", type: "number", value: (row) => RULE_STATUSES.indexOf(row.status) },
-  { key: "effects", type: "text" },
-];
-const table = useSortableTable(() => props.rows, columns);
+const headerProps = (key: string) => ({ active: props.sortKey === key, direction: props.sortKey === key ? props.sortDirection : null }) satisfies { active: boolean; direction: SortDirection | null };
+const ariaSortOf = (key: string): AriaSort => (!props.sortKey || props.sortKey !== key || !props.sortDirection ? "none" : props.sortDirection === "asc" ? "ascending" : "descending");
 </script>
 
 <template>
   <VTable density="compact" class="mechanic-list" data-test="mechanic-list">
     <thead>
       <tr>
-        <SortableHeader :label="getText({ key: 'admin.mechanics.colName' })" v-bind="table.header('label')" @toggle="table.toggle('label')" />
-        <SortableHeader :label="getText({ key: 'admin.mechanics.colTrigger' })" v-bind="table.header('trigger')" @toggle="table.toggle('trigger')" />
-        <SortableHeader :label="getText({ key: 'admin.mechanics.colStatus' })" v-bind="table.header('status')" @toggle="table.toggle('status')" />
-        <SortableHeader :label="getText({ key: 'admin.mechanics.colEffects' })" v-bind="table.header('effects')" @toggle="table.toggle('effects')" />
+        <SortableHeader :label="getText({ key: 'admin.mechanics.colName' })" v-bind="headerProps('label')" :aria-sort="ariaSortOf('label')" @toggle="emit('toggleSort', 'label')" />
+        <SortableHeader :label="getText({ key: 'admin.mechanics.colTrigger' })" v-bind="headerProps('trigger')" :aria-sort="ariaSortOf('trigger')" @toggle="emit('toggleSort', 'trigger')" />
+        <SortableHeader :label="getText({ key: 'admin.mechanics.colStatus' })" v-bind="headerProps('status')" :aria-sort="ariaSortOf('status')" @toggle="emit('toggleSort', 'status')" />
+        <SortableHeader :label="getText({ key: 'admin.mechanics.colEffects' })" v-bind="headerProps('effects')" :aria-sort="ariaSortOf('effects')" @toggle="emit('toggleSort', 'effects')" />
       </tr>
     </thead>
     <tbody>
       <tr
-        v-for="row in table.sortedRows.value"
+        v-for="row in rows"
         :key="row.id"
         :class="{ selected: row.id === selectedId }"
         :aria-selected="row.id === selectedId"
@@ -46,7 +47,7 @@ const table = useSortableTable(() => props.rows, columns);
           <div v-if="row.label !== row.id" class="text-caption muted">{{ row.id }}</div>
         </td>
         <td><VChip size="small" variant="outlined" label>{{ triggerLabel(row.trigger) }}</VChip></td>
-        <td><MechanicStatusMenu :status="row.status" @change="(status: RuleStatus) => emit('status', row.id, status)" /></td>
+        <td><MechanicStatusMenu :status="row.status" :disabled="statusBusy" @change="(status: RuleStatus) => emit('status', row.id, status)" /></td>
         <td class="text-caption" data-test="mechanic-effects">{{ row.effects }}</td>
       </tr>
     </tbody>
