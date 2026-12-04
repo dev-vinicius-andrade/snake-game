@@ -223,7 +223,7 @@ const label = computed(() => draft.value.nameEn || draft.value.id);
         <template v-else>
           <span v-if="checker.checking.value" class="form-help">{{ getText({ key: "admin.mechanics.checking" }) }}</span>
           <span v-else-if="checker.problems.value.length === 0 && !checkText" class="text-success text-caption">{{ getText({ key: "admin.mechanics.noProblems" }) }}</span>
-          <span v-else-if="checker.problems.value.length > 0" class="text-error text-caption">{{ getText({ key: "admin.mechanics.problemsTitle" }) }}</span>
+          <span v-else-if="checker.problems.value.length > 0" class="text-error text-caption">{{ outcome === "invalid" ? getText({ key: "admin.mechanics.serverProblems" }) : getText({ key: "admin.mechanics.problemsTitle" }) }}</span>
         </template>
         <ul v-if="chainProblemItems.length > 0" class="problems text-error" data-test="mechanic-other-problems">
           <li v-for="(item, index) in chainProblemItems" :key="index">

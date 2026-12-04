@@ -13,7 +13,7 @@ const emit = defineEmits<{ (event: "edit"): void; (event: "status", status: Rule
 
 <template>
   <div class="identity-header" data-section="identity">
-    <code class="identity-id" data-test="mechanic-header-id">{{ id }}</code>
+    <code class="identity-id" :class="{ 'identity-id--problem': problem }" data-test="mechanic-header-id">{{ id }}</code>
     <span class="identity-name" :class="{ 'identity-name--empty': !name }" data-test="mechanic-header-name">{{ name || getText({ key: "admin.mechanics.chain.noName" }) }}</span>
     <MechanicStatusMenu :status="status" @change="(value: RuleStatus) => emit('status', value)" />
     <VBtn
@@ -46,6 +46,9 @@ const emit = defineEmits<{ (event: "edit"): void; (event: "status", status: Rule
   padding: 2px 6px;
   border: 2px solid var(--snake-line);
   font-size: 0.8125rem;
+}
+.identity-id--problem {
+  border-color: var(--snake-red);
 }
 .identity-name {
   min-width: 0;
