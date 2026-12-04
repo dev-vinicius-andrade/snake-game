@@ -5,6 +5,8 @@ import type { EvaluateAnswer, EvaluateRequest } from "@/composables/useGameSetti
 import { useLocale } from "@/composables/useLocale";
 import { useRuleCheck, type RuleMechanicOutcome, type useRuleMechanics } from "@/composables/useRuleMechanics";
 import { conditionFields } from "@/game/conditionBuilder";
+import { conditionSummary } from "@/game/conditionSummary";
+import { effectIndexOf, effectSummary, paceSummary, partsWithProblems, thenPart, type ChainBoxView, type ChainPart } from "@/game/ruleChain";
 import {
   canSaveRule,
   fieldProblem,
@@ -23,15 +25,19 @@ import { getText } from "@/helpers";
 import MechanicCondition from "./MechanicCondition.vue";
 import MechanicConditionExpression from "./MechanicConditionExpression.vue";
 import MechanicEffectRow from "./MechanicEffectRow.vue";
-import MechanicStatusMenu from "./MechanicStatusMenu.vue";
-import RuleFlow from "./RuleFlow.vue";
-import { builderInputLabel, inputLabel, settingLabel, triggerLabel } from "./labels";
+import MechanicIdentityFields from "./MechanicIdentityFields.vue";
+import MechanicIdentityHeader from "./MechanicIdentityHeader.vue";
+import MechanicPaceFields from "./MechanicPaceFields.vue";
+import RuleChain from "./RuleChain.vue";
+import RulePartDialog from "./RulePartDialog.vue";
+import { builderInputLabel, effectLabel, inputLabel, powerUpLabel, settingLabel, triggerLabel } from "./labels";
 
 /**
- * The editor of one rule mechanic: Identity, then the rule as a flow (When the trigger -> Only if the condition -> Then the effects) with the
- * condition's expression under it, then Pace. The condition is made in the builder, which writes the rule's `when` (or typed as an expression).
- * The rule is checked by the server a moment after each change and every problem shows on its field; Save stays off while there are any.
- * Everything the admin types is shown as text.
+ * The editor of one rule mechanic: its identity on one line, then the rule as a chain of boxes (When → Only if → Then 1 … N → Pace), each
+ * box opening its settings in a dialog that edits the rule as it changes. A new rule opens its identity first. The condition is made in the
+ * builder, which writes the rule's `when` (or typed as an expression). The rule is checked by the server a moment after each change: every
+ * problem shows on its field in its dialog and marks its box; the problems no box holds are listed under the chain. Save stays off while there
+ * are any. Everything the admin types is shown as text.
  */
 const props = defineProps<{ rule: RuleMechanic; isNew: boolean; takenIds: string[]; mechanics: ReturnType<typeof useRuleMechanics> }>();
 const emit = defineEmits<{ (event: "saved", rule: RuleMechanic): void; (event: "deleted"): void; (event: "close"): void; (event: "reload"): void }>();
@@ -47,15 +53,28 @@ const busy = ref(false);
 const outcome = ref<RuleMechanicOutcome | null>(null);
 const confirmingDelete = ref(false);
 
+/** The part of the rule whose dialog is open; a new rule starts with its identity. */
+const openPart = ref<ChainPart | null>(props.isNew ? "identity" : null);
+const openEffect = computed(() => effectIndexOf(openPart.value));
+const close = () => (openPart.value = null);
+
 const problemMap = computed(() => problemsByPath(checker.problems.value));
 const problemOf = (path: string) => fieldProblem(problemMap.value, path);
-const otherProblems = computed(() => unplacedProblems(problemMap.value, shownPaths(draft.value, options.value)));
+const shown = computed(() => shownPaths(draft.value, options.value));
+/** The problems no box holds: those of the effects as a whole, then those no field shows. */
+const chainProblems = computed(() => [...(problemMap.value.effects ?? []), ...unplacedProblems(problemMap.value, shown.value)]);
 
 const idError = computed(() => {
   if (!props.isNew) return "";
   const id = draft.value.id.trim();
   if (ruleIdProblem(id, limits.value)) return getText({ key: "admin.mechanics.idFormat", params: { min: limits.value.minIdLength, max: limits.value.maxIdLength } });
   return props.takenIds.includes(id) ? getText({ key: "admin.mechanics.idTaken" }) : "";
+});
+
+const marked = computed(() => {
+  const parts = partsWithProblems(problemMap.value, shown.value);
+  if (idError.value) parts.add("identity");
+  return parts;
 });
 
 const triggerItems = computed(() => options.value.triggers.map((trigger) => ({ value: trigger.name, title: triggerLabel(trigger.name) })));
@@ -76,23 +95,66 @@ const fields = computed(() =>
 );
 const whenProblems = computed(() => problemMap.value.when ?? []);
 
+const text = (key: string, n?: number) => getText({ key: `admin.mechanics.${key}`, params: n === undefined ? undefined : { n } });
+
+const box = (part: ChainPart, caption: string, summary: string): ChainBoxView => ({ part, caption, summary, problem: marked.value.has(part) });
+
+const steps = computed<ChainBoxView[]>(() => {
+  void locale.value;
+  const words = {
+    always: text("chain.always"),
+    allOf: (count: number) => text("chain.allOf", count),
+    anyOf: (count: number) => text("chain.anyOf", count),
+    is: text("builder.is"),
+    yes: text("builder.yes"),
+    no: text("builder.no"),
+  };
+  return [
+    box("when", text("chain.when"), triggerLabel(draft.value.trigger)),
+    box("onlyIf", text("chain.onlyIf"), conditionSummary(draft.value.when ?? "", fields.value, words)),
+    ...draft.value.effects.map((effect, index) =>
+      box(thenPart(index), text("chain.then", index + 1), effectSummary(effect, options.value, fields.value, { effect: effectLabel, kind: powerUpLabel }))
+    ),
+  ];
+});
+
+const pace = computed<ChainBoxView>(() => {
+  void locale.value;
+  const summary = paceSummary(draft.value, {
+    chance: (n) => text("chain.chance", n),
+    cooldown: (n) => text("chain.cooldown", n),
+    mostPerLife: (n) => text("chain.mostPerLife", n),
+    every: (n) => text("chain.every", n),
+  });
+  return box("pace", text("chain.pace"), summary);
+});
+
+const canAdd = computed(() => draft.value.effects.length < limits.value.maxEffects);
+
 function setTrigger(trigger: string) {
   draft.value.trigger = trigger;
   if (trigger === "Tick" && typeof draft.value.everySeconds !== "number") draft.value.everySeconds = 30;
 }
 
-/** A number field; an empty or bad entry is left as it was. */
-function setNumber(key: "cooldownSeconds" | "mostPerLife" | "everySeconds", raw: unknown) {
-  const value = Number(raw);
-  if (raw !== "" && raw !== null && Number.isFinite(value)) draft.value[key] = value;
+function patch(change: Partial<RuleMechanic>) {
+  Object.assign(draft.value, change);
 }
 
+/** Adds an effect and opens it. */
 function addEffect() {
-  if (draft.value.effects.length < limits.value.maxEffects) draft.value.effects.push(newRuleEffect(options.value.effects[0]?.name ?? "GiveMass", options.value));
+  if (!canAdd.value) return;
+  draft.value.effects.push(newRuleEffect(options.value.effects[0]?.name ?? "GiveMass", options.value));
+  openPart.value = thenPart(draft.value.effects.length - 1);
 }
 
 function updateEffect(index: number, effect: RuleEffect) {
   draft.value.effects.splice(index, 1, effect);
+}
+
+/** Removes the open effect and closes its dialog. */
+function removeEffect(index: number) {
+  draft.value.effects.splice(index, 1);
+  close();
 }
 
 function setStatus(status: RuleStatus) {
@@ -127,152 +189,16 @@ const label = computed(() => draft.value.nameEn || draft.value.id);
 <template>
   <VCard :title="getText({ key: isNew ? 'admin.mechanics.newTitle' : 'admin.mechanics.editTitle' })" variant="outlined" data-test="mechanic-form">
     <VCardText>
-      <section class="form-section" data-section="identity">
-        <h3>{{ getText({ key: "admin.mechanics.sectionIdentity" }) }}</h3>
-        <div class="field-grid">
-          <VTextField
-            v-model="draft.id"
-            :disabled="!isNew"
-            density="compact"
-            :maxlength="limits.maxIdLength"
-            :label="getText({ key: 'admin.mechanics.id' })"
-            :hint="getText({ key: 'admin.mechanics.idHint', params: { min: limits.minIdLength, max: limits.maxIdLength } })"
-            persistent-hint
-            :error-messages="idError ? [idError] : problemOf('id') ?? []"
-            data-test="mechanic-id"
-          />
-          <div class="status-field">
-            <span class="text-caption mr-2">{{ getText({ key: "admin.mechanics.colStatus" }) }}</span>
-            <MechanicStatusMenu :status="draft.status" @change="setStatus" />
-          </div>
-          <VTextField v-model="draft.nameEn" density="compact" :maxlength="limits.maxNameLength" :label="getText({ key: 'admin.mechanics.nameEn' })" :error-messages="problemOf('nameEn') ?? []" />
-          <VTextField v-model="draft.namePt" density="compact" :maxlength="limits.maxNameLength" :label="getText({ key: 'admin.mechanics.namePt' })" :error-messages="problemOf('namePt') ?? []" />
-        </div>
-        <VTextarea
-          v-model="draft.description"
-          rows="2"
-          auto-grow
-          density="compact"
-          class="mt-2"
-          :maxlength="limits.maxDescriptionLength"
-          :label="getText({ key: 'admin.mechanics.description' })"
-          :error-messages="problemOf('description') ?? []"
-        />
-      </section>
+      <MechanicIdentityHeader :id="draft.id" :name="draft.nameEn ?? ''" :status="draft.status" :problem="marked.has('identity')" @edit="openPart = 'identity'" @status="setStatus" />
 
-      <RuleFlow>
-        <template #when>
-          <h3 class="flow-title">{{ getText({ key: "admin.mechanics.builder.when" }) }}</h3>
-          <VSelect
-            :model-value="draft.trigger"
-            :items="triggerItems"
-            item-title="title"
-            item-value="value"
-            density="compact"
-            :label="getText({ key: 'admin.mechanics.trigger' })"
-            :error-messages="problemOf('trigger') ?? []"
-            data-test="mechanic-trigger"
-            @update:model-value="setTrigger"
-          />
-          <VTextField
-            v-if="draft.trigger === 'Tick'"
-            :model-value="draft.everySeconds ?? ''"
-            type="number"
-            :min="limits.minEverySeconds"
-            :max="limits.maxEverySeconds"
-            density="compact"
-            class="mt-2"
-            :label="getText({ key: 'admin.mechanics.everySeconds' })"
-            :hint="getText({ key: 'admin.mechanics.everySecondsHint', params: { min: limits.minEverySeconds, max: limits.maxEverySeconds } })"
-            persistent-hint
-            :error-messages="problemOf('everySeconds') ?? []"
-            data-test="mechanic-every"
-            @update:model-value="(value: unknown) => setNumber('everySeconds', value)"
-          />
-        </template>
-        <template #condition>
-          <MechanicCondition :condition="condition" :fields="fields" :problems="whenProblems" />
-        </template>
-        <template #then>
-          <div class="d-flex align-center">
-            <h3 class="flow-title">{{ getText({ key: "admin.mechanics.builder.then" }) }}</h3>
-            <VSpacer />
-            <VBtn size="small" variant="tonal" prepend-icon="mdi-plus" :disabled="draft.effects.length >= limits.maxEffects" data-test="mechanic-add-effect" @click="addEffect">
-              {{ getText({ key: "admin.mechanics.builder.addEffect" }) }}
-            </VBtn>
-          </div>
-          <p class="form-help">{{ getText({ key: "admin.mechanics.effectsHint", params: { max: limits.maxEffects } }) }}</p>
-          <div v-if="problemOf('effects')" class="text-error text-caption" role="alert">{{ problemOf("effects") }}</div>
-          <MechanicEffectRow
-            v-for="(effect, index) in draft.effects"
-            :key="index"
-            :effect="effect"
-            :index="index"
-            :options="options"
-            :inputs="inputs"
-            :fields="fields"
-            :problems="problemMap"
-            :can-remove="draft.effects.length > limits.minEffects"
-            :evaluate="evaluate"
-            @update="(value: RuleEffect) => updateEffect(index, value)"
-            @remove="draft.effects.splice(index, 1)"
-          />
-        </template>
-      </RuleFlow>
-      <MechanicConditionExpression :condition="condition" :setting="whenSetting" :error="problemOf('when')" :evaluate="evaluate" @update="(value: string) => (draft.when = value)" />
-
-      <section class="form-section" data-section="pace">
-        <h3>{{ getText({ key: "admin.mechanics.sectionPace" }) }}</h3>
-        <div class="field-grid">
-          <div>
-            <VSlider
-              :model-value="draft.chance"
-              :min="0"
-              :max="1"
-              :step="0.05"
-              density="compact"
-              thumb-label
-              :label="getText({ key: 'admin.mechanics.chance' })"
-              :hint="getText({ key: 'admin.mechanics.chanceHint' })"
-              persistent-hint
-              :error-messages="problemOf('chance') ?? []"
-              data-test="mechanic-chance"
-              @update:model-value="(value: number) => (draft.chance = value)"
-            />
-          </div>
-          <VTextField
-            :model-value="draft.cooldownSeconds"
-            type="number"
-            min="0"
-            :max="limits.maxCooldownSeconds"
-            density="compact"
-            :label="getText({ key: 'admin.mechanics.cooldown' })"
-            :hint="getText({ key: 'admin.mechanics.cooldownHint', params: { max: limits.maxCooldownSeconds } })"
-            persistent-hint
-            :error-messages="problemOf('cooldownSeconds') ?? []"
-            @update:model-value="(value: unknown) => setNumber('cooldownSeconds', value)"
-          />
-          <VTextField
-            :model-value="draft.mostPerLife"
-            type="number"
-            min="1"
-            :max="limits.maxPerLife"
-            density="compact"
-            :label="getText({ key: 'admin.mechanics.mostPerLife' })"
-            :hint="getText({ key: 'admin.mechanics.mostPerLifeHint', params: { max: limits.maxPerLife } })"
-            persistent-hint
-            :error-messages="problemOf('mostPerLife') ?? []"
-            @update:model-value="(value: unknown) => setNumber('mostPerLife', value)"
-          />
-        </div>
-      </section>
+      <RuleChain :steps="steps" :pace="pace" :selected="openPart" :can-add="canAdd" @open="(part: ChainPart) => (openPart = part)" @add="addEffect" />
 
       <div class="mt-3" role="status" data-test="mechanic-check">
         <span v-if="checker.checking.value" class="form-help">{{ getText({ key: "admin.mechanics.checking" }) }}</span>
         <span v-else-if="checker.problems.value.length === 0 && !checkText" class="text-success text-caption">{{ getText({ key: "admin.mechanics.noProblems" }) }}</span>
         <span v-else-if="checker.problems.value.length > 0" class="text-error text-caption">{{ getText({ key: "admin.mechanics.problemsTitle" }) }}</span>
-        <ul v-if="otherProblems.length > 0" class="problems text-error" data-test="mechanic-other-problems">
-          <li v-for="(problem, index) in otherProblems" :key="index">{{ problem }}</li>
+        <ul v-if="chainProblems.length > 0" class="problems text-error" data-test="mechanic-other-problems">
+          <li v-for="(problem, index) in chainProblems" :key="index">{{ problem }}</li>
         </ul>
         <div v-if="checkText" class="text-warning text-caption">{{ checkText }}</div>
       </div>
@@ -286,12 +212,64 @@ const label = computed(() => draft.value.nameEn || draft.value.id);
     <VCardActions>
       <VBtn v-if="!isNew" color="error" variant="text" :disabled="busy" data-test="mechanic-delete" @click="confirmingDelete = true">{{ getText({ key: "admin.delete" }) }}</VBtn>
       <VSpacer />
-      <VBtn @click="emit('close')">{{ getText({ key: "buttons.cancel" }) }}</VBtn>
+      <VBtn data-test="mechanic-cancel" @click="emit('close')">{{ getText({ key: "buttons.cancel" }) }}</VBtn>
       <VBtn color="primary" :disabled="!canSave" :loading="busy" data-test="mechanic-save" @click="save">{{ getText({ key: "admin.mechanics.save" }) }}</VBtn>
     </VCardActions>
 
+    <RulePartDialog :open="openPart === 'identity'" :title="getText({ key: 'admin.mechanics.chain.identityTitle' })" test-key="identity" @close="close">
+      <MechanicIdentityFields :rule="draft" :is-new="isNew" :limits="limits" :id-error="idError" :problems="problemMap" @update="patch" />
+    </RulePartDialog>
+
+    <RulePartDialog :open="openPart === 'when'" :title="getText({ key: 'admin.mechanics.builder.when' })" test-key="when" @close="close">
+      <VSelect
+        :model-value="draft.trigger"
+        :items="triggerItems"
+        item-title="title"
+        item-value="value"
+        density="compact"
+        :label="getText({ key: 'admin.mechanics.trigger' })"
+        :error-messages="problemOf('trigger') ?? []"
+        data-test="mechanic-trigger"
+        @update:model-value="setTrigger"
+      />
+      <p class="form-help" data-test="mechanic-trigger-note">{{ getText({ key: "admin.mechanics.chain.whenNote" }) }}</p>
+    </RulePartDialog>
+
+    <RulePartDialog :open="openPart === 'onlyIf'" :title="getText({ key: 'admin.mechanics.builder.onlyIf' })" test-key="onlyIf" @close="close">
+      <MechanicCondition :condition="condition" :fields="fields" :problems="whenProblems" />
+      <MechanicConditionExpression :condition="condition" :setting="whenSetting" :error="problemOf('when')" :evaluate="evaluate" @update="(value: string) => (draft.when = value)" />
+    </RulePartDialog>
+
+    <RulePartDialog
+      :open="openEffect !== null && openEffect < draft.effects.length"
+      :title="getText({ key: 'admin.mechanics.chain.thenTitle', params: { n: (openEffect ?? 0) + 1 } })"
+      test-key="then"
+      @close="close"
+    >
+      <template v-if="openEffect !== null && draft.effects[openEffect]">
+        <p class="form-help">{{ getText({ key: "admin.mechanics.effectsHint", params: { max: limits.maxEffects } }) }}</p>
+        <MechanicEffectRow
+          :key="openEffect"
+          :effect="draft.effects[openEffect]"
+          :index="openEffect"
+          :options="options"
+          :inputs="inputs"
+          :fields="fields"
+          :problems="problemMap"
+          :can-remove="draft.effects.length > limits.minEffects"
+          :evaluate="evaluate"
+          @update="(value: RuleEffect) => updateEffect(openEffect!, value)"
+          @remove="removeEffect(openEffect!)"
+        />
+      </template>
+    </RulePartDialog>
+
+    <RulePartDialog :open="openPart === 'pace'" :title="getText({ key: 'admin.mechanics.sectionPace' })" test-key="pace" @close="close">
+      <MechanicPaceFields :rule="draft" :limits="limits" :problems="problemMap" @update="patch" />
+    </RulePartDialog>
+
     <VDialog v-model="confirmingDelete" max-width="420">
-      <VCard :title="getText({ key: 'admin.delete' })">
+      <VCard :title="getText({ key: 'admin.delete' })" data-test="mechanic-delete-dialog">
         <VCardText>{{ getText({ key: "admin.mechanics.confirmDelete", params: { name: label } }) }}</VCardText>
         <VCardActions>
           <VSpacer />
@@ -304,32 +282,10 @@ const label = computed(() => draft.value.nameEn || draft.value.id);
 </template>
 
 <style scoped>
-.form-section {
-  margin-top: 16px;
-}
-.form-section:first-child {
-  margin-top: 0;
-}
-.form-section h3,
-.flow-title {
-  margin: 0 0 4px;
-  font-size: 1rem;
-}
 .form-help {
   margin: 4px 0;
   font-size: 12px;
   opacity: 0.7;
-}
-.field-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 8px;
-  align-items: center;
-  margin-top: 8px;
-}
-.status-field {
-  display: flex;
-  align-items: center;
 }
 .problems {
   margin: 4px 0 0 20px;
