@@ -329,7 +329,7 @@
       "kind": "custom",
       "description": "One part of a rule on the admin page; opens its settings in a dialog.",
       "html": "<button class=\"ds-chain-box\"><span class=\"ds-k\">only if</span><span class=\"ds-v\">Other snake's mass ≥ 2 × My mass</span></button>",
-      "css": ".ds-chain-box{width:118px;min-height:84px;display:flex;flex-direction:column;gap:4px;text-align:left;padding:8px;background:#161a2b;border:2px solid #2c3558;border-radius:0;cursor:pointer;color:#e6e9f5;} .ds-chain-box:hover,.ds-chain-box:focus-visible{border-color:#4ade80;outline:none;} .ds-k{font-family:'Press Start 2P',ui-monospace,monospace;font-size:0.6rem;color:#8b93b8;} .ds-v{font-family:Roboto,sans-serif;font-size:12px;line-height:1.35;}"
+      "css": ".ds-chain-box{width:128px;min-height:84px;display:flex;flex-direction:column;gap:4px;text-align:left;padding:8px;background:#161a2b;border:2px solid #2c3558;border-radius:0;cursor:pointer;color:#e6e9f5;} .ds-chain-box:hover,.ds-chain-box:focus-visible{border-color:#4ade80;outline:none;} .ds-k{font-family:'Press Start 2P',ui-monospace,monospace;font-size:0.6rem;color:#8b93b8;} .ds-v{font-family:Roboto,sans-serif;font-size:12px;line-height:1.35;}"
     }
   ],
   "narrative": {

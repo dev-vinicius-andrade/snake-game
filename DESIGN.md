@@ -203,7 +203,7 @@ Tabs in the pixel label face across the top of a card; the active tab is marked 
 the tabs scroll sideways.
 
 ### Rule chain (signature)
-On the admin page a rule mechanic reads as a horizontal chain of small square boxes (about 118 by 84px, 2px bezels): When, Only if, Then 1 to 4, a dashed "+" slot and a dashed Pace box, joined by arrows. Each box shows a lower-case caption and a few words; clicking it opens that part in a dialog. The selected or hovered box takes a green bezel; a box with a problem takes a red one and a "!". The chain wraps into a column on narrow screens.
+On the admin page a rule mechanic reads as a horizontal chain of small square boxes (about 128 by 84px, 2px bezels; caption in the pixel face, summary in the sans): When, Only if, Then 1 to 4, a dashed "+" slot and a dashed Pace box, joined by arrows. Each box shows a lower-case caption and a few words; clicking it opens that part in a dialog. The selected or hovered box takes a green bezel; a box with a problem takes a red one and a "!". The chain wraps into a column on narrow screens.
 
 ## Do's and Don'ts
 

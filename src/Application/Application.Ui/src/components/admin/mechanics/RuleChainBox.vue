@@ -47,7 +47,7 @@ const emit = defineEmits<{ (event: "open"): void }>();
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  width: 118px;
+  width: 128px;
   min-height: 84px;
   padding: 8px;
   border: 2px solid var(--snake-line);
@@ -78,7 +78,7 @@ const emit = defineEmits<{ (event: "open"): void }>();
 .chain-box__caption {
   padding-right: 12px;
   color: var(--snake-muted);
-  font-size: 0.5rem;
+  font-size: 0.65rem;
   line-height: 1.6;
   text-transform: lowercase;
 }
@@ -87,8 +87,9 @@ const emit = defineEmits<{ (event: "open"): void }>();
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
   overflow: hidden;
-  font-size: 0.55rem;
-  line-height: 1.6;
+  font-family: Roboto, sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 .chain-box__alert {
@@ -96,6 +97,6 @@ const emit = defineEmits<{ (event: "open"): void }>();
   top: 6px;
   right: 6px;
   color: var(--snake-red);
-  font-size: 0.6rem;
+  font-size: 0.65rem;
 }
 </style>
