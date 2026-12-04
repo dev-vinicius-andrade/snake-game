@@ -128,6 +128,7 @@ defaults.
 
 ### Creating a style with an AI agent
 
+A ready prompt for an agent that makes and balances styles, reading the live game through `scripts/mcp/`: [GAME_STYLE_AGENT_PROMPT.md](GAME_STYLE_AGENT_PROMPT.md).
 What an agent needs, in order:
 
 - **The keys, kinds and ranges.** The schema of the settings: the MCP tool `game_settings_schema` (any key) or `GET /admin/gameplay/schema`; every key with its
