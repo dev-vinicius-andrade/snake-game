@@ -41,7 +41,8 @@ const amountLabel = computed(() => getText({ key: AMOUNT_LABELS[powerUpAmountRul
         <VTextField v-model.number="reward.tierSurgeMin" type="number" min="0" max="10" density="compact" hide-details :label="getText({ key: 'admin.gameplay.rewardSurgeMin' })" />
         <VTextField v-model.number="reward.tierSurgeMax" type="number" min="0" max="10" density="compact" hide-details :label="getText({ key: 'admin.gameplay.rewardSurgeMax' })" />
         <VSelect
-          v-model="reward.tierSurgePerk"
+          :model-value="reward.tierSurgePerk ?? ''"
+          @update:model-value="(perk: string) => (reward.tierSurgePerk = perk)"
           :items="surgePerks"
           item-title="name"
           item-value="id"
@@ -55,7 +56,8 @@ const amountLabel = computed(() => getText({ key: AMOUNT_LABELS[powerUpAmountRul
       <div class="reward-surge-title">{{ getText({ key: "admin.gameplay.rewardPowerUp" }) }}</div>
       <div class="reward-group">
         <VSelect
-          v-model="reward.powerUpEffect"
+          :model-value="reward.powerUpEffect ?? ''"
+          @update:model-value="(effect: string) => (reward.powerUpEffect = effect)"
           :items="powerUpEffects"
           item-title="name"
           item-value="id"

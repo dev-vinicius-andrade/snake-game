@@ -34,9 +34,7 @@ describe("RewardFields", () => {
     expect(wrapper.get("[data-surge]").text()).toContain("A random one it has");
   });
 
-  // Bug: a reward as the manager sends it has no powerUpEffect or tierSurgePerk at all (undefined), and the two selects then show blank instead of
-  // "No power-up" and "A random one it has", whose ids are "".
-  it.skip("names the empty choices of a reward that has no power-up and no perk to lift", async () => {
+  it("names the empty choices of a reward that has no power-up and no perk to lift", async () => {
     const { wrapper } = await mountFields();
 
     expect(wrapper.get("[data-power-up]").text()).toContain("No power-up");
