@@ -11,10 +11,20 @@ const emit = defineEmits<{ (event: "update", patch: Partial<Pace>): void }>();
 
 const problemOf = (path: string) => fieldProblem(props.problems, path);
 
-/** A number field; an empty or bad entry is left as it was. */
+/** The range a pace number may take, by its key. */
+const rangeOf: Record<PaceNumber, { min: (limits: RuleLimits) => number; max: (limits: RuleLimits) => number }> = {
+  cooldownSeconds: { min: () => 0, max: (limits) => limits.maxCooldownSeconds },
+  mostPerLife: { min: () => 1, max: (limits) => limits.maxPerLife },
+  everySeconds: { min: (limits) => limits.minEverySeconds, max: (limits) => limits.maxEverySeconds },
+};
+
+/** A number field: an entry outside its range is clamped into it, and an empty entry keeps the rule as it was. */
 function setNumber(key: PaceNumber, raw: unknown) {
+  if (raw === "" || raw === null) return;
   const value = Number(raw);
-  if (raw !== "" && raw !== null && Number.isFinite(value)) emit("update", { [key]: value });
+  if (!Number.isFinite(value)) return;
+  const range = rangeOf[key];
+  emit("update", { [key]: Math.min(range.max(props.limits), Math.max(range.min(props.limits), value)) });
 }
 </script>
 
