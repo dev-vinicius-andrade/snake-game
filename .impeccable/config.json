@@ -1,3 +1,15 @@
 {
-  "buildPath": "code"
+  "buildPath": "code",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "createdAt": "2026-12-04T03:43:59.074Z",
+        "reason": "incumbent site-wide body font (Vuetify default, loaded in plugins/webfontloader.ts) recorded as Body in DESIGN.md; changing it is a site-wide decision, not this box's"
+      }
+    ]
+  }
 }
