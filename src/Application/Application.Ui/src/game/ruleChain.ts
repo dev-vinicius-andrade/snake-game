@@ -9,7 +9,15 @@ import { EXPRESSION_FIELDS, effectFieldsOf, type ExpressionField, type RuleEffec
  */
 export type ChainPart = "identity" | "when" | "onlyIf" | "pace" | `then-${number}`;
 
-export const thenPart = (index: number): ChainPart => `then-${index}`;
+/** A box of the chain as drawn: which part of the rule it opens, its caption and summary, and whether the check found a problem in it. */
+export interface ChainBoxView {
+  part: ChainPart;
+  caption: string;
+  summary: string;
+  problem: boolean;
+}
+
+export const thenPart =(index: number): ChainPart => `then-${index}`;
 
 /** The index of the effect a part is about, or null when it is not a Then box. */
 export function effectIndexOf(part: ChainPart | null): number | null {
