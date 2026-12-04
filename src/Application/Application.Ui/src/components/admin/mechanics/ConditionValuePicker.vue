@@ -51,7 +51,7 @@ function setField(field: ConditionField) {
         density="compact"
         hide-details="auto"
         class="value-number"
-        :label="kind === 'field' ? getText({ key: 'admin.mechanics.builder.times' }) : label"
+        :label="label"
         :error-messages="kind === 'number' ? error ?? [] : []"
         data-field="value-number"
         @update:model-value="setNumber"
