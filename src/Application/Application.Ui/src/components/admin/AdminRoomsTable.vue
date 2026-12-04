@@ -8,7 +8,7 @@ import { getText } from "@/helpers";
 const props = defineProps<{ rooms: AdminRoom[] }>();
 const emit = defineEmits<{ (event: "config", room: AdminRoom): void; (event: "delete", room: AdminRoom): void }>();
 
-const nameOf = (entry: AdminRoom) => entry.name || getText({ key: "admin.public" });
+const nameOf = (entry: AdminRoom) => entry.name || getText({ key: entry.isPrivate ? "admin.private" : "admin.public" });
 
 function ageOf(entry: AdminRoom) {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(entry.createdAt).getTime()) / 60000));

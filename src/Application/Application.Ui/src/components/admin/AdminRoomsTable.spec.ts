@@ -25,8 +25,8 @@ describe("AdminRoomsTable", () => {
     expect(wrapper.findAll("tbody tr").map((row) => row.findAll("td")[2].text())).toEqual(["7", "2 / 8", "12 / 16"]);
   });
 
-  // Bug: a private room with no name is listed as "Public room" (nameOf falls back to the public label without looking at isPrivate).
-  it.skip("does not call a private room with no name a public room", () => {
+
+  it("does not call a private room with no name a public room", () => {
     const wrapper = mountAdmin(AdminRoomsTable, { props: { rooms } });
 
     expect(wrapper.findAll("tbody tr")[2].findAll("td")[0].text()).not.toBe("Public room");
@@ -57,7 +57,7 @@ describe("AdminRoomsTable", () => {
 
     await sortBy(wrapper, "Name");
     expect(wrapper.get('th[aria-sort="ascending"]').text()).toContain("Name");
-    expect(wrapper.findAll("tbody tr").map((row) => row.findAll("td")[0].text())).toEqual(["Friends", "Public room", "Public room"]);
+    expect(wrapper.findAll("tbody tr").map((row) => row.findAll("td")[0].text())).toEqual(["Friends", "Private room", "Public room"]);
   });
 
   it("asks for a room's configuration or its deletion", async () => {

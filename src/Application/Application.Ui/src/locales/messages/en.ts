@@ -1730,6 +1730,7 @@ export const messages = {
     colAge: "Age",
     colServer: "Server",
     public: "Public room",
+    private: "Private room",
     delete: "Delete",
     confirmDelete: "Delete this room? Players in it are sent back to the start.",
     minutes: "{count} min",
