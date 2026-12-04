@@ -175,7 +175,7 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `rankings` | read | `all_time` and `today` (the lobby's top scores) or `players` (every player by best score, paged, with a name search) |
 | `roles` | read | the roles an account can have (`user`, `admin`, `owner`), what each may do, and how many accounts hold admin and owner ([ROLES.md](ROLES.md)). Counts only, no names. There is no tool that gives or takes a role: that is done on the admin page or with the site admin key, and an MCP key holds no role. |
 | `player_profile` | read | a player's public profile and unlocked achievements, by name (several matches: a list with keys) or by key |
-| `achievements` | read | the achievement catalog: every condition (stat and threshold), the scope (`lifetime` or `oneLife`), tier, title, how many players hold each, out of how many; paged |
+| `achievements` | read | the achievement catalog as the admin page lists it (`GET /admin/achievements`), switched-off ones included: every condition (stat and threshold), the scope (`lifetime` or `oneLife`), tier, title, `enabled`, the texts by language, how many players hold each, out of how many, and `writable` (false when the achievements are the game's own list); paged |
 | `gameplay_config` | read | one part of the config: `overview`, `perks`, `perk` (one), `perk_options`, `rewards` (with what gives each), `prizes`, `world_events` (all or one), `rooms` (private room lifetimes, map size) |
 | `perf_reports` | read | the newest frame-meter reports of pages ([PERFORMANCE.md](PERFORMANCE.md)), numbers, switches and short texts only |
 | `skill_tree` | read | the skill tree ([PROGRESSION.md](PROGRESSION.md)) and how much skills count: in full by default and in open rooms, the choices a private room's host has |
@@ -194,9 +194,13 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `change_turret` | write | the turret's settings |
 | `change_bounty` | write | the bounty's settings |
 | `change_prize` | write | one kind of prize's settings |
+| `add_prize` | write | adds a kind of prize, as "Add prize" on the Gameplay tab: `prizeId` (at most 64 characters, not one that exists in any case), `name`, optional `settings` (the names `gameplay_config` part `prizes` shows, but `rewardIds`: what it gives is set with `save_reward`); a setting left out starts as the page starts it; the config's validation decides (at most 10 kinds, a colour of six hex digits, not the maze's id) |
+| `remove_prize` | write | removes a kind of prize, as "Remove prize" on the Gameplay tab; the rewards it gave stay in the catalog; the last kind is refused, as the page keeps it (with none the default prize would come back) |
 | `switch_prizes` | write | all prizes on or off (`Prize.Enabled`); each kind still follows its own switch |
 | `change_private_rooms` | write | how long private rooms live: `emptyPrivateRoomMinutes` (1 to a week), `maxPrivateRoomMinutes` (0 for no limit) |
-| `change_perk` | write | a perk's numbers: its settings, the amounts of its effects, its tiers (never its id, texts or script) |
+| `change_perk` | write | a perk: its name, icon and description, its settings, the amounts of its effects (`effectAmounts`) or its whole list of effects (`effects`, not both), its tiers (never its id or script) |
+| `add_perk` | write | adds a perk, as "Add a perk" on the Gameplay tab: `perkId` (at most 64 characters, not one that exists in any case), `name`, `effects` (`[{ effect, amount, target? }]`), optional `icon`, `description`, `settings` and `tiers`; `foodsRequired` is 10 when left out, as on the page; never a script (scripts stay on the admin page) |
+| `remove_perk` | write | removes a perk, a built-in one too, as "Remove" on the Gameplay tab; one that a prize, an event or a reward still gives is refused by the config's validation with the page's words; the last perk is refused (with none the built-in perks would come back: switch the perks off instead) |
 | `change_perk_options` | write | what all perks share: on/off, shot spread, burst interval, kill foods credit, extra life |
 | `save_reward` | write | add or change a reward of the catalog, and set exactly what gives it (`turret`, `bounty`, `maze`, `vault`, `prize:<id>`) |
 | `remove_reward` | write | remove a reward; everything that gave it stops |
@@ -204,7 +208,8 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `save_custom_event` | write | makes a custom event or replaces the one with its id; the summary says what it is (name, where, how long, each effect) or each changed field from old to new |
 | `set_custom_event_status` | write | `off` or `trial`, or take one off Live; `live` is refused (the owner's) |
 | `delete_custom_event` | write | delete an event for good |
-| `save_achievement` | write | makes or changes an achievement: 1 to 4 conditions (all must hold), `lifetime` or `oneLife` scope, icon, tier, on or off, names and descriptions; goes through the same service and validation as the admin page, and the summary says each changed field from old to new. Without the `AchievementConditions` migration a combined or one-life entry is refused (`needsMigration`) |
+| `save_achievement` | write | makes or changes an achievement: 1 to 4 conditions (all must hold), `lifetime` or `oneLife` scope, icon, tier, on or off, names and descriptions; goes through the same service and validation as the admin page, and the summary says each changed field from old to new. Without the `AchievementConditions` migration a combined or one-life entry is refused (`needsMigration`). `title` sets or clears the title of a unique achievement on a maximum, by the admin page's rule (refused for any other, with the page's words) |
+| `cosmetic_drop_samples` | read | what the daily cosmetic drops would make today (UTC) and the days after it (`days`, 1 to 14, default 7), without making anything: the answer of `GET /admin/cosmetics/samples` (the Samples of the cosmetics tab), from the same code |
 | `cosmetics` | read | the shop catalogue: id, kind, style, price, colours, names, and for a sound cosmetic (`music`, `eat`, `kill`) who hears it (`heardBy`, only the wearer) and how it is unlocked (`unlock`); filters by `kind`, pages with `skip` and `take` (up to 100) |
 | `save_cosmetic` | write | makes or changes a cosmetic by id, through the same checks as the admin page (colour brightness, style of its kind; a sound has no colours and needs a style). The summary says what it is, or each changed field from old to new; recorded in the history |
 | `start_custom_event` | write | start an event now in one room, to try it; the room is the `id` the `rooms` tool gives (or a public room's name) |
