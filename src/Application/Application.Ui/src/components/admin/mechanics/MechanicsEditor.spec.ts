@@ -79,7 +79,7 @@ describe("MechanicsEditor", () => {
 
     await wrapper.get("[data-test=mechanic-picker-select] .v-field").trigger("click");
     await settle();
-    expect(bodyFindAll("[data-test^=mechanic-picker-item-]").map((item) => item.text())).toEqual(["Double foodLive", "tick-bonusTrial", "Boost taxOff"]);
+    expect(bodyFindAll("[data-test^=mechanic-picker-item-]").map((item) => item.text())).toEqual(["tick-bonusTrial", "Double foodLive", "Boost taxOff"]);
     await bodyFind("[data-test=mechanic-picker-item-boost-tax]")!.trigger("click");
     await settle();
 
