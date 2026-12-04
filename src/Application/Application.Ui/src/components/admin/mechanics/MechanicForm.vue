@@ -249,11 +249,11 @@ const label = computed(() => draft.value.nameEn || draft.value.id);
       <VBtn color="primary" :disabled="!canSave" :loading="busy" data-test="mechanic-save" @click="save">{{ getText({ key: "admin.mechanics.save" }) }}</VBtn>
     </VCardActions>
 
-    <RulePartDialog :open="openPart === 'identity'" :title="getText({ key: 'admin.mechanics.chain.identityTitle' })" test-key="identity" @close="close">
+    <RulePartDialog :open="openPart === 'identity'" :title="getText({ key: 'admin.mechanics.chain.identityTitle' })" test-key="identity" :steps="steps" :pace="pace" :selected="openPart" @close="close">
       <MechanicIdentityFields :rule="draft" :is-new="isNew" :limits="limits" :id-error="idError" :problems="problemMap" @update="patch" />
     </RulePartDialog>
 
-    <RulePartDialog :open="openPart === 'when'" :title="getText({ key: 'admin.mechanics.builder.when' })" test-key="when" @close="close">
+    <RulePartDialog :open="openPart === 'when'" :title="getText({ key: 'admin.mechanics.builder.when' })" test-key="when" :steps="steps" :pace="pace" :selected="openPart" @close="close">
       <VSelect
         :model-value="draft.trigger"
         :items="triggerItems"
@@ -268,7 +268,7 @@ const label = computed(() => draft.value.nameEn || draft.value.id);
       <p class="form-help" data-test="mechanic-trigger-note">{{ getText({ key: "admin.mechanics.chain.whenNote" }) }}</p>
     </RulePartDialog>
 
-    <RulePartDialog :open="openPart === 'onlyIf'" :title="getText({ key: 'admin.mechanics.builder.onlyIf' })" test-key="onlyIf" @close="close">
+    <RulePartDialog :open="openPart === 'onlyIf'" :title="getText({ key: 'admin.mechanics.builder.onlyIf' })" test-key="onlyIf" :steps="steps" :pace="pace" :selected="openPart" @close="close">
       <MechanicCondition :condition="condition" :fields="fields" :problems="whenProblems" />
       <MechanicConditionExpression :condition="condition" :setting="whenSetting" :error="problemOf('when')" :evaluate="evaluate" @update="(value: string) => (draft.when = value)" />
     </RulePartDialog>
@@ -277,6 +277,9 @@ const label = computed(() => draft.value.nameEn || draft.value.id);
       :open="openEffect !== null && openEffect < draft.effects.length"
       :title="getText({ key: 'admin.mechanics.chain.thenTitle', params: { n: (openEffect ?? 0) + 1 } })"
       test-key="then"
+      :steps="steps"
+      :pace="pace"
+      :selected="openPart"
       @close="close"
     >
       <template v-if="openEffect !== null && draft.effects[openEffect]">
@@ -297,7 +300,7 @@ const label = computed(() => draft.value.nameEn || draft.value.id);
       </template>
     </RulePartDialog>
 
-    <RulePartDialog :open="openPart === 'pace'" :title="getText({ key: 'admin.mechanics.sectionPace' })" test-key="pace" @close="close">
+    <RulePartDialog :open="openPart === 'pace'" :title="getText({ key: 'admin.mechanics.sectionPace' })" test-key="pace" :steps="steps" :pace="pace" :selected="openPart" @close="close">
       <MechanicPaceFields :rule="draft" :limits="limits" :problems="problemMap" @update="patch" />
     </RulePartDialog>
 
