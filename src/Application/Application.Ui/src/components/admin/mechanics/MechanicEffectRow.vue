@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import RuleFormulaField from "@/components/admin/rules/RuleFormulaField.vue";
 import type { EvaluateAnswer, EvaluateRequest, FormulaInput } from "@/composables/useGameSettings";
+import type { ConditionField } from "@/game/conditionBuilder";
 import {
   effectFieldsOf,
   fieldKindOf,
@@ -15,16 +16,20 @@ import {
 } from "@/game/ruleMechanics";
 import { getText } from "@/helpers";
 import { effectLabel, fieldLabel, powerUpLabel, targetLabel } from "./labels";
+import MechanicAmountField from "./MechanicAmountField.vue";
 
 /**
  * One effect of a rule: which effect, on which snake, and only the fields that effect lists (numbers as formulas over the trigger's inputs,
- * on/off as switches, the power-up as a select). Every change is sent up as a new effect.
+ * on/off as switches, the power-up as a select). The amount uses the condition builder's value picker (a number, or a number times a field),
+ * or an expression for an advanced one. Every change is sent up as a new effect.
  */
 const props = defineProps<{
   effect: RuleEffect;
   index: number;
   options: RuleMechanicOptions;
   inputs: FormulaInput[];
+  /** The fields the amount's picker offers: the trigger's inputs and the game settings. */
+  fields: ConditionField[];
   problems: Record<string, string[]>;
   canRemove: boolean;
   evaluate: (request: EvaluateRequest) => Promise<EvaluateAnswer | null>;
@@ -114,7 +119,17 @@ function setEffect(name: string | null) {
     </div>
 
     <div v-for="field in expressionFields" :key="field" class="effect-formula" :data-field="field">
-      <RuleFormulaField :setting="settingOf(field)" :label="fieldLabel(field)" :value="effect[field] ?? ''" :error="problemOf(field)" :evaluate="evaluate" @update="(value: string) => set({ [field]: value })" />
+      <MechanicAmountField
+        v-if="field === 'amount'"
+        :value="effect.amount ?? ''"
+        :label="fieldLabel(field)"
+        :fields="fields"
+        :setting="settingOf(field)"
+        :error="problemOf(field)"
+        :evaluate="evaluate"
+        @update="(value: string) => set({ amount: value })"
+      />
+      <RuleFormulaField v-else :setting="settingOf(field)" :label="fieldLabel(field)" :value="effect[field] ?? ''" :error="problemOf(field)" :evaluate="evaluate" @update="(value: string) => set({ [field]: value })" />
     </div>
   </div>
 </template>
