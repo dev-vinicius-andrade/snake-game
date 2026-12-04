@@ -177,12 +177,24 @@ read by name (`RuleMechanicSettings`, never an owner-only one); `limits` every p
 (dashes as underscores; typed arguments `when`, `chance`, `cooldownSeconds`, `mostPerLife`, `everySeconds`, `status`, and `effect<N><Field>` for each
 effect's numbers, effect 1 the first), a typed front over the same plan and service as `save_rule_mechanic`.
 
-**Admin page, Mechanics tab**: a rule reads left to right as **When** (the trigger) → **Only if** (the condition) → **Then** (the effects).
-The condition is built without typing: groups of "all of these" / "any of these" holding rows of field, operator and value, the fields being
-the trigger's inputs and the game settings by their names in the language (`src/game/conditionBuilder.ts`, `useConditionBuilder.ts`,
-`components/admin/mechanics/Condition*.vue`). The builder writes the same `when` text (a product for "all", `max` for "any"), shown read
-only under the flow; "Edit as expression" switches to the formula editor, and a saved condition the builder cannot show (other functions,
-`+ - / ^`, more than 3 levels) opens as an expression with a note. An effect's amount has the same choice: a number, or a number times a field.
+**Admin page, Mechanics tab**: with no rule open the tab is the list of rules. Opening one (or making a new one) gives the editor the whole
+width, the list folded into a **picker** above it: a select of the rules by name and status to go to another, "New mechanic", and "Back to
+list" (`MechanicRulePicker.vue`). The editor shows the rule's identity on one line (id, English name, the status menu) with a pencil that
+opens the id, both names and the description in a dialog; a new rule opens that dialog first. Under it the rule is a **chain of small boxes**,
+left to right with arrows: **When** (the trigger) → **Only if** (the condition) → **Then 1 … Then N** (1 to 4 effects) → **+** (another
+effect, off at the most) → **Pace** (dashed: chance, cooldown, most per life, and how often for a Tick rule). Each box shows its part in a
+few words (`src/game/conditionSummary.ts`, `src/game/ruleChain.ts`): the trigger, the condition by the builder's labels ("Other snake's mass
+≥ 2 × My mass", "all of 3", "Always", or the expression shortened when the builder cannot show it), the effect and its numbers, the pace.
+A box is a button that opens its part's settings in a dialog (`RuleChain.vue`, `RuleChainBox.vue`, `RulePartDialog.vue`); the fields edit
+the rule as they change, and Done, Escape or a click outside close it. Below 700px of width the chain is a column with down arrows. The
+server's check marks the box each problem belongs to with a red border and "!" (the pencil for the identity) and shows it on its field in
+the dialog; problems no box holds are listed under the chain. Save, Delete and Cancel stay at the bottom of the editor.
+The condition (the Only if dialog) is built without typing: groups of "all of these" / "any of these" holding rows of field, operator and
+value, the fields being the trigger's inputs and the game settings by their names in the language (`src/game/conditionBuilder.ts`,
+`useConditionBuilder.ts`, `components/admin/mechanics/Condition*.vue`). The builder writes the same `when` text (a product for "all", `max`
+for "any"), shown read only under the builder; "Edit as expression" switches to the formula editor, and a saved condition the builder cannot
+show (other functions, `+ - / ^`, more than 3 levels) opens as an expression with a note. An effect's amount has the same choice: a number,
+or a number times a field.
 
 ## Code
 
