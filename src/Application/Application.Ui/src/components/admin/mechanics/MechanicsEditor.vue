@@ -158,6 +158,18 @@ onMounted(() => void props.mechanics.load());
         class="mb-2"
         data-test="mechanic-status-filter"
       />
+      <VMenu v-if="filteredRows.length > 0">
+        <template #activator="{ props: activator }">
+          <VBtn size="small" variant="text" :disabled="statusBusy" v-bind="activator" data-test="mechanic-bulk">
+            {{ getText({ key: "admin.mechanics.bulkSet" }) }}
+          </VBtn>
+        </template>
+        <VList density="compact">
+          <VListItem v-for="choice in RULE_STATUSES" :key="choice" :data-test="`mechanic-bulk-${choice}`" @click="bulkStatus(choice)">
+            <VListItemTitle>{{ getText({ key: `admin.mechanics.status.${choice}` }) }}</VListItemTitle>
+          </VListItem>
+        </VList>
+      </VMenu>
       <div v-if="rows.length === 0 && !loading" class="my-3">{{ getText({ key: "admin.mechanics.emptyFirst" }) }}</div>
       <div v-else-if="filteredRows.length === 0" class="my-3" data-test="mechanics-filter-empty">{{ getText({ key: "admin.mechanics.filterEmpty" }) }}</div>
       <MechanicList

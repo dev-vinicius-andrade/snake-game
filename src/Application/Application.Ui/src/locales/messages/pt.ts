@@ -627,6 +627,7 @@ export const messages = {
       empty: "Nenhuma mecânica ainda.",
       emptyFirst: "Nenhuma mecânica ainda. O botão Nova mecânica cria a primeira regra.",
       filterStatus: "Mostrar status",
+      bulkSet: "Definir exibidas como…",
       filterEmpty: "Nenhuma mecânica com este status.",
       pick: "Escolha uma mecânica da lista, ou crie uma nova.",
       colName: "Mecânica",
