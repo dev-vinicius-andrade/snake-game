@@ -42,6 +42,10 @@ const emit = defineEmits<{ (event: "edit"): void; (event: "status", status: Rule
   gap: 8px;
   min-width: 0;
 }
+/* The name takes its own line when the row is tight, so id, status and pencil stay legible (F13). */
+.identity-name {
+  flex: 1 1 200px;
+}
 .identity-id {
   padding: 2px 6px;
   border: 2px solid var(--snake-line);
