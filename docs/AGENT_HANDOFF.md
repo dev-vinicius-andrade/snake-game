@@ -52,7 +52,7 @@ You are picking up work on a multiplayer pixel-art snake game. Repo: `E:\_Develo
 - **MCP tools:** every new or changed admin feature gets its MCP tools in the manager's MCP server in the same change (`docs/MCP.md`): read tools, and write tools that take two calls.
 - **Parallel workers:** savvy-flow workers run with `isolation: "worktree"`. Review their diffs adversarially before cherry-picking onto `main`.
 - **Never do any of these unless the owner says so in chat:**
-  - Push, deploy, or push any `v*` tag. Tags trigger the itch.io upload, which is on hold.
+  - Push, deploy, or push any `v*` tag. Tags trigger the itch.io upload. Itch.io stays unpublished until the gaps and the design pass below are finished and the owner says go.
   - Apply DB migrations. These are applied only by hand, via `SNAKE_DB` from `deploy/homelab/.env`, and never printed.
 - **Secrets:**
   - Never print or commit secrets: API keys, the admin key, the Harbor password, the Redis password, the sops age key.
@@ -96,7 +96,7 @@ Use the `impeccable` skill.
    - The admin **Mechanics** tab: the rule chain, the part dialogs, the picker. It shipped in v1.0.82 and nobody has seen it in a browser yet.
    - The other admin tabs: Rules, Gameplay, Rooms, Rewards.
    - The player flow: home and join, the in-game HUD, the death screen, and the private room host screen. Check eye/face control affordances, target sizes and focus visibility.
-   - The itch.io store page `docs/itch-page.html`. The impeccable hook already flags 6 low-contrast texts there (lines 8, 10, 16 and more), so fix them to WCAG AA. This page is a Persuade surface, so it may be bolder than the app, but it stays inside DESIGN.md's world. Change only the file. The itch.io upload is on hold, so never push a `v*` tag to publish it.
+   - The itch.io store page `docs/itch-page.html`. The impeccable hook already flags 6 low-contrast texts there (lines 8, 10, 16 and more), so fix them to WCAG AA. This page is a Persuade surface, so it may be bolder than the app, but it stays inside DESIGN.md's world. Change only the file. The game will not be published on itch.io until this handoff's work is finished and the owner says so. Never push a `v*` tag or trigger `itch.yml`.
 3. **Fix the material findings** with the matching refine commands (`polish`, `layout`, `typeset`, `clarify`, `harden`, `adapt`). Stay in refinement mode: keep the incumbent world, copy and behaviour. Ask before changing factual copy.
 4. **Verify by looking:**
    - Run the UI locally per `docs/LOCAL_DEV.md` (port 5143). Use `impeccable shot <page>` or the built-in browser preview.
