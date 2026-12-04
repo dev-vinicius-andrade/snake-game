@@ -17,6 +17,7 @@
 # confirm token; only make the second call when a person has said yes to that summary.
 set -euo pipefail
 
+export PYTHONIOENCODING=utf-8  # tool texts hold Portuguese; a Windows console code page must not break the print
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 env_file="${SNAKE_MCP_ENV:-$here/.env}"
 
@@ -124,8 +125,22 @@ print(json.dumps(match[0], indent=2, ensure_ascii=False))
 
 cmd_call() {
   [ -n "${1:-}" ] || die "usage: mcp.sh call <tool> ['<json arguments>']"
-  local tool="$1" args="${2:-{\}}"
-  rpc tools/call "{\"name\":\"$tool\",\"arguments\":$args}" | pretty
+  local tool="$1" args="${2:-{\}}" reply
+  reply="$(rpc tools/call "{\"name\":\"$tool\",\"arguments\":$args}")"
+  if ! command -v python3 >/dev/null 2>&1; then printf '%s\n' "$reply" | pretty; return; fi
+  # Print what the tool said (its text, as pretty JSON when it is JSON); exit 1 when the tool reports an error.
+  printf '%s' "$reply" | python3 -c '
+import json, sys
+reply = json.load(sys.stdin)
+if "error" in reply: sys.exit("mcp: " + json.dumps(reply["error"], ensure_ascii=False))
+result = reply.get("result", {})
+for part in result.get("content", []):
+    text = part.get("text")
+    if text is None: print(json.dumps(part, indent=2, ensure_ascii=False)); continue
+    try: print(json.dumps(json.loads(text), indent=2, ensure_ascii=False))
+    except ValueError: print(text)
+if result.get("isError"): sys.exit(1)
+'
 }
 
 cmd_register() {

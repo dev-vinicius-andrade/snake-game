@@ -83,8 +83,8 @@ function Invoke-Rpc([hashtable]$Settings, [string]$Method, [string]$ParamsJson =
         if ($status) { Stop-Mcp "HTTP $status from $($Settings.Url)" }
         Stop-Mcp "could not reach $($Settings.Url): $($_.Exception.Message)"
     }
-    $content = $response.Content
-    if ($content -is [byte[]]) { $content = [Text.Encoding]::UTF8.GetString($content) }
+    # JSON is UTF-8; Windows PowerShell guesses another code page when the reply names no charset.
+    $content = [Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray())
     $dataLines = @($content -split "`n" | Where-Object { $_ -match '^data:' } | ForEach-Object { ($_ -replace '^data: ?', '').TrimEnd("`r") })
     if ($dataLines.Count -gt 0) { $content = $dataLines[-1] }
     $reply = $content | ConvertFrom-Json
@@ -120,7 +120,14 @@ function Show-Tool([hashtable]$Settings, [string]$ToolName) {
 function Invoke-Tool([hashtable]$Settings, [string]$ToolName, [string]$ArgumentsJson) {
     if (-not $ToolName) { Stop-Mcp "usage: mcp.ps1 call <tool> ['<json arguments>']" }
     $params = '{"name":"' + $ToolName + '","arguments":' + $ArgumentsJson + '}'
-    (Invoke-Rpc $Settings 'tools/call' $params) | ConvertTo-Json -Depth 30
+    $result = (Invoke-Rpc $Settings 'tools/call' $params).result
+    # Print what the tool said (its text, as pretty JSON when it is JSON); exit 1 when the tool reports an error.
+    foreach ($part in @($result.content)) {
+        if ($null -eq $part.text) { $part | ConvertTo-Json -Depth 30; continue }
+        try { $part.text | ConvertFrom-Json | ConvertTo-Json -Depth 30 }
+        catch { Write-Output $part.text }
+    }
+    if ($result.isError) { exit 1 }
 }
 
 function Register-Server([hashtable]$Settings, [string]$ServerName) {
