@@ -146,10 +146,16 @@ function setEffect(name: string | null) {
 }
 .field-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  /* Two fixed columns in the 560px dialog, one on narrow screens: the count does not jump per effect kind (F28). */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   align-items: center;
   margin-top: 8px;
+}
+@media (max-width: 480px) {
+  .field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .effect-formula {
   margin-top: 8px;
