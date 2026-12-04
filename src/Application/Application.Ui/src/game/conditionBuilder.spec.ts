@@ -5,6 +5,7 @@ import {
   MAX_GROUP_DEPTH,
   addGroup,
   addRow,
+  applyEdit,
   canAddGroup,
   compileCondition,
   compileValue,
@@ -25,6 +26,7 @@ import {
   settingKeyOf,
   unknownFieldRows,
   withField,
+  withValueKind,
   yesNoOf,
   yesNoRow,
   type ConditionGroup,
@@ -281,6 +283,21 @@ describe("editing", () => {
     expect(JSON.stringify(start)).toBe(before);
   });
 
+  it("applies the edits the boxes ask for, a new row or box starting at the first field", () => {
+    const fields = [{ name: "boosting", kind: "yesNo" as const, source: "moment" as const, label: "Boosting" }];
+    let model = applyEdit(emptyCondition(), { kind: "addRow", path: [] }, fields);
+    expect(text(model)).toBe("boosting == 1");
+    model = applyEdit(model, { kind: "addGroup", path: [] }, fields);
+    model = applyEdit(model, { kind: "mode", path: [1], mode: "any" }, fields);
+    model = applyEdit(model, { kind: "addRow", path: [1] }, fields);
+    model = applyEdit(model, { kind: "row", path: [1, 1], row: row("mass", ">", times(2, "otherMass")) }, fields);
+    expect(text(model)).toBe("(boosting == 1) * max(boosting == 1, mass > 2 * otherMass)");
+    model = applyEdit(model, { kind: "mode", path: [], mode: "any" }, fields);
+    expect(text(model)).toBe("max(boosting == 1, max(boosting == 1, mass > 2 * otherMass))");
+    model = applyEdit(model, { kind: "remove", path: [0] }, fields);
+    expect(text(model)).toBe("max(boosting == 1, mass > 2 * otherMass)");
+  });
+
   it("lists every row with its path", () => {
     expect(rowsOf(start).map((entry) => entry.path)).toEqual([[0], [1, 0]]);
   });
@@ -315,6 +332,17 @@ describe("fields", () => {
     expect(withField(row("mass", "<", 7), massTaken, mass)).toEqual(row("massTaken", "<", 7));
     expect(withField(row("mass", "<", 7), head, mass)).toEqual(yesNoRow("head", true));
     expect(withField(yesNoRow("head", false), mass, head)).toEqual(row("mass", ">=", 1));
+  });
+
+  it("switch a value between a number and a number times a field, keeping the number", () => {
+    const hit = conditionFields("Hit", options, labels);
+    expect(withValueKind({ kind: "number", n: 2 }, "field", hit)).toEqual(times(2, "massTaken"));
+    expect(withValueKind({ kind: "number", n: 0 }, "field", hit)).toEqual(times(1, "massTaken"));
+    expect(withValueKind(null, "field", hit)).toEqual(times(1, "massTaken"));
+    expect(withValueKind(times(3, "mass"), "field", hit)).toEqual(times(3, "mass"));
+    expect(withValueKind(times(3, "mass"), "number", hit)).toEqual({ kind: "number", n: 3 });
+    expect(withValueKind({ kind: "number", n: 4 }, "number", hit)).toEqual({ kind: "number", n: 4 });
+    expect(withValueKind(null, "number", hit)).toEqual({ kind: "number", n: 0 });
   });
 
   it("read a yes/no row as yes, no, or neither", () => {

@@ -359,6 +359,30 @@ export function replaceRow(model: ConditionGroup, path: readonly number[], row: 
   return changeAt(model, path, (item) => (isGroup(item) ? item : row));
 }
 
+/** One change the boxes of the builder ask for, by the path of the box or row it is about. */
+export type ConditionEdit =
+  | { kind: "addRow"; path: number[] }
+  | { kind: "addGroup"; path: number[] }
+  | { kind: "remove"; path: number[] }
+  | { kind: "mode"; path: number[]; mode: ConditionGroup["mode"] }
+  | { kind: "row"; path: number[]; row: ConditionRow };
+
+/** The model after an edit; a new row or box starts with `newRow(fields)`. */
+export function applyEdit(model: ConditionGroup, edit: ConditionEdit, fields: readonly ConditionField[]): ConditionGroup {
+  switch (edit.kind) {
+    case "addRow":
+      return addRow(model, edit.path, newRow(fields));
+    case "addGroup":
+      return addGroup(model, edit.path, newRow(fields));
+    case "remove":
+      return removeAt(model, edit.path);
+    case "mode":
+      return setMode(model, edit.path, edit.mode);
+    case "row":
+      return replaceRow(model, edit.path, edit.row);
+  }
+}
+
 /** Every row with its path, in the order of the text. */
 export function rowsOf(model: ConditionGroup, path: number[] = []): Array<{ path: number[]; row: ConditionRow }> {
   return model.items.flatMap((item, index) => (isGroup(item) ? rowsOf(item, [...path, index]) : [{ path: [...path, index], row: item }]));
@@ -407,6 +431,17 @@ export function withField(row: ConditionRow, field: ConditionField, previous?: C
   if (field.kind === "yesNo") return { field: field.name, op: "==", value: { kind: "number", n: 1 } };
   if (previous?.kind === "yesNo") return { field: field.name, op: ">=", value: { kind: "number", n: 1 } };
   return { ...row, field: field.name, value: { ...row.value } };
+}
+
+/**
+ * The value switched to a number or to a number times a field: a number keeps the factor (`2 × mass` becomes `2`), a field takes the number as
+ * its factor (`2` becomes `2 × mass`, 0 or nothing becomes 1) and the first number field of the list.
+ */
+export function withValueKind(value: ConditionValue | null, kind: ConditionValue["kind"], fields: readonly ConditionField[]): ConditionValue {
+  if (kind === "number") return { kind: "number", n: value?.kind === "number" ? value.n : value?.kind === "field" ? value.factor : 0 };
+  if (value?.kind === "field") return { ...value };
+  const field = fields.find((entry) => entry.kind === "number") ?? fields[0];
+  return { kind: "field", name: field?.name ?? "mass", factor: value?.kind === "number" && value.n !== 0 ? value.n : 1 };
 }
 
 /** Yes or no when the row is "is yes" / "is no" (`== 1` / `== 0`); null for any other comparison. */
