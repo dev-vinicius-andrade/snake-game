@@ -3,7 +3,7 @@ import type { PresetSummary } from "@/game/rulesTransfer";
 import { getText } from "@/helpers";
 import RulesPresetsMenu from "./RulesPresetsMenu.vue";
 
-/** The top of the Rules tab: search, the switches for advanced settings and for changed ones only, presets, export and import. */
+/** The top of the Rules tab: search, the switches for advanced settings and for changed ones only, presets, styles (slot `styles`), export and import. */
 defineProps<{ query: string; advanced: boolean; changedOnly: boolean; presets: PresetSummary[]; presetsStored: boolean; presetsNote: string | null; busy: boolean }>();
 const emit = defineEmits<{
   (event: "update:query", value: string): void;
@@ -60,6 +60,8 @@ const emit = defineEmits<{
         @delete="emit('preset-delete', $event)"
         @save="emit('preset-save')"
       />
+      <!-- The game styles, next to the presets (RulesStyles.vue). -->
+      <slot name="styles" />
       <VBtn variant="tonal" size="small" prepend-icon="mdi-download" :disabled="busy" data-test="rules-export" @click="emit('export')">
         {{ getText({ key: "admin.rules.transfer.export" }) }}
       </VBtn>

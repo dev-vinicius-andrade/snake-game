@@ -10,6 +10,7 @@ import { getText } from "@/helpers";
 import RuleField from "./RuleField.vue";
 import RulesImportDialog from "./RulesImportDialog.vue";
 import RulesPresetDialog from "./RulesPresetDialog.vue";
+import RulesStyles from "./RulesStyles.vue";
 import RulesTransferAlert from "./RulesTransferAlert.vue";
 import RulesCategoryHeader from "./RulesCategoryHeader.vue";
 import RulesCategoryList from "./RulesCategoryList.vue";
@@ -129,7 +130,9 @@ onMounted(async () => {
         @preset-save="openPresetAction({ kind: 'save' })"
         @export="exportSettings"
         @import="openImport"
-      />
+      >
+        <template #styles><RulesStyles :settings="settings" :label-of="labelOfKey" @done="transferDone" /></template>
+      </RulesToolbar>
       <RulesTransferAlert v-if="!dialogOpen" :error="transfer.error.value" :messages="transfer.messages.value" />
       <div v-if="transferNotice" class="text-success mb-2" role="status" data-test="rules-transfer-notice">{{ getText({ key: transferNotice }) }}</div>
 
