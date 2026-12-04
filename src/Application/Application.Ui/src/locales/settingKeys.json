@@ -1,0 +1,2123 @@
+[
+  {
+    "key": "botBrain.aimConeDegrees",
+    "group": "botBrain",
+    "label": "Aim cone",
+    "description": "How far to either side of its heading it looks for a head to turn to.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.aimTolerance",
+    "group": "botBrain",
+    "label": "Aim tolerance",
+    "description": "How much of the width of a head its aim may be off by before it holds fire.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.alarmShare",
+    "group": "botBrain",
+    "label": "Quicker when alarmed",
+    "description": "The share of its reaction time it takes, to act and to look again, while something is in its way.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.approachLeast",
+    "group": "botBrain",
+    "label": "Nearest to an announced zone",
+    "description": "How near the edge of the circle of an announced zone the most careful one draws.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.approachMost",
+    "group": "botBrain",
+    "label": "Farthest from an announced zone",
+    "description": "How near the edge of the circle of an announced zone the greediest draws. Never under the nearest.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.approachSlack",
+    "group": "botBrain",
+    "label": "Slack before setting out",
+    "description": "How much farther out it may be before it sets out for an announced zone, so it does not set out and stop at every thought.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.breakOffLeast",
+    "group": "botBrain",
+    "label": "Break-off distance of the least composed",
+    "description": "How close the least composed one comes to the head it hunts before it breaks off.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.breakOffMore",
+    "group": "botBrain",
+    "label": "Break-off distance added by composure",
+    "description": "How much farther off the most composed one breaks off.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.breakOffTurnDegrees",
+    "group": "botBrain",
+    "label": "Break-off turn",
+    "description": "How far it turns away when it breaks off.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.chaseAggression",
+    "group": "botBrain",
+    "label": "Boldness to chase",
+    "description": "The boldness from which it turns to heads it can hit and boosts after prey or rich food.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.circleTurnDegrees",
+    "group": "botBrain",
+    "label": "Turn away from an objective",
+    "description": "How far it turns off the objective when too close to it.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.clumsiestLead",
+    "group": "botBrain",
+    "label": "Lead of the clumsiest",
+    "description": "The share of the right lead on a moving target the clumsiest takes; the sharpest takes all of it.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.comingConeDegrees",
+    "group": "botBrain",
+    "label": "Coming cone",
+    "description": "How directly another snake must head at it to be coming for it.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.contestMargin",
+    "group": "botBrain",
+    "label": "Contested margin",
+    "description": "Another snake this many times as far from a point as it is, or nearer, contests it.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.crowdReach",
+    "group": "botBrain",
+    "label": "Crowd reach",
+    "description": "With the head of another snake this near, it does not race for a rich food.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.dangerAtSight",
+    "group": "botBrain",
+    "label": "Danger at the end of sight",
+    "description": "What a blocked way costs at the far end of what it sees; it grows to 1 as the thing gets close.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.dangerWeight",
+    "group": "botBrain",
+    "label": "Weight of danger",
+    "description": "How much a blocked way weighs against how much a way is wanted: above 2, a blocked way is taken only when all are.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.easyAggressionTop",
+    "group": "botBrain",
+    "label": "Most boldness of an easy one",
+    "description": "Easy ones draw their boldness from 0 up to this.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.escapeBoostReach",
+    "group": "botBrain",
+    "label": "Escape boost reach",
+    "description": "How close the snake it flees must be for it to spend mass, or a dash, to get away.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.escapeHoldSeconds",
+    "group": "botBrain",
+    "label": "Escape held after a strike",
+    "description": "How long past the fall of a strike it keeps getting away from it.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.feedBase",
+    "group": "botBrain",
+    "label": "Feeding: base",
+    "description": "Added to its greed when weighing feeding on a pile.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.feedLeastWeight",
+    "group": "botBrain",
+    "label": "Feeding: least weight of a pile",
+    "description": "What a pile weighs before its mass counts.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.feedMassPerWeight",
+    "group": "botBrain",
+    "label": "Feeding: mass for one weight",
+    "description": "Mass of a pile that adds one to what it weighs.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.feedMostWeight",
+    "group": "botBrain",
+    "label": "Feeding: most weight of a pile",
+    "description": "The most a pile weighs, however much it holds.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.fleeBiasRadians",
+    "group": "botBrain",
+    "label": "Flight bias",
+    "description": "How far off straight away a flight may go, either way.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.fleeLeastSeconds",
+    "group": "botBrain",
+    "label": "Shortest flight",
+    "description": "The fewest seconds a flight lasts, before the boldness factor.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.fleeMostSeconds",
+    "group": "botBrain",
+    "label": "Longest flight",
+    "description": "The most seconds a flight lasts, before the boldness factor. Never under the shortest.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.fleeReach",
+    "group": "botBrain",
+    "label": "Flee reach",
+    "description": "How near (beyond its width) a bigger snake coming at it must be for it to flee.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.fleeTimidFactor",
+    "group": "botBrain",
+    "label": "Flight of the most timid",
+    "description": "How many times as long the most timid one flees as the boldest.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.foodDistanceBias",
+    "group": "botBrain",
+    "label": "Distance bias of food",
+    "description": "Added to the distance of a food when weighing it, so a near crumb does not always beat a rich food a little farther.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.goalLeastShare",
+    "group": "botBrain",
+    "label": "Shortest goal",
+    "description": "The share of the time a goal is kept that the shortest goal lasts.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.goalMostShare",
+    "group": "botBrain",
+    "label": "Longest goal",
+    "description": "The share of the time a goal is kept that the longest goal lasts. Never under the shortest.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.hardAggressionBottom",
+    "group": "botBrain",
+    "label": "Least boldness of a hard one",
+    "description": "Hard ones draw their boldness from this up to 1. Never under the most of an easy one.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.headWayStepHeads",
+    "group": "botBrain",
+    "label": "Head sizes between a head's points",
+    "description": "Head sizes between two points of the way of another snake's head.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.headWaySteps",
+    "group": "botBrain",
+    "label": "Points of a head's way",
+    "description": "How many points ahead of the head of another snake it keeps out of.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.healAfterHurtSeconds",
+    "group": "botBrain",
+    "label": "Heal after a hit",
+    "description": "How long after a hit a heal pulse is still what it reaches for.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.healAnyway",
+    "group": "botBrain",
+    "label": "Heal anyway",
+    "description": "How likely one that is not hurt is, at a thought, to use a ready heal pulse anyway.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.highBandBottom",
+    "group": "botBrain",
+    "label": "Bottom of the high band",
+    "description": "Hard ones draw sight, aim and composure, and easy ones reaction, from this share of the scale up. Never under the top of the low band.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.huntFocus",
+    "group": "botBrain",
+    "label": "Focus on its prey",
+    "description": "How many times as readily it fires at the snake it hunts, its aim on it.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.huntKeepShare",
+    "group": "botBrain",
+    "label": "Hunt kept while prey is up to",
+    "description": "It keeps hunting a snake up to this many times its mass, plus its boldness.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.huntSecondsFactor",
+    "group": "botBrain",
+    "label": "Hunting: time",
+    "description": "How many times the time a goal is kept a hunt lasts.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.huntWeight",
+    "group": "botBrain",
+    "label": "Hunting: weight",
+    "description": "Times its boldness and the worth of the prey, how likely hunting is drawn.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.hurtForSeconds",
+    "group": "botBrain",
+    "label": "Hurt remembered",
+    "description": "How long after a hit it still knows it is being hurt.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.hurtMass",
+    "group": "botBrain",
+    "label": "Mass lost to feel hurt",
+    "description": "Mass it must lose between two thoughts to feel hurt: more than boosting and a shot spend.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.killShare",
+    "group": "botBrain",
+    "label": "Size to finish",
+    "description": "How small, against itself, the snake it hunts must be for it to boost or dash to finish it.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.lateLeastShare",
+    "group": "botBrain",
+    "label": "Least lateness",
+    "description": "The least a slip that acts late adds, as a share of its reaction time.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.lateMostShare",
+    "group": "botBrain",
+    "label": "Most lateness",
+    "description": "The most a slip that acts late adds, as a share of its reaction time.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.leadWobble",
+    "group": "botBrain",
+    "label": "Lead wobble",
+    "description": "How much the lead of the clumsiest wanders either way, as a share of the right one.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.leastPrey",
+    "group": "botBrain",
+    "label": "Least prey",
+    "description": "The least mass a snake must have to be worth hunting (unless wanted): a newcomer drops next to nothing.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.likedBranchWeight",
+    "group": "botBrain",
+    "label": "Weight of the liked branch",
+    "description": "How many times as often a skill point goes to the branch of the skill tree it likes.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.lookaheadLeast",
+    "group": "botBrain",
+    "label": "Lookahead of the shortest-sighted",
+    "description": "How far ahead the shortest-sighted one sees what is in its way.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.lookaheadMore",
+    "group": "botBrain",
+    "label": "Lookahead added by sight",
+    "description": "How much farther ahead the farthest-sighted one sees its way than the shortest-sighted.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.lowBandTop",
+    "group": "botBrain",
+    "label": "Top of the low band",
+    "description": "Easy ones draw sight, aim and composure, and hard ones reaction, from 0 up to this share of the scale.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.nibbleReach",
+    "group": "botBrain",
+    "label": "Nibble reach",
+    "description": "How close a food must be for a wandering one to eat it on its way.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.overshootLeastDegrees",
+    "group": "botBrain",
+    "label": "Least overshoot",
+    "description": "The least a slip overshoots a turn by; a smaller turn is not overshot.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.overshootMostDegrees",
+    "group": "botBrain",
+    "label": "Most overshoot",
+    "description": "The most a slip overshoots a turn by.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.patchSide",
+    "group": "botBrain",
+    "label": "Side of a patch of food",
+    "description": "The side of a patch of food weighed as one pile (11 patches across what it senses).",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.perceivedRangeShare",
+    "group": "botBrain",
+    "label": "Line judged at",
+    "description": "The share of the range of a shot at which it judges whether a line straight ahead holds a snake.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.pileCrowdReach",
+    "group": "botBrain",
+    "label": "Crowded pile",
+    "description": "How near the middle of a pile the head of another snake makes it crowded (each halves, then thirds, what it is worth).",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.pileDistanceScale",
+    "group": "botBrain",
+    "label": "Distance that halves a pile",
+    "description": "A pile this far away is worth half as much, less the farther.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.pileReach",
+    "group": "botBrain",
+    "label": "Pile reach",
+    "description": "How close to the middle of a pile a food must be to be part of it.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.preyNearScale",
+    "group": "botBrain",
+    "label": "Prey: distance that halves it",
+    "description": "A snake this far away is worth half as much to hunt.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.preyOutsizeLeast",
+    "group": "botBrain",
+    "label": "Prey up to, for the most timid",
+    "description": "The most mass, as times its own, of a snake the most timid one hunts.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.preyOutsizeMore",
+    "group": "botBrain",
+    "label": "Prey up to, added by boldness",
+    "description": "How much more the boldest one takes on.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.prizeBase",
+    "group": "botBrain",
+    "label": "Prize: base",
+    "description": "Added to its greed when weighing a prize.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.prizeMovedReach",
+    "group": "botBrain",
+    "label": "Prize moved",
+    "description": "A prize farther than this from where it was set on is another one: the goal is dropped.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.prizeNearScale",
+    "group": "botBrain",
+    "label": "Prize: distance that halves it",
+    "description": "A prize this far away weighs half as much.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.prizeRush",
+    "group": "botBrain",
+    "label": "Prize rush",
+    "description": "How near a prize it must be to boost for it, when another snake is near it too.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.prizeSecondsFactor",
+    "group": "botBrain",
+    "label": "Prize: time",
+    "description": "How many times the time a goal is kept the race to a prize lasts.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.prizeWeight",
+    "group": "botBrain",
+    "label": "Prize: weight",
+    "description": "Times greed and nearness, how likely a prize is drawn.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.reactionLeastMilliseconds",
+    "group": "botBrain",
+    "label": "Reaction of the quickest",
+    "description": "How long the quickest one takes to act on what it sees, and between two thoughts, on average.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.reactionMoreMilliseconds",
+    "group": "botBrain",
+    "label": "Reaction added by slowness",
+    "description": "How much longer the slowest one takes than the quickest.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.reconsiderChance",
+    "group": "botBrain",
+    "label": "Reconsider chance",
+    "description": "How likely it is, at a thought, to look again at what else it could do.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.richFoodValue",
+    "group": "botBrain",
+    "label": "Rich food",
+    "description": "A food worth this much or more is worth a boost to one that likes a chase.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.senseLeast",
+    "group": "botBrain",
+    "label": "Sense of the shortest-sighted",
+    "description": "How far the shortest-sighted one senses food and the heads of others.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.senseMore",
+    "group": "botBrain",
+    "label": "Sense added by sight",
+    "description": "How much farther the farthest-sighted one senses than the shortest-sighted. Piles of food are weighed up to 880 units each way.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.sharpestAimShare",
+    "group": "botBrain",
+    "label": "Error the sharpest keeps",
+    "description": "The share of the aim error the sharpest one keeps.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.shelterReach",
+    "group": "botBrain",
+    "label": "Shelter reach",
+    "description": "How near the snakes must be for one just born to keep away from them.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.shieldWarningSeconds",
+    "group": "botBrain",
+    "label": "Warning of a shot",
+    "description": "How long ahead it sees a shot coming at its head, to raise a shield burst.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.shooterLeastShare",
+    "group": "botBrain",
+    "label": "Size of a shooter to flee",
+    "description": "While hurt, it flees a snake pointing at it with at least this share of its mass.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.shootingConeDegrees",
+    "group": "botBrain",
+    "label": "Shooting cone",
+    "description": "How directly another snake must point at it, while it is being hurt, to be the one shooting it.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.shotDistance",
+    "group": "botBrain",
+    "label": "Farthest it shoots from",
+    "description": "The farthest it shoots from when shots fly farther: a person does not fire at what is half a screen away.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.shotWayStepHeads",
+    "group": "botBrain",
+    "label": "Head sizes between a shot's points",
+    "description": "Head sizes between two points of the line of a shot.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.shotWaySteps",
+    "group": "botBrain",
+    "label": "Points of a shot's way",
+    "description": "How many points of the line of a shot it keeps out of, from the shot on.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.shotWidth",
+    "group": "botBrain",
+    "label": "Width of a shot",
+    "description": "How far to the side of its line a shot still hits, beyond the width of the head, when it sees one coming.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.sightRadius",
+    "group": "botBrain",
+    "label": "Sight",
+    "description": "How far it sees the bodies of others and what is in its way: farther than the longest lookahead and the range of a shot.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.standoffMost",
+    "group": "botBrain",
+    "label": "Farthest it circles an objective",
+    "description": "The farthest from the vault or the turret it circles it.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.standoffShare",
+    "group": "botBrain",
+    "label": "Circling within its reach",
+    "description": "The share of the reach of its shots at which it circles an objective, up to the farthest above.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.steadiestSlipShare",
+    "group": "botBrain",
+    "label": "Slips of the steadiest",
+    "description": "The share of the slip chance the most composed one keeps.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.stickiness",
+    "group": "botBrain",
+    "label": "Stickiness of a goal",
+    "description": "How many times more it likes the goal it has than a new one as good.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.strikeSpare",
+    "group": "botBrain",
+    "label": "Spare time under a strike",
+    "description": "The seconds it keeps to spare to get out of a strike before it falls, or it boosts.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.sweepReach",
+    "group": "botBrain",
+    "label": "Look halfway through a big turn",
+    "description": "How far it looks halfway through a big turn: about what the turn sweeps.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.sweepTurnDegrees",
+    "group": "botBrain",
+    "label": "A big turn",
+    "description": "A turn past this sweeps ground worth a look halfway.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.threatMassMargin",
+    "group": "botBrain",
+    "label": "Mass margin to flee",
+    "description": "Mass a snake coming at it must have beyond the share above for it to flee.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.threatOutsizeLeast",
+    "group": "botBrain",
+    "label": "Size to flee for the most timid",
+    "description": "How many times its mass a snake coming at the most timid one must have for it to flee (plus the margin).",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.threatOutsizeMore",
+    "group": "botBrain",
+    "label": "Size to flee added by boldness",
+    "description": "How much more the boldest one needs.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.tooCloseShare",
+    "group": "botBrain",
+    "label": "Too close to an objective",
+    "description": "The share of the distance it circles from under which it turns away from the objective.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.turnCostPerRadian",
+    "group": "botBrain",
+    "label": "Cost of turning",
+    "description": "How much a way costs for each radian it turns from its heading.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.turretLeastBoldness",
+    "group": "botBrain",
+    "label": "Turret: least boldness",
+    "description": "The boldness from which it goes for the turret.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.turretNearScale",
+    "group": "botBrain",
+    "label": "Turret: distance that halves it",
+    "description": "The turret this far away weighs half as much.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.turretSecondsFactor",
+    "group": "botBrain",
+    "label": "Turret: time",
+    "description": "How many times the time a goal is kept going for the turret lasts.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.vacuumFoods",
+    "group": "botBrain",
+    "label": "Foods for a vacuum burst",
+    "description": "How many foods must lie within the reach of its vacuum for it to burst it.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.vaultBase",
+    "group": "botBrain",
+    "label": "Vault: base",
+    "description": "Added to half its greed and boldness when weighing the vault.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.vaultNearScale",
+    "group": "botBrain",
+    "label": "Vault: distance that halves it",
+    "description": "The vault this far away weighs half as much.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.vaultSecondsFactor",
+    "group": "botBrain",
+    "label": "Vault: time",
+    "description": "How many times the time a goal is kept going for the vault lasts.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.vaultWeight",
+    "group": "botBrain",
+    "label": "Vault: weight",
+    "description": "Times the above and nearness, how likely the vault is drawn.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.wanderTurnRadians",
+    "group": "botBrain",
+    "label": "Wander drift",
+    "description": "How much the way it wanders drifts at each thought, either way.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.wanderWeight",
+    "group": "botBrain",
+    "label": "Weight of wandering",
+    "description": "How likely wandering is drawn against the other goals.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.widthMargin",
+    "group": "botBrain",
+    "label": "Width of its way",
+    "description": "How many times its own width it wants its way clear: it turns in a curve and cuts the corner.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.zoneDepth",
+    "group": "botBrain",
+    "label": "Depth into a zone",
+    "description": "How deep into a closing zone it goes before it is done going in, as a share of its radius.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.zoneEdgeShare",
+    "group": "botBrain",
+    "label": "Safe share of a zone",
+    "description": "The share of the radius of a closing zone it roams; near the edge it heads in.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.zoneSpare",
+    "group": "botBrain",
+    "label": "Spare time before a zone",
+    "description": "The seconds it keeps to spare before the edge of a closing zone reaches it.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botBrain.zoneSpread",
+    "group": "botBrain",
+    "label": "Spread in a zone",
+    "description": "How far from the middle of the circle a zone closes to it picks its spot, as a share of the radius.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botCareer.enabled",
+    "group": "botCareer",
+    "label": "Bots retire",
+    "description": "Off: no bot is ever retired.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botCareer.maxAchievements",
+    "group": "botCareer",
+    "label": "Achievements before retiring",
+    "description": "Achievements a bot unlocks before it stops, about.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botCareer.maxBestScore",
+    "group": "botCareer",
+    "label": "Best score before retiring",
+    "description": "The best score a bot reaches before it stops, about.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botCareer.maxGames",
+    "group": "botCareer",
+    "label": "Lives before retiring",
+    "description": "Lives a bot plays before it stops, about.",
+    "ownerOnly": true
+  },
+  {
+    "key": "botCareer.spread",
+    "group": "botCareer",
+    "label": "Spread of the limits",
+    "description": "How far each bot's own limits are from the ones above: 0.4 puts them between 60% and 140%, so bots do not all stop at the same numbers.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.enabled",
+    "group": "bots",
+    "label": "Bots on",
+    "description": "Off: no room gets a computer player.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.fillAtOnce",
+    "group": "bots",
+    "label": "Fill at once",
+    "description": "The first person in a room finds it running: all come in at once. Off: one at a time.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.goalSeconds",
+    "group": "bots",
+    "label": "Time a goal is kept",
+    "description": "Seconds a goal (feeding on a pile, wandering) is kept, on average, before looking again at what to do; a hunt, a prize and the vault longer.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.headShotEagerness",
+    "group": "bots",
+    "label": "Eagerness for a head shot",
+    "description": "How many times as likely to shoot when a shot would reach a head first, not a body. The chance never passes 1.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.inPrivateRooms",
+    "group": "bots",
+    "label": "In private rooms",
+    "description": "Whether rooms joined by invite are filled too (a host's own request is apart).",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.lingerSeconds",
+    "group": "bots",
+    "label": "Time they stay without people",
+    "description": "Seconds they stay after the last person left or died, so a player that comes back finds the room as it was.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.maxAimErrorDegrees",
+    "group": "bots",
+    "label": "Aim error of the clumsiest",
+    "description": "How far off the aim of the clumsiest one is at half the range of a shot (two shots in three land within it); more the farther and the more the target turns.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.maxBotsPerRoom",
+    "group": "bots",
+    "label": "Most per room",
+    "description": "The most computer players a room holds, whatever the target says.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.maxStartScore",
+    "group": "bots",
+    "label": "Most start mass when filling",
+    "description": "The most mass one that fills a room at once starts with (each a random one up to it), as if it had played a while.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.minScoreForObjectives",
+    "group": "bots",
+    "label": "Mass kept before objectives",
+    "description": "Mass one keeps before it goes for the vault or the turret; it stops shooting them under half of it.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.minScoreToBoost",
+    "group": "bots",
+    "label": "Mass kept before boosting",
+    "description": "Mass one keeps before it spends any on boosting.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.minScoreToShoot",
+    "group": "bots",
+    "label": "Mass kept before shooting",
+    "description": "Mass one keeps before it spends any on shots (twice it for a shot at a body).",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.objectiveShotChance",
+    "group": "bots",
+    "label": "Objective shot chance",
+    "description": "How likely one set on the vault or the turret is to fire at it each time it decides with its aim on it. 0: never.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.reactionSpread",
+    "group": "bots",
+    "label": "Reaction spread",
+    "description": "How much the time to react, and between two thoughts, varies either way, as a share of the reaction time. 0 is clockwork.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.shotChance",
+    "group": "bots",
+    "label": "Shot chance",
+    "description": "How likely the boldest one is to shoot each time it decides with another snake lined up; calmer ones less, in proportion. 0: never.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.slipChance",
+    "group": "bots",
+    "label": "Slip chance",
+    "description": "How often the least composed one slips when it decides: it overshoots a turn, or acts a beat late.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.spawnIntervalSeconds",
+    "group": "bots",
+    "label": "Time between two coming in",
+    "description": "Seconds from one coming in to the next, so a room fills little by little and one that died is not back at once.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.steeringNoiseDegrees",
+    "group": "bots",
+    "label": "Steering noise",
+    "description": "How unsteady the hand of the least composed one is when it steers, either way; the steadiest has none.",
+    "ownerOnly": true
+  },
+  {
+    "key": "bots.targetSnakes",
+    "group": "bots",
+    "label": "Snakes a room is filled to",
+    "description": "Snakes a room is filled up to, people and computer players together: each person that joins takes the place of one. A smaller room is filled in proportion.",
+    "ownerOnly": true
+  },
+  {
+    "key": "coins.daily",
+    "group": "coins",
+    "label": "Daily coins",
+    "description": "Coins the first life of a UTC day that earned coins by what it did gives on top; a life that did nothing does not use the day up.",
+    "ownerOnly": false
+  },
+  {
+    "key": "coins.foodsPerCoin",
+    "group": "coins",
+    "label": "Foods per coin",
+    "description": "Foods eaten for one coin.",
+    "ownerOnly": false
+  },
+  {
+    "key": "coins.maxPerLife",
+    "group": "coins",
+    "label": "Most coins a life gives",
+    "description": "The most coins one life gives by what it did, whatever happened in it (achievements and the daily coins come on top).",
+    "ownerOnly": false
+  },
+  {
+    "key": "coins.offerPercent",
+    "group": "coins",
+    "label": "Offer of the day",
+    "description": "How much cheaper the offer of the day is, in percent; 0: no offer.",
+    "ownerOnly": false
+  },
+  {
+    "key": "coins.perAchievement",
+    "group": "coins",
+    "label": "Coins per achievement",
+    "description": "Coins each achievement unlocked in a life gives.",
+    "ownerOnly": false
+  },
+  {
+    "key": "coins.perFeat",
+    "group": "coins",
+    "label": "Coins per feat",
+    "description": "Coins each feat of an event gives (a bounty, a maze prize, a zone survived, a boss kill).",
+    "ownerOnly": false
+  },
+  {
+    "key": "coins.perKill",
+    "group": "coins",
+    "label": "Coins per kill",
+    "description": "Coins each kill gives.",
+    "ownerOnly": false
+  },
+  {
+    "key": "coins.scorePerCoin",
+    "group": "coins",
+    "label": "Best score per coin",
+    "description": "Mass of the best score of a life for one coin.",
+    "ownerOnly": false
+  },
+  {
+    "key": "coins.secondsPerCoin",
+    "group": "coins",
+    "label": "Seconds per coin",
+    "description": "Seconds alive for one coin.",
+    "ownerOnly": false
+  },
+  {
+    "key": "cosmeticDrops.enabled",
+    "group": "cosmeticDrops",
+    "label": "Make cosmetics",
+    "description": "On: the manager makes cosmetics every UTC day (with a database). Off: nothing is made; what was made before stays.",
+    "ownerOnly": false
+  },
+  {
+    "key": "cosmeticDrops.hours",
+    "group": "cosmeticDrops",
+    "label": "Hours in the shop",
+    "description": "How long what was made stays in the shop, from the start of its day.",
+    "ownerOnly": false
+  },
+  {
+    "key": "cosmeticDrops.perDay",
+    "group": "cosmeticDrops",
+    "label": "Cosmetics a day",
+    "description": "Cosmetics made each UTC day that anyone can buy while they are in the shop.",
+    "ownerOnly": false
+  },
+  {
+    "key": "cosmeticDrops.unique",
+    "group": "cosmeticDrops",
+    "label": "A unique one a day",
+    "description": "Whether each day also has one cosmetic that only one account can ever own.",
+    "ownerOnly": false
+  },
+  {
+    "key": "food.foodValue",
+    "group": "food",
+    "label": "Food value",
+    "description": "Mass of a food the room grows by itself; what a death, a boost trail or an event leaves keeps its own value.",
+    "ownerOnly": false
+  },
+  {
+    "key": "food.foodsHeldPerFoodAPass",
+    "group": "food",
+    "label": "Foods held per food a pass",
+    "description": "A room is given one food a pass for every this many it can hold, so a big room grows back as fast as a small one.",
+    "ownerOnly": false
+  },
+  {
+    "key": "food.refillFormula",
+    "group": "food",
+    "label": "Refill formula",
+    "description": "Foods a room is given in one pass; never more than it is missing. By default one for every foods held per food a pass it can hold, at least one.",
+    "ownerOnly": false
+  },
+  {
+    "key": "food.refillIntervalMilliseconds",
+    "group": "food",
+    "label": "Refill interval",
+    "description": "Time between two passes that give every room food.",
+    "ownerOnly": false
+  },
+  {
+    "key": "keptLives.graceSeconds",
+    "group": "keptLives",
+    "label": "Grace after a dropped link",
+    "description": "Seconds a snake stays in the world, going straight on, after its player's link dropped; coming back in time takes it over. 0: it leaves at once and nothing is kept.",
+    "ownerOnly": false
+  },
+  {
+    "key": "keptLives.keepMinutes",
+    "group": "keptLives",
+    "label": "Kept after a drop or restart",
+    "description": "Minutes the manager keeps a life lost to a dropped link or a restart of the server; a change counts for lives kept from then on.",
+    "ownerOnly": false
+  },
+  {
+    "key": "keptLives.pauseCooldownMinutes",
+    "group": "keptLives",
+    "label": "Time between steps away",
+    "description": "Minutes from coming back after stepping away to the next step away, so nobody blinks in and out of the room to shake off pursuers.",
+    "ownerOnly": false
+  },
+  {
+    "key": "keptLives.pausedHours",
+    "group": "keptLives",
+    "label": "Kept when put away",
+    "description": "Hours the manager keeps a life its player put away on purpose; a change counts for lives kept from then on.",
+    "ownerOnly": false
+  },
+  {
+    "key": "massDamage.bodyDamageFormula",
+    "group": "massDamage",
+    "label": "Body hit formula",
+    "description": "Mass a hit on the body takes, before armor and rounding; a hit still takes at least 1 while it takes anything and never more than the mass.",
+    "ownerOnly": false
+  },
+  {
+    "key": "massDamage.bodyMaxShare",
+    "group": "massDamage",
+    "label": "Body hit most",
+    "description": "The largest share of its mass a hit on the body takes, however much bigger the shooter is.",
+    "ownerOnly": false
+  },
+  {
+    "key": "massDamage.bodyMinimum",
+    "group": "massDamage",
+    "label": "Body hit least",
+    "description": "The least mass a hit on the body takes.",
+    "ownerOnly": false
+  },
+  {
+    "key": "massDamage.bodyShare",
+    "group": "massDamage",
+    "label": "Body hit share",
+    "description": "Share of its mass a hit on the body takes between snakes of the same size.",
+    "ownerOnly": false
+  },
+  {
+    "key": "massDamage.headDamageFormula",
+    "group": "massDamage",
+    "label": "Head hit formula",
+    "description": "Mass a hit on the head takes, before armor and rounding; at even sizes it is also what a mend gives.",
+    "ownerOnly": false
+  },
+  {
+    "key": "massDamage.headMaxShare",
+    "group": "massDamage",
+    "label": "Head hit most",
+    "description": "The largest share of its mass a hit on the head takes, however much bigger the shooter is; 1 lets a big enough shooter kill.",
+    "ownerOnly": false
+  },
+  {
+    "key": "massDamage.headMinimum",
+    "group": "massDamage",
+    "label": "Head hit least",
+    "description": "The least mass a hit on the head takes.",
+    "ownerOnly": false
+  },
+  {
+    "key": "massDamage.headShare",
+    "group": "massDamage",
+    "label": "Head hit share",
+    "description": "Share of its mass a hit on the head takes between snakes of the same size.",
+    "ownerOnly": false
+  },
+  {
+    "key": "massDamage.healFormula",
+    "group": "massDamage",
+    "label": "Heal formula",
+    "description": "Mass a heal of this many points gives; bodyHit is what the body hit formula takes between snakes of the same size.",
+    "ownerOnly": false
+  },
+  {
+    "key": "massDamage.healMost",
+    "group": "massDamage",
+    "label": "Most one heal gives",
+    "description": "The most mass one heal gives, whatever the snake's size: a heal answers a hit, it is not a way to grow.",
+    "ownerOnly": false
+  },
+  {
+    "key": "massDamage.healPointsPerBodyHit",
+    "group": "massDamage",
+    "label": "Heal points per body hit",
+    "description": "Points of a heal that give back what one body hit by a snake of the same size takes.",
+    "ownerOnly": false
+  },
+  {
+    "key": "massDamage.regenerationMassPerPoint",
+    "group": "massDamage",
+    "label": "Regeneration per point",
+    "description": "Mass a second each point of regeneration gives.",
+    "ownerOnly": false
+  },
+  {
+    "key": "massDamage.sizeRatioExponent",
+    "group": "massDamage",
+    "label": "Size ratio power",
+    "description": "A share is multiplied by (shooter size / target size) to this power; 0: sizes do not count.",
+    "ownerOnly": false
+  },
+  {
+    "key": "perkTuning.magnetPullPerTick",
+    "group": "perkTuning",
+    "label": "Magnet pull a tick",
+    "description": "World units a magnet (perk, skill, vacuum burst) pulls food closer to the head each tick.",
+    "ownerOnly": false
+  },
+  {
+    "key": "perkTuning.maxExtraLives",
+    "group": "perkTuning",
+    "label": "Most extra lives",
+    "description": "The most extra lives a snake holds from its perks; a perk that gives more is refused.",
+    "ownerOnly": false
+  },
+  {
+    "key": "perkTuning.maxScaledRatio",
+    "group": "perkTuning",
+    "label": "Most a tier makes a share",
+    "description": "The most a share effect (armor, reload, precision, resistance) can be once a tier multiplied it.",
+    "ownerOnly": false
+  },
+  {
+    "key": "perkTuning.minDamageFactor",
+    "group": "perkTuning",
+    "label": "Armor floor",
+    "description": "The least share of the mass a shot takes that is still lost, however much armor stacks.",
+    "ownerOnly": false
+  },
+  {
+    "key": "perkTuning.minReloadFactor",
+    "group": "perkTuning",
+    "label": "Reload floor",
+    "description": "The least share of the shot cooldown left, however many reload perks, skills and power-ups stack.",
+    "ownerOnly": false
+  },
+  {
+    "key": "perkTuning.minSpreadFactor",
+    "group": "perkTuning",
+    "label": "Precision floor",
+    "description": "The least share of the angle between the shots of a volley left, however much precision stacks.",
+    "ownerOnly": false
+  },
+  {
+    "key": "perkTuning.shieldTriggerDistance",
+    "group": "perkTuning",
+    "label": "Shield burst trigger distance",
+    "description": "A shot closer to the head than this sets off the shield burst of a snake that uses its abilities by itself.",
+    "ownerOnly": false
+  },
+  {
+    "key": "perkTuning.vacuumTriggerFoods",
+    "group": "perkTuning",
+    "label": "Vacuum burst trigger foods",
+    "description": "Foods in reach for the vacuum burst of a snake that uses its abilities by itself to go off.",
+    "ownerOnly": false
+  },
+  {
+    "key": "progression.daily",
+    "group": "progression",
+    "label": "Daily experience",
+    "description": "Experience the first life reported in a UTC day gives on top.",
+    "ownerOnly": false
+  },
+  {
+    "key": "progression.foodsPerXp",
+    "group": "progression",
+    "label": "Foods per experience",
+    "description": "Foods eaten for one experience.",
+    "ownerOnly": false
+  },
+  {
+    "key": "progression.maxLevel",
+    "group": "progression",
+    "label": "Highest level",
+    "description": "The highest level; experience is still counted beyond what it takes.",
+    "ownerOnly": false
+  },
+  {
+    "key": "progression.maxPerLife",
+    "group": "progression",
+    "label": "Most experience a life gives",
+    "description": "The most experience one life gives by what it did, whatever happened in it (achievements and the daily experience come on top).",
+    "ownerOnly": false
+  },
+  {
+    "key": "progression.perAchievement",
+    "group": "progression",
+    "label": "Experience per achievement",
+    "description": "Experience each achievement unlocked in a life gives.",
+    "ownerOnly": false
+  },
+  {
+    "key": "progression.perFeat",
+    "group": "progression",
+    "label": "Experience per feat",
+    "description": "Experience each feat of an event gives (a bounty, a maze prize, a zone survived, a boss kill).",
+    "ownerOnly": false
+  },
+  {
+    "key": "progression.perKill",
+    "group": "progression",
+    "label": "Experience per kill",
+    "description": "Experience each kill gives.",
+    "ownerOnly": false
+  },
+  {
+    "key": "progression.secondsPerXp",
+    "group": "progression",
+    "label": "Seconds per experience",
+    "description": "Seconds played for one experience; 12 is 5 a minute.",
+    "ownerOnly": false
+  },
+  {
+    "key": "progression.xpPerLevelStep",
+    "group": "progression",
+    "label": "Experience per level step",
+    "description": "With the default formula, going from a level to the next takes this much times the level.",
+    "ownerOnly": false
+  },
+  {
+    "key": "progression.xpToReachFormula",
+    "group": "progression",
+    "label": "Experience to reach a level",
+    "description": "The experience an account has when it reaches a level. The first level always takes 0, and each level must take more than the one before.",
+    "ownerOnly": false
+  },
+  {
+    "key": "roomMap.minShare",
+    "group": "roomMap",
+    "label": "Smallest map share",
+    "description": "The least share of the full width and height the map of a room gets, however few people it is for.",
+    "ownerOnly": false
+  },
+  {
+    "key": "roomMap.shotRangeShare",
+    "group": "roomMap",
+    "label": "Shot range share of the map",
+    "description": "The farthest a shot flies in a room, as a share of its smaller side, so a shot never comes round the world at its shooter.",
+    "ownerOnly": false
+  },
+  {
+    "key": "roomMap.snakeLengthShare",
+    "group": "roomMap",
+    "label": "Snake length share of the map",
+    "description": "The longest a snake is in a room, as a share of the room's width; the longest of the size rules still caps it.",
+    "ownerOnly": false
+  },
+  {
+    "key": "roomMap.unit",
+    "group": "roomMap",
+    "label": "Map unit",
+    "description": "Every side of a smaller map is a whole number of these world units; keep it a multiple of the head (15) and of the floor grid (120), or the grid shows a seam where the world wraps. 0 rounds to a world unit.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.aimPerRank",
+    "group": "skillTree",
+    "label": "Aim: per rank",
+    "description": "Share each rank of aim takes off the angle between the shots of a volley.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.aimRanks",
+    "group": "skillTree",
+    "label": "Aim: ranks",
+    "description": "Ranks the aim skill has.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.armorPerRank",
+    "group": "skillTree",
+    "label": "Armor: per rank",
+    "description": "Share less mass lost to a shot for each rank of armor.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.armorRanks",
+    "group": "skillTree",
+    "label": "Armor: ranks",
+    "description": "Ranks the armor skill has.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.boostPerRank",
+    "group": "skillTree",
+    "label": "Boost: per rank",
+    "description": "Share more time boosting for each mass spent, for each rank of boost.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.boostRanks",
+    "group": "skillTree",
+    "label": "Boost: ranks",
+    "description": "Ranks the boost skill has.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.magnetPerRank",
+    "group": "skillTree",
+    "label": "Magnet: per rank",
+    "description": "World units around the head food is pulled in from, for each rank of magnet.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.magnetRanks",
+    "group": "skillTree",
+    "label": "Magnet: ranks",
+    "description": "Ranks the magnet skill has.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.mostEventResistance",
+    "group": "skillTree",
+    "label": "Most event resistance",
+    "description": "The most share of an event's damage that perks and the resistance skill together spare a snake.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.plunderPerRank",
+    "group": "skillTree",
+    "label": "Plunder: per rank",
+    "description": "Share of the mass of a snake it kills that a snake takes at once, for each rank of plunder.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.plunderRanks",
+    "group": "skillTree",
+    "label": "Plunder: ranks",
+    "description": "Ranks the plunder skill has.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.pointsPerLevel",
+    "group": "skillTree",
+    "label": "Skill points per level",
+    "description": "Skill points an account gets for each level past the first.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.rangePerRank",
+    "group": "skillTree",
+    "label": "Range: per rank",
+    "description": "Added with each rank of range to how many times as far shots fly.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.rangeRanks",
+    "group": "skillTree",
+    "label": "Range: ranks",
+    "description": "Ranks the range skill has.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.ranksNeeded",
+    "group": "skillTree",
+    "label": "Ranks a branch's first skill needs",
+    "description": "Ranks of the first skill of a branch the other skills of the branch need before they take any.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.regenerationPerRank",
+    "group": "skillTree",
+    "label": "Regeneration: per rank",
+    "description": "Points of regeneration each rank gives.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.regenerationRanks",
+    "group": "skillTree",
+    "label": "Regeneration: ranks",
+    "description": "Ranks the regeneration skill has.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.reloadPerRank",
+    "group": "skillTree",
+    "label": "Reload: per rank",
+    "description": "Share each rank of reload takes off the shot cooldown.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.reloadRanks",
+    "group": "skillTree",
+    "label": "Reload: ranks",
+    "description": "Ranks the reload skill has.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.resistancePerRank",
+    "group": "skillTree",
+    "label": "Resistance: per rank",
+    "description": "Share less mass lost to lightning, meteors, mines and the zone for each rank of resistance.",
+    "ownerOnly": false
+  },
+  {
+    "key": "skillTree.resistanceRanks",
+    "group": "skillTree",
+    "label": "Resistance: ranks",
+    "description": "Ranks the resistance skill has.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.boostSpeedMultiplier",
+    "group": "snakeRules",
+    "label": "Boost speed",
+    "description": "How many times faster a snake goes while boosting.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.boostTicksPerMass",
+    "group": "snakeRules",
+    "label": "Boost ticks per mass",
+    "description": "Ticks of boosting that cost one mass; 30 is 2 mass a second at 60 Hz.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.boostTicksPerMassFormula",
+    "group": "snakeRules",
+    "label": "Boost ticks per mass formula",
+    "description": "Ticks of boosting that cost one mass; by default the boost ticks per mass times how much longer perks make a mass last.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.boostTrailShare",
+    "group": "snakeRules",
+    "label": "Boost trail share",
+    "description": "Share of the mass a boost spends that is left behind the tail as food; below 1 a round trip always loses mass.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.deathPelletsFormula",
+    "group": "snakeRules",
+    "label": "Death pellets formula",
+    "description": "How many pellets a dying snake of this mass leaves; never more than its mass, which they always add up to.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.lengthFormula",
+    "group": "snakeRules",
+    "label": "Length formula",
+    "description": "Segments a snake of this mass has before the longest limits it; it is also the size the damage rules compare.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.massPerSegment",
+    "group": "snakeRules",
+    "label": "Mass per segment",
+    "description": "Mass a snake eats for one extra body segment.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.maxDeathPellets",
+    "group": "snakeRules",
+    "label": "Pellets a death drops",
+    "description": "The most food pellets a dying snake leaves; its mass is shared among them.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.maxLength",
+    "group": "snakeRules",
+    "label": "Longest",
+    "description": "The most segments a snake has, head included; past it eating makes it only wider and tougher. A smaller room caps it at half its width.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.maxShotRangeFactor",
+    "group": "snakeRules",
+    "label": "Most shot range from perks",
+    "description": "The most perks and skills can make of the shot range: this many times it.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.maxWidthScale",
+    "group": "snakeRules",
+    "label": "Widest",
+    "description": "How many times wider than a new snake a snake can get; 1 keeps every snake thin.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.shotCooldownMilliseconds",
+    "group": "snakeRules",
+    "label": "Shot cooldown",
+    "description": "The least time between two volleys of the same snake.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.shotCostFormula",
+    "group": "snakeRules",
+    "label": "Shot cost formula",
+    "description": "Mass one shot costs a snake of this mass, before the volley; by default the shot cost, or the shot cost share of the mass rounded down, whichever is more.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.shotCostMass",
+    "group": "snakeRules",
+    "label": "Shot cost",
+    "description": "The least mass each shot costs: this, or the shot cost share of the mass before the volley, whichever is more.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.shotCostShare",
+    "group": "snakeRules",
+    "label": "Shot cost share",
+    "description": "Share of its mass a shot costs, rounded down, when that is more than the shot cost: 0.005 is 0.5%.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.shotRange",
+    "group": "snakeRules",
+    "label": "Shot range",
+    "description": "How far a shot flies; in a room never farther than 40% of its smaller side.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.spawnProtectionSeconds",
+    "group": "snakeRules",
+    "label": "Spawn protection",
+    "description": "Seconds a new snake cannot be hurt; shooting ends it at once.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.turnRateDegreesPerSecond",
+    "group": "snakeRules",
+    "label": "Turn rate",
+    "description": "How fast a snake can change its heading, steered or turned with the keys.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.wholeSnakeLeastPellets",
+    "group": "snakeRules",
+    "label": "Pellets of a whole snake",
+    "description": "A death drop of at least this many pellets, every one eaten by the same snake, counts for it as a snake eaten whole; a smaller drop never does.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.widthDoublesAtMass",
+    "group": "snakeRules",
+    "label": "Width doubles at mass",
+    "description": "The mass at which a snake is twice as wide as a new one; width grows with the square root of mass.",
+    "ownerOnly": false
+  },
+  {
+    "key": "snakeRules.widthFormula",
+    "group": "snakeRules",
+    "label": "Width formula",
+    "description": "How many times wider than a new snake a snake of this mass is; by default the square root of mass over the width doubles at mass, plus 1, up to the widest.",
+    "ownerOnly": false
+  },
+  {
+    "key": "spawn.candidateCount",
+    "group": "spawn",
+    "label": "Spots weighed",
+    "description": "Spots drawn over the whole room, one in each cell of a grid laid over it, of which the best is taken.",
+    "ownerOnly": false
+  },
+  {
+    "key": "spawn.hazardMarginExtraHeads",
+    "group": "spawn",
+    "label": "Extra margin from hazards",
+    "description": "Heads kept around a strike, a mine, the turret, the vault or a maze on top of its reach and the length of the new body.",
+    "ownerOnly": false
+  },
+  {
+    "key": "spawn.idealSnakeClearanceHeads",
+    "group": "spawn",
+    "label": "Ideal clearance from snakes",
+    "description": "Heads of room kept between a new head and any other snake when the room has space for it.",
+    "ownerOnly": false
+  },
+  {
+    "key": "spawn.leastSnakeClearanceHeads",
+    "group": "spawn",
+    "label": "Least clearance from snakes",
+    "description": "Heads of room kept from other snakes however crowded the room is; at most the ideal clearance.",
+    "ownerOnly": false
+  },
+  {
+    "key": "spawn.lookAheadHeads",
+    "group": "spawn",
+    "label": "Look ahead",
+    "description": "Heads ahead the first heading of a new snake looks for a free way.",
+    "ownerOnly": false
+  },
+  {
+    "key": "spawn.zoneCandidateCount",
+    "group": "spawn",
+    "label": "Spots weighed in the zone",
+    "description": "Spots drawn inside the circle the safe zone will end at, on top of the others, while a zone is on.",
+    "ownerOnly": false
+  },
+  {
+    "key": "spawn.zoneMarginHeads",
+    "group": "spawn",
+    "label": "Margin inside the zone",
+    "description": "Heads inside the edge of the safe zone a new snake is born, or half the radius of a small circle.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.biteCooldownSeconds",
+    "group": "survival",
+    "label": "Time between bites",
+    "description": "A snake is bitten at most once in this many seconds, so a pile of enemies is not twenty bites at once.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.boostRamDamage",
+    "group": "survival",
+    "label": "Boost ram damage",
+    "description": "Hit points a head boosting into an enemy takes from it; at least the ram damage.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.cap",
+    "group": "survival",
+    "label": "Most enemies",
+    "description": "The most enemies alive in a survival room at once, whatever the party; a room keeps the room it was made with.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.gridCell",
+    "group": "survival",
+    "label": "Swarm grid cell",
+    "description": "Side of a cell of the grid the swarm is filed on, at least twice the Mite radius; a room keeps the grid it was made with.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.maxPlayers",
+    "group": "survival",
+    "label": "Most people in a run",
+    "description": "The most people a survival room takes; a room made without a number takes this many, never more than a room of the server holds. A room keeps the number it was made with.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.minSpawnDistance",
+    "group": "survival",
+    "label": "Closest birth to a head",
+    "description": "No enemy is born closer than this to a head.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.miteBiteBody",
+    "group": "survival",
+    "label": "Mite bite on the body",
+    "description": "Mass a Mite's bite takes from the body, before armor.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.miteBiteHead",
+    "group": "survival",
+    "label": "Mite bite on the head",
+    "description": "Mass a Mite's bite takes from the head, before armor.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.miteDrop",
+    "group": "survival",
+    "label": "Mite drop",
+    "description": "Mass of the food a Mite leaves when it is killed; a Mite that bites breaks and leaves none.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.miteHitPoints",
+    "group": "survival",
+    "label": "Mite hit points",
+    "description": "Hits a Mite takes before it dies; for the Mites born after a change.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.miteRadius",
+    "group": "survival",
+    "label": "Mite radius",
+    "description": "Radius of the circle a Mite is hit in; at most half the swarm grid cell.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.miteSpeed",
+    "group": "survival",
+    "label": "Mite speed",
+    "description": "World units a Mite goes a second; a snake goes 225.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.partyShare",
+    "group": "survival",
+    "label": "Share added per person",
+    "description": "Each person past the first adds this share of the swarm's aim: at 0.6, 4 people face 2.8 times what one does.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.ramDamage",
+    "group": "survival",
+    "label": "Ram damage",
+    "description": "Hit points a head running into an enemy takes from it.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.recycleDistance",
+    "group": "survival",
+    "label": "Recycle distance",
+    "description": "An enemy farther than this from every head is moved back near the snakes instead of being lost.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.separationWeight",
+    "group": "survival",
+    "label": "Enemy separation",
+    "description": "How hard enemies that overlap push apart, against their speed.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.spawnTries",
+    "group": "survival",
+    "label": "Birth spots tried",
+    "description": "Spots tried around the screens for an enemy's birth before the best of them is taken.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.spawnsPerSecondPerMinute",
+    "group": "survival",
+    "label": "Births a second added a minute",
+    "description": "Enemies born a second grow by this much a minute of the run.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.spawnsPerSecondStart",
+    "group": "survival",
+    "label": "Enemies born a second",
+    "description": "The most enemies born a second when a run starts: start + per minute t, never more than the gap to the swarm's aim.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.startMass",
+    "group": "survival",
+    "label": "Start mass",
+    "description": "The mass a snake is born with in a survival room, so it can shoot at once.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.targetPerMinute",
+    "group": "survival",
+    "label": "Enemies added a minute",
+    "description": "Enemies the swarm aims at for one person grow by this much a minute of the run.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.targetPerMinuteSquared",
+    "group": "survival",
+    "label": "Enemies added a minute squared",
+    "description": "The part of the swarm's aim that grows with the square of the minutes of the run.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.targetStart",
+    "group": "survival",
+    "label": "Enemies at the start",
+    "description": "Enemies alive the swarm aims at for one person when a run starts: start + per minute t + per minute squared t^2, t in minutes.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.turnRate",
+    "group": "survival",
+    "label": "Enemy turn rate",
+    "description": "How fast an enemy turns toward its target: the share of the way it turns in a second, more is sharper.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.viewHalfHeight",
+    "group": "survival",
+    "label": "Half screen height",
+    "description": "Half of what a screen shows top to bottom; enemies are born just outside the screen.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.viewHalfWidth",
+    "group": "survival",
+    "label": "Half screen width",
+    "description": "Half of what a screen shows across; enemies are born just outside the screen.",
+    "ownerOnly": false
+  },
+  {
+    "key": "survival.viewMargin",
+    "group": "survival",
+    "label": "Screen margin",
+    "description": "What is sent past the edge of a screen; enemies are born beyond it too.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.calmAimedShare",
+    "group": "worldEventTuning",
+    "label": "Calm: aimed share",
+    "description": "What the calm preset multiplies the share of strikes aimed at snakes by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.calmHitPoints",
+    "group": "worldEventTuning",
+    "label": "Calm: turret and vault hits",
+    "description": "What the calm preset multiplies the hits a turret or a vault takes by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.calmStrikeRadius",
+    "group": "worldEventTuning",
+    "label": "Calm: strike radius",
+    "description": "What the calm preset multiplies the radius of a lightning strike or meteor by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.calmStrikes",
+    "group": "worldEventTuning",
+    "label": "Calm: strikes",
+    "description": "What the calm preset multiplies the strikes of a storm and the meteors of a rain by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.calmTelegraph",
+    "group": "worldEventTuning",
+    "label": "Calm: strike warning",
+    "description": "What the calm preset multiplies the warning before a strike by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.calmTurretArms",
+    "group": "worldEventTuning",
+    "label": "Calm: turret arms",
+    "description": "What the calm preset multiplies the arms of the turret by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.calmTurretFireInterval",
+    "group": "worldEventTuning",
+    "label": "Calm: turret fire interval",
+    "description": "What the calm preset multiplies the time between two volleys of the turret by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.calmTurretShotSpeed",
+    "group": "worldEventTuning",
+    "label": "Calm: turret shot speed",
+    "description": "What the calm preset multiplies the speed of the turret's shots by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.calmVaultPot",
+    "group": "worldEventTuning",
+    "label": "Calm: vault pot",
+    "description": "What the calm preset multiplies the vault's pot by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.calmWait",
+    "group": "worldEventTuning",
+    "label": "Calm: wait",
+    "description": "What the calm preset multiplies the wait between two events by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.calmZoneDamage",
+    "group": "worldEventTuning",
+    "label": "Calm: zone damage",
+    "description": "What the calm preset multiplies the mass the zone costs a snake outside by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.calmZoneFinalRadius",
+    "group": "worldEventTuning",
+    "label": "Calm: zone final radius",
+    "description": "What the calm preset multiplies the zone's final radius by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.calmZoneShrink",
+    "group": "worldEventTuning",
+    "label": "Calm: zone closing time",
+    "description": "What the calm preset multiplies the time the zone takes to close by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.maxActiveMines",
+    "group": "worldEventTuning",
+    "label": "Most mines on the map",
+    "description": "The most mines on the map of a room at once; a mine field's fewest and most must fit under it.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.maxActiveStrikes",
+    "group": "worldEventTuning",
+    "label": "Most strikes marked at once",
+    "description": "The most spots marked at once in a room, storms and custom events together; past it a strike is dropped.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.maxStrikesPerStorm",
+    "group": "worldEventTuning",
+    "label": "Most strikes in a storm",
+    "description": "The most strikes a lightning storm or meteor rain has; the fewest and most of each must fit under it.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.mazeEdgeMarginHeads",
+    "group": "worldEventTuning",
+    "label": "Maze: space from the edges",
+    "description": "Head sizes of free space a maze leaves between itself and the edges of the room, so snakes can go round it; read when a maze rises. A room too small for it gets a smaller maze, or none.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.mazeHeadClearanceHeads",
+    "group": "worldEventTuning",
+    "label": "Maze: space from heads",
+    "description": "A maze does not rise within this many head sizes of a living snake's head; read when a maze rises, and when no spot is clear it does not rise that time.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.mazeWallHitCooldownMilliseconds",
+    "group": "worldEventTuning",
+    "label": "Maze: time between wall costs",
+    "description": "A snake pressing on a wall of a maze pays the wall's cost at most this often, so scraping along one is not charged every frame; 0 charges every touch.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.strikeAimSpread",
+    "group": "worldEventTuning",
+    "label": "Aimed strike spread",
+    "description": "An aimed strike lands within this share of its radius from the head it aims at.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.turretWarmUpSeconds",
+    "group": "worldEventTuning",
+    "label": "Turret warm-up",
+    "description": "How long a turret sits quiet after it appears, before its first volley.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.wildAimedShare",
+    "group": "worldEventTuning",
+    "label": "Wild: aimed share",
+    "description": "What the wild preset multiplies the share of strikes aimed at snakes by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.wildHitPoints",
+    "group": "worldEventTuning",
+    "label": "Wild: turret and vault hits",
+    "description": "What the wild preset multiplies the hits a turret or a vault takes by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.wildStrikeRadius",
+    "group": "worldEventTuning",
+    "label": "Wild: strike radius",
+    "description": "What the wild preset multiplies the radius of a lightning strike or meteor by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.wildStrikes",
+    "group": "worldEventTuning",
+    "label": "Wild: strikes",
+    "description": "What the wild preset multiplies the strikes of a storm and the meteors of a rain by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.wildTelegraph",
+    "group": "worldEventTuning",
+    "label": "Wild: strike warning",
+    "description": "What the wild preset multiplies the warning before a strike by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.wildTurretArms",
+    "group": "worldEventTuning",
+    "label": "Wild: turret arms",
+    "description": "What the wild preset multiplies the arms of the turret by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.wildTurretFireInterval",
+    "group": "worldEventTuning",
+    "label": "Wild: turret fire interval",
+    "description": "What the wild preset multiplies the time between two volleys of the turret by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.wildTurretShotSpeed",
+    "group": "worldEventTuning",
+    "label": "Wild: turret shot speed",
+    "description": "What the wild preset multiplies the speed of the turret's shots by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.wildVaultPot",
+    "group": "worldEventTuning",
+    "label": "Wild: vault pot",
+    "description": "What the wild preset multiplies the vault's pot by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.wildWait",
+    "group": "worldEventTuning",
+    "label": "Wild: wait",
+    "description": "What the wild preset multiplies the wait between two events by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.wildZoneDamage",
+    "group": "worldEventTuning",
+    "label": "Wild: zone damage",
+    "description": "What the wild preset multiplies the mass the zone costs a snake outside by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.wildZoneFinalRadius",
+    "group": "worldEventTuning",
+    "label": "Wild: zone final radius",
+    "description": "What the wild preset multiplies the zone's final radius by.",
+    "ownerOnly": false
+  },
+  {
+    "key": "worldEventTuning.wildZoneShrink",
+    "group": "worldEventTuning",
+    "label": "Wild: zone closing time",
+    "description": "What the wild preset multiplies the time the zone takes to close by.",
+    "ownerOnly": false
+  }
+]

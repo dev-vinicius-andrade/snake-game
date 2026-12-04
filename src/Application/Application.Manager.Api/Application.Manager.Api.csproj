@@ -21,6 +21,8 @@
   <ItemGroup>
     <!-- Written by `npm run icons` in Application.Ui: the names of the icons the client ships, for the icons MCP tool. -->
     <EmbeddedResource Include="Mcp\ShippedIcons.json" LogicalName="Application.Manager.Api.Mcp.ShippedIcons.json" />
+    <!-- The Portuguese texts of the owner-only settings, served with the schema to the owner alone (OwnerSettingTexts). -->
+    <EmbeddedResource Include="Gameplay\OwnerSettingTexts.Portuguese.json" LogicalName="Application.Manager.Api.Gameplay.OwnerSettingTexts.Portuguese.json" />
   </ItemGroup>
 
 

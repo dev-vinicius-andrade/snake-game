@@ -113,7 +113,8 @@ public class AdminGameSettingsController(IGameSettingsService settings) : Contro
 
     /// <summary>
     /// One setting of the schema in the shape of the contract: camel case, <c>min</c>/<c>max</c>/<c>step</c> only when set; a formula also has
-    /// <c>inputs</c>, <c>names</c> and <c>integer</c>, its <c>min</c>/<c>max</c> being the output range and its <c>default</c> the default text.
+    /// <c>inputs</c>, <c>names</c> and <c>integer</c>, its <c>min</c>/<c>max</c> being the output range and its <c>default</c> the default text. An owner-only
+    /// setting (only ever described to the owner) also has <c>labelPt</c> and <c>descriptionPt</c>: the site's locale files cannot hold its texts.
     /// </summary>
     internal static Dictionary<string, object?> Describe(SettingDescriptor setting)
     {
@@ -132,6 +133,11 @@ public class AdminGameSettingsController(IGameSettingsService settings) : Contro
         described["applies"] = AppliesName(setting.Applies);
         described["default"] = setting.Default;
         described["advanced"] = setting.Advanced;
+        if (setting.OwnerOnly && OwnerSettingTexts.Portuguese.TryGetValue(setting.Key, out var portuguese))
+        {
+            described["labelPt"] = portuguese.Label;
+            described["descriptionPt"] = portuguese.Description;
+        }
         if (setting.Type != SettingTypes.Formula) return described;
         described["inputs"] = setting.Inputs.Select(input => new { name = input.Name, label = input.Label, min = input.Min, max = input.Max, example = input.Example }).ToList();
         described["names"] = setting.Names;

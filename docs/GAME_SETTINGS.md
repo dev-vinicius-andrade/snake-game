@@ -163,7 +163,7 @@ them in declaration order). The rule runs it through `FormulaDefinitions<TGroup>
 
 | Route | Body | Answer |
 |---|---|---|
-| `GET /admin/gameplay/schema` | | `{ categories, settings: [{ key, category, label, description, type, min?, max?, step?, unit, applies, default, advanced }] }`; a formula also `inputs`, `names`, `integer` |
+| `GET /admin/gameplay/schema` | | `{ categories, settings: [{ key, category, label, description, type, min?, max?, step?, unit, applies, default, advanced }] }`; a formula also `inputs`, `names`, `integer`; an owner-only setting also `labelPt`, `descriptionPt` |
 | `GET /admin/gameplay/settings` | | `{ revision, values: { key: value }, defaults: { key: value } }` (a formula's value and default are its text) |
 | `PATCH /admin/gameplay/settings` | `{ expectedRevision, changes: [{ key, value }] }` | 200 as GET; 400 `{ errors: [{ key, message, position? }] }`; 409 `{ error: "revisionChanged", revision }` |
 | `POST /admin/gameplay/settings/check` | `{ changes: [{ key, value }] }` | 200 `{ errors: [{ key, message, position? }], samples: [{ key, points: [{ inputs, output }] }] }`; saves nothing |
@@ -270,6 +270,11 @@ setting, or a new group, needs no migration. Presets are rows of `gameplay_prese
    `ProgressionOptions`, `PerkTuningOptions`, `WorldEventTuningOptions`, `SkillTreeSettings`, `BotOptions`, `BotBrainOptions`, ...), with its default as the initializer;
    the group's `EnsureValid` checks it already (`SettingRanges.EnsureHolds`, below).
 2. Make the rule that uses it read it from the group's live settings, as the others do.
+3. Rewrite the site's copy of the keys (`UPDATE_SETTING_KEYS=1 dotnet test --filter SettingKeysFileTests` writes
+   `Application.Ui/src/locales/settingKeys.json`, read by specs only) and give the setting its texts: a label and description under
+   `admin.rules.labels` / `admin.rules.descriptions` in `en.ts` (the English of the attribute) and `pt.ts`. An owner-only setting gets none there,
+   since the locale files reach every browser and bots pass for people: its Portuguese goes in the manager's
+   `Gameplay/OwnerSettingTexts.Portuguese.json`, sent with the schema to the owner alone. Tests on both sides fail until it is done.
 
 That is all: the schema, the Rules tab, the HTTP routes, the MCP tools, the storage and the change log pick it up by themselves.
 

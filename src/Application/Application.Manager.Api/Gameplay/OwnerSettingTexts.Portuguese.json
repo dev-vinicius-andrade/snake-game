@@ -1,0 +1,550 @@
+{
+  "botBrain.aimConeDegrees": {
+    "label": "Cone de mira",
+    "description": "Até onde, para cada lado da sua direção, ele procura uma cabeça para a qual virar."
+  },
+  "botBrain.aimTolerance": {
+    "label": "Tolerância de mira",
+    "description": "Quanto da largura de uma cabeça a mira pode errar antes de ele segurar o tiro."
+  },
+  "botBrain.alarmShare": {
+    "label": "Mais rápido quando alarmado",
+    "description": "A parte do seu tempo de reação que ele leva, para agir e para olhar de novo, enquanto há algo no caminho."
+  },
+  "botBrain.approachLeast": {
+    "label": "Mais perto de uma zona anunciada",
+    "description": "Quão perto da borda do círculo de uma zona anunciada o mais cauteloso chega."
+  },
+  "botBrain.approachMost": {
+    "label": "Mais longe de uma zona anunciada",
+    "description": "Quão perto da borda do círculo de uma zona anunciada o mais ganancioso chega. Nunca abaixo do mais perto."
+  },
+  "botBrain.approachSlack": {
+    "label": "Folga antes de partir",
+    "description": "Quanto mais longe ele pode estar antes de partir para uma zona anunciada, para não partir e parar a cada pensamento."
+  },
+  "botBrain.breakOffLeast": {
+    "label": "Distância de recuo do menos controlado",
+    "description": "Quão perto o menos controlado chega da cabeça que caça antes de recuar."
+  },
+  "botBrain.breakOffMore": {
+    "label": "Distância de recuo somada pelo controle",
+    "description": "Quanto mais longe o mais controlado recua."
+  },
+  "botBrain.breakOffTurnDegrees": {
+    "label": "Giro do recuo",
+    "description": "Quanto ele vira para longe ao recuar."
+  },
+  "botBrain.chaseAggression": {
+    "label": "Ousadia para perseguir",
+    "description": "A ousadia a partir da qual ele vira para cabeças que pode acertar e usa turbo atrás de presas ou comida rica."
+  },
+  "botBrain.circleTurnDegrees": {
+    "label": "Desvio de um objetivo",
+    "description": "Quanto ele se desvia do objetivo quando está perto demais dele."
+  },
+  "botBrain.clumsiestLead": {
+    "label": "Antecipação do mais desajeitado",
+    "description": "A parte da antecipação certa sobre um alvo em movimento que o mais desajeitado usa; o mais preciso usa toda."
+  },
+  "botBrain.comingConeDegrees": {
+    "label": "Cone de aproximação",
+    "description": "Quão diretamente outra cobra precisa vir na direção dele para estar vindo atrás dele."
+  },
+  "botBrain.contestMargin": {
+    "label": "Margem de disputa",
+    "description": "Outra cobra a até este tanto de vezes a distância dele de um ponto, ou mais perto, disputa esse ponto."
+  },
+  "botBrain.crowdReach": {
+    "label": "Alcance de aglomeração",
+    "description": "Com a cabeça de outra cobra a esta distância, ele não corre atrás de uma comida rica."
+  },
+  "botBrain.dangerAtSight": {
+    "label": "Perigo no limite da visão",
+    "description": "Quanto custa um caminho bloqueado no limite do que ele vê; cresce até 1 conforme o obstáculo se aproxima."
+  },
+  "botBrain.dangerWeight": {
+    "label": "Peso do perigo",
+    "description": "Quanto um caminho bloqueado pesa contra o quanto um caminho é desejado: acima de 2, um caminho bloqueado só é tomado quando todos estão."
+  },
+  "botBrain.easyAggressionTop": {
+    "label": "Ousadia máxima de um fácil",
+    "description": "Os fáceis sorteiam sua ousadia de 0 até isto."
+  },
+  "botBrain.escapeBoostReach": {
+    "label": "Alcance do turbo de fuga",
+    "description": "Quão perto a cobra de que ele foge precisa estar para ele gastar massa, ou uma arrancada, para escapar."
+  },
+  "botBrain.escapeHoldSeconds": {
+    "label": "Fuga mantida após um impacto",
+    "description": "Por quanto tempo depois da queda de um impacto ele continua se afastando dele."
+  },
+  "botBrain.feedBase": {
+    "label": "Alimentação: base",
+    "description": "Somado à sua gula ao avaliar comer de uma pilha."
+  },
+  "botBrain.feedLeastWeight": {
+    "label": "Alimentação: peso mínimo de uma pilha",
+    "description": "Quanto uma pilha pesa antes de a massa dela contar."
+  },
+  "botBrain.feedMassPerWeight": {
+    "label": "Alimentação: massa por unidade de peso",
+    "description": "Massa de uma pilha que soma um ao peso dela."
+  },
+  "botBrain.feedMostWeight": {
+    "label": "Alimentação: peso máximo de uma pilha",
+    "description": "O máximo que uma pilha pesa, por mais que tenha."
+  },
+  "botBrain.fleeBiasRadians": {
+    "label": "Desvio da fuga",
+    "description": "Quanto uma fuga pode se desviar da linha reta para longe, para qualquer lado."
+  },
+  "botBrain.fleeLeastSeconds": {
+    "label": "Fuga mais curta",
+    "description": "O mínimo de segundos que uma fuga dura, antes do fator de ousadia."
+  },
+  "botBrain.fleeMostSeconds": {
+    "label": "Fuga mais longa",
+    "description": "O máximo de segundos que uma fuga dura, antes do fator de ousadia. Nunca abaixo da mais curta."
+  },
+  "botBrain.fleeReach": {
+    "label": "Alcance de fuga",
+    "description": "Quão perto (além da sua largura) uma cobra maior vindo na direção dele precisa estar para ele fugir."
+  },
+  "botBrain.fleeTimidFactor": {
+    "label": "Fuga do mais medroso",
+    "description": "Quantas vezes mais tempo o mais medroso foge do que o mais ousado."
+  },
+  "botBrain.foodDistanceBias": {
+    "label": "Ajuste de distância da comida",
+    "description": "Somado à distância de uma comida ao avaliá-la, para uma migalha perto nem sempre vencer uma comida rica um pouco mais longe."
+  },
+  "botBrain.goalLeastShare": {
+    "label": "Objetivo mais curto",
+    "description": "A parte do tempo que um objetivo é mantido que o objetivo mais curto dura."
+  },
+  "botBrain.goalMostShare": {
+    "label": "Objetivo mais longo",
+    "description": "A parte do tempo que um objetivo é mantido que o objetivo mais longo dura. Nunca abaixo do mais curto."
+  },
+  "botBrain.hardAggressionBottom": {
+    "label": "Ousadia mínima de um difícil",
+    "description": "Os difíceis sorteiam sua ousadia disto até 1. Nunca abaixo da máxima de um fácil."
+  },
+  "botBrain.headWayStepHeads": {
+    "label": "Tamanhos de cabeça entre os pontos do caminho de uma cabeça",
+    "description": "Tamanhos de cabeça entre dois pontos do caminho da cabeça de outra cobra."
+  },
+  "botBrain.headWaySteps": {
+    "label": "Pontos do caminho de uma cabeça",
+    "description": "Quantos pontos à frente da cabeça de outra cobra ele evita."
+  },
+  "botBrain.healAfterHurtSeconds": {
+    "label": "Cura após um tiro",
+    "description": "Por quanto tempo depois de um tiro um pulso de cura ainda é o que ele procura usar."
+  },
+  "botBrain.healAnyway": {
+    "label": "Curar mesmo assim",
+    "description": "Quão provável é que um que não está ferido use, a cada pensamento, um pulso de cura pronto mesmo assim."
+  },
+  "botBrain.highBandBottom": {
+    "label": "Base da faixa alta",
+    "description": "Os difíceis sorteiam visão, mira e controle, e os fáceis reação, a partir desta parte da escala. Nunca abaixo do topo da faixa baixa."
+  },
+  "botBrain.huntFocus": {
+    "label": "Foco na presa",
+    "description": "Quantas vezes mais facilmente ele atira na cobra que caça, com a mira nela."
+  },
+  "botBrain.huntKeepShare": {
+    "label": "Caçada mantida com presa de até",
+    "description": "Ele continua caçando uma cobra de até este tanto de vezes a massa dele, mais a sua ousadia."
+  },
+  "botBrain.huntSecondsFactor": {
+    "label": "Caçada: tempo",
+    "description": "Quantas vezes o tempo que um objetivo é mantido uma caçada dura."
+  },
+  "botBrain.huntWeight": {
+    "label": "Caçada: peso",
+    "description": "Vezes a sua ousadia e o valor da presa, quão provável é sortear uma caçada."
+  },
+  "botBrain.hurtForSeconds": {
+    "label": "Memória do ferimento",
+    "description": "Por quanto tempo depois de um tiro ele ainda sabe que está sendo ferido."
+  },
+  "botBrain.hurtMass": {
+    "label": "Massa perdida para se sentir ferido",
+    "description": "Massa que ele precisa perder entre dois pensamentos para se sentir ferido: mais do que o turbo e um tiro gastam."
+  },
+  "botBrain.killShare": {
+    "label": "Tamanho para finalizar",
+    "description": "Quão pequena, em relação a ele, a cobra que caça precisa ser para ele usar turbo ou arrancada para finalizá-la."
+  },
+  "botBrain.lateLeastShare": {
+    "label": "Atraso mínimo",
+    "description": "O mínimo que um deslize de agir atrasado soma, como parte do seu tempo de reação."
+  },
+  "botBrain.lateMostShare": {
+    "label": "Atraso máximo",
+    "description": "O máximo que um deslize de agir atrasado soma, como parte do seu tempo de reação."
+  },
+  "botBrain.leadWobble": {
+    "label": "Oscilação da antecipação",
+    "description": "Quanto a antecipação do mais desajeitado varia para qualquer lado, como parte da antecipação certa."
+  },
+  "botBrain.leastPrey": {
+    "label": "Presa mínima",
+    "description": "A menor massa que uma cobra precisa ter para valer a caçada (a não ser que seja procurada): um novato deixa quase nada."
+  },
+  "botBrain.likedBranchWeight": {
+    "label": "Peso do ramo preferido",
+    "description": "Quantas vezes mais um ponto de habilidade vai para o ramo da árvore de habilidades que ele prefere."
+  },
+  "botBrain.lookaheadLeast": {
+    "label": "Visão à frente do mais míope",
+    "description": "Até onde à frente o mais míope vê o que está no seu caminho."
+  },
+  "botBrain.lookaheadMore": {
+    "label": "Visão à frente somada pela visão",
+    "description": "Quanto mais à frente o que enxerga mais longe vê seu caminho do que o mais míope."
+  },
+  "botBrain.lowBandTop": {
+    "label": "Topo da faixa baixa",
+    "description": "Os fáceis sorteiam visão, mira e controle, e os difíceis reação, de 0 até esta parte da escala."
+  },
+  "botBrain.nibbleReach": {
+    "label": "Alcance de beliscar",
+    "description": "Quão perto uma comida precisa estar para um que vaga comê-la no caminho."
+  },
+  "botBrain.overshootLeastDegrees": {
+    "label": "Exagero mínimo da curva",
+    "description": "O mínimo que um deslize passa do ponto em uma curva; uma curva menor não é exagerada."
+  },
+  "botBrain.overshootMostDegrees": {
+    "label": "Exagero máximo da curva",
+    "description": "O máximo que um deslize passa do ponto em uma curva."
+  },
+  "botBrain.patchSide": {
+    "label": "Lado de uma área de comida",
+    "description": "O lado de uma área de comida avaliada como uma pilha só (11 áreas ao longo do que ele percebe)."
+  },
+  "botBrain.perceivedRangeShare": {
+    "label": "Linha avaliada a",
+    "description": "A parte do alcance de um tiro em que ele avalia se uma linha reta à frente tem uma cobra."
+  },
+  "botBrain.pileCrowdReach": {
+    "label": "Pilha disputada",
+    "description": "Quão perto do meio de uma pilha a cabeça de outra cobra a torna disputada (cada uma divide o valor por dois, depois por três)."
+  },
+  "botBrain.pileDistanceScale": {
+    "label": "Distância que reduz uma pilha à metade",
+    "description": "Uma pilha a esta distância vale a metade, e menos quanto mais longe."
+  },
+  "botBrain.pileReach": {
+    "label": "Alcance de uma pilha",
+    "description": "Quão perto do meio de uma pilha uma comida precisa estar para fazer parte dela."
+  },
+  "botBrain.preyNearScale": {
+    "label": "Presa: distância que reduz à metade",
+    "description": "Uma cobra a esta distância vale a metade para caçar."
+  },
+  "botBrain.preyOutsizeLeast": {
+    "label": "Presa de até, para o mais medroso",
+    "description": "A maior massa, em vezes a dele, de uma cobra que o mais medroso caça."
+  },
+  "botBrain.preyOutsizeMore": {
+    "label": "Presa de até, somada pela ousadia",
+    "description": "Quanto mais o mais ousado encara."
+  },
+  "botBrain.prizeBase": {
+    "label": "Prêmio: base",
+    "description": "Somado à sua gula ao avaliar um prêmio."
+  },
+  "botBrain.prizeMovedReach": {
+    "label": "Prêmio movido",
+    "description": "Um prêmio mais longe do que isto de onde estava quando foi escolhido é outro: o objetivo é abandonado."
+  },
+  "botBrain.prizeNearScale": {
+    "label": "Prêmio: distância que reduz à metade",
+    "description": "Um prêmio a esta distância pesa a metade."
+  },
+  "botBrain.prizeRush": {
+    "label": "Corrida ao prêmio",
+    "description": "Quão perto de um prêmio ele precisa estar para usar turbo, quando outra cobra também está perto dele."
+  },
+  "botBrain.prizeSecondsFactor": {
+    "label": "Prêmio: tempo",
+    "description": "Quantas vezes o tempo que um objetivo é mantido a corrida a um prêmio dura."
+  },
+  "botBrain.prizeWeight": {
+    "label": "Prêmio: peso",
+    "description": "Vezes a gula e a proximidade, quão provável é sortear um prêmio."
+  },
+  "botBrain.reactionLeastMilliseconds": {
+    "label": "Reação do mais rápido",
+    "description": "Quanto tempo o mais rápido leva para agir sobre o que vê, e entre dois pensamentos, em média."
+  },
+  "botBrain.reactionMoreMilliseconds": {
+    "label": "Reação somada pela lentidão",
+    "description": "Quanto mais tempo o mais lento leva do que o mais rápido."
+  },
+  "botBrain.reconsiderChance": {
+    "label": "Chance de reconsiderar",
+    "description": "Quão provável é que ele, a cada pensamento, reavalie o que mais poderia fazer."
+  },
+  "botBrain.richFoodValue": {
+    "label": "Comida rica",
+    "description": "Uma comida que vale isto ou mais compensa um turbo para quem gosta de perseguir."
+  },
+  "botBrain.senseLeast": {
+    "label": "Percepção do mais míope",
+    "description": "Até onde o mais míope percebe comida e as cabeças dos outros."
+  },
+  "botBrain.senseMore": {
+    "label": "Percepção somada pela visão",
+    "description": "Quanto mais longe o que enxerga mais longe percebe do que o mais míope. Pilhas de comida são avaliadas até 880 unidades para cada lado."
+  },
+  "botBrain.sharpestAimShare": {
+    "label": "Erro que o mais preciso mantém",
+    "description": "A parte do erro de mira que o mais preciso mantém."
+  },
+  "botBrain.shelterReach": {
+    "label": "Alcance de abrigo",
+    "description": "Quão perto as cobras precisam estar para um recém-nascido se manter longe delas."
+  },
+  "botBrain.shieldWarningSeconds": {
+    "label": "Aviso de um tiro",
+    "description": "Com quanto tempo de antecedência ele vê um tiro vindo na direção da sua cabeça, para acionar o escudo."
+  },
+  "botBrain.shooterLeastShare": {
+    "label": "Tamanho de um atirador para fugir",
+    "description": "Enquanto ferido, ele foge de uma cobra mirando nele com ao menos esta parte da massa dele."
+  },
+  "botBrain.shootingConeDegrees": {
+    "label": "Cone de tiro",
+    "description": "Quão diretamente outra cobra precisa mirar nele, enquanto ele está sendo ferido, para ser a que está atirando nele."
+  },
+  "botBrain.shotDistance": {
+    "label": "Distância máxima de tiro",
+    "description": "O mais longe de onde ele atira quando os tiros voam mais longe: uma pessoa não atira no que está a meia tela de distância."
+  },
+  "botBrain.shotWayStepHeads": {
+    "label": "Tamanhos de cabeça entre os pontos de um tiro",
+    "description": "Tamanhos de cabeça entre dois pontos da linha de um tiro."
+  },
+  "botBrain.shotWaySteps": {
+    "label": "Pontos do caminho de um tiro",
+    "description": "Quantos pontos da linha de um tiro ele evita, a partir do tiro."
+  },
+  "botBrain.shotWidth": {
+    "label": "Largura de um tiro",
+    "description": "Quão longe para o lado da sua linha um tiro ainda acerta, além da largura da cabeça, quando ele vê um vindo."
+  },
+  "botBrain.sightRadius": {
+    "label": "Visão",
+    "description": "Até onde ele vê os corpos dos outros e o que está no seu caminho: mais longe que a maior visão à frente e que o alcance de um tiro."
+  },
+  "botBrain.standoffMost": {
+    "label": "Distância máxima ao circular um objetivo",
+    "description": "O mais longe do cofre ou da torre a que ele circula em volta deles."
+  },
+  "botBrain.standoffShare": {
+    "label": "Circular dentro do seu alcance",
+    "description": "A parte do alcance dos seus tiros a que ele circula um objetivo, até a distância máxima acima."
+  },
+  "botBrain.steadiestSlipShare": {
+    "label": "Deslizes do mais firme",
+    "description": "A parte da chance de deslize que o mais controlado mantém."
+  },
+  "botBrain.stickiness": {
+    "label": "Apego a um objetivo",
+    "description": "Quantas vezes mais ele prefere o objetivo que tem do que um novo igualmente bom."
+  },
+  "botBrain.strikeSpare": {
+    "label": "Folga sob um impacto",
+    "description": "Os segundos de folga que ele reserva para sair de um impacto antes de ele cair, senão usa turbo."
+  },
+  "botBrain.sweepReach": {
+    "label": "Olhar no meio de uma curva grande",
+    "description": "Até onde ele olha no meio de uma curva grande: mais ou menos o que a curva varre."
+  },
+  "botBrain.sweepTurnDegrees": {
+    "label": "Curva grande",
+    "description": "Uma curva além disto varre terreno que vale uma olhada no meio do caminho."
+  },
+  "botBrain.threatMassMargin": {
+    "label": "Margem de massa para fugir",
+    "description": "Massa que uma cobra vindo na direção dele precisa ter além da parte acima para ele fugir."
+  },
+  "botBrain.threatOutsizeLeast": {
+    "label": "Tamanho para fugir, para o mais medroso",
+    "description": "Quantas vezes a massa dele uma cobra vindo na direção do mais medroso precisa ter para ele fugir (mais a margem)."
+  },
+  "botBrain.threatOutsizeMore": {
+    "label": "Tamanho para fugir, somado pela ousadia",
+    "description": "Quanto mais o mais ousado exige."
+  },
+  "botBrain.tooCloseShare": {
+    "label": "Perto demais de um objetivo",
+    "description": "A parte da distância de circular abaixo da qual ele se afasta do objetivo."
+  },
+  "botBrain.turnCostPerRadian": {
+    "label": "Custo de virar",
+    "description": "Quanto um caminho custa por radiano que ele vira a partir da sua direção."
+  },
+  "botBrain.turretLeastBoldness": {
+    "label": "Torre: ousadia mínima",
+    "description": "A ousadia a partir da qual ele vai atrás da torre."
+  },
+  "botBrain.turretNearScale": {
+    "label": "Torre: distância que reduz à metade",
+    "description": "A torre a esta distância pesa a metade."
+  },
+  "botBrain.turretSecondsFactor": {
+    "label": "Torre: tempo",
+    "description": "Quantas vezes o tempo que um objetivo é mantido ir atrás da torre dura."
+  },
+  "botBrain.vacuumFoods": {
+    "label": "Comidas para o aspirador",
+    "description": "Quantas comidas precisam estar ao alcance do seu aspirador para ele acioná-lo."
+  },
+  "botBrain.vaultBase": {
+    "label": "Cofre: base",
+    "description": "Somado à metade da sua gula e ousadia ao avaliar o cofre."
+  },
+  "botBrain.vaultNearScale": {
+    "label": "Cofre: distância que reduz à metade",
+    "description": "O cofre a esta distância pesa a metade."
+  },
+  "botBrain.vaultSecondsFactor": {
+    "label": "Cofre: tempo",
+    "description": "Quantas vezes o tempo que um objetivo é mantido ir atrás do cofre dura."
+  },
+  "botBrain.vaultWeight": {
+    "label": "Cofre: peso",
+    "description": "Vezes o valor acima e a proximidade, quão provável é sortear o cofre."
+  },
+  "botBrain.wanderTurnRadians": {
+    "label": "Deriva ao vagar",
+    "description": "Quanto o caminho em que ele vaga se desvia a cada pensamento, para qualquer lado."
+  },
+  "botBrain.wanderWeight": {
+    "label": "Peso de vagar",
+    "description": "Quão provável é sortear vagar em relação aos outros objetivos."
+  },
+  "botBrain.widthMargin": {
+    "label": "Largura do seu caminho",
+    "description": "Quantas vezes a própria largura ele quer o caminho livre: ele vira em curva e corta a esquina."
+  },
+  "botBrain.zoneDepth": {
+    "label": "Profundidade na zona",
+    "description": "Quão fundo em uma zona que fecha ele entra antes de parar de entrar, como parte do seu raio."
+  },
+  "botBrain.zoneEdgeShare": {
+    "label": "Parte segura de uma zona",
+    "description": "A parte do raio de uma zona que fecha em que ele circula; perto da borda ele vai para dentro."
+  },
+  "botBrain.zoneSpare": {
+    "label": "Folga antes de uma zona",
+    "description": "Os segundos de folga que ele reserva antes de a borda de uma zona que fecha alcançá-lo."
+  },
+  "botBrain.zoneSpread": {
+    "label": "Dispersão em uma zona",
+    "description": "Quão longe do meio do círculo para onde a zona fecha ele escolhe seu ponto, como parte do raio."
+  },
+  "botCareer.enabled": {
+    "label": "Bots se aposentam",
+    "description": "Desligado: nenhum bot se aposenta."
+  },
+  "botCareer.maxAchievements": {
+    "label": "Conquistas antes de se aposentar",
+    "description": "Conquistas que um bot desbloqueia antes de parar, aproximadamente."
+  },
+  "botCareer.maxBestScore": {
+    "label": "Melhor pontuação antes de se aposentar",
+    "description": "A melhor pontuação que um bot alcança antes de parar, aproximadamente."
+  },
+  "botCareer.maxGames": {
+    "label": "Vidas antes de se aposentar",
+    "description": "Vidas que um bot joga antes de parar, aproximadamente."
+  },
+  "botCareer.spread": {
+    "label": "Variação dos limites",
+    "description": "Quanto os limites de cada bot se afastam dos de cima: 0.4 os põe entre 60% e 140%, para os bots não pararem todos nos mesmos números."
+  },
+  "bots.enabled": {
+    "label": "Bots ligados",
+    "description": "Desligado: nenhuma sala recebe bots."
+  },
+  "bots.fillAtOnce": {
+    "label": "Preencher de uma vez",
+    "description": "A primeira pessoa em uma sala a encontra em andamento: todos entram de uma vez. Desligado: um de cada vez."
+  },
+  "bots.goalSeconds": {
+    "label": "Tempo que um objetivo é mantido",
+    "description": "Segundos que um objetivo (comer de uma pilha, vagar) é mantido, em média, antes de reavaliar o que fazer; uma caçada, um prêmio e o cofre duram mais."
+  },
+  "bots.headShotEagerness": {
+    "label": "Vontade de tiro na cabeça",
+    "description": "Quantas vezes mais provável é atirar quando o tiro chegaria primeiro a uma cabeça, não a um corpo. A chance nunca passa de 1."
+  },
+  "bots.inPrivateRooms": {
+    "label": "Em salas privadas",
+    "description": "Se as salas em que se entra por convite também são preenchidas (o pedido do próprio anfitrião é à parte)."
+  },
+  "bots.lingerSeconds": {
+    "label": "Tempo que ficam sem pessoas",
+    "description": "Segundos que ficam depois que a última pessoa saiu ou morreu, para quem voltar encontrar a sala como estava."
+  },
+  "bots.maxAimErrorDegrees": {
+    "label": "Erro de mira do mais desajeitado",
+    "description": "Quanto a mira do mais desajeitado erra à metade do alcance de um tiro (dois tiros em três caem dentro disso); mais quanto mais longe e quanto mais o alvo vira."
+  },
+  "bots.maxBotsPerRoom": {
+    "label": "Máximo por sala",
+    "description": "O máximo de bots que uma sala comporta, diga o alvo o que disser."
+  },
+  "bots.maxStartScore": {
+    "label": "Massa inicial máxima ao preencher",
+    "description": "O máximo de massa com que começa um bot que preenche a sala de uma vez (cada um com um valor aleatório até ele), como se tivesse jogado um tempo."
+  },
+  "bots.minScoreForObjectives": {
+    "label": "Massa guardada antes dos objetivos",
+    "description": "Massa que um bot guarda antes de ir atrás do cofre ou da torre; ele para de atirar neles abaixo da metade dela."
+  },
+  "bots.minScoreToBoost": {
+    "label": "Massa guardada antes do turbo",
+    "description": "Massa que um bot guarda antes de gastar alguma em turbo."
+  },
+  "bots.minScoreToShoot": {
+    "label": "Massa guardada antes de atirar",
+    "description": "Massa que um bot guarda antes de gastar alguma em tiros (o dobro para um tiro no corpo)."
+  },
+  "bots.objectiveShotChance": {
+    "label": "Chance de tiro no objetivo",
+    "description": "Quão provável é que um bot focado no cofre ou na torre atire nele a cada decisão com a mira nele. 0: nunca."
+  },
+  "bots.reactionSpread": {
+    "label": "Variação da reação",
+    "description": "Quanto o tempo de reação, e entre dois pensamentos, varia para mais ou para menos, como parte do tempo de reação. 0 é um relógio."
+  },
+  "bots.shotChance": {
+    "label": "Chance de tiro",
+    "description": "Quão provável é que o mais ousado atire a cada decisão com outra cobra na linha; os mais calmos menos, na mesma proporção. 0: nunca."
+  },
+  "bots.slipChance": {
+    "label": "Chance de deslize",
+    "description": "Com que frequência o menos controlado desliza ao decidir: passa do ponto em uma curva, ou age com atraso."
+  },
+  "bots.spawnIntervalSeconds": {
+    "label": "Tempo entre duas entradas",
+    "description": "Segundos entre a entrada de um e a do próximo, para a sala encher aos poucos e um que morreu não voltar na hora."
+  },
+  "bots.steeringNoiseDegrees": {
+    "label": "Ruído na direção",
+    "description": "Quão instável é a mão do menos controlado ao guiar, para qualquer lado; o mais firme não tem nenhum."
+  },
+  "bots.targetSnakes": {
+    "label": "Cobras com que a sala é preenchida",
+    "description": "Cobras até as quais uma sala é preenchida, pessoas e bots juntos: cada pessoa que entra toma o lugar de um. Uma sala menor é preenchida na proporção."
+  }
+}
