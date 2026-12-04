@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SettingSchema } from "@/composables/useGameSettings";
 import en from "@/locales/messages/en";
 import pt from "@/locales/messages/pt";
-import { appliesKey, categoryKey, categoryLabel, changedCounts, controlOf, isShown, listedCategories, parseNumber, pendingText, ruleLabel, SETTING_UNITS, unitKey, unitLabel, visibleGroups } from "./rulesView";
+import { appliesKey, categoryKey, categoryLabel, changedCounts, controlOf, isShown, listedCategories, parseNumber, pendingText, ruleDescription, ruleLabel, SETTING_UNITS, unitKey, unitLabel, visibleGroups } from "./rulesView";
 
 const setting = (key: string, extra: Partial<SettingSchema> = {}): SettingSchema => ({
   key,
@@ -83,22 +83,36 @@ describe("labels", () => {
   });
 
   it("name every category of the schema in English and Portuguese", () => {
-    // The categories the manager lists (SettingCategories in Domain.Game). The owner-only one is named in the admin texts only, never in a public one.
-    const fixture = ["Movement", "Size", "Boost", "Shots", "Damage", "Healing", "Food", "Rooms and map", "Spawn", "World events", "Perks", "Bots", "Survival", "Progression", "Coins", "Kept lives"];
+    // The categories the manager lists (SettingCategories in Domain.Game). The owner-only one, Bots, is named by the server alone: the locale
+    // files reach every browser, and bots pass for people.
+    const fixture = ["Movement", "Size", "Boost", "Shots", "Damage", "Healing", "Food", "Rooms and map", "Spawn", "World events", "Perks", "Survival", "Progression", "Coins", "Kept lives"];
     for (const messages of [en, pt]) {
       const names = messages.admin.rules.categoryNames as Record<string, string>;
       const missing = fixture.filter((category) => !names[categoryKey(category)]);
       expect(missing).toEqual([]);
+      expect(names).not.toHaveProperty("bots");
     }
     expect(Object.keys(pt.admin.rules.categoryNames)).toEqual(Object.keys(en.admin.rules.categoryNames));
   });
 
-  it("have a Portuguese label for every snake rule and mass damage setting the English locale names", () => {
-    expect(Object.keys(pt.admin.rules.labels.snakeRules)).toEqual(Object.keys(en.admin.rules.labels.snakeRules));
-    expect(Object.keys(pt.admin.rules.labels.massDamage)).toEqual(Object.keys(en.admin.rules.labels.massDamage));
-    // Numbers and formulas (docs/research/CONFIG_ENGINE.md, 3b): 15 + 5 snake rules, 10 + 3 mass damage.
-    expect(Object.keys(en.admin.rules.labels.snakeRules)).toHaveLength(20);
-    expect(Object.keys(en.admin.rules.labels.massDamage)).toHaveLength(13);
+  // That every setting of the schema has a label and a description in both locales: src/locales/settingKeys.spec.ts.
+
+  it("prefer the locale's description, then the server's, then none", () => {
+    const translate = (path: string) => (path === "admin.rules.descriptions.snakeRules.shotRange" ? "Até onde um tiro voa." : null);
+    expect(ruleDescription({ key: "snakeRules.shotRange", description: "How far a shot flies." }, translate)).toBe("Até onde um tiro voa.");
+    expect(ruleDescription({ key: "snakeRules.other", description: "Other." }, translate)).toBe("Other.");
+    expect(ruleDescription({ key: "snakeRules.other" }, translate)).toBe("");
+  });
+
+  it("in Portuguese, prefer the server's Portuguese of an owner-only setting, falling back to the server's English", () => {
+    const none = () => null;
+    const owners = { key: "bots.shotChance", label: "Shot chance", description: "How likely.", labelPt: "Chance de tiro", descriptionPt: "Quão provável." };
+    expect(ruleLabel(owners, none, "pt")).toBe("Chance de tiro");
+    expect(ruleDescription(owners, none, "pt")).toBe("Quão provável.");
+    expect(ruleLabel(owners, none, "en")).toBe("Shot chance");
+    expect(ruleDescription(owners, none, "en")).toBe("How likely.");
+    expect(ruleLabel({ key: "bots.shotChance", label: "Shot chance" }, none, "pt")).toBe("Shot chance");
+    expect(ruleDescription({ key: "bots.shotChance", description: "How likely." }, none, "pt")).toBe("How likely.");
   });
 
   it("say every unit of the schema in words of the locale, falling back to the server's code", () => {

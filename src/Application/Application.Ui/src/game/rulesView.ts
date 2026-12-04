@@ -21,9 +21,19 @@ export function parseNumber(text: unknown): number | null {
 /** The locale key of the chip a setting that does not take effect at once gets; null for a live one. */
 export const appliesKey = (applies: SettingApplies): string | null => (applies === "live" ? null : `admin.rules.applies.${applies}`);
 
-/** A setting's label: the one of the locale when it has one, else what the server says. */
-export const ruleLabel = (setting: Pick<SettingSchema, "key" | "label">, translate: (path: string) => string | null): string =>
-  translate(`admin.rules.labels.${setting.key}`) ?? setting.label;
+/**
+ * A setting's label: in Portuguese, the server's own Portuguese when it sends one (an owner-only setting, whose texts are never in the locale
+ * files every browser downloads); else the one of the locale when it has one; else what the server says.
+ */
+export const ruleLabel = (setting: Pick<SettingSchema, "key" | "label" | "labelPt">, translate: (path: string) => string | null, language?: string): string =>
+  (language === "pt" ? setting.labelPt : undefined) || (translate(`admin.rules.labels.${setting.key}`) ?? setting.label);
+
+/** A setting's description, found as its label is (empty when there is none). */
+export const ruleDescription = (
+  setting: Pick<SettingSchema, "key" | "description" | "descriptionPt">,
+  translate: (path: string) => string | null,
+  language?: string
+): string => (language === "pt" ? setting.descriptionPt : undefined) || (translate(`admin.rules.descriptions.${setting.key}`) ?? setting.description ?? "");
 
 /** The locale key of a category name: `Rooms and map` is `roomsAndMap`. */
 export const categoryKey = (category: string): string =>

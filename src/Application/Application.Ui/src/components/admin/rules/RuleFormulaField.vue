@@ -2,7 +2,9 @@
 import { computed, nextTick, shallowRef } from "vue";
 import { useFormulaPreview } from "@/composables/useFormulaPreview";
 import type { EvaluateAnswer, EvaluateRequest, FormulaInput, SettingSchema } from "@/composables/useGameSettings";
+import { useLocale } from "@/composables/useLocale";
 import { errorExcerpt, errorPosition, insertName } from "@/game/formulaText";
+import { ruleDescription } from "@/game/rulesView";
 import { getText } from "@/helpers";
 import FormulaCalculator from "./FormulaCalculator.vue";
 import FormulaCurve from "./FormulaCurve.vue";
@@ -34,6 +36,8 @@ const preview = useFormulaPreview({
 const inputs = computed(() => props.setting.inputs ?? []);
 const names = computed(() => props.setting.names ?? []);
 const group = computed(() => props.setting.key.split(".")[0]);
+const { locale } = useLocale();
+const description = computed(() => ruleDescription(props.setting, translate, locale.value));
 
 const inputLabel = (input: FormulaInput) => translate(`admin.rules.inputs.${input.name}`) ?? input.label;
 const nameLabel = (name: string) => translate(`admin.rules.labels.${group.value}.${name}`) ?? name;
@@ -64,8 +68,8 @@ async function insert(name: string) {
       ref="field"
       :model-value="value"
       :label="label"
-      :hint="setting.description"
-      :persistent-hint="!!setting.description"
+      :hint="description"
+      :persistent-hint="!!description"
       :error-messages="errorText"
       rows="2"
       auto-grow

@@ -3,6 +3,7 @@ import { computed, onMounted, shallowRef, watch } from "vue";
 import { useGameplayRevision } from "@/composables/useGameplayRevision";
 import { useGameSettings, type SettingSchema } from "@/composables/useGameSettings";
 import { useGameSettingsTransfer } from "@/composables/useGameSettingsTransfer";
+import { useLocale } from "@/composables/useLocale";
 import type { PresetAction } from "@/game/rulesTransfer";
 import { categoryLabel, changedCounts, listedCategories, ruleLabel, visibleGroups } from "@/game/rulesView";
 import { getText } from "@/helpers";
@@ -37,7 +38,8 @@ const changedOnly = shallowRef(false);
 const selected = shallowRef<string | null>(null);
 const resetting = shallowRef<string | null>(null);
 
-const labelOf = (setting: SettingSchema) => ruleLabel(setting, translate);
+const { locale } = useLocale();
+const labelOf = (setting: SettingSchema) => ruleLabel(setting, translate, locale.value);
 const nameOf = (category: string) => categoryLabel(category, translate);
 const labelOfKey = (key: string) => {
   const setting = settings.schema.value?.settings.find((entry) => entry.key === key);

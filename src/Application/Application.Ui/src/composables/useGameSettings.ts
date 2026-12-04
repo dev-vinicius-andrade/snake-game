@@ -26,6 +26,9 @@ export interface SettingSchema {
   category: string;
   label: string;
   description?: string;
+  /** Owner-only settings only: the label and description in Portuguese, which the site's locale files never hold for them. */
+  labelPt?: string;
+  descriptionPt?: string;
   type: SettingType;
   min?: number;
   max?: number;

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, shallowRef } from "vue";
 import type { EvaluateAnswer, EvaluateRequest, SettingSchema, SettingValue } from "@/composables/useGameSettings";
-import { appliesKey, controlOf, formatValue, parseNumber, unitLabel } from "@/game/rulesView";
+import { useLocale } from "@/composables/useLocale";
+import { appliesKey, controlOf, formatValue, parseNumber, ruleDescription, unitLabel } from "@/game/rulesView";
 import { getText } from "@/helpers";
 import RuleFormulaField from "./RuleFormulaField.vue";
 import { translate } from "./translate";
@@ -29,6 +30,8 @@ const emit = defineEmits<{ (event: "update", value: SettingValue): void; (event:
 const control = computed(() => controlOf(props.setting));
 const chipKey = computed(() => appliesKey(props.setting.applies));
 const unit = computed(() => unitLabel(props.setting.unit, translate));
+const { locale } = useLocale();
+const description = computed(() => ruleDescription(props.setting, translate, locale.value));
 /** Reset puts the server value back to the default, so it is offered when either the field or the server differs from it. */
 const canReset = computed(() => props.changed || props.serverValue !== props.defaultValue);
 
@@ -55,8 +58,8 @@ function slid(value: number) {
         v-if="control.kind === 'switch'"
         :model-value="value === true"
         :label="label"
-        :hint="setting.description"
-        :persistent-hint="!!setting.description"
+        :hint="description"
+        :persistent-hint="!!description"
         :error-messages="errorText"
         color="primary"
         density="compact"
@@ -81,8 +84,8 @@ function slid(value: number) {
           :max="setting.max"
           :label="label"
           :suffix="unit"
-          :hint="setting.description"
-          :persistent-hint="!!setting.description"
+          :hint="description"
+          :persistent-hint="!!description"
           :error-messages="errorText"
           density="compact"
           class="rule-input"
