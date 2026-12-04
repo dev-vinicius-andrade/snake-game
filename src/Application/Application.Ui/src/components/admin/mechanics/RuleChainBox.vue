@@ -14,6 +14,8 @@ withDefaults(
     problem?: boolean;
     /** "pace" is drawn dashed, as the secondary part of the rule. */
     variant?: "step" | "pace";
+    /** The check is running: the summary may change in a moment, so it dims (F30). */
+    checking?: boolean;
   }>(),
   { selected: false, problem: false, variant: "step" }
 );
@@ -32,7 +34,7 @@ const emit = defineEmits<{ (event: "open"): void }>();
     @keydown.enter.prevent="emit('open')"
   >
     <span class="chain-box__caption">{{ caption }}</span>
-    <span class="chain-box__summary" data-test="box-summary">{{ summary }}</span>
+    <span class="chain-box__summary" :class="{ 'chain-box__summary--checking': checking }" data-test="box-summary">{{ summary }}</span>
     <template v-if="problem">
       <span class="chain-box__alert" aria-hidden="true">!</span>
       <span class="d-sr-only">{{ getText({ key: "admin.mechanics.chain.hasProblems" }) }}</span>
@@ -88,6 +90,9 @@ const emit = defineEmits<{ (event: "open"): void }>();
   line-height: 1.35;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+.chain-box__summary--checking {
+  opacity: 0.55;
 }
 .chain-box__alert {
   position: absolute;

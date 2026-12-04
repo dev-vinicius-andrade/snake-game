@@ -14,6 +14,8 @@ defineProps<{
   pace: ChainBoxView;
   selected: ChainPart | null;
   canAdd: boolean;
+  /** The check is running: the boxes dim their summaries until it answers (F30). */
+  checking?: boolean;
 }>();
 const emit = defineEmits<{ (event: "open", part: ChainPart): void; (event: "add"): void }>();
 </script>
@@ -23,7 +25,7 @@ const emit = defineEmits<{ (event: "open", part: ChainPart): void; (event: "add"
     <ol class="rule-chain" :aria-label="getText({ key: 'admin.mechanics.chain.label' })" data-test="rule-chain">
       <li v-for="(box, index) in steps" :key="box.part" class="chain-link">
         <VIcon v-if="index > 0" class="chain-arrow" icon="mdi-arrow-right" aria-hidden="true" />
-        <RuleChainBox :caption="box.caption" :summary="box.summary" :problem="box.problem" :selected="selected === box.part" :test-key="box.part" @open="emit('open', box.part)" />
+        <RuleChainBox :caption="box.caption" :summary="box.summary" :problem="box.problem" :selected="selected === box.part" :checking="checking" :test-key="box.part" @open="emit('open', box.part)" />
       </li>
       <li class="chain-link">
         <VIcon class="chain-arrow" icon="mdi-arrow-right" aria-hidden="true" />

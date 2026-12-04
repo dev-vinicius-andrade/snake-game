@@ -211,7 +211,7 @@ const label = computed(() => draft.value.nameEn || draft.value.id);
     <VCardText>
       <MechanicIdentityHeader :id="draft.id" :name="draft.nameEn ?? ''" :status="draft.status" :problem="marked.has('identity')" @edit="openPart = 'identity'" @status="setStatus" />
 
-      <RuleChain :steps="steps" :pace="pace" :selected="openPart" :can-add="canAdd" @open="(part: ChainPart) => (openPart = part)" @add="addEffect" />
+      <RuleChain :steps="steps" :pace="pace" :selected="openPart" :can-add="canAdd" :checking="checker.checking.value" @open="(part: ChainPart) => (openPart = part)" @add="addEffect" />
 
       <div class="mt-3 status-strip" role="status" data-test="mechanic-check">
         <div v-if="outcomeText" class="text-error d-flex align-center flex-wrap ga-2" role="alert" data-test="mechanic-outcome">
