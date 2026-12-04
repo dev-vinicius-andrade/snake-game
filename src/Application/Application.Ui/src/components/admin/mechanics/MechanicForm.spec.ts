@@ -200,7 +200,7 @@ describe("MechanicForm check", () => {
     expect(["when", "onlyIf", "then-0", "pace"].map((part) => isMarked(wrapper, part))).toEqual([false, false, true, false]);
     expect(box(wrapper, "then-0").text()).toContain("!");
     expect(wrapper.get("[data-test=mechanic-edit-identity]").attributes("data-problem")).toBe("true");
-    expect(wrapper.get("[data-test=mechanic-other-problems]").text()).toBe("Too many.Something odd.");
+    expect(wrapper.get("[data-test=mechanic-other-problems]").text()).toBe("effects: Too many.Something odd.");
     expect(wrapper.get("[data-test=mechanic-check]").text()).toContain("Fix these before saving:");
     expect(canSave(wrapper)).toBe(false);
 
@@ -210,6 +210,30 @@ describe("MechanicForm check", () => {
     await wrapper.get("[data-test=mechanic-edit-identity]").trigger("click");
     await settle();
     expect(inputIn("identity", "Name (English)").get(".v-messages").text()).toBe("Too long.");
+  });
+
+  it("asks before Cancel when the draft has unsaved changes, and closes freely when clean", async () => {
+    const http = fakeMechanicsHttp();
+    const { wrapper } = await mountForm({ http });
+
+    await wrapper.get("[data-test=mechanic-cancel]").trigger("click");
+    await settle();
+    expect(bodyFind("[data-test=mechanic-close-dialog]")).toBeNull();
+    expect(wrapper.emitted("close")).toBeTruthy();
+
+    await wrapper.get("[data-test=mechanic-edit-identity]").trigger("click");
+    await settle();
+    await inputIn("identity", "Name (English)").get("input").setValue("A different name");
+    await settle();
+
+    await wrapper.get("[data-test=mechanic-cancel]").trigger("click");
+    await settle();
+    expect(bodyFind("[data-test=mechanic-close-dialog]")).not.toBeNull();
+    expect(wrapper.emitted("close")).toHaveLength(1);
+
+    await bodyFind("[data-test=mechanic-cancel-discard]")!.trigger("click");
+    await settle();
+    expect(wrapper.emitted("close")).toHaveLength(2);
   });
 
   it("marks the When and Only if boxes for problems of the trigger and the condition", async () => {

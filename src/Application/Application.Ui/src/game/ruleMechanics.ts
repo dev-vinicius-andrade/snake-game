@@ -315,9 +315,16 @@ export function shownPaths(rule: RuleMechanic, options: RuleMechanicOptions): st
   return paths;
 }
 
+/** The problems no field of the form shows, with the path each names, so the form can link to the part that owns it. */
+export function unplacedProblemItems(map: Record<string, string[]>, shown: readonly string[]): { path: string; message: string }[] {
+  return Object.entries(map)
+    .filter(([path]) => !shown.includes(path))
+    .flatMap(([path, messages]) => messages.map((message) => ({ path, message })));
+}
+
 /** The problems no field of the form shows, in full, so none is lost. */
 export function unplacedProblems(map: Record<string, string[]>, shown: readonly string[]): string[] {
-  return Object.entries(map).flatMap(([path, messages]) => (shown.includes(path) ? [] : messages.map((message) => (path ? `${path}: ${message}` : message))));
+  return unplacedProblemItems(map, shown).map(({ path, message }) => (path ? `${path}: ${message}` : message));
 }
 
 /** Save is open when the check found nothing, the id is good and no call is on its way. */

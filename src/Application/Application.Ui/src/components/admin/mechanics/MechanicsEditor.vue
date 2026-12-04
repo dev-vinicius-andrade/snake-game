@@ -2,12 +2,13 @@
 import { computed, onMounted, ref } from "vue";
 import type { useRuleMechanics } from "@/composables/useRuleMechanics";
 import { useLocale } from "@/composables/useLocale";
-import { freeRuleId, listRows, newRule, type RuleMechanic, type RuleStatus } from "@/game/ruleMechanics";
+import { useSortableTable, type SortColumn } from "@/composables/useSortableTable";
+import { RULE_STATUSES, freeRuleId, listRows, newRule, type RuleListRow, type RuleMechanic, type RuleStatus } from "@/game/ruleMechanics";
 import { getText } from "@/helpers";
 import MechanicForm from "./MechanicForm.vue";
 import MechanicList from "./MechanicList.vue";
 import MechanicRulePicker from "./MechanicRulePicker.vue";
-import { effectLabel } from "./labels";
+import { effectLabel, triggerLabel } from "./labels";
 
 /**
  * The Mechanics tab (docs/RULE_MECHANICS.md): the rule mechanics in a list, each with its trigger, status and effects. Picking one, or making a
@@ -25,6 +26,17 @@ const formRound = ref(0);
 const rules = computed(() => props.mechanics.rules.value);
 const takenIds = computed(() => rules.value.map((rule) => rule.id));
 const rows = computed(() => listRows(rules.value, locale.value, effectLabel));
+const columns: SortColumn<RuleListRow>[] = [
+  { key: "label", type: "text" },
+  { key: "trigger", type: "text", value: (row) => triggerLabel(row.trigger) },
+  // Off, Trial, Live: the order the status menu lists them in.
+  { key: "status", type: "number", value: (row) => RULE_STATUSES.indexOf(row.status) },
+  { key: "effects", type: "text" },
+];
+const table = useSortableTable(rows, columns);
+/** The status the list is filtered to, or null for all. */
+const statusFilter = ref<RuleStatus | null>(null);
+const filteredRows = computed(() => (statusFilter.value === null ? table.sortedRows.value : table.sortedRows.value.filter((row) => row.status === statusFilter.value)));
 const loading = computed(() => props.mechanics.status.value === "loading");
 const full = computed(() => rules.value.length >= props.mechanics.options.value.limits.maxRules);
 const errorText = computed(() => {
@@ -74,7 +86,7 @@ onMounted(() => void props.mechanics.load());
 
     <template v-if="editing">
       <MechanicRulePicker
-        :rows="rows"
+        :rows="filteredRows"
         :selected-id="creating ? null : selectedId"
         :full="full"
         :max-rules="mechanics.options.value.limits.maxRules"
@@ -102,8 +114,29 @@ onMounted(() => void props.mechanics.load());
         <VSpacer />
         <VBtn size="small" variant="text" :loading="loading" @click="mechanics.load">{{ getText({ key: "admin.refresh" }) }}</VBtn>
       </div>
+      <VSelect
+        v-if="rows.length > 0"
+        v-model="statusFilter"
+        :items="RULE_STATUSES"
+        :label="getText({ key: 'admin.mechanics.filterStatus' })"
+        density="compact"
+        clearable
+        max-width="220"
+        class="mb-2"
+        data-test="mechanic-status-filter"
+      />
       <div v-if="rows.length === 0 && !loading" class="my-3">{{ getText({ key: "admin.mechanics.empty" }) }}</div>
-      <MechanicList v-else :rows="rows" :selected-id="null" @select="select" @status="changeStatus" />
+      <div v-else-if="filteredRows.length === 0" class="my-3" data-test="mechanics-filter-empty">{{ getText({ key: "admin.mechanics.filterEmpty" }) }}</div>
+      <MechanicList
+        v-else
+        :rows="filteredRows"
+        :selected-id="null"
+        :sort-key="table.sortKey.value"
+        :sort-direction="table.sortDirection.value"
+        @select="select"
+        @status="changeStatus"
+        @toggle-sort="table.toggle"
+      />
       <p class="text-caption my-3">{{ getText({ key: "admin.mechanics.pick" }) }}</p>
     </template>
   </div>

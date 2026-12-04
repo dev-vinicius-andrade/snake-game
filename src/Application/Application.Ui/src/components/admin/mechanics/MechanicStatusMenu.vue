@@ -9,7 +9,8 @@ import { getText } from "@/helpers";
 const props = defineProps<{ status: RuleStatus; disabled?: boolean }>();
 const emit = defineEmits<{ (event: "change", value: RuleStatus): void }>();
 
-const COLORS: Record<RuleStatus, string | undefined> = { Off: undefined, Trial: "warning", Live: "success" };
+/** Status as color under the One Meaning Rule: amber is reward and green is action, so neither marks a status. Off is dim (no color), Trial is signal blue (information), Live keeps its own color and takes a green bezel (the selected state's treatment). */
+const COLORS: Record<RuleStatus, string | undefined> = { Off: undefined, Trial: "info", Live: undefined };
 
 function pick(status: RuleStatus) {
   if (status !== props.status) emit("change", status);
@@ -19,7 +20,7 @@ function pick(status: RuleStatus) {
 <template>
   <VMenu :disabled="disabled">
     <template #activator="{ props: activator }">
-      <VChip v-bind="activator" size="small" label :color="COLORS[status]" :data-status="status" data-test="mechanic-status" @click.stop>
+      <VChip v-bind="activator" size="small" label :color="COLORS[status]" :class="{ 'status-live': status === 'Live' }" :data-status="status" data-test="mechanic-status" @click.stop>
         {{ getText({ key: `admin.mechanics.status.${status}` }) }}
         <VIcon end size="small">mdi-menu-down</VIcon>
       </VChip>
@@ -36,5 +37,8 @@ function pick(status: RuleStatus) {
 <style scoped>
 .status-hint {
   white-space: normal;
+}
+.status-live {
+  border: 2px solid rgb(var(--v-theme-primary)) !important;
 }
 </style>

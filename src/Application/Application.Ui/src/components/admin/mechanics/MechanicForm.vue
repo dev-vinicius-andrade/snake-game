@@ -16,7 +16,7 @@ import {
   problemsByPath,
   ruleIdProblem,
   shownPaths,
-  unplacedProblems,
+  unplacedProblemItems,
   type RuleEffect,
   type RuleMechanic,
   type RuleStatus,
@@ -52,6 +52,10 @@ watch(draft, (rule) => checker.schedule(rule), { deep: true, immediate: true });
 const busy = ref(false);
 const outcome = ref<RuleMechanicOutcome | null>(null);
 const confirmingDelete = ref(false);
+const confirmingClose = ref(false);
+
+/** The draft differs from the rule the editor opened with, so closing loses work. */
+const isDirty = computed(() => JSON.stringify(draft.value) !== JSON.stringify(props.rule));
 
 /** The part of the rule whose dialog is open; a new rule starts with its identity. */
 const openPart = ref<ChainPart | null>(props.isNew ? "identity" : null);
@@ -61,8 +65,17 @@ const close = () => (openPart.value = null);
 const problemMap = computed(() => problemsByPath(checker.problems.value));
 const problemOf = (path: string) => fieldProblem(problemMap.value, path);
 const shown = computed(() => shownPaths(draft.value, options.value));
-/** The problems no box holds: those of the effects as a whole, then those no field shows. */
-const chainProblems = computed(() => [...(problemMap.value.effects ?? []), ...unplacedProblems(problemMap.value, shown.value)]);
+/** The problems no box holds: those of the effects as a whole, then those no field shows, each with the part that owns it when one does. */
+const chainProblemItems = computed(() => [
+  ...(problemMap.value.effects ?? []).map((message) => ({ path: "effects", part: thenPart(0), message })),
+  ...unplacedProblemItems(problemMap.value, shown.value).map((item) => ({ ...item, part: partOfPath(item.path) })),
+]);
+
+/** The part of the rule a problem path belongs to, or null when no box holds it. */
+function partOfPath(path: string): ChainPart | null {
+  const match = /^effects\[(\d+)\]/.exec(path);
+  return match ? thenPart(Number(match[1])) : null;
+}
 
 const idError = computed(() => {
   if (!props.isNew) return "";
@@ -180,6 +193,12 @@ async function confirmDelete() {
   else outcome.value = result.outcome;
 }
 
+/** Cancel: closing loses the draft's changes, so a dirty draft asks first. */
+function cancel() {
+  if (isDirty.value) confirmingClose.value = true;
+  else emit("close");
+}
+
 const outcomeText = computed(() => (outcome.value ? getText({ key: `admin.mechanics.outcomes.${outcome.value}` }) : ""));
 const checkText = computed(() => (checker.outcome.value ? getText({ key: `admin.mechanics.outcomes.${checker.outcome.value}` }) : ""));
 const canSave = computed(() => canSaveRule({ problems: checker.problems.value, idError: idError.value, busy: busy.value }));
@@ -193,26 +212,39 @@ const label = computed(() => draft.value.nameEn || draft.value.id);
 
       <RuleChain :steps="steps" :pace="pace" :selected="openPart" :can-add="canAdd" @open="(part: ChainPart) => (openPart = part)" @add="addEffect" />
 
-      <div class="mt-3" role="status" data-test="mechanic-check">
-        <span v-if="checker.checking.value" class="form-help">{{ getText({ key: "admin.mechanics.checking" }) }}</span>
-        <span v-else-if="checker.problems.value.length === 0 && !checkText" class="text-success text-caption">{{ getText({ key: "admin.mechanics.noProblems" }) }}</span>
-        <span v-else-if="checker.problems.value.length > 0" class="text-error text-caption">{{ getText({ key: "admin.mechanics.problemsTitle" }) }}</span>
-        <ul v-if="chainProblems.length > 0" class="problems text-error" data-test="mechanic-other-problems">
-          <li v-for="(problem, index) in chainProblems" :key="index">{{ problem }}</li>
+      <div class="mt-3 status-strip" role="status" data-test="mechanic-check">
+        <div v-if="outcomeText" class="text-error d-flex align-center flex-wrap ga-2" role="alert" data-test="mechanic-outcome">
+          <span>{{ outcomeText }}</span>
+          <VBtn v-if="outcome === 'stale' || outcome === 'notFound'" size="small" variant="tonal" data-test="mechanic-reload" @click="emit('reload')">
+            {{ getText({ key: "admin.mechanics.reload" }) }}
+          </VBtn>
+        </div>
+        <template v-else>
+          <span v-if="checker.checking.value" class="form-help">{{ getText({ key: "admin.mechanics.checking" }) }}</span>
+          <span v-else-if="checker.problems.value.length === 0 && !checkText" class="text-success text-caption">{{ getText({ key: "admin.mechanics.noProblems" }) }}</span>
+          <span v-else-if="checker.problems.value.length > 0" class="text-error text-caption">{{ getText({ key: "admin.mechanics.problemsTitle" }) }}</span>
+        </template>
+        <ul v-if="chainProblemItems.length > 0" class="problems text-error" data-test="mechanic-other-problems">
+          <li v-for="(item, index) in chainProblemItems" :key="index">
+            <button
+              v-if="item.part"
+              type="button"
+              class="problem-link"
+              :data-test="`mechanic-problem-${index}`"
+              @click="openPart = item.part"
+            >
+              {{ item.path ? `${item.path}: ${item.message}` : item.message }}
+            </button>
+            <span v-else>{{ item.path ? `${item.path}: ${item.message}` : item.message }}</span>
+          </li>
         </ul>
         <div v-if="checkText" class="text-warning text-caption">{{ checkText }}</div>
-      </div>
-      <div v-if="outcomeText" class="text-error mt-3 d-flex align-center flex-wrap ga-2" role="alert" data-test="mechanic-outcome">
-        <span>{{ outcomeText }}</span>
-        <VBtn v-if="outcome === 'stale' || outcome === 'notFound'" size="small" variant="tonal" data-test="mechanic-reload" @click="emit('reload')">
-          {{ getText({ key: "admin.mechanics.reload" }) }}
-        </VBtn>
       </div>
     </VCardText>
     <VCardActions>
       <VBtn v-if="!isNew" color="error" variant="text" :disabled="busy" data-test="mechanic-delete" @click="confirmingDelete = true">{{ getText({ key: "admin.delete" }) }}</VBtn>
       <VSpacer />
-      <VBtn data-test="mechanic-cancel" @click="emit('close')">{{ getText({ key: "buttons.cancel" }) }}</VBtn>
+      <VBtn data-test="mechanic-cancel" @click="cancel">{{ getText({ key: "buttons.cancel" }) }}</VBtn>
       <VBtn color="primary" :disabled="!canSave" :loading="busy" data-test="mechanic-save" @click="save">{{ getText({ key: "admin.mechanics.save" }) }}</VBtn>
     </VCardActions>
 
@@ -268,6 +300,17 @@ const label = computed(() => draft.value.nameEn || draft.value.id);
       <MechanicPaceFields :rule="draft" :limits="limits" :problems="problemMap" @update="patch" />
     </RulePartDialog>
 
+    <VDialog v-model="confirmingClose" max-width="420">
+      <VCard :title="getText({ key: 'admin.mechanics.closeTitle' })" data-test="mechanic-close-dialog">
+        <VCardText>{{ getText({ key: "admin.mechanics.confirmClose" }) }}</VCardText>
+        <VCardActions>
+          <VSpacer />
+          <VBtn data-test="mechanic-cancel-keep" @click="confirmingClose = false">{{ getText({ key: "buttons.cancel" }) }}</VBtn>
+          <VBtn color="error" data-test="mechanic-cancel-discard" @click="confirmingClose = false; emit('close')">{{ getText({ key: "admin.mechanics.discard" }) }}</VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
+
     <VDialog v-model="confirmingDelete" max-width="420">
       <VCard :title="getText({ key: 'admin.delete' })" data-test="mechanic-delete-dialog">
         <VCardText>{{ getText({ key: "admin.mechanics.confirmDelete", params: { name: label } }) }}</VCardText>
@@ -289,5 +332,15 @@ const label = computed(() => draft.value.nameEn || draft.value.id);
 }
 .problems {
   margin: 4px 0 0 20px;
+}
+.problem-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
 }
 </style>

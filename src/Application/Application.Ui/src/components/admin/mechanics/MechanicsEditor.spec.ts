@@ -87,6 +87,46 @@ describe("MechanicsEditor", () => {
     expect(wrapper.get("[data-test=mechanic-header-name]").text()).toBe("Boost tax");
   });
 
+  it("keeps the table's sort in the picker", async () => {
+    const { wrapper } = await mountEditor();
+
+    // Sort by name ascending: boost-tax, Double food, tick-bonus.
+    await wrapper.get("thead th button").trigger("click");
+    await settle();
+    expect(rowIds(wrapper)).toEqual(["boost-tax", "double-food", "tick-bonus"]);
+
+    await wrapper.get("[data-test=mechanic-row-boost-tax]").trigger("click");
+    await settle();
+
+    await wrapper.get("[data-test=mechanic-picker-select] .v-field").trigger("click");
+    await settle();
+    expect(bodyFindAll("[data-test^=mechanic-picker-item-]").map((item) => item.attributes("data-test"))).toEqual([
+      "mechanic-picker-item-boost-tax",
+      "mechanic-picker-item-double-food",
+      "mechanic-picker-item-tick-bonus",
+    ]);
+  });
+
+  it("filters the list by status, and says when the filter leaves nothing", async () => {
+    const { wrapper } = await mountEditor();
+
+    await wrapper.get("[data-test=mechanic-status-filter] .v-field").trigger("click");
+    await settle();
+    // The menu lists Off, Trial, Live: pick Trial, the second.
+    await bodyFindAll(".v-overlay--active .v-list-item")[1].trigger("click");
+    await settle();
+    expect(wrapper.get("[data-test=mechanic-list]").text()).toContain("tick-bonus");
+    expect(wrapper.get("[data-test=mechanic-list]").text()).not.toContain("Double food");
+
+    await wrapper.get("[data-test=mechanic-status-filter] .v-field").trigger("click");
+    await settle();
+    // The menu lists Off, Trial, Live: pick Off, the first.
+    await bodyFindAll(".v-overlay--active .v-list-item")[0].trigger("click");
+    await settle();
+    expect(wrapper.get("[data-test=mechanic-list]").text()).toContain("Boost tax");
+    expect(wrapper.get("[data-test=mechanic-list]").text()).not.toContain("Double food");
+  });
+
   it("closes the editor and shows the list again on Back to list", async () => {
     const { wrapper } = await mountEditor();
     await wrapper.get("[data-test=mechanic-row-double-food]").trigger("click");
