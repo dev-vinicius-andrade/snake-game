@@ -40,6 +40,38 @@ public sealed class RewardWriteTools(McpGameplayWrites writes, IHttpContextAcces
         });
     }
 
+    [McpServerTool(Name = "add_prize", Destructive = false, Idempotent = false, ReadOnly = false, OpenWorld = false)]
+    [Description("Adds a kind of prize, as \"Add prize\" on the Gameplay tab does: an id and a name, and optionally its other settings (enabled, spawnIntervalSeconds, "
+                 + "lifetimeSeconds, value, foodsCredit, minPlayers, grantsPerk, color, rooms, excludedRooms); a setting left out starts as the page starts it. It gives no "
+                 + "reward until save_reward names it as a giver (prize:<id>). At most 10 kinds. " + McpDescriptions.TwoCalls + " " + McpDescriptions.Data)]
+    public CallToolResult AddPrize(
+        [Description("The id of the new kind, at most 64 characters (for example ruby). Not the id of a kind that exists, in any case.")] string prizeId,
+        [Description("The name people see.")] string name,
+        [Description("Its other settings: setting name to value, by the names gameplay_config part 'prizes' shows. May be left out.")] Dictionary<string, JsonElement>? settings = null,
+        [Description(McpDescriptions.Confirm)] string? confirm = null)
+        => writes.Run(Caller, "add_prize", new { prizeId = (prizeId ?? "").Trim(), name = name?.Trim(), settings = McpResults.Canonical(settings) }, confirm,
+            config => PlanAddPrize(config, prizeId, name, settings));
+
+    [McpServerTool(Name = "remove_prize", Destructive = true, Idempotent = false, ReadOnly = false, OpenWorld = false)]
+    [Description("Removes a kind of prize, as \"Remove prize\" on the Gameplay tab does. The rewards it gave stay in the catalog. The last kind stays (with none, the default "
+                 + "prize would come back: switch the prizes off instead with switch_prizes). " + McpDescriptions.TwoCalls)]
+    public CallToolResult RemovePrize(
+        [Description("The id of the kind of prize to remove, as gameplay_config part 'prizes' lists it.")] string prizeId,
+        [Description(McpDescriptions.Confirm)] string? confirm = null)
+        => writes.Run(Caller, "remove_prize", new { prizeId = GameplayParts.Normalize(prizeId) }, confirm, config =>
+        {
+            var prizes = config.Prize.Definitions();
+            var prize = prizes.FirstOrDefault(candidate => GameplayParts.SameId(candidate.Id, prizeId));
+            if (prize is null) return GameplayPlan.Refused($"There is no prize '{Shorten(prizeId)}'. The prizes are: {string.Join(", ", prizes.Select(candidate => candidate.Id))}.");
+            if (prizes.Count == 1)
+                return GameplayPlan.Refused($"'{prize.Id}' is the last kind of prize, and the last kind stays: with none, the default prize would come back. "
+                                            + "Switch the prizes off instead (switch_prizes with on false).");
+            var lines = new List<string> { $"The kind of prize '{prize.Id}' ({prize.Name}) is removed." };
+            if (prize.RewardIds.Count > 0) lines.Add($"The rewards it gave ({string.Join(", ", prize.RewardIds)}) stay in the catalog.");
+            var rest = prizes.Where(candidate => !ReferenceEquals(candidate, prize)).ToList();
+            return GameplayPlan.Of(config with { Prize = config.Prize with { Prizes = rest } }, lines);
+        });
+
     [McpServerTool(Name = "save_reward", Destructive = false, Idempotent = false, ReadOnly = false, OpenWorld = false)]
     [Description("Adds a reward to the catalog or changes one, and optionally sets exactly what gives it. A reward's settings are grantsRandomPerk, extraLives, tierSurgeMin, "
                  + "tierSurgeMax, tierSurgePerk, bonusMass, mend, powerUpEffect, powerUpAmount, powerUpSeconds. Givers are turret, bounty, maze, vault and prize:<prize id>. "
@@ -143,6 +175,42 @@ public sealed class RewardWriteTools(McpGameplayWrites writes, IHttpContextAcces
         }
         return GameplayPlan.Of(next, lines);
     }
+
+    private static GameplayPlan PlanAddPrize(GameplayConfig config, string? prizeId, string? name, IReadOnlyDictionary<string, JsonElement>? settings)
+    {
+        var id = (prizeId ?? "").Trim();
+        if (id.Length == 0) return GameplayPlan.Refused("A prize needs an id.");
+        if (id.Length > MaxPrizeIdLength) return GameplayPlan.Refused($"A prize id is at most {MaxPrizeIdLength} characters.");
+        var prizes = config.Prize.Definitions();
+        var existing = prizes.FirstOrDefault(candidate => GameplayParts.SameId(candidate.Id, id));
+        if (existing is not null) return GameplayPlan.Refused($"There is a prize '{existing.Id}' already: change it with change_prize, or give the new one another id.");
+        var newName = (name ?? "").Trim();
+        if (newName.Length == 0) return GameplayPlan.Refused("A new prize needs a name.");
+        if (newName.Length > MaxPrizeNameLength) return GameplayPlan.Refused($"A prize name is at most {MaxPrizeNameLength} characters.");
+        var label = $"The new prize '{id}'";
+        var patched = SettingsPatch.Apply(new PrizeDefinition { Id = id, Name = newName }, settings, label, NewPrizeNotHere);
+        if (patched.Error is not null) return GameplayPlan.Refused(patched.Error);
+        var prize = patched.Value!;
+        var described = SettingsPatch.Describe(prize).Where(setting => !NewPrizeNotHere.Contains(setting.Key))
+            .Select(setting => $"{setting.Key} {(setting.Value is null ? "null" : JsonSerializer.Serialize(setting.Value, setting.Value.GetType(), Compact))}");
+        var lines = new List<string>
+        {
+            $"A new kind of prize '{id}' named \"{newName}\" is added: {string.Join(", ", described)}.",
+            $"It gives no reward yet: save_reward with givenBy prize:{id} makes it give one.",
+        };
+        return GameplayPlan.Of(config with { Prize = config.Prize with { Prizes = [.. prizes, prize] } }, lines);
+    }
+
+    /// <summary>What a new prize's settings may not hold: its id and name (arguments of their own) and the rewards it gives (save_reward).</summary>
+    private static readonly IReadOnlySet<string> NewPrizeNotHere = new HashSet<string>(StringComparer.Ordinal) { "id", "name", "rewardIds" };
+
+    /// <summary>The longest prize id taken here.</summary>
+    public const int MaxPrizeIdLength = 64;
+
+    /// <summary>The longest name taken here, as <see cref="SettingsPatch"/> takes a text.</summary>
+    private const int MaxPrizeNameLength = 200;
+
+    private static readonly JsonSerializerOptions Compact = new(GameplayConfig.Json) { WriteIndented = false };
 
     private static string Catalog(GameplayConfig config)
         => config.Rewards.Count == 0 ? "The catalog is empty." : $"The rewards are: {string.Join(", ", config.Rewards.Select(reward => reward.Id))}.";
