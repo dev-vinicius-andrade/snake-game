@@ -43,12 +43,12 @@ describe("MechanicForm showing a rule", () => {
     const { wrapper } = await mountForm();
 
     expect(wrapper.text()).toContain("Edit mechanic");
-    expect(wrapper.findAll("[data-section]").map((section) => section.attributes("data-section"))).toEqual(["identity", "trigger", "condition", "pace", "effects"]);
+    expect(wrapper.findAll("[data-section]").map((section) => section.attributes("data-section"))).toEqual(["identity", "trigger", "condition", "effects", "pace"]);
     const id = wrapper.get("[data-test=mechanic-id] input").element as HTMLInputElement;
     expect([id.value, id.disabled]).toEqual(["double-food", true]);
     expect((inputOf(wrapper, "Name (English)").get("input").element as HTMLInputElement).value).toBe("Double food");
     expect(wrapper.get("[data-test=mechanic-trigger]").text()).toContain("Eats food");
-    expect((wrapper.get("[data-section=condition] textarea").element as HTMLTextAreaElement).value).toBe("foodValue > 1");
+    expect(wrapper.get("[data-test=condition-expression-text]").text()).toBe("foodValue > 1");
     expect(wrapper.findAll("[data-test^=mechanic-effect-]").filter((row) => row.attributes("data-effect"))).toHaveLength(1);
     expect(wrapper.find("[data-test=mechanic-every]").exists()).toBe(false);
     expect(wrapper.find("[data-test=mechanic-delete]").exists()).toBe(true);
@@ -245,8 +245,10 @@ describe("MechanicForm for a new rule", () => {
 });
 
 describe("MechanicForm condition calculator", () => {
-  it("runs the condition on the server with the trigger's inputs and shows the result", async () => {
+  it("runs the condition, edited as an expression, on the server with the trigger's inputs and shows the result", async () => {
     const { wrapper, http } = await mountForm();
+    await wrapper.get("[data-test=condition-edit-as-expression]").trigger("click");
+    await settle();
 
     await vi.advanceTimersByTimeAsync(PREVIEW_DELAY_MS);
     await settle();
@@ -254,6 +256,6 @@ describe("MechanicForm condition calculator", () => {
     const runs = callsTo(http.post, "/evaluate");
     expect(runs.length).toBeGreaterThan(0);
     expect(runs[0][2]).toMatchObject({ trigger: "Eat", expression: "foodValue > 1" });
-    expect(wrapper.get("[data-section=condition] [data-test=formula-output]").text()).toBe("Result42");
+    expect(wrapper.get("[data-test=condition-expression] [data-test=formula-output]").text()).toBe("Result42");
   });
 });
