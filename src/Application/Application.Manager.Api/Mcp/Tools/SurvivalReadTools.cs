@@ -39,7 +39,7 @@ public sealed class SurvivalReadTools(IGameplayConfigStore store)
             rooms = new[]
             {
                 "A survival room is a private room whose mode is survival (see mode in the rooms tool); the mode is fixed when the room is made.",
-                "It takes 1 to settings.maxPlayers people (a room made without a number takes that many), has no bot snakes, no world events, and a snake is born there with settings.startMass.",
+                "It takes 1 to settings.maxPlayers people (a room made without a number takes that many), has no world events, and a snake is born there with settings.startMass.",
                 "Step 1 only: the swarm is Mites; a survival life pays no coins or experience and is on no board yet.",
             },
         });
