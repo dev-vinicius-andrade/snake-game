@@ -1,0 +1,382 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T03:39:16.485993+00:00",
+  "title": "Design System: Vue.JSnake",
+  "extensions": {
+    "colorMeta": {
+      "night-cabinet": {
+        "role": "neutral",
+        "displayName": "Night Cabinet",
+        "canonical": "#0b0d17",
+        "tonalRamp": [
+          "#1e212e",
+          "#303550",
+          "#3f4873",
+          "#4d5999",
+          "#7984b9",
+          "#a5abca",
+          "#ced1df",
+          "#f0f1f4"
+        ]
+      },
+      "panel-navy": {
+        "role": "neutral",
+        "displayName": "Panel Navy",
+        "canonical": "#161a2b",
+        "tonalRamp": [
+          "#1f222d",
+          "#31374e",
+          "#424b71",
+          "#505d96",
+          "#7c87b6",
+          "#a7adc9",
+          "#ced1de",
+          "#f0f1f4"
+        ]
+      },
+      "raised-navy": {
+        "role": "neutral",
+        "displayName": "Raised Navy",
+        "canonical": "#1f2540",
+        "tonalRamp": [
+          "#1f212e",
+          "#30364f",
+          "#404973",
+          "#4d5b98",
+          "#7a85b8",
+          "#a5acca",
+          "#ced1df",
+          "#f0f1f4"
+        ]
+      },
+      "bezel-line": {
+        "role": "neutral",
+        "displayName": "Bezel Line",
+        "canonical": "#2c3558",
+        "tonalRamp": [
+          "#1f222e",
+          "#31374f",
+          "#414b72",
+          "#4f5e97",
+          "#7b87b7",
+          "#a6adc9",
+          "#ced1de",
+          "#f0f1f4"
+        ]
+      },
+      "screen-white": {
+        "role": "neutral",
+        "displayName": "Screen White",
+        "canonical": "#e6e9f5",
+        "tonalRamp": [
+          "#1d2130",
+          "#2d3453",
+          "#3a4679",
+          "#4557a1",
+          "#7382bf",
+          "#a1aace",
+          "#ccd0e1",
+          "#f0f1f5"
+        ]
+      },
+      "dim-label": {
+        "role": "neutral",
+        "displayName": "Dim Label",
+        "canonical": "#8b93b8",
+        "tonalRamp": [
+          "#21232c",
+          "#35394a",
+          "#484e6b",
+          "#59628d",
+          "#838baf",
+          "#abafc4",
+          "#d0d2dc",
+          "#f1f1f4"
+        ]
+      },
+      "snake-green": {
+        "role": "primary",
+        "displayName": "Snake Green",
+        "canonical": "#4ade80",
+        "tonalRamp": [
+          "#173622",
+          "#215f37",
+          "#278c4c",
+          "#28bd5f",
+          "#5bd788",
+          "#93dcae",
+          "#c5e7d2",
+          "#eef6f1"
+        ]
+      },
+      "snake-green-deep": {
+        "role": "primary",
+        "displayName": "Deep Snake Green",
+        "canonical": "#22a45a",
+        "tonalRamp": [
+          "#183524",
+          "#225d3c",
+          "#298953",
+          "#2cba69",
+          "#5ed491",
+          "#95dab3",
+          "#c6e6d4",
+          "#eef6f2"
+        ]
+      },
+      "on-snake-green": {
+        "role": "primary",
+        "displayName": "On Snake Green",
+        "canonical": "#052e16",
+        "tonalRamp": [
+          "#143823",
+          "#1c643a",
+          "#1e944f",
+          "#1cc964",
+          "#51e18d",
+          "#8de2b0",
+          "#c3ead3",
+          "#eef7f1"
+        ]
+      },
+      "arcade-violet": {
+        "role": "secondary",
+        "displayName": "Arcade Violet",
+        "canonical": "#a78bfa",
+        "tonalRamp": [
+          "#1c123b",
+          "#2b1769",
+          "#38169c",
+          "#4210d6",
+          "#7047eb",
+          "#a087e8",
+          "#cbc0ec",
+          "#f0edf8"
+        ]
+      },
+      "on-arcade-violet": {
+        "role": "secondary",
+        "displayName": "On Arcade Violet",
+        "canonical": "#1e1b4b",
+        "tonalRamp": [
+          "#1d1c31",
+          "#2d2b55",
+          "#3b377c",
+          "#4640a6",
+          "#746fc3",
+          "#a29fd0",
+          "#cccbe2",
+          "#f0eff5"
+        ]
+      },
+      "food-amber": {
+        "role": "tertiary",
+        "displayName": "Food Amber",
+        "canonical": "#fbbf24",
+        "tonalRamp": [
+          "#3c3011",
+          "#6b5315",
+          "#a07813",
+          "#dba10b",
+          "#f0bf42",
+          "#eace85",
+          "#ede0bf",
+          "#f8f5ed"
+        ]
+      },
+      "signal-blue": {
+        "role": "tertiary",
+        "displayName": "Signal Blue",
+        "canonical": "#60a5fa",
+        "tonalRamp": [
+          "#11243b",
+          "#163b6a",
+          "#15529e",
+          "#0d68d8",
+          "#4590ed",
+          "#86b2e9",
+          "#c0d4ed",
+          "#edf2f8"
+        ]
+      },
+      "hit-red": {
+        "role": "tertiary",
+        "displayName": "Hit Red",
+        "canonical": "#f87171",
+        "tonalRamp": [
+          "#3a1212",
+          "#681717",
+          "#9c1717",
+          "#d41111",
+          "#ea4848",
+          "#e78888",
+          "#ecc0c0",
+          "#f8eded"
+        ]
+      },
+      "scrim-black": {
+        "role": "neutral",
+        "displayName": "Scrim Black",
+        "canonical": "#05060d",
+        "tonalRamp": [
+          "#1c1f30",
+          "#2c3154",
+          "#39417a",
+          "#434fa3",
+          "#717bc1",
+          "#a0a6cf",
+          "#cbcee1",
+          "#f0f0f5"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Card and dialog titles in the pixel face."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, tabs, chips, HUD and rule-chain captions."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Anything read as sentences."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Rule expressions, formulas and perk scripts."
+      }
+    },
+    "shadows": [
+      {
+        "name": "panel-drop",
+        "value": "4px 4px 0 rgba(0, 0, 0, 0.55)",
+        "purpose": "Every card and boxed panel."
+      },
+      {
+        "name": "button-stand",
+        "value": "0 4px 0 rgba(0, 0, 0, 0.55)",
+        "purpose": "Filled buttons at rest."
+      },
+      {
+        "name": "button-pressed",
+        "value": "0 1px 0 rgba(0, 0, 0, 0.55)",
+        "purpose": "Filled buttons while held, with translateY(3px)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "button-press",
+        "value": "transform 0.05s, box-shadow 0.05s",
+        "purpose": "The press of a filled button; collapses under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "md",
+        "value": "960px"
+      },
+      {
+        "name": "chain-wrap",
+        "value": "700px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action on a screen: chunky, stands proud, sinks when pressed.",
+      "html": "<button class=\"ds-btn-primary\">Play now</button>",
+      "css": ".ds-btn-primary{font-family:'Press Start 2P',ui-monospace,monospace;font-size:0.65rem;letter-spacing:0.02em;line-height:1.7;min-height:44px;padding:8px 16px;border:none;border-radius:0;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,0.55);transition:transform 0.05s,box-shadow 0.05s;background:#4ade80;color:#052e16;} .ds-btn-primary:hover{background:#5ee58f;} .ds-btn-primary:focus-visible{outline:2px solid #4ade80;outline-offset:2px;} .ds-btn-primary:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,0.55);}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The second choice, invitations to play with others.",
+      "html": "<button class=\"ds-btn-secondary\">Create private room</button>",
+      "css": ".ds-btn-secondary{font-family:'Press Start 2P',ui-monospace,monospace;font-size:0.65rem;letter-spacing:0.02em;line-height:1.7;min-height:44px;padding:8px 16px;border:none;border-radius:0;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,0.55);transition:transform 0.05s,box-shadow 0.05s;background:#a78bfa;color:#1e1b4b;} .ds-btn-secondary:hover{background:#b49cfb;} .ds-btn-secondary:focus-visible{outline:2px solid #4ade80;outline-offset:2px;} .ds-btn-secondary:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,0.55);}"
+    },
+    {
+      "name": "Text Button",
+      "kind": "button",
+      "refersTo": "button-text",
+      "description": "Row actions and tight toolbars: no fill, no shadow.",
+      "html": "<button class=\"ds-btn-text\">Refresh</button>",
+      "css": ".ds-btn-text{font-family:'Press Start 2P',ui-monospace,monospace;font-size:0.65rem;letter-spacing:0.02em;background:transparent;color:#4ade80;border:none;border-radius:0;padding:8px 12px;min-height:36px;cursor:pointer;} .ds-btn-text:hover{background:rgba(74,222,128,0.08);} .ds-btn-text:focus-visible{outline:2px solid #4ade80;outline-offset:2px;}"
+    },
+    {
+      "name": "Panel Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A boxed menu bolted to the cabinet: 3px bezel, hard drop.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-title\">Account</div><p class=\"ds-card-text\">Keep coins, badges and levels.</p></div>",
+      "css": ".ds-card{background:#161a2b;border:3px solid #2c3558;border-radius:0;box-shadow:4px 4px 0 rgba(0,0,0,0.55);color:#e6e9f5;max-width:320px;} .ds-card-title{font-family:'Press Start 2P',ui-monospace,monospace;font-size:0.8rem;line-height:1.6;padding:16px 20px 8px;} .ds-card-text{font-family:Roboto,sans-serif;margin:0;padding:8px 20px 12px;color:#8b93b8;}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Outlined, square, 2px outline that turns green on focus.",
+      "html": "<label class=\"ds-field\"><span>Nickname</span><input value=\"tester\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:4px;font-family:Roboto,sans-serif;color:#8b93b8;font-size:12px;max-width:280px;} .ds-field input{background:#161a2b;color:#e6e9f5;border:2px solid rgba(230,233,245,0.35);border-radius:0;padding:10px 12px;font-size:16px;font-family:Roboto,sans-serif;} .ds-field input:hover{border-color:rgba(230,233,245,0.6);} .ds-field input:focus-visible{outline:none;border-color:#4ade80;}"
+    },
+    {
+      "name": "Rule Chain Box",
+      "kind": "custom",
+      "description": "One part of a rule on the admin page; opens its settings in a dialog.",
+      "html": "<button class=\"ds-chain-box\"><span class=\"ds-k\">only if</span><span class=\"ds-v\">Other snake's mass ≥ 2 × My mass</span></button>",
+      "css": ".ds-chain-box{width:118px;min-height:84px;display:flex;flex-direction:column;gap:4px;text-align:left;padding:8px;background:#161a2b;border:2px solid #2c3558;border-radius:0;cursor:pointer;color:#e6e9f5;} .ds-chain-box:hover,.ds-chain-box:focus-visible{border-color:#4ade80;outline:none;} .ds-k{font-family:'Press Start 2P',ui-monospace,monospace;font-size:0.6rem;color:#8b93b8;} .ds-v{font-family:Roboto,sans-serif;font-size:12px;line-height:1.35;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night Arcade Cabinet",
+    "overview": "The site is a retro arcade cabinet in a dark room. The page is the cabinet's black body with a faint 24px pixel grid scored into it. Menus are boxed panels bolted onto that body, with thick bezels and a hard shadow. Buttons are physical: they stand proud of the panel and sink when pressed. The game board is the lit screen. Everything else stays quiet around it: navy and slate, with a few saturated arcade colors that each mean one thing.\n\nDensity sits between game and tool. Player screens (lobby, shop, account) are roomy, with big pressable targets. The admin page uses the same pieces more tightly: compact fields, tables and small text buttons. It stays in the same cabinet and never switches to a different visual language.",
+    "keyCharacteristics": [
+      "Dark only, on a navy-black body with a faint pixel grid.",
+      "Square corners everywhere (radius 0), set once for every component.",
+      "Thick bezels (3px on cards, 2px on fields) and hard offset shadows; no blur.",
+      "Press Start 2P for titles, buttons and labels; a plain sans for anything read at length.",
+      "Few colors, each with a job: green acts, amber rewards, violet invites, red hurts."
+    ],
+    "rules": [
+      {
+        "name": "The One Meaning Rule",
+        "body": "Each saturated color means one thing: green acts or is you, amber is reward, violet is with others, red is harm, blue is information. Never use a saturated color for decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dark Cabinet Rule",
+        "body": "There is no light theme. Every surface is a navy step on the night body; text is Screen White or Dim Label.",
+        "section": "colors"
+      },
+      {
+        "name": "The Wrap, Never Clip Rule",
+        "body": "Pixel type is wide: a long button or title wraps onto another line (white-space normal) instead of being cut or shrunk below 0.65rem.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hard Shadow Rule",
+        "body": "Shadows have a zero blur radius and a solid offset. No glows, no soft shadows, no gradients on surfaces.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep every corner square (0px), including custom components and dialogs.",
+      "**Do** give panels a 3px Bezel Line border and the 4px hard Panel drop.",
+      "**Do** let filled buttons sink 3px when pressed, and keep them at least 44px tall.",
+      "**Do** use Press Start 2P for titles, buttons, tabs and labels, and the sans for sentences.",
+      "**Do** keep each saturated color to its one meaning (The One Meaning Rule).",
+      "**Do** honor reduced motion: transitions and animations collapse to near zero."
+    ],
+    "donts": [
+      "**Don't** round a corner anywhere.",
+      "**Don't** use soft, blurred or glowing shadows, or gradients on surfaces; shadows are hard offsets only.",
+      "**Don't** add a light theme or a light surface; the site is dark only.",
+      "**Don't** set long text in the pixel face or below 0.65rem; wrap instead of clipping."
+    ]
+  }
+}
