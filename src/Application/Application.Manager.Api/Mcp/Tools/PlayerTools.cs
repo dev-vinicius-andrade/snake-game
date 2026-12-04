@@ -8,11 +8,12 @@ using ModelContextProtocol.Server;
 namespace Application.Manager.Api.Mcp.Tools;
 
 /// <summary>
-/// The players as the site shows them: rankings, public profiles and achievements. Read only. Every answer is built from the same services and response
-/// shapes as the site's own public endpoints (<c>/leaderboard</c>, <c>/players</c>, <c>/badges</c>), so a bot snake looks exactly like a person here too.
+/// The players as the site shows them: rankings and public profiles, built from the same services and response shapes as the site's own public endpoints
+/// (<c>/leaderboard</c>, <c>/players</c>), so a bot snake looks exactly like a person here too; and the achievements as the admin page lists them
+/// (<c>GET /admin/achievements</c>), switched-off ones included, with how many players hold each (bot snakes count: they are players, as on <c>/badges</c>). Read only.
 /// </summary>
 [McpServerToolType]
-public sealed class PlayerTools(LeaderboardService leaderboard, PlayerDirectory players, BadgeCatalog badges)
+public sealed class PlayerTools(LeaderboardService leaderboard, PlayerDirectory players, IAchievementCatalog catalog, BadgeService badges)
 {
     [McpServerTool(Name = "rankings", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description("The rankings as the site shows them: 'all_time' and 'today' are the lobby's top scores (at most 10 each); 'players' is the list of every player by "
@@ -61,27 +62,40 @@ public sealed class PlayerTools(LeaderboardService leaderboard, PlayerDirectory 
     }
 
     [McpServerTool(Name = "achievements", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("The achievement catalog as the site shows it: each achievement with what it asks for (conditions: every one must hold, each a stat at a threshold; scope: lifetime over the totals of the account, or oneLife, all in the same single life; stat and threshold are the first condition), its tier (common, uncommon, rare, epic, legendary, or unique "
-                 + "for one holder), whether a unique one is a title that passes on, and how many players hold it, out of how many players there are. Paged. "
-                 + McpDescriptions.Data)]
+    [Description("The achievement catalog as the admin page lists it, switched-off ones included: each achievement with what it asks for (conditions: every one must hold, each a "
+                 + "stat at a threshold; scope: lifetime over the totals of the account, or oneLife, all in the same single life; stat and threshold are the first condition), "
+                 + "its tier (common, uncommon, rare, epic, legendary, or unique for one holder), whether a unique one is a title that passes on, whether it is on (enabled: "
+                 + "one that is off cannot be unlocked and is not shown on the site), its texts by language, and how many players hold it, out of how many players there are. "
+                 + "writable is false when the achievements are the game's own list and cannot be changed. Paged. " + McpDescriptions.Data)]
     public CallToolResult Achievements(
         [Description("The page, from 1.")] int page = 1,
         [Description("Achievements per page, 1 to 100. Default 50.")] int pageSize = 50)
     {
-        var list = badges.For(null);
+        var all = catalog.All();
+        var holders = badges.Holders();
         var size = Math.Clamp(pageSize, 1, 100);
-        var pages = Math.Max(1, (list.Badges.Count + size - 1) / size);
+        var pages = Math.Max(1, (all.Count + size - 1) / size);
         var number = Math.Clamp(page, 1, pages);
         return McpResults.Ok(new
         {
-            players = list.Players,
-            total = list.Badges.Count,
+            players = players.Page(1, 1).Total,
+            writable = catalog.IsWritable,
+            total = all.Count,
             page = number,
             pages,
-            achievements = list.Badges.Skip((number - 1) * size).Take(size).Select(badge =>
+            achievements = all.Skip((number - 1) * size).Take(size).Select(entry => new
             {
-                BadgeResponse shown = badge;
-                return new { shown.Id, shown.Icon, Scope = shown.Scope ?? AchievementScopes.Lifetime, Conditions = shown.Conditions ?? [new AchievementConditionResponse { Stat = shown.Stat, Threshold = shown.Threshold }], shown.Stat, shown.Threshold, shown.Tier, shown.Title, shown.Holders, shown.Texts };
+                entry.Id,
+                entry.Icon,
+                entry.Scope,
+                Conditions = entry.Conditions.Select(condition => new { condition.Stat, condition.Threshold }).ToList(),
+                entry.Stat,
+                entry.Threshold,
+                Tier = entry.EffectiveTier,
+                entry.Title,
+                entry.Enabled,
+                Holders = holders.GetValueOrDefault(entry.Id),
+                Texts = (entry.Texts ?? new Dictionary<string, AchievementText>()).ToDictionary(text => text.Key, text => new { text.Value.Name, text.Value.Description }),
             }).ToList(),
         });
     }

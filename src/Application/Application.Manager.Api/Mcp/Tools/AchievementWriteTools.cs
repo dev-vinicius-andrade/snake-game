@@ -26,9 +26,9 @@ public sealed class AchievementWriteTools(McpAchievementWrites writes, IHttpCont
     [Description("Makes an achievement, or changes the one with this id. It asks for one or more conditions, up to 4, and ALL of them must hold: a stat at least a number "
                  + "(read the achievements tool for what exists). The scope is 'lifetime' (the conditions are checked against the totals of the account over all its lives) or "
                  + "'oneLife' (every condition must be met in the SAME single life, checked when the life ends; games and deaths cannot be used there). A unique achievement cannot "
-                 + "be combined nor be of one life. For a change, give only what changes: a field left out keeps its value; giving conditions replaces all of them. To make one, give "
-                 + "at least the id, an icon and the conditions, and its names. It follows the rules of the admin page, and says in plain words what is wrong. A bot snake unlocks "
-                 + "it under the same limits as any other. " + McpDescriptions.TwoCalls + " The names and descriptions are typed text: " + McpDescriptions.Data)]
+                 + "be combined nor be of one life. A unique achievement on a maximum (bestScore, longestLife...) may be a title: it belongs to whoever holds the record and passes on when "
+                 + "the record is beaten. For a change, give only what changes: a field left out keeps its value; giving conditions replaces all of them. To make one, give "
+                 + "at least the id, an icon and the conditions, and its names. It follows the rules of the admin page, and says in plain words what is wrong. " + McpDescriptions.TwoCalls + " The names and descriptions are typed text: " + McpDescriptions.Data)]
     public CallToolResult SaveAchievement(
         [Description("The id: lower case letters, digits and dashes, 2 to 40 long (storm-warrior). Fixed once made.")] string id,
         [Description("Everything it asks for, all of it, in order: [{\"stat\":\"kills\",\"threshold\":5},{\"stat\":\"longestLife\",\"threshold\":600}]. Replaces the conditions it has.")]
@@ -37,6 +37,9 @@ public sealed class AchievementWriteTools(McpAchievementWrites writes, IHttpCont
         [Description("A game icon (game-icons:trophy) or a Material Design icon (mdi-trophy). Needed for a new one.")] string? icon = null,
         [Description("common, uncommon, rare, epic, legendary or unique, by how hard it is (docs/ACHIEVEMENTS.md says how to choose). Left out: it keeps its tier, a new one is common.")] string? tier = null,
         [Description("false switches it off (nobody can unlock it, it is not listed; what was unlocked stays). true switches it on.")] bool? enabled = null,
+        [Description("true makes a unique achievement on a maximum a title, held by whoever has the record; false makes it an ordinary one. Left out: it stays as it is "
+                     + "(a new one is not a title). Refused for any other achievement, as on the admin page.")]
+        bool? title = null,
         [Description("The English name, up to 40 letters.")] string? nameEn = null,
         [Description("The English line that says how to get it, up to 200 letters.")] string? descriptionEn = null,
         [Description("The Portuguese name, up to 40 letters.")] string? namePt = null,
@@ -53,6 +56,7 @@ public sealed class AchievementWriteTools(McpAchievementWrites writes, IHttpCont
             icon = icon?.Trim(),
             tier = tier?.Trim().ToLowerInvariant(),
             enabled,
+            title,
             nameEn,
             descriptionEn,
             namePt,
@@ -68,7 +72,7 @@ public sealed class AchievementWriteTools(McpAchievementWrites writes, IHttpCont
             var edit = new AchievementEdit(wanted, string.IsNullOrWhiteSpace(icon) ? current?.Icon : icon.Trim(),
                 given is { Count: > 0 } ? null : current?.Stat, given is { Count: > 0 } ? 0 : current?.Threshold ?? 0, enabled ?? current?.Enabled ?? true, texts,
                 string.IsNullOrWhiteSpace(tier) ? current?.Tier : tier,
-                current?.Title ?? false,
+                title ?? current?.Title ?? false,
                 string.IsNullOrWhiteSpace(scope) ? current?.Scope ?? AchievementScopes.Lifetime : scope,
                 given is { Count: > 0 } ? given : current is null ? null : current.Conditions);
             var entry = AchievementAdmin.ToEntry(edit);
@@ -103,6 +107,7 @@ public sealed class AchievementWriteTools(McpAchievementWrites writes, IHttpCont
             $"Make the achievement '{entry.Id}'{NameOf(entry, "en")}: it asks for {AchievementAdmin.Describe(entry)}.",
             $"Tier {entry.EffectiveTier}, icon {entry.Icon}, {(entry.Enabled ? "on" : "off")}.",
         };
+        if (entry.Title) lines.Add("It is a title that passes on to whoever beats the record.");
         if (entry.Texts is { Count: > 0 }) lines.Add("Texts: " + string.Join("; ", entry.Texts.OrderBy(text => text.Key).Select(text => $"{text.Key}: '{text.Value.Name}' - {text.Value.Description}")) + ".");
         else lines.Add("It has no texts yet: the site shows its id until they are given.");
         if (entry.Conditions.Count > 1 || entry.Scope == AchievementScopes.OneLife)
@@ -118,6 +123,7 @@ public sealed class AchievementWriteTools(McpAchievementWrites writes, IHttpCont
         if (old.EffectiveTier != now.EffectiveTier) lines.Add($"Achievement '{old.Id}': tier from {old.EffectiveTier} to {now.EffectiveTier}.");
         if (old.Icon != now.Icon) lines.Add($"Achievement '{old.Id}': icon from {old.Icon} to {now.Icon}.");
         if (old.Enabled != now.Enabled) lines.Add($"Achievement '{old.Id}': from {(old.Enabled ? "on" : "off")} to {(now.Enabled ? "on" : "off")}.");
+        if (old.Title != now.Title) lines.Add($"Achievement '{old.Id}': title from {(old.Title ? "yes" : "no")} to {(now.Title ? "yes" : "no")}.");
         foreach (var locale in AchievementRules.Locales)
         {
             var before = old.Texts?.GetValueOrDefault(locale);

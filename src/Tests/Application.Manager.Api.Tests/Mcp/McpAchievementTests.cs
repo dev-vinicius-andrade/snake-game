@@ -1,5 +1,8 @@
+using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Application.Manager.Api.Accounts;
+using Application.Manager.Api.Rooms;
 using Application.Manager.Api.Mcp;
 using Application.Manager.Api.Persistence;
 using Application.Manager.Api.Tests.Persistence;
@@ -233,6 +236,102 @@ public sealed class McpAchievementTests
         var answer = await RefusedAsync(client, DoubleUp());
 
         Assert.Contains("no database to change", answer);
+    }
+
+    private static Dictionary<string, object?> ScoreKing(params (string Name, object? Value)[] more)
+    {
+        var arguments = Args(("id", "score-king"), ("icon", "game-icons:crown"), ("tier", "unique"), ("nameEn", "Score king"), ("conditions", new[] { Condition("bestScore", 50_000) }));
+        foreach (var (name, value) in more) arguments[name] = value;
+        return arguments;
+    }
+
+    private static JsonElement Listed(JsonElement answer, string id) => answer.GetProperty("achievements").EnumerateArray().Single(achievement => achievement.GetProperty("id").GetString() == id);
+
+    [Fact]
+    public async Task SaveAchievement_SetsAndClearsTheTitle_OfAUniqueRecord_AndTheAchievementsToolShowsIt()
+    {
+        using var database = new PersistenceTestHost();
+        await using var host = await McpTestHost.StartAsync(database: database.Factory, achievements: new EfAchievementCatalog(database.Factory, TimeProvider.System));
+        await using var client = await host.ClientAsync(McpTestHost.AdminKey);
+
+        var made = Json(await client.CallToolAsync("save_achievement", ScoreKing(("title", true))));
+        Assert.Contains("a title that passes on to whoever beats the record", string.Join("\n", made.GetProperty("summary").EnumerateArray().Select(line => line.GetString())));
+        Assert.Empty(Made(host, "score-king"));
+        await ConfirmAsync(client, ScoreKing(("title", true)));
+        Assert.True(Assert.Single(Made(host, "score-king")).Title);
+        Assert.True(Listed(Json(await client.CallToolAsync("achievements", Args(("pageSize", 100)))), "score-king").GetProperty("title").GetBoolean());
+
+        var kept = Json(await client.CallToolAsync("save_achievement", Args(("id", "score-king"), ("nameEn", "Record holder"))));
+        Assert.DoesNotContain("title", string.Join("\n", kept.GetProperty("summary").EnumerateArray().Select(line => line.GetString())));
+
+        var cleared = Args(("id", "score-king"), ("title", false));
+        var proposed = Json(await client.CallToolAsync("save_achievement", cleared));
+        Assert.Contains("Achievement 'score-king': title from yes to no.", string.Join("\n", proposed.GetProperty("summary").EnumerateArray().Select(line => line.GetString())));
+        Assert.True(Assert.Single(Made(host, "score-king")).Title);
+        await ConfirmAsync(client, cleared);
+
+        Assert.False(Assert.Single(Made(host, "score-king")).Title);
+        Assert.False(Listed(Json(await client.CallToolAsync("achievements", Args(("pageSize", 100)))), "score-king").GetProperty("title").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("epic", "bestScore")]
+    [InlineData("unique", "kills")]
+    public async Task SaveAchievement_ATitleThatIsNotOnAUniqueRecord_IsRefusedWithTheWordsOfTheAdminPage(string tier, string stat)
+    {
+        using var database = new PersistenceTestHost();
+        await using var host = await McpTestHost.StartAsync(database: database.Factory, achievements: new EfAchievementCatalog(database.Factory, TimeProvider.System));
+        await using var client = await host.ClientAsync(McpTestHost.AdminKey);
+
+        var answer = await RefusedAsync(client, ScoreKing(("tier", tier), ("title", true), ("conditions", new[] { Condition(stat, 50) })));
+
+        var request = new HttpRequestMessage(HttpMethod.Put, "/admin/achievements/score-king")
+        {
+            Content = JsonContent.Create(new { icon = "game-icons:crown", tier, title = true, conditions = new[] { new { stat, threshold = 50 } } }),
+        };
+        request.Headers.Add(AdminAuth.HeaderName, McpTestHost.SiteAdminKey);
+        var response = await host.Http.SendAsync(request);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var page = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("message").GetString()!;
+        Assert.Contains("a title is only for a unique one on a maximum", page);
+        Assert.Contains(page, answer);
+        Assert.Empty(Made(host, "score-king"));
+    }
+
+    [Fact]
+    public async Task Achievements_ListsTheSwitchedOffOnesToo_AsTheAdminPageDoes_WithEnabledAndWritable()
+    {
+        using var database = new PersistenceTestHost();
+        await using var host = await McpTestHost.StartAsync(database: database.Factory, achievements: new EfAchievementCatalog(database.Factory, TimeProvider.System));
+        await using var admin = await host.ClientAsync(McpTestHost.AdminKey);
+        await ConfirmAsync(admin, DoubleUp(("enabled", false)));
+        await ConfirmAsync(admin, ScoreKing());
+        await using var reader = await host.ClientAsync(McpTestHost.ReadKey);
+
+        var answer = Json(await reader.CallToolAsync("achievements", Args(("pageSize", 100))));
+
+        Assert.True(answer.GetProperty("writable").GetBoolean());
+        var off = Listed(answer, "double-up");
+        Assert.False(off.GetProperty("enabled").GetBoolean());
+        Assert.Equal(0, off.GetProperty("holders").GetInt32());
+        Assert.True(Listed(answer, "score-king").GetProperty("enabled").GetBoolean());
+        var request = new HttpRequestMessage(HttpMethod.Get, "/admin/achievements");
+        request.Headers.Add(AdminAuth.HeaderName, McpTestHost.SiteAdminKey);
+        var page = JsonDocument.Parse(await (await host.Http.SendAsync(request)).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(page.GetProperty("achievements").EnumerateArray().Select(entry => (entry.GetProperty("id").GetString(), entry.GetProperty("enabled").GetBoolean())),
+            answer.GetProperty("achievements").EnumerateArray().Select(entry => (entry.GetProperty("id").GetString(), entry.GetProperty("enabled").GetBoolean())));
+        Assert.Equal(page.GetProperty("achievements").GetArrayLength(), answer.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task Achievements_WithNoDatabase_SaysTheyCannotBeChanged()
+    {
+        await using var host = await McpTestHost.StartAsync();
+        await using var client = await host.ClientAsync(McpTestHost.ReadKey);
+
+        var answer = Json(await client.CallToolAsync("achievements", Args()));
+
+        Assert.False(answer.GetProperty("writable").GetBoolean());
     }
 
     [Fact]
