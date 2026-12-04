@@ -159,5 +159,19 @@ appsettings, not inside `AppSettings`.
 | StorePath | The JSON file the accounts are kept in (env `AccountsConfiguration__StorePath`). Empty: memory only, the accounts are gone at restart | "" | false |
 | StatsPath | The JSON file the players' stats and unlocked achievements are kept in (env `AccountsConfiguration__StatsPath`, see [ACHIEVEMENTS.md](../ACHIEVEMENTS.md)). Empty: memory only, the stats are gone at restart | "" | false |
 
+## Game Styles Configuration
+Where the game styles are read from (see [GAME_STYLES.md](../GAME_STYLES.md)): a folder of a GitHub repository, read live through the contents API and
+`raw.githubusercontent.com`. At the root of the appsettings, not inside `AppSettings` (env `GameStylesConfiguration__Branch` and so on).
+
+| Property | Description | Default Value | Required |
+| --- | --- | --- | --- |
+| Owner | The owner of the repository | dev-vinicius-andrade | false |
+| Repo | The repository | snake-game | false |
+| Branch | The branch the styles are read from | main | false |
+| Path | The folder of the styles | game-styles | false |
+| CacheSeconds | How long the list of styles is kept before GitHub is asked again (0 to 86400) | 300 | false |
+| TimeoutSeconds | How long one read of the folder may take before it is given up and the last list kept as stale (1 to 120) | 10 | false |
+| Token | A GitHub token, sent only to GitHub. Not needed for the public repository | null | false |
+
 
 

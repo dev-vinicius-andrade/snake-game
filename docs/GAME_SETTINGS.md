@@ -194,6 +194,9 @@ are refused when the config moved on since their summary, and the custom events'
 
 ### Presets, export, import, change log
 
+(Named configurations of the whole game, settings and rule mechanics, kept as files in the repository and read live from GitHub are **game styles**:
+[GAME_STYLES.md](GAME_STYLES.md). Unlike a preset, a style puts every setting it leaves out back to its default.)
+
 `GameSettingsTransfer` and `GameSettingsHistory`, behind these routes and the MCP tools alike. Applying a preset and importing are **one change** through
 `GameSettingsService` (all or nothing, validated as a PATCH, on `expectedRevision`, logged as `apply_game_preset` / `import_game_settings`).
 

@@ -92,7 +92,8 @@ Some game settings are **owner only** (the Bots category, [GAME_SETTINGS.md](GAM
   migration adds it as false). To give an existing admin key the owner's reach, make a new one and revoke the old.
 - What such a key may do more, all through the same services as the Rules tab: see and change the owner-only settings with the game settings tools
   (`game_settings_schema`, `game_settings`, `check_game_settings`, `evaluate_game_formula`, `change_game_settings`, `reset_game_settings`), the presets and
-  the export and import (`game_presets`, `save_game_preset`, `apply_game_preset`, `export_game_settings`, `import_game_settings`), read their lines in
+  the export and import (`game_presets`, `save_game_preset`, `apply_game_preset`, `export_game_settings`, `import_game_settings`), the game styles
+  (`game_style`, `export_game_style`, `apply_game_style`: [GAME_STYLES.md](GAME_STYLES.md)), read their lines in
   `game_setting_changes` and `mcp_changes`, and see and call the owner-only generated tools (`rules_bots`, `change_rules_bots`). Nothing else: it does not put a
   custom event Live (that stays the owner's on the admin page) and makes, lists or revokes no key.
 - For **every other key** nothing changes: an owner-only setting or tool is not in anything it lists or reads, a call names it as an unknown setting or tool,
@@ -226,6 +227,11 @@ A first call changes nothing and is not kept; a second call with a token that is
 | `apply_game_preset` | write | changes the settings to a preset's values as one change (as `change_game_settings`): the summary is each value old to new, `skipped` lists its keys that are no setting any more; the confirm saves exactly what the summary showed |
 | `delete_game_preset` | write | deletes a preset; one that holds owner-only settings only with the owner's key; the settings in force do not change |
 | `import_game_settings` | write | `settings`: an export; one change, all or none, keys that are not a setting left out and listed as `skipped`, settings it does not hold kept |
+| `game_styles` | read | the game styles ([GAME_STYLES.md](GAME_STYLES.md)) read live from the repository's `game-styles/` on GitHub: id, name and description (en, pt), `valid` and every error of an invalid one, `sha`, when they were read (`fetchedAt`) and `stale` (with a `note`) when GitHub did not answer since and the list is the last one read |
+| `game_style` | read | `id`: the style's settings by key and rule mechanics, and `diff`, what applying it would change now: `settingsChanged`, each setting old to new, `rulesAdded` / `rulesChanged` / `rulesRemoved` (ids), `errors`, `ownerOnlyKept` |
+| `export_game_style` | read | `id`, optional `nameEn`, `namePt`, `descriptionEn`, `descriptionPt`: the game in force (every setting the key sees and the rule mechanics) as `{ fileName: "game-styles/<id>.json", text }`, the file to commit |
+| `apply_game_style` | write | `id`: one change, all or none: the style's settings, every other setting back to its default, its rule mechanics replacing the ones in force (a same rule keeps its version, a changed one gets the next). The summary says so first, then each setting old to new and each rule added, changed or removed; for a key that does not speak for the owner the owner-only settings stay as they are. The confirm applies exactly the plan shown, on its revision |
+| `refresh_game_styles` | write level, one call | reads the styles again from GitHub now (after a merge) instead of waiting for the cache; answers as `game_styles`; changes nothing in the game. Admin key only, but takes one call |
 | `rule_mechanics` | read | the rule mechanics ([RULE_MECHANICS.md](RULE_MECHANICS.md)) in the order they were made, each in full (the shape `save_rule_mechanic` takes), the `revision`, and each rule's own pair of tools |
 | `rule_mechanic_options` | read | what a rule is made of: the `options` of `GET /admin/rule-mechanics/options` (triggers and their inputs, common inputs, effects and their fields, targets, statuses, power-up kinds, the settings an expression may read, every limit), the fields of a rule and of an effect, the expression language, and a valid example |
 | `rule_rewards` | read | the coins and experience the `GiveCoins` / `GiveXp` effects paid ([RULE_MECHANICS.md](RULE_MECHANICS.md#coins-and-experience-in-the-report)): `caps` (per firing, per life, per account and UTC day; fixed in code) and `today` (UTC): for coins and for experience, how many accounts were paid, how much in all, how many reached the cap of the day. Counts only: no account, name or id |
@@ -300,6 +306,11 @@ go through `GameSettingsTransfer`, the service of the Rules tab's routes: applyi
 too. `game_setting_changes` reads the same change log by key. For a key that does not speak for the owner, an owner-only setting is in none of their
 answers, a preset it saves holds only what it sees (replacing an owner's keeps the owner-only values), and applying an owner's preset leaves those settings as
 they are, without naming them; an admin key the owner made works with them as the Rules tab does for the owner.
+
+Game styles (`game_styles`, `game_style`, `export_game_style`, `apply_game_style`, `refresh_game_styles`, [GAME_STYLES.md](GAME_STYLES.md)) go through
+`GameStyles`, the service of the Rules tab's Styles menu. Applying one is one change through `GameSettingsService.ReplaceAll` (`McpGameSettingsWrites.Planned`
+with the style's rule mechanics), logged as `apply_game_style`; `game_setting_changes` shows a non-owner its rule lines (`Rule mechanic 'x' added.`) and never an
+owner-only value. The styles are read from GitHub only by these tools and the style routes, cached, never in the way of anything else.
 
 ## Generated tools
 

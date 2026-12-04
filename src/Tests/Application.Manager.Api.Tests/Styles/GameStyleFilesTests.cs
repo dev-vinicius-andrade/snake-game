@@ -54,6 +54,18 @@ public sealed class GameStyleFilesTests
         Assert.Empty(Directory.EnumerateDirectories(FolderPath()));
     }
 
+    [Fact]
+    public void TheExampleOfTheDocs_HoldsUp()
+    {
+        var doc = File.ReadAllText(Path.Combine(Path.GetDirectoryName(FolderPath())!, "docs", "GAME_STYLES.md"));
+        var start = doc.IndexOf("```json", StringComparison.Ordinal) + "```json".Length;
+        var example = doc[start..doc.IndexOf("```", start, StringComparison.Ordinal)];
+
+        var entry = GameStyleFiles.Read("big-maps.json", example);
+
+        Assert.True(entry.Valid, string.Join(" ", entry.Errors.Select(error => $"{error.Key}: {error.Message}")));
+    }
+
     /// <summary>Set UPDATE_GAME_STYLES=1 to write classic.json again: every setting at its default, no rule mechanics.</summary>
     [Fact]
     public void Classic_IsThere_WithEverySettingAndNoRuleMechanics()
