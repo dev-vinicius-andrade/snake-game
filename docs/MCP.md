@@ -497,6 +497,16 @@ The dialog of a new key on the MCP tab shows this command with the new key alrea
 
 A client that cannot send a fixed header (one that only does OAuth) cannot use this server as it is.
 
+### From a shell (scripts for agents)
+
+`scripts/mcp/mcp.sh` (bash) and `scripts/mcp/mcp.ps1` (PowerShell 5.1 and 7) do the same thing without an MCP client:
+`check` (is the server there and the key good), `tools` (the tools this key may call, read or WRITE), `describe <tool>` (its input
+schema), `call <tool> '<json>'`, and `register [name]` (adds the server to Claude Code at local scope, so the key stays out of the repo).
+
+They take the address and key from `SNAKE_MCP_URL` and `SNAKE_MCP_KEY`, from the environment first, then from `scripts/mcp/.env`
+(ignored by git; copy `scripts/mcp/.env.example`), and else read the key from gopass at the path in `SNAKE_MCP_GOPASS`. The key is
+never printed. A 404 means MCP is off (no key works yet) or a wrong address; a 401 means the key was refused.
+
 ## The minimap has no tool
 
 The minimap (a map in the HUD, [GAME_DESIGN.md](GAME_DESIGN.md#5b-the-minimap)) shows what the game state already has and no admin can
