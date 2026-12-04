@@ -84,11 +84,19 @@ async function reload() {
 
 /** A status change is on its way: the status menus wait for it (F2). */
 const statusBusy = ref(false);
+/** How the last status change from the list ended, so a failure is not silent (F1). */
+const statusOutcome = ref<string>("");
 
 async function changeStatus(id: string, status: RuleStatus) {
   statusBusy.value = true;
+  statusOutcome.value = "";
   try {
-    if ((await props.mechanics.setStatus(id, status)).outcome === "done" && id === selectedId.value) formRound.value++;
+    const result = await props.mechanics.setStatus(id, status);
+    if (result.outcome === "done") {
+      if (id === selectedId.value) formRound.value++;
+    } else {
+      statusOutcome.value = getText({ key: `admin.mechanics.outcomes.${result.outcome}` });
+    }
   } finally {
     statusBusy.value = false;
   }
@@ -127,6 +135,7 @@ onMounted(() => void props.mechanics.load());
       />
     </template>
     <template v-else>
+      <div v-if="statusOutcome" class="text-error mb-2" role="alert" data-test="mechanics-status-outcome">{{ statusOutcome }}</div>
       <div class="d-flex flex-wrap align-center ga-2 mb-2">
         <VBtn size="small" color="primary" :disabled="full" data-test="mechanic-add" @click="add">{{ getText({ key: "admin.mechanics.add" }) }}</VBtn>
         <span v-if="full" class="text-caption">{{ getText({ key: "admin.mechanics.full", params: { max: mechanics.options.value.limits.maxRules } }) }}</span>
