@@ -1,5 +1,6 @@
 import { EditorView } from "codemirror";
 import { describe, expect, it } from "vitest";
+import { polyfillTextRanges } from "@/test/gameplayFixtures";
 import { mountAdmin, settle } from "@/test/mountAdmin";
 import ScriptEditor from "./ScriptEditor.vue";
 
@@ -7,6 +8,8 @@ import ScriptEditor from "./ScriptEditor.vue";
  * The code editor of a perk script (CodeMirror). jsdom cannot type into CodeMirror's editable area as a keyboard does, so an edit is made the way
  * CodeMirror makes one from a key press: a change dispatched on the editor's view, found from its element.
  */
+polyfillTextRanges();
+
 async function mountEditor(props: { modelValue: string; label?: string }) {
   const wrapper = mountAdmin(ScriptEditor, { props });
   await settle();

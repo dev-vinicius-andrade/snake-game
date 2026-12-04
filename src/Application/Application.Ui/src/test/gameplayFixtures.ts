@@ -102,5 +102,15 @@ export async function fakeGameplay(http = fakeGameplayHttp(), load = true) {
   return { gameplay, http };
 }
 
+/**
+ * jsdom lays nothing out, and its Range has no client rects; CodeMirror (the perk script editor) measures text with them after each render and logs
+ * an error when it cannot. Ranges answer with no rects here, which CodeMirror takes as text not shown.
+ */
+export function polyfillTextRanges() {
+  const empty = () => Object.assign([], { item: () => null }) as unknown as DOMRectList;
+  Range.prototype.getClientRects ??= empty;
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect(0, 0, 0, 0);
+}
+
 /** What the last save sent. */
 export const lastSaved = (http: ReturnType<typeof fakeGameplayHttp>) => http.put.mock.calls[http.put.mock.calls.length - 1][2] as GameplayConfig & Record<string, unknown>;
