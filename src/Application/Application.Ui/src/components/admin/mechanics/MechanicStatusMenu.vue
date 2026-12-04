@@ -20,10 +20,14 @@ function pick(status: RuleStatus) {
 <template>
   <VMenu :disabled="disabled">
     <template #activator="{ props: activator }">
-      <VChip v-bind="activator" size="small" label :color="COLORS[status]" :class="{ 'status-live': status === 'Live' }" :data-status="status" data-test="mechanic-status" @click.stop>
-        {{ getText({ key: `admin.mechanics.status.${status}` }) }}
-        <VIcon end size="small">mdi-menu-down</VIcon>
-      </VChip>
+      <VTooltip :text="getText({ key: `admin.mechanics.statusHint.${status}` })" location="bottom" max-width="320">
+        <template #activator="{ props: tooltip }">
+          <VChip v-bind="{ ...activator, ...tooltip }" size="small" label :color="COLORS[status]" :class="{ 'status-live': status === 'Live' }" :data-status="status" data-test="mechanic-status" @click.stop>
+            {{ getText({ key: `admin.mechanics.status.${status}` }) }}
+            <VIcon end size="small">mdi-menu-down</VIcon>
+          </VChip>
+        </template>
+      </VTooltip>
     </template>
     <VList density="compact" max-width="320">
       <VListItem v-for="choice in RULE_STATUSES" :key="choice" :active="choice === status" :data-test="`mechanic-status-${choice}`" @click="pick(choice)">
