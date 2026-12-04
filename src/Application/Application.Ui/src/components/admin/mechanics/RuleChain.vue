@@ -35,7 +35,6 @@ const emit = defineEmits<{ (event: "open", part: ChainPart): void; (event: "add"
           :title="getText({ key: 'admin.mechanics.chain.add' })"
           data-test="mechanic-add-effect"
           @click="emit('add')"
-          @keydown.enter.prevent="canAdd && emit('add')"
         >
           +
         </button>

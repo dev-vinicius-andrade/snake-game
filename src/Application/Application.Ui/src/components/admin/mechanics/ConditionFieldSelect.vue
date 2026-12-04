@@ -19,7 +19,7 @@ const items = computed(() => {
         ? getText({ key: field.source === "moment" ? "admin.mechanics.builder.fieldsMoment" : "admin.mechanics.builder.fieldsSettings" })
         : "",
   }));
-  return props.fields.some((field) => field.name === props.name) ? listed : [...listed, { value: props.name, title: props.name, header: "" }];
+  return props.fields.some((field) => field.name === props.name) ? listed : [...listed, { value: props.name, title: `${props.name} (${getText({ key: "admin.mechanics.builder.unknownField" })})`, header: "" }];
 });
 
 function pick(name: string) {
