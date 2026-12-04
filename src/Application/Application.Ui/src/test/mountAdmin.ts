@@ -15,12 +15,12 @@
  * - Mock what the component asks the network for at the module boundary: the composable's `http` option, or `vi.mock` of the composable.
  * - Dialogs and menus render in an overlay outside the wrapper: look for them with `bodyFind` / `bodyFindAll`.
  * - `settle()` waits for pending promises and a render, after an action that calls something async.
- * - Every wrapper is unmounted, and the page emptied, after each test.
+ * - Every wrapper is unmounted, and the element it was mounted in removed, after each test.
  */
 import { DOMWrapper, enableAutoUnmount, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { afterEach } from "vitest";
-import { nextTick, type Component } from "vue";
+import { nextTick, type App, type Component, type Plugin } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import type { AppLocale } from "@/locales/locale";
 import i18n from "@/plugins/i18n";
@@ -66,12 +66,27 @@ function polyfillBrowser() {
   }
 }
 
+/** The elements components were mounted in, removed after each test. Vuetify keeps its overlay container, so the page is not wiped. */
+const hosts: HTMLElement[] = [];
+
 polyfillBrowser();
 enableAutoUnmount(afterEach);
 afterEach(() => {
-  if (typeof document !== "undefined") document.body.innerHTML = "";
+  hosts.splice(0).forEach((host) => host.remove());
   i18n.global.locale.value = "en";
 });
+
+/**
+ * The app's i18n, installed so that unmounting the component does not end it. vue-i18n stops its global scope when an app that installed
+ * it unmounts; the site never unmounts its app, but every spec does, and the language could then no longer change for the next mount.
+ */
+const appI18n: Plugin = {
+  install(app: App) {
+    const unmount = app.unmount;
+    void i18n.install(app);
+    app.unmount = unmount;
+  },
+};
 
 /** A router that is never at a page of the site: enough for components that read the route or link somewhere. */
 export function memoryRouter(): Router {
@@ -80,12 +95,14 @@ export function memoryRouter(): Router {
 
 export function mountAdmin(component: Component, options: MountAdminOptions = {}): VueWrapper {
   i18n.global.locale.value = options.locale ?? "en";
+  const host = document.body.appendChild(document.createElement("div"));
+  hosts.push(host);
   return mount(component as never, {
     props: options.props as never,
     slots: options.slots as never,
-    attachTo: document.body.appendChild(document.createElement("div")),
+    attachTo: host,
     global: {
-      plugins: [createPinia(), memoryRouter(), i18n, vuetify],
+      plugins: [createPinia(), memoryRouter(), appI18n, vuetify],
       stubs: options.stubs as never,
       provide: options.provide as never,
     },

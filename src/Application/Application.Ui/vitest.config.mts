@@ -33,5 +33,7 @@ export default defineConfig({
       ["src/views/**/*.spec.ts", "jsdom"],
     ],
     include: ["src/**/*.spec.ts"],
+    // Vuetify's components import their CSS, which node cannot load: run them through vite, which drops it (`styles: "none"`).
+    server: { deps: { inline: ["vuetify"] } },
   },
 });

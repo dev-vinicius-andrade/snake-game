@@ -76,7 +76,10 @@ it("asks to save", async () => {
 
 - Test what a user sees and does: find elements by `data-test`, role or text; assert the DOM and the emitted events, not the component's
   internals. No snapshot-only specs.
-- Mock the network at the module boundary: give a composable a fake `http` (most take one), or `vi.mock` the composable module.
+- Mock the network at the module boundary: give a composable a fake `http` when the spec creates it (most take one); when the component
+  creates it with no options, fake axios with `src/test/fakeAxios.ts` (routes by method and path, requests kept in `calls`).
+  Avoid `vi.mock` of a composable with `importOriginal`: auto-imports tie some composables in a cycle (`useAccount` gets `call` from
+  `useGameSettings`), and the mock then waits for itself and the run hangs. A `vi.mock` that replaces a module whole is fine.
 - Dialogs, menus and tooltips render outside the wrapper: find them with `bodyFind` / `bodyFindAll`.
 - After an action that calls something async, `await settle()`. Composables that wait before calling the server (checks, previews) are
   driven with `vi.useFakeTimers()` and `vi.advanceTimersByTimeAsync`.
