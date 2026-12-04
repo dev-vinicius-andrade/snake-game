@@ -62,7 +62,11 @@ function itemWords(item: ConditionItem, fields: readonly ConditionField[], words
 function groupWords(group: ConditionGroup, fields: readonly ConditionField[], words: ConditionSummaryWords): string {
   if (group.items.length === 0) return words.always;
   if (group.items.length === 1) return itemWords(group.items[0], fields, words);
-  return group.mode === "any" ? words.anyOf(group.items.length) : words.allOf(group.items.length);
+  // Show the first row so the admin sees what the group contains, then "+N more" for the rest.
+  const first = itemWords(group.items[0], fields, words);
+  const remaining = group.items.length - 1;
+  const prefix = group.mode === "any" ? words.anyOf(group.items.length) : words.allOf(group.items.length);
+  return `${prefix}: ${first} +${remaining}`;
 }
 
 /** The summary of a `when` text: by the builder's model when it can show it, else the text shortened. */

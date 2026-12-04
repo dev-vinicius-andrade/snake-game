@@ -49,9 +49,9 @@ describe("conditionSummary", () => {
   });
 
   it("counts the items of a box of several", () => {
-    expect(summary("(mass > 1) * (otherMass > 1)")).toBe("all of 2");
-    expect(summary("max(mass > 1, otherMass > 1, boosting == 1)")).toBe("any of 3");
-    expect(summary("(mass > 1) * max(otherMass > 1, boosting == 1)")).toBe("all of 2");
+    expect(summary("(mass > 1) * (otherMass > 1)")).toBe("all of 2: My mass > 1 +1");
+    expect(summary("max(mass > 1, otherMass > 1, boosting == 1)")).toBe("any of 3: My mass > 1 +2");
+    expect(summary("(mass > 1) * max(otherMass > 1, boosting == 1)")).toBe("all of 2: My mass > 1 +1");
   });
 
   it("names a field the trigger does not offer by its name", () => {
@@ -73,8 +73,8 @@ describe("conditionSummary", () => {
     expect(conditionSummary("", fields, words)).toBe("Sempre");
     expect(conditionSummary("otherMass >= 2 * mass", fields, words)).toBe("Massa da outra cobra ≥ 2 × Minha massa");
     expect(conditionSummary("boosting == 0", fields, words)).toBe("Acelerando é não");
-    expect(conditionSummary("(mass > 1) * (otherMass > 1)", fields, words)).toBe("todas de 2");
-    expect(conditionSummary("max(mass > 1, otherMass > 1)", fields, words)).toBe("qualquer de 2");
+    expect(conditionSummary("(mass > 1) * (otherMass > 1)", fields, words)).toBe("todas de 2: Minha massa > 1 +1");
+    expect(conditionSummary("max(mass > 1, otherMass > 1)", fields, words)).toBe("qualquer de 2: Minha massa > 1 +1");
   });
 });
 

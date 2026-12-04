@@ -9,6 +9,15 @@
         "value": "roboto",
         "createdAt": "2026-12-04T03:43:59.074Z",
         "reason": "incumbent site-wide body font (Vuetify default, loaded in plugins/webfontloader.ts) recorded as Body in DESIGN.md; changing it is a site-wide decision, not this box's"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/itch-page.html"
+        ],
+        "createdAt": "2026-12-04T04:38:35.005Z",
+        "reason": "DESIGN.md One Meaning Rule: green (#4ade80) is action/player, red (#f87171) is harm; both used as decorative heading accents on #0b0d17, exceed WCAG AA 3:1 for large text per design system"
       }
     ]
   }
