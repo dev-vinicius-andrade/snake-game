@@ -88,6 +88,7 @@ public sealed class McpNeverExposeTests
             ("player_profile", new() { ["key"] = botKey }),
             ("achievements", new()),
             ("cosmetics", new()),
+            ("cosmetic_drop_samples", new()),
             ("cosmetics", new() { ["kind"] = "music" }),
             ("cosmetics", new() { ["kind"] = "background", ["skip"] = 1, ["take"] = 3 }),
             ("perf_reports", new()),

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Application.Manager.Api.Accounts;
+using Application.Manager.Api.Controllers;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -10,7 +11,7 @@ namespace Application.Manager.Api.Mcp.Tools;
 /// switched-off cosmetics included, and holds nothing about any account: who owns or wears what is private.
 /// </summary>
 [McpServerToolType]
-public sealed class CosmeticReadTools(ICosmeticCatalog catalog)
+public sealed class CosmeticReadTools(ICosmeticCatalog catalog, IServiceProvider services)
 {
     public const int DefaultTake = 50;
     public const int MaxTake = 100;
@@ -58,4 +59,14 @@ public sealed class CosmeticReadTools(ICosmeticCatalog catalog)
             }).ToList(),
         });
     }
+
+    [McpServerTool(Name = "cosmetic_drop_samples", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
+    [Description("What the daily cosmetic drops would make today (UTC) and on the days after it, without making anything: for each day its date and the cosmetics, with "
+                 + "id, kind, price, colours, step, enabled, names, style, unlockedBy, until (when it leaves the shop) and unique (the one with a single copy). The same as the "
+                 + "Samples of the admin page's cosmetics tab, worked out from the cosmetic drop settings in force (the cosmeticDrops settings of the game settings, category Coins). "
+                 + "Nothing about any account.")]
+    public CallToolResult CosmeticDropSamples(
+        [Description("How many days, from today: 1 to 14. Default 7.")] int days = 7)
+        => McpResults.Ok(AdminCosmeticsController.SamplesOf(services.GetService<TimeProvider>() ?? TimeProvider.System,
+            (services.GetService<AccountSettings>() ?? AccountSettings.Defaults).CosmeticDrops, days));
 }

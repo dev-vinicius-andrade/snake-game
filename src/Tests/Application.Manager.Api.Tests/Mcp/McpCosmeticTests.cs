@@ -193,6 +193,33 @@ public sealed class McpCosmeticTests
         Assert.Equal(99, catalog.All().Single(item => item.Id == "eat-bubble").Price);
     }
 
+    [Theory]
+    [InlineData(McpTestHost.ReadKey, 3, 3)]
+    [InlineData(McpTestHost.AdminKey, 99, 14)]
+    [InlineData(McpTestHost.ReadKey, 0, 1)]
+    public async Task CosmeticDropSamples_AnswersWhatTheAdminPagesSamplesAnswer_AndMakesNothing(string key, int days, int expected)
+    {
+        await using var host = await McpTestHost.StartAsync();
+        var catalog = host.Services.GetRequiredService<ICosmeticCatalog>();
+        var before = catalog.All().Count;
+        await using var client = await host.ClientAsync(key);
+
+        var answer = Json(await client.CallToolAsync("cosmetic_drop_samples", Args(("days", days))));
+
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/admin/cosmetics/samples?days={days}");
+        request.Headers.Add(Application.Manager.Api.Rooms.AdminAuth.HeaderName, McpTestHost.SiteAdminKey);
+        var page = JsonDocument.Parse(await (await host.Http.SendAsync(request)).Content.ReadAsStringAsync()).RootElement;
+        static IEnumerable<string> Flat(JsonElement body) => body.GetProperty("days").EnumerateArray().SelectMany(day =>
+            day.GetProperty("cosmetics").EnumerateArray().Select(item =>
+                $"{day.GetProperty("day").GetString()} {item.GetProperty("id").GetString()} {item.GetProperty("kind").GetString()} {item.GetProperty("price").GetInt32()} "
+                + $"{string.Join(",", item.GetProperty("colors").EnumerateArray().Select(colour => colour.GetString()))} {item.GetProperty("unique").GetBoolean()}"));
+        Assert.Equal(expected, answer.GetProperty("days").GetArrayLength());
+        Assert.Equal("2026-12-01", answer.GetProperty("days")[0].GetProperty("day").GetString());
+        Assert.NotEmpty(Flat(answer));
+        Assert.Equal(Flat(page), Flat(answer));
+        Assert.Equal(before, catalog.All().Count);
+    }
+
     [Fact]
     public async Task AnAppliedChange_IsKeptInTheHistory_WithTheLabelAndNoSecret()
     {

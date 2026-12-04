@@ -168,7 +168,8 @@ which answers those whether they are on sale or not. The site does that by itsel
 for what the renderer does not find).
 
 The admin page shows what would be made in the days to come (**Samples**, `GET /admin/cosmetics/samples?days=7`, 14 at most) without
-making it, also while making is off: the way to judge how made cosmetics look before switching them on. A made cosmetic can be changed
+making it, also while making is off: the way to judge how made cosmetics look before switching them on (the MCP tool `cosmetic_drop_samples` answers the same,
+[MCP.md](MCP.md)). A made cosmetic can be changed
 or switched off there like any other; when it leaves the shop and that it has one copy stay as made.
 
 ## HTTP (manager)

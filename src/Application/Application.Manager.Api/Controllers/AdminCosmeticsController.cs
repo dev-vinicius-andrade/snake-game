@@ -64,18 +64,25 @@ public sealed class AdminCosmeticsController(ICosmeticCatalog catalog, AccountSe
     /// on, and to see what is coming.
     /// </summary>
     [HttpGet("samples")]
-    public IActionResult Samples([FromQuery] int days = 7)
+    public IActionResult Samples([FromQuery] int days = 7) => Ok(SamplesOf(time ?? TimeProvider.System, Drops, days));
+
+    /// <summary>
+    /// The answer of <see cref="Samples"/>: what would be made on each of <paramref name="days"/> days (1 to <see cref="MaxSampleDays"/>) from today (UTC), made
+    /// nowhere. The MCP tool <c>cosmetic_drop_samples</c> answers with this too, so the page and the tool cannot differ.
+    /// </summary>
+    public static object SamplesOf(TimeProvider time, CosmeticDropOptions drops, int days)
     {
-        var today = DateOnly.FromDateTime((time ?? TimeProvider.System).GetUtcNow().UtcDateTime);
-        var drops = Drops;
-        return Ok(new
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(drops);
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        return new
         {
             days = Enumerable.Range(0, Math.Clamp(days, 1, MaxSampleDays)).Select(ahead => today.AddDays(ahead)).Select(day => new
             {
                 day = day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
                 cosmetics = CosmeticGenerator.ForDay(day, drops).Select(Listed),
-            }),
-        });
+            }).ToList(),
+        };
     }
 
     /// <summary>Every cosmetic (the switched off ones too), the kinds there are, and whether they can be changed at all.</summary>
