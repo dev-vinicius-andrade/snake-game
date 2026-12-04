@@ -625,6 +625,7 @@ export const messages = {
       add: "Nova mecânica",
       full: "No máximo {max} mecânicas.",
       empty: "Nenhuma mecânica ainda.",
+      emptyFirst: "Nenhuma mecânica ainda. O botão Nova mecânica cria a primeira regra.",
       filterStatus: "Mostrar status",
       filterEmpty: "Nenhuma mecânica com este status.",
       pick: "Escolha uma mecânica da lista, ou crie uma nova.",

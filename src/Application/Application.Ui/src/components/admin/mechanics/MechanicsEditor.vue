@@ -153,7 +153,7 @@ onMounted(() => void props.mechanics.load());
         class="mb-2"
         data-test="mechanic-status-filter"
       />
-      <div v-if="rows.length === 0 && !loading" class="my-3">{{ getText({ key: "admin.mechanics.empty" }) }}</div>
+      <div v-if="rows.length === 0 && !loading" class="my-3">{{ getText({ key: "admin.mechanics.emptyFirst" }) }}</div>
       <div v-else-if="filteredRows.length === 0" class="my-3" data-test="mechanics-filter-empty">{{ getText({ key: "admin.mechanics.filterEmpty" }) }}</div>
       <MechanicList
         v-else

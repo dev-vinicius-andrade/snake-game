@@ -626,6 +626,7 @@ export const messages = {
       add: "New mechanic",
       full: "At most {max} mechanics.",
       empty: "No mechanics yet.",
+      emptyFirst: "No mechanics yet. New mechanic makes your first rule.",
       filterStatus: "Show status",
       filterEmpty: "No mechanic with this status.",
       pick: "Pick a mechanic from the list, or make a new one.",
