@@ -64,6 +64,14 @@ const openEffect = computed(() => effectIndexOf(openPart.value));
 const close = () => (openPart.value = null);
 
 const problemMap = computed(() => problemsByPath(checker.problems.value));
+/** The marks the chain shows: a check that answers while a dialog edits the rule waits, so boxes do not shift under the admin (F17). */
+const settledProblems = ref<string[]>(checker.problems.value);
+watch(checker.problems, (problems) => {
+  if (openPart.value === null) settledProblems.value = problems;
+});
+watch(openPart, () => {
+  if (openPart.value === null) settledProblems.value = checker.problems.value;
+});
 const problemOf = (path: string) => fieldProblem(problemMap.value, path);
 const shown = computed(() => shownPaths(draft.value, options.value));
 /** The problems no box holds: those of the effects as a whole, then those no field shows, each with the part that owns it when one does. */
@@ -86,7 +94,7 @@ const idError = computed(() => {
 });
 
 const marked = computed(() => {
-  const parts = partsWithProblems(problemMap.value, shown.value);
+  const parts = partsWithProblems(problemsByPath(settledProblems.value), shown.value);
   if (idError.value) parts.add("identity");
   return parts;
 });
