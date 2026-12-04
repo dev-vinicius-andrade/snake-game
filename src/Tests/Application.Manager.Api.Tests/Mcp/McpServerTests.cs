@@ -10,12 +10,12 @@ namespace Application.Manager.Api.Tests.Mcp;
 /// <summary>The MCP server of the manager end to end (docs/MCP.md): switched on by a key, behind the key check, read and admin levels, the two-call writes.</summary>
 public sealed class McpServerTests
 {
-    private static readonly string[] ReadTools = ["achievements", "check_game_settings", "check_rule_mechanic", "control_preferences_summary", "cosmetic_drop_samples", "cosmetics", "custom_event", "custom_event_options", "custom_events", "evaluate_game_formula", "evaluate_rule_expression", "export_game_settings", "game_presets", "game_setting_changes", "game_settings", "game_settings_schema", "gameplay_config", "icons", "kept_lives", "mcp_changes", "perf_reports", "player_profile", "rankings", "roles", "rooms", "rule_mechanic_options", "rule_mechanics", "rule_rewards", "server_health", "skill_tree", "survival_settings"];
+    private static readonly string[] ReadTools = ["achievements", "check_game_settings", "check_rule_mechanic", "control_preferences_summary", "cosmetic_drop_samples", "cosmetics", "custom_event", "custom_event_options", "custom_events", "evaluate_game_formula", "evaluate_rule_expression", "export_game_settings", "export_game_style", "game_presets", "game_setting_changes", "game_settings", "game_settings_schema", "game_style", "game_styles", "gameplay_config", "icons", "kept_lives", "mcp_changes", "perf_reports", "player_profile", "rankings", "roles", "rooms", "rule_mechanic_options", "rule_mechanics", "rule_rewards", "server_health", "skill_tree", "survival_settings"];
 
     private static readonly string[] WriteTools =
     [
-        "add_perk", "add_prize", "apply_game_preset", "change_bounty", "change_game_settings", "change_perk", "change_perk_options", "change_private_rooms", "change_prize", "change_turret", "change_vault",
-        "change_world_event", "change_zone", "check_custom_event", "delete_custom_event", "delete_game_preset", "delete_rule_mechanic", "import_game_settings", "remove_perk", "remove_prize", "remove_reward",
+        "add_perk", "add_prize", "apply_game_preset", "apply_game_style", "change_bounty", "change_game_settings", "change_perk", "change_perk_options", "change_private_rooms", "change_prize", "change_turret", "change_vault",
+        "change_world_event", "change_zone", "check_custom_event", "delete_custom_event", "delete_game_preset", "delete_rule_mechanic", "import_game_settings", "refresh_game_styles", "remove_perk", "remove_prize", "remove_reward",
         "reset_game_settings", "save_achievement", "save_cosmetic", "save_custom_event", "save_game_preset", "save_reward", "save_rule_mechanic", "set_custom_event_status",
         "set_rule_mechanic_status", "start_custom_event", "switch_prizes", "switch_world_event",
     ];

@@ -27,6 +27,7 @@ public static class McpToolGate
         typeof(RoleReadTools),
         typeof(GameSettingsReadTools),
         typeof(GamePresetReadTools),
+        typeof(GameStyleReadTools),
         typeof(RuleMechanicReadTools),
         typeof(RuleRewardReadTools),
         typeof(WorldEventWriteTools),
@@ -38,6 +39,7 @@ public static class McpToolGate
         typeof(CosmeticWriteTools),
         typeof(GameSettingsWriteTools),
         typeof(GamePresetWriteTools),
+        typeof(GameStyleWriteTools),
         typeof(RuleMechanicWriteTools),
     ];
 

@@ -163,7 +163,9 @@ public sealed class McpHistoryTests
     {
         using var database = new PersistenceTestHost();
         await using var host = await McpTestHost.StartAsync(database: database.Factory, achievements: new Application.Manager.Api.Persistence.EfAchievementCatalog(database.Factory, TimeProvider.System),
-            cosmetics: new Application.Manager.Api.Persistence.EfCosmeticCatalog(database.Factory, TimeProvider.System));
+            cosmetics: new Application.Manager.Api.Persistence.EfCosmeticCatalog(database.Factory, TimeProvider.System),
+            configure: services => services.AddSingleton<IGameStylesSource>(new Styles.MemoryGameStylesSource().Add(Styles.GameStyleTestFiles.Entry("four",
+                new Dictionary<string, object> { ["snakeRules.shotCostMass"] = 4 }))));
         var privateRoom = SeedPrivateRoom(host);
         host.Services.GetRequiredService<CustomEventsAdmin>().Save(Rush(), Owner);
         var prize = host.Store.Current.Config.Prize.Definitions().First().Id;
@@ -203,6 +205,7 @@ public sealed class McpHistoryTests
             ("apply_game_preset", Args(("name", "three"))),
             ("import_game_settings", Args(("settings", new { version = 1, values = new Dictionary<string, object> { ["massDamage.bodyShare"] = 0.1 } }))),
             ("delete_game_preset", Args(("name", "three"))),
+            ("apply_game_style", Args(("id", "four"))),
             ("save_rule_mechanic", Args(("rule", McpRuleMechanicTests.Written(RuleMechanicSamples.GiantSlayer())))),
             ("set_rule_mechanic_status", Args(("id", "giant-slayer"), ("status", "live"))),
             ("delete_rule_mechanic", Args(("id", "giant-slayer"))),
@@ -211,7 +214,7 @@ public sealed class McpHistoryTests
         foreach (var (tool, arguments) in calls) await TwoCallsAsync(client, tool, arguments, tokens);
 
         // every write tool that takes two calls is in the table above: a new one must be added to it, so the history is proved for it too
-        var oneCall = new[] { "check_custom_event" };
+        var oneCall = new[] { "check_custom_event", "refresh_game_styles" };
         Assert.Equal(McpToolGate.WriteToolNames.Except(oneCall).Order(StringComparer.Ordinal), calls.Select(call => call.Tool).Distinct().Order(StringComparer.Ordinal));
         var page = History(host).Page(0, McpChangeLog.MaxPage);
         Assert.Equal(calls.Count, page.Total);

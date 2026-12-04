@@ -10,6 +10,9 @@ public static class GameplayServiceCollectionExtensions
     /// <summary>The file the gameplay config lives in without a database, and is read from once to fill an empty database.</summary>
     public const string StorePathKey = "GameplayConfiguration:StorePath";
 
+    /// <summary>The named HTTP client the game styles are read from GitHub with.</summary>
+    public const string GameStylesHttpClient = "game-styles";
+
     /// <summary>
     /// The gameplay config store: the database tables when a connection string is configured (an empty database is filled from the old gameplay file
     /// when it exists, else the defaults), else the file (or memory only, with no path).
@@ -51,6 +54,14 @@ public static class GameplayServiceCollectionExtensions
         services.TryAddSingleton(provider => new GameSettingsTransfer(provider.GetRequiredService<IGameSettingsService>(), provider.GetRequiredService<IGameplayPresetStore>(),
             provider.GetService<TimeProvider>(), provider.GetService<Mcp.McpChangeLog>()));
         services.TryAddSingleton(provider => new GameSettingsHistory(provider.GetRequiredService<IGameSettingsService>(), provider.GetService<Mcp.McpChangeLog>()));
+        // The game styles (docs/GAME_STYLES.md): read live from the repository on GitHub, cached; a test gives its own source.
+        services.AddHttpClient(GameStylesHttpClient);
+        services.TryAddSingleton<IGameStylesSource>(provider => new GitHubGameStylesSource(
+            provider.GetService<IConfiguration>()?.GetSection(GameStylesOptions.SectionName).Get<GameStylesOptions>() ?? new GameStylesOptions(),
+            () => provider.GetRequiredService<IHttpClientFactory>().CreateClient(GameStylesHttpClient),
+            provider.GetService<TimeProvider>(), provider.GetService<ILogger<GitHubGameStylesSource>>()));
+        services.TryAddSingleton(provider => new GameStyles(provider.GetRequiredService<IGameStylesSource>(), provider.GetRequiredService<IGameSettingsService>(),
+            provider.GetRequiredService<IGameplayConfigStore>()));
         // The revision pushed: game servers' held requests woken, admin pages told over the manager's hub.
         services.TryAddSingleton<GameplayRevisions>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, GameplayRevisionWatcher>());

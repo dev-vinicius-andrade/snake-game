@@ -152,12 +152,13 @@ public sealed class AdminMcpEndpointTests
             Assert.Equal("read", tool.GetProperty("level").GetString());
             Assert.False(tool.GetProperty("twoCalls").GetBoolean());
         });
-        Assert.All(McpToolGate.WriteToolNames.Where(name => name != "check_custom_event"), name =>
+        string[] oneCall = ["check_custom_event", "refresh_game_styles"];
+        Assert.All(McpToolGate.WriteToolNames.Where(name => !oneCall.Contains(name)), name =>
         {
             Assert.Equal(("write", "admin", true), (tools[name].GetProperty("kind").GetString(), tools[name].GetProperty("level").GetString(), tools[name].GetProperty("twoCalls").GetBoolean()));
         });
-        Assert.Equal(("write", "admin", false), (tools["check_custom_event"].GetProperty("kind").GetString(), tools["check_custom_event"].GetProperty("level").GetString(),
-            tools["check_custom_event"].GetProperty("twoCalls").GetBoolean()));
+        Assert.All(oneCall, name => Assert.Equal(("write", "admin", false), (tools[name].GetProperty("kind").GetString(), tools[name].GetProperty("level").GetString(),
+            tools[name].GetProperty("twoCalls").GetBoolean())));
         Assert.Contains("mcp_changes", tools.Keys);
         var changes = tools["change_zone"].GetProperty("inputs").EnumerateArray().ToDictionary(input => input.GetProperty("name").GetString()!);
         Assert.True(changes["changes"].GetProperty("required").GetBoolean());

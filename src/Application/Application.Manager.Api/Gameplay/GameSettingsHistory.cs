@@ -27,8 +27,16 @@ public sealed partial class GameSettingsHistory(IGameSettingsService settings, M
     /// <summary>The tools whose entries are changes of the game settings, whatever their lines.</summary>
     public static IReadOnlySet<string> Tools { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        GameSettingsService.ChangeTool, GameSettingsService.ResetTool, GameSettingsTransfer.ApplyPresetTool, GameSettingsTransfer.ImportTool,
+        GameSettingsService.ChangeTool, GameSettingsService.ResetTool, GameSettingsTransfer.ApplyPresetTool, GameSettingsTransfer.ImportTool, GameStyles.ApplyTool,
     };
+
+    /// <summary>
+    /// The lines of a settings entry that name no setting and are kept for every reader: what a game style applied says of itself and of the rule mechanics
+    /// (<c>Game style 'classic' applied.</c>, <c>Rule mechanic 'giant-slayer' added.</c>). Ids are <c>[a-z0-9-]</c>, so such a line never holds a key; a
+    /// line the log cut short does not match.
+    /// </summary>
+    [GeneratedRegex(@"^(Game style|Rule mechanic) '[a-z0-9-]+' (applied|added|changed|removed)\.$")]
+    private static partial Regex PlainLineRegex();
 
     private const string NoLog = "No change log is kept here.";
 
@@ -54,7 +62,7 @@ public sealed partial class GameSettingsHistory(IGameSettingsService settings, M
         var shown = entry.Reason is null ? entry : entry with { Reason = ReasonFor(entry.Reason, all, visible) };
         var lines = entry.Summary.Split('\n');
         if (!Tools.Contains(entry.Tool) && !lines.Any(line => KeyOf(line) is { } key && all.Contains(key))) return shown;
-        var kept = lines.Where(line => KeyOf(line) is { } key && visible.Contains(key)).ToList();
+        var kept = lines.Where(line => KeyOf(line) is { } key ? visible.Contains(key) : PlainLineRegex().IsMatch(line)).ToList();
         return kept.Count == 0 ? null : shown with { Summary = string.Join("\n", kept) };
     }
 
