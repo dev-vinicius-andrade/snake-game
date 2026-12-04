@@ -6,6 +6,20 @@ import { getText } from "@/helpers";
 import MechanicStatusMenu from "./MechanicStatusMenu.vue";
 import { triggerLabel } from "./labels";
 
+/** A small icon per trigger kind, so the column scans at a glance (F8); unknown kinds keep the chip text alone. */
+const TRIGGER_ICONS: Record<string, string> = {
+  Eat: "mdi-food-apple",
+  Hit: "mdi-target",
+  Hurt: "mdi-alert",
+  Kill: "mdi-skull",
+  Spawn: "mdi-star-four-points",
+  Tick: "mdi-timer-outline",
+  Boost: "mdi-speedometer",
+  EnterEvent: "mdi-calendar-star",
+  PickPerk: "mdi-gift",
+  LevelUp: "mdi-trending-up",
+};
+
 /** The rule mechanics, one row each: name (or id), trigger, status (a menu) and what it does, each column sortable. A row picks the rule for the editor. */
 const props = defineProps<{
   rows: RuleListRow[];
@@ -46,7 +60,12 @@ const ariaSortOf = (key: string): AriaSort => (!props.sortKey || props.sortKey !
           <div>{{ row.label }}</div>
           <div v-if="row.label !== row.id" class="text-caption muted">{{ row.id }}</div>
         </td>
-        <td><VChip size="small" variant="outlined" label>{{ triggerLabel(row.trigger) }}</VChip></td>
+        <td>
+          <VChip size="small" variant="outlined" label>
+            <VIcon v-if="TRIGGER_ICONS[row.trigger]" start size="small" :icon="TRIGGER_ICONS[row.trigger]" aria-hidden="true" />
+            {{ triggerLabel(row.trigger) }}
+          </VChip>
+        </td>
         <td><MechanicStatusMenu :status="row.status" :disabled="statusBusy" @change="(status: RuleStatus) => emit('status', row.id, status)" /></td>
         <td class="text-caption" data-test="mechanic-effects">{{ row.effects }}</td>
       </tr>
