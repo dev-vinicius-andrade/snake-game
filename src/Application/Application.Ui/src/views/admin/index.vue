@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useIntervalFn } from "@vueuse/core";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import AdminKeyPrompt from "@/components/admin/AdminKeyPrompt.vue";
 import AdminRoomsTable from "@/components/admin/AdminRoomsTable.vue";
 import GameplayEditor from "@/components/admin/GameplayEditor.vue";
@@ -45,8 +45,25 @@ async function customEventsChanged() {
 }
 const confirming = ref<AdminRoom | null>(null);
 
-/** A refresh (status "loading") must not put the sign-in form back: the page would lose what is being edited. */
-const signedIn = computed(() => admin.status.value === "ready" || admin.status.value === "loading" || (admin.status.value === "error" && admin.rooms.value.length > 0));
+/** The admin tools have answered once since the page was last signed out of: a later "loading" is a refresh, not a key being tried. */
+const entered = ref(false);
+watch(
+  () => admin.status.value,
+  (status) => {
+    if (status === "ready") entered.value = true;
+  },
+  { immediate: true }
+);
+/**
+ * A refresh (status "loading") must not put the sign-in form back: the page would lose what is being edited. A key being tried is not a
+ * refresh: the forbidden page stays, so a refused key is said under its field.
+ */
+const signedIn = computed(
+  () =>
+    admin.status.value === "ready" ||
+    (admin.status.value === "loading" && entered.value) ||
+    (admin.status.value === "error" && admin.rooms.value.length > 0)
+);
 const errorText = computed(() => (admin.error.value ? getText({ key: `admin.${admin.error.value}` }) : ""));
 
 async function signIn() {
@@ -95,6 +112,7 @@ async function openConfig(entry: AdminRoom) {
 
 /** Leaves the admin page: the admin tools close, and so does the account the player was signed in with. */
 async function leave() {
+  entered.value = false;
   admin.signOut();
   await accounts.logout();
 }

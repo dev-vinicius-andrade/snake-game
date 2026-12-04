@@ -123,9 +123,7 @@ describe("admin view: getting in", () => {
     expect(sessionStorage.getItem(ADMIN_KEY_STORAGE_KEY)).toBeNull();
   });
 
-  // Bug: while the key is tried the page counts as signed in ("loading"), so the forbidden page is unmounted and mounted again with the key
-  // field folded away: "That key was not accepted" is in the hidden slot and the person sees no answer at all.
-  it.skip("says a wrong key was not accepted", async () => {
+  it("says a wrong key was not accepted", async () => {
     const wrapper = await tryWrongKey();
 
     expect(wrapper.get("[data-test=forbidden-key] [role=alert]").text()).toBe("That key was not accepted");
