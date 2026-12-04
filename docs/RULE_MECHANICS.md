@@ -177,6 +177,13 @@ read by name (`RuleMechanicSettings`, never an owner-only one); `limits` every p
 (dashes as underscores; typed arguments `when`, `chance`, `cooldownSeconds`, `mostPerLife`, `everySeconds`, `status`, and `effect<N><Field>` for each
 effect's numbers, effect 1 the first), a typed front over the same plan and service as `save_rule_mechanic`.
 
+**Admin page, Mechanics tab**: a rule reads left to right as **When** (the trigger) → **Only if** (the condition) → **Then** (the effects).
+The condition is built without typing: groups of "all of these" / "any of these" holding rows of field, operator and value, the fields being
+the trigger's inputs and the game settings by their names in the language (`src/game/conditionBuilder.ts`, `useConditionBuilder.ts`,
+`components/admin/mechanics/Condition*.vue`). The builder writes the same `when` text (a product for "all", `max` for "any"), shown read
+only under the flow; "Edit as expression" switches to the formula editor, and a saved condition the builder cannot show (other functions,
+`+ - / ^`, more than 3 levels) opens as an expression with a note. An effect's amount has the same choice: a number, or a number times a field.
+
 ## Code
 
 | Piece | Where |
