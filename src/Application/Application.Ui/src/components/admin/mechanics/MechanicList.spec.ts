@@ -1,8 +1,10 @@
+import { defineComponent, h, ref } from "vue";
 import { describe, expect, it } from "vitest";
-import { listRows, ruleFrom, type RuleMechanic } from "@/game/ruleMechanics";
+import { nextSort, sortRows, type SortColumn, type SortState } from "@/composables/useSortableTable";
+import { RULE_STATUSES, listRows, ruleFrom, type RuleListRow, type RuleMechanic } from "@/game/ruleMechanics";
 import { mechanicRules } from "@/test/mechanicsFixtures";
 import { bodyFind, mountAdmin, settle } from "@/test/mountAdmin";
-import { effectLabel } from "./labels";
+import { effectLabel, triggerLabel } from "./labels";
 import MechanicList from "./MechanicList.vue";
 
 /** The list of the Mechanics tab, a table whose every column sorts with SortableHeader. */
@@ -12,7 +14,44 @@ const rows = listRows(
   effectLabel
 );
 
-const mountList = (selectedId: string | null = null) => mountAdmin(MechanicList, { props: { rows, selectedId } });
+const columns: SortColumn<RuleListRow>[] = [
+  { key: "label", type: "text" },
+  { key: "trigger", type: "text", value: (row) => triggerLabel(row.trigger) },
+  { key: "status", type: "number", value: (row) => RULE_STATUSES.indexOf(row.status) },
+  { key: "effects", type: "text" },
+];
+
+/** A thin parent that owns the sort state MechanicList now expects, so the list's sorting specs still work. */
+const SortedMechanicList = defineComponent({
+  components: { MechanicList },
+  setup() {
+    const state = ref<SortState | null>(null);
+    const sorted = () => {
+      const current = state.value;
+      const column = current ? columns.find((entry) => entry.key === current.key) : undefined;
+      return current && column ? sortRows(rows, column, current.direction, "en") : [...rows];
+    };
+    return { state, sorted, columns };
+  },
+  render() {
+    return h(MechanicList, {
+      rows: this.sorted(),
+      selectedId: null,
+      sortKey: this.state?.key ?? null,
+      sortDirection: this.state?.direction ?? null,
+      onToggleSort: (key: string) => {
+        this.state = nextSort(this.state, key);
+      },
+      onSelect: (id: string) => this.$emit("select", id),
+      onStatus: (id: string, status: string) => this.$emit("status", id, status),
+    });
+  },
+});
+
+const mountList = (selectedId: string | null = null) =>
+  selectedId
+    ? mountAdmin(MechanicList, { props: { rows, selectedId, sortKey: null, sortDirection: null } })
+    : mountAdmin(SortedMechanicList, {});
 type List = ReturnType<typeof mountList>;
 
 const ids = (wrapper: List) => wrapper.findAll("tbody tr").map((row) => row.attributes("data-test")?.replace("mechanic-row-", ""));
