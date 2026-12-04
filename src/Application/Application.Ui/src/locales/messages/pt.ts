@@ -811,6 +811,7 @@ export const messages = {
       confirmDelete: "Remover a mecânica \"{name}\"? Ela está {status} agora e para onde estiver rodando. Isso não pode ser desfeito.",
       closeTitle: "Descartar mudanças?",
       confirmClose: "A mecânica tem mudanças que não foram salvas. Fechar o editor as descarta.",
+      serverProblems: "O servidor encontrou problemas. Corrija-os e salve de novo.",
       discard: "Descartar",
       outcomes: {
         stale: "Alterada por outra pessoa. Recarregue e faça sua mudança de novo.",

@@ -812,6 +812,7 @@ export const messages = {
       confirmDelete: "Remove the mechanic \"{name}\"? It is {status} now and stops wherever it runs. This cannot be undone.",
       closeTitle: "Discard changes?",
       confirmClose: "The mechanic has changes that were not saved. Closing the editor discards them.",
+      serverProblems: "The server found problems. Fix them and save again.",
       discard: "Discard",
       outcomes: {
         stale: "Changed by someone else. Reload it and make your change again.",
