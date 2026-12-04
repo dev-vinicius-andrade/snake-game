@@ -40,7 +40,7 @@ import { builderInputLabel, effectLabel, inputLabel, powerUpLabel, settingLabel,
  * are any. Everything the admin types is shown as text.
  */
 const props = defineProps<{ rule: RuleMechanic; isNew: boolean; takenIds: string[]; mechanics: ReturnType<typeof useRuleMechanics> }>();
-const emit = defineEmits<{ (event: "saved", rule: RuleMechanic): void; (event: "deleted"): void; (event: "close"): void; (event: "reload"): void }>();
+const emit = defineEmits<{ (event: "saved", rule: RuleMechanic): void; (event: "deleted"): void; (event: "close"): void; (event: "reload"): void; (event: "dirty", value: boolean): void }>();
 
 const draft = ref<RuleMechanic>(JSON.parse(JSON.stringify(props.rule)));
 const options = computed(() => props.mechanics.options.value);
@@ -56,6 +56,7 @@ const confirmingClose = ref(false);
 
 /** The draft differs from the rule the editor opened with, so closing loses work. */
 const isDirty = computed(() => JSON.stringify(draft.value) !== JSON.stringify(props.rule));
+watch(isDirty, (value) => emit("dirty", value));
 
 /** The part of the rule whose dialog is open; a new rule starts with its identity. */
 const openPart = ref<ChainPart | null>(props.isNew ? "identity" : null);
@@ -313,7 +314,7 @@ const label = computed(() => draft.value.nameEn || draft.value.id);
 
     <VDialog v-model="confirmingDelete" max-width="420">
       <VCard :title="getText({ key: 'admin.delete' })" data-test="mechanic-delete-dialog">
-        <VCardText>{{ getText({ key: "admin.mechanics.confirmDelete", params: { name: label } }) }}</VCardText>
+        <VCardText>{{ getText({ key: "admin.mechanics.confirmDelete", params: { name: label, status: getText({ key: `admin.mechanics.status.${draft.status}` }) } }) }}</VCardText>
         <VCardActions>
           <VSpacer />
           <VBtn @click="confirmingDelete = false">{{ getText({ key: "buttons.cancel" }) }}</VBtn>

@@ -809,7 +809,7 @@ export const messages = {
       problemsTitle: "Fix these before saving:",
       save: "Save",
       reload: "Reload",
-      confirmDelete: "Remove the mechanic \"{name}\"? This cannot be undone.",
+      confirmDelete: "Remove the mechanic \"{name}\"? It is {status} now and stops wherever it runs. This cannot be undone.",
       closeTitle: "Discard changes?",
       confirmClose: "The mechanic has changes that were not saved. Closing the editor discards them.",
       discard: "Discard",

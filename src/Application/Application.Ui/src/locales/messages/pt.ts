@@ -808,7 +808,7 @@ export const messages = {
       problemsTitle: "Corrija isto antes de salvar:",
       save: "Salvar",
       reload: "Recarregar",
-      confirmDelete: "Remover a mecânica \"{name}\"? Isso não pode ser desfeito.",
+      confirmDelete: "Remover a mecânica \"{name}\"? Ela está {status} agora e para onde estiver rodando. Isso não pode ser desfeito.",
       closeTitle: "Descartar mudanças?",
       confirmClose: "A mecânica tem mudanças que não foram salvas. Fechar o editor as descarta.",
       discard: "Descartar",

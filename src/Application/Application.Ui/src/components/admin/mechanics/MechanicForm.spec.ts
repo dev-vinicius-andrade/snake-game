@@ -316,7 +316,7 @@ describe("MechanicForm delete", () => {
 
     await wrapper.get("[data-test=mechanic-delete]").trigger("click");
     await settle();
-    expect(bodyFind("[data-test=mechanic-delete-dialog]")?.text()).toContain('Remove the mechanic "Double food"? This cannot be undone.');
+    expect(bodyFind("[data-test=mechanic-delete-dialog]")?.text()).toContain('Remove the mechanic "Double food"? It is Live now and stops wherever it runs. This cannot be undone.');
     expect(http.delete).not.toHaveBeenCalled();
 
     await bodyFind("[data-test=mechanic-confirm-delete]")!.trigger("click");
