@@ -28,7 +28,6 @@ const componentProperties = withDefaults(
     showDialog: false,
   }
 );
-const componentData = reactive<IDialogComponentData>({});
 const emits = defineEmits<IDialogComponentEvents>();
 const display = useVuetifyDisplay();
 const reactiveShowDialog = computed({

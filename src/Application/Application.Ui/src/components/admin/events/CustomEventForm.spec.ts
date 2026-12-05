@@ -104,7 +104,7 @@ describe("CustomEventForm", () => {
   });
 
   it("asks for no radius when the event covers the whole map", async () => {
-    const { wrapper } = await mountForm();
+    await mountForm();
     expect(fieldByLabel("Circle radius").get("input").attributes("disabled")).toBeUndefined();
 
     await chooseOption(fieldByLabel("Where"), "The whole map");

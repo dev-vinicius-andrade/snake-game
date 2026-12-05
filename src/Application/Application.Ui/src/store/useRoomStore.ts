@@ -10,6 +10,6 @@ export const useRoomStore = defineStore("roomStore", {
     };
   },
   actions: {
-    setRoomId(id?: Nullable<string>) {},
+    setRoomId(_id?: Nullable<string>) {},
   },
 });

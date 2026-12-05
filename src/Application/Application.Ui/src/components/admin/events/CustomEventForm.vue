@@ -41,6 +41,10 @@ const idError = computed(() => {
 const placeItems = computed(() => options.value.places.map((place) => ({ value: place, title: getText({ key: `adminEvents.places.${place}` }) })));
 const tintOn = computed(() => !!draft.value.tintColour);
 
+function setPlace(place: CustomEventPlace) {
+  draft.value.place = place;
+}
+
 function setTint(on: boolean) {
   draft.value.tintColour = on ? "#000000" : null;
   draft.value.tintAlpha = on ? Math.min(0.3, limits.value.maxTintAlpha) : null;
@@ -162,7 +166,7 @@ const canSave = computed(() => !busy.value && !idError.value);
             density="compact"
             hide-details
             :label="getText({ key: 'adminEvents.place' })"
-            @update:model-value="(value: CustomEventPlace) => (draft.place = value)"
+            @update:model-value="setPlace"
           />
           <VTextField
             v-model.number="draft.radius"

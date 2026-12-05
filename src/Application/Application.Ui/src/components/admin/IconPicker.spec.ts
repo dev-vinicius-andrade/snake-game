@@ -123,4 +123,14 @@ describe("IconPicker", () => {
     expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("Missing required prop"));
     warn.mockRestore();
   });
+
+  it("renders an empty field without warning when the bound name is undefined", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const wrapper = mountAdmin(IconPicker, { props: { modelValue: undefined, label: "Icon" } });
+    await settle();
+
+    expect((wrapper.get("[data-test=icon-picker] input").element as HTMLInputElement).value).toBe("");
+    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("Missing required prop"));
+    warn.mockRestore();
+  });
 });

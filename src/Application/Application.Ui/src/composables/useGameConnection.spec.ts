@@ -57,7 +57,7 @@ describe("useGameConnection.connect", () => {
   });
 
   it("goes connecting then connected", async () => {
-    const { client, connection } = setup();
+    const { connection } = setup();
     const seen: string[] = [];
     const pending = connection.connect(assignment);
     seen.push(connection.status.value);

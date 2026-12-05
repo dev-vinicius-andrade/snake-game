@@ -75,7 +75,7 @@ describe("useCosmetics load", () => {
     ],
   ])("never rejects when the manager %s, finds nothing, and asks again on the next load", async (_, failing) => {
     let fails = true;
-    const http = fakeHttp((call) => (fails ? failing() : { status: 200, data: [crimson] }));
+    const http = fakeHttp(() => (fails ? failing() : { status: 200, data: [crimson] }));
     const shop = useCosmetics({ managerUrl: MANAGER, http });
 
     await expect(shop.load()).resolves.toBeUndefined();
