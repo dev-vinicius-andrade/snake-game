@@ -16,8 +16,7 @@ import { hasAbility, rewardOnlyOutOfPlace } from "@/composables/useAdminGameplay
 const ScriptEditor = defineAsyncComponent(() => import("./ScriptEditor.vue"));
 
 const props = defineProps<{ gameplay: ReturnType<typeof useAdminGameplay> }>();
-const gameplay = props.gameplay;
-const draft = gameplay.draft;
+const draft = computed(() => props.gameplay.draft.value);
 
 /**
  * The part of the gameplay config on show. Each is its own tab, so nothing needs a long scroll. This tab holds the defaults and the
@@ -33,12 +32,12 @@ const openPerks = ref<number[]>([]);
 const tierName = (index: number) => tierLabel(index + 2);
 
 function addPerk() {
-  gameplay.addPerk();
+  props.gameplay.addPerk();
   openPerks.value = [...openPerks.value, (draft.value?.perks.perks.length ?? 1) - 1];
 }
 
 function removePerk(index: number) {
-  gameplay.removePerk(index);
+  props.gameplay.removePerk(index);
   openPerks.value = openPerks.value.filter((open) => open !== index).map((open) => (open > index ? open - 1 : open));
 }
 
@@ -46,7 +45,7 @@ function removePerk(index: number) {
 const checks = reactive<Record<string, ScriptCheck>>({});
 
 async function check(perkId: string, script: string) {
-  checks[perkId] = await gameplay.checkScript(script);
+  checks[perkId] = await props.gameplay.checkScript(script);
 }
 
 function checkText(result: ScriptCheck) {
@@ -56,7 +55,7 @@ function checkText(result: ScriptCheck) {
 
 /** The server lists the effects it knows; one this build has no text for is still offered, by its name. */
 const effectItems = computed(() =>
-  (gameplay.effects.value.length > 0 ? gameplay.effects.value : [...PERK_EFFECTS]).map((effect) => ({
+  (props.gameplay.effects.value.length > 0 ? props.gameplay.effects.value : [...PERK_EFFECTS]).map((effect) => ({
     value: effect,
     title: effectName(effect),
   }))
@@ -71,9 +70,9 @@ const targetItems = computed(() => [
 /** A perk needs a duration when one of its abilities lasts (a heal pulse is instant). */
 const needsDuration = (perk: { effects: Array<{ effect: string }> }) => perk.effects.some((entry) => LASTING_ABILITY_EFFECTS.includes(entry.effect));
 
-const KNOWN_ERRORS = ["unavailable", "invalidKey"];
+const KNOWN_ERRORS = ["unavailable", "invalidKey", "ownerOnly", "revisionChanged"];
 const errorText = computed(() => {
-  const error = gameplay.error.value;
+  const error = props.gameplay.error.value;
   if (!error) return "";
   return KNOWN_ERRORS.includes(error) ? getText({ key: `admin.${error}` }) : error;
 });
@@ -87,7 +86,7 @@ function effectHelp(effect: string) {
 }
 
 onMounted(() => {
-  if (!gameplay.draft.value) void gameplay.load();
+  if (!props.gameplay.draft.value) void props.gameplay.load();
 });
 </script>
 
@@ -95,15 +94,15 @@ onMounted(() => {
   <div v-if="draft" class="gameplay">
     <div class="save-bar">
       <div v-if="errorText" class="text-error mb-2" role="alert">{{ errorText }}</div>
-      <div v-else-if="gameplay.status.value === 'saved' && !gameplay.dirty.value" class="text-success mb-2" role="status">
+      <div v-else-if="props.gameplay.status.value === 'saved' && !props.gameplay.dirty.value" class="text-success mb-2" role="status">
         {{ getText({ key: "admin.gameplay.saved" }) }}
       </div>
-      <div v-else-if="gameplay.dirty.value" class="mb-2" role="status">{{ getText({ key: "admin.gameplay.unsaved" }) }}</div>
+      <div v-else-if="props.gameplay.dirty.value" class="mb-2" role="status">{{ getText({ key: "admin.gameplay.unsaved" }) }}</div>
 
       <div class="d-flex flex-wrap ga-2">
-        <VBtn color="primary" :disabled="!gameplay.dirty.value" @click="gameplay.save">{{ getText({ key: "admin.gameplay.save" }) }}</VBtn>
-        <VBtn :disabled="!gameplay.dirty.value" @click="gameplay.revert">{{ getText({ key: "admin.gameplay.revert" }) }}</VBtn>
-        <VBtn @click="gameplay.useDefaults">{{ getText({ key: "admin.gameplay.defaults" }) }}</VBtn>
+        <VBtn color="primary" :disabled="!props.gameplay.dirty.value" @click="props.gameplay.save">{{ getText({ key: "admin.gameplay.save" }) }}</VBtn>
+        <VBtn :disabled="!props.gameplay.dirty.value" @click="props.gameplay.revert">{{ getText({ key: "admin.gameplay.revert" }) }}</VBtn>
+        <VBtn @click="props.gameplay.useDefaults">{{ getText({ key: "admin.gameplay.defaults" }) }}</VBtn>
       </div>
     </div>
 
@@ -172,13 +171,13 @@ onMounted(() => {
                 hide-details
                 :label="getText({ key: 'admin.gameplay.perkTarget' })"
               />
-              <VBtn size="small" variant="text" :disabled="perk.effects.length <= 1 && !perk.script?.trim()" @click="gameplay.removeEffect(index, effectIndex)">
+              <VBtn size="small" variant="text" :disabled="perk.effects.length <= 1 && !perk.script?.trim()" @click="props.gameplay.removeEffect(index, effectIndex)">
                 {{ getText({ key: "admin.gameplay.removeEffect" }) }}
               </VBtn>
               <div class="perk-help">{{ effectHelp(entry.effect) }}</div>
             </div>
           </template>
-          <VBtn size="x-small" variant="text" class="mt-1" @click="gameplay.addEffect(index)">{{ getText({ key: "admin.gameplay.addEffect" }) }}</VBtn>
+          <VBtn size="x-small" variant="text" class="mt-1" @click="props.gameplay.addEffect(index)">{{ getText({ key: "admin.gameplay.addEffect" }) }}</VBtn>
 
           <div v-if="hasAbility(perk)" class="perk-row perk-effect" data-ability>
             <VTextField v-model.number="perk.cooldownSeconds" type="number" min="1" max="3600" density="compact" hide-details :label="getText({ key: 'admin.gameplay.perkCooldown' })" />
@@ -207,7 +206,7 @@ onMounted(() => {
           </div>
           <VBtn size="x-small" variant="text" class="mt-1" :disabled="(perk.tiers?.length ?? 0) >= 9" @click="gameplay.addTier(index)">{{ getText({ key: "admin.gameplay.addTier" }) }}</VBtn>
 
-          <LegacyRooms :item="perk" @clear="gameplay.clearRoomLists(perk)" />
+          <LegacyRooms :item="perk" @clear="props.gameplay.clearRoomLists(perk)" />
 
           <div class="field-grid">
             <IconPicker v-model="perk.icon" :preview="perkIconOf(perk)" clearable :label="getText({ key: 'admin.gameplay.perkIcon' })" />
@@ -240,7 +239,7 @@ onMounted(() => {
                   </VList>
                 </VMenu>
                 <VBtn size="x-small" variant="text" @click="check(perk.id, perk.script ?? '')">{{ getText({ key: "admin.gameplay.checkScript" }) }}</VBtn>
-                <VBtn size="x-small" variant="text" color="error" :disabled="perk.effects.length === 0" @click="gameplay.removeScript(index)">
+                <VBtn size="x-small" variant="text" color="error" :disabled="perk.effects.length === 0" @click="props.gameplay.removeScript(index)">
                   {{ getText({ key: "admin.gameplay.removeScript" }) }}
                 </VBtn>
               </div>
@@ -294,9 +293,9 @@ onMounted(() => {
               :label="getText({ key: 'admin.gameplay.prizeGrantsPerk' })"
             />
           </div>
-          <RewardPicker v-model="kind.rewardIds" :rewards="gameplay.rewardChoices.value" class="mt-3" />
-          <LegacyRooms :item="kind" @clear="gameplay.clearRoomLists(kind)" />
-          <VBtn size="small" variant="text" color="error" class="mt-1" :disabled="draft.prize.prizes.length <= 1" @click="gameplay.removePrize(index)">
+          <RewardPicker v-model="kind.rewardIds" :rewards="props.gameplay.rewardChoices.value" class="mt-3" />
+          <LegacyRooms :item="kind" @clear="props.gameplay.clearRoomLists(kind)" />
+          <VBtn size="small" variant="text" color="error" class="mt-1" :disabled="draft.prize.prizes.length <= 1" @click="props.gameplay.removePrize(index)">
             {{ getText({ key: "admin.gameplay.prizeRemove" }) }}
           </VBtn>
         </div>

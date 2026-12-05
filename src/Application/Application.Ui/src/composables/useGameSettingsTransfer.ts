@@ -66,7 +66,7 @@ export interface UseGameSettingsTransferOptions {
  * `unavailable`, `invalidKey`, `revisionChanged` (someone else saved first), `presetsNotKept`, `unknownPreset`, or `invalid` (the server refused the
  * values or the name; its reasons in `messages`).
  */
-export type TransferError = "unavailable" | "invalidKey" | "revisionChanged" | "presetsNotKept" | "unknownPreset" | "invalid";
+export type TransferError = "unavailable" | "invalidKey" | "ownerOnly" | "revisionChanged" | "presetsNotKept" | "unknownPreset" | "invalid";
 
 export type SaveOutcome = "saved" | "exists" | "invalid" | "failed";
 
@@ -111,7 +111,8 @@ export function useGameSettingsTransfer(settings: TransferSettings, options: Use
   async function failWith(failure: unknown) {
     const { status, body } = failure as Failure;
     const code = (body as { error?: unknown } | null)?.error;
-    if (isRejected(status)) error.value = "invalidKey";
+    if (status === 403 && code === "ownerOnly") error.value = "ownerOnly";
+    else if (isRejected(status)) error.value = "invalidKey";
     else if (status === 409 && code === "revisionChanged") {
       error.value = "revisionChanged";
       await settings.poll();

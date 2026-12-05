@@ -4,9 +4,9 @@ export function useImportRoutes(
 ): RouteRecordRaw[] {
   if (!globRoutes) return [] as RouteRecordRaw[];
   const routes: RouteRecordRaw[] = [];
-  Object.entries(globRoutes).forEach(([key, route]) =>
-    routes.push(...route?.default)
-  );
+  Object.entries(globRoutes).forEach(([, route]) => {
+    if (route?.default) routes.push(...route.default);
+  });
   return routes;
 }
 export default useImportRoutes;

@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using System.Threading.RateLimiting;
 using Application.Manager.Api.Accounts;
+using Application.Manager.Api.Entities.Configurations;
 using Application.Manager.Api.Gameplay;
 using Application.Manager.Api.Controllers;
 using Application.Manager.Api.Mcp;
@@ -9,6 +11,7 @@ using Application.Manager.Api.Rooms;
 using Application.Manager.Api.Telemetry;
 using Library.Commons.Api.Extensions;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using NSubstitute;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -91,8 +94,34 @@ internal sealed class McpTestHost : IAsyncDisposable
         // A test's own services, before the server's, so they win where the server only adds what is missing (a game settings service with its own schema).
         configure?.Invoke(services);
         services.AddSnakeMcp(builder.Configuration);
+        var ruleCheckRateLimit = builder.Configuration.GetSection(RuleCheckRateLimitOptions.SectionName)
+            .Get<RuleCheckRateLimitOptions>() ?? new RuleCheckRateLimitOptions();
+        services.AddRateLimiter(options =>
+        {
+            options.AddPolicy("RuleCheck", context =>
+            {
+                var key = context.Request.Headers[AdminAuth.HeaderName].ToString();
+                if (string.IsNullOrEmpty(key))
+                    key = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                return RateLimitPartition.GetSlidingWindowLimiter(key,
+                    _ => new SlidingWindowRateLimiterOptions
+                    {
+                        PermitLimit = ruleCheckRateLimit.PermitLimit,
+                        Window = TimeSpan.FromSeconds(ruleCheckRateLimit.WindowSeconds),
+                        SegmentsPerWindow = Math.Max(1, ruleCheckRateLimit.WindowSeconds),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0
+                    });
+            });
+            options.OnRejected = async (context, token) =>
+            {
+                context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                await context.HttpContext.Response.WriteAsJsonAsync(new { problems = new[] { "Too many requests. Try again later." } }, token);
+            };
+        });
         var app = builder.Build();
         app.UseRouting();
+        app.UseRateLimiter();
         app.UseSnakeMcp();
         app.UseEndpoints(endpoints =>
         {

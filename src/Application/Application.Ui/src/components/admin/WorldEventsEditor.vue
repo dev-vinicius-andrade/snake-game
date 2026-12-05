@@ -18,8 +18,7 @@ import LegacyRooms from "./LegacyRooms.vue";
 import RewardPicker from "./RewardPicker.vue";
 
 const props = defineProps<{ gameplay: ReturnType<typeof useAdminGameplay> }>();
-const gameplay = props.gameplay;
-const draft = gameplay.draft;
+const draft = computed(() => props.gameplay.draft.value);
 
 type NumberKeys<T> = { [Key in keyof T]-?: T[Key] extends number ? Key : never }[keyof T];
 
@@ -133,17 +132,17 @@ const mazeFields: Array<{ key: NumberKeys<MazeConfig>; label: string; step?: num
   { key: "prizeFoodsCredit", label: "mazePrizeFoods" },
 ];
 /** The perks the turret, the maze prize and the vault can give: none, or any perk of the list. */
-const perkItems = computed(() => [{ id: "", name: getText({ key: "admin.gameplay.prizeGrantsNone" }) }, ...gameplay.perkChoices.value]);
+const perkItems = computed(() => [{ id: "", name: getText({ key: "admin.gameplay.prizeGrantsNone" }) }, ...props.gameplay.perkChoices.value]);
 
-const KNOWN_ERRORS = ["unavailable", "invalidKey"];
+const KNOWN_ERRORS = ["unavailable", "invalidKey", "ownerOnly", "revisionChanged"];
 const errorText = computed(() => {
-  const error = gameplay.error.value;
+  const error = props.gameplay.error.value;
   if (!error) return "";
   return KNOWN_ERRORS.includes(error) ? getText({ key: `admin.${error}` }) : error;
 });
 
 onMounted(() => {
-  if (!gameplay.draft.value) void gameplay.load();
+  if (!props.gameplay.draft.value) void props.gameplay.load();
 });
 </script>
 
@@ -172,7 +171,7 @@ onMounted(() => {
               :label="getText({ key: `admin.gameplay.${field.label}` })"
             />
           </div>
-          <LegacyRooms :item="draft.worldEvents.lightning" @clear="gameplay.clearRoomLists(draft!.worldEvents.lightning)" />
+          <LegacyRooms :item="draft.worldEvents.lightning" @clear="props.gameplay.clearRoomLists(draft!.worldEvents.lightning)" />
         </div>
 
         <div class="event-card" :class="{ 'is-off': !draft.worldEvents.meteors.enabled }" data-event="meteors">
@@ -193,7 +192,7 @@ onMounted(() => {
               :label="getText({ key: `admin.gameplay.${field.label}` })"
             />
           </div>
-          <LegacyRooms :item="draft.worldEvents.meteors" @clear="gameplay.clearRoomLists(draft!.worldEvents.meteors)" />
+          <LegacyRooms :item="draft.worldEvents.meteors" @clear="props.gameplay.clearRoomLists(draft!.worldEvents.meteors)" />
         </div>
 
         <div class="event-card" :class="{ 'is-off': !draft.worldEvents.turret.enabled }" data-event="turret">
@@ -223,8 +222,8 @@ onMounted(() => {
               :label="getText({ key: 'admin.gameplay.turretGrantsPerk' })"
             />
           </div>
-          <RewardPicker v-model="draft.worldEvents.turret.rewardIds" :rewards="gameplay.rewardChoices.value" class="mt-3" />
-          <LegacyRooms :item="draft.worldEvents.turret" @clear="gameplay.clearRoomLists(draft!.worldEvents.turret)" />
+          <RewardPicker v-model="draft.worldEvents.turret.rewardIds" :rewards="props.gameplay.rewardChoices.value" class="mt-3" />
+          <LegacyRooms :item="draft.worldEvents.turret" @clear="props.gameplay.clearRoomLists(draft!.worldEvents.turret)" />
         </div>
 
         <div class="event-card" :class="{ 'is-off': !draft.worldEvents.vault.enabled }" data-event="vault">
@@ -254,8 +253,8 @@ onMounted(() => {
               :label="getText({ key: 'admin.gameplay.vaultGrantsPerk' })"
             />
           </div>
-          <RewardPicker v-model="draft.worldEvents.vault.rewardIds" :rewards="gameplay.rewardChoices.value" class="mt-3" />
-          <LegacyRooms :item="draft.worldEvents.vault" @clear="gameplay.clearRoomLists(draft!.worldEvents.vault)" />
+          <RewardPicker v-model="draft.worldEvents.vault.rewardIds" :rewards="props.gameplay.rewardChoices.value" class="mt-3" />
+          <LegacyRooms :item="draft.worldEvents.vault" @clear="props.gameplay.clearRoomLists(draft!.worldEvents.vault)" />
         </div>
 
         <div class="event-card" :class="{ 'is-off': !draft.worldEvents.zone.enabled }" data-event="zone">
@@ -276,7 +275,7 @@ onMounted(() => {
               :label="getText({ key: `admin.gameplay.${field.label}` })"
             />
           </div>
-          <LegacyRooms :item="draft.worldEvents.zone" @clear="gameplay.clearRoomLists(draft!.worldEvents.zone)" />
+          <LegacyRooms :item="draft.worldEvents.zone" @clear="props.gameplay.clearRoomLists(draft!.worldEvents.zone)" />
         </div>
 
         <div class="event-card" :class="{ 'is-off': !draft.worldEvents.fruitShower.enabled }" data-event="fruitShower">
@@ -297,7 +296,7 @@ onMounted(() => {
               :label="getText({ key: `admin.gameplay.${field.label}` })"
             />
           </div>
-          <LegacyRooms :item="draft.worldEvents.fruitShower" @clear="gameplay.clearRoomLists(draft!.worldEvents.fruitShower)" />
+          <LegacyRooms :item="draft.worldEvents.fruitShower" @clear="props.gameplay.clearRoomLists(draft!.worldEvents.fruitShower)" />
         </div>
 
         <div class="event-card" :class="{ 'is-off': !draft.worldEvents.bounty.enabled }" data-event="bounty">
@@ -318,8 +317,8 @@ onMounted(() => {
               :label="getText({ key: `admin.gameplay.${field.label}` })"
             />
           </div>
-          <RewardPicker v-model="draft.worldEvents.bounty.rewardIds" :rewards="gameplay.rewardChoices.value" class="mt-3" />
-          <LegacyRooms :item="draft.worldEvents.bounty" @clear="gameplay.clearRoomLists(draft!.worldEvents.bounty)" />
+          <RewardPicker v-model="draft.worldEvents.bounty.rewardIds" :rewards="props.gameplay.rewardChoices.value" class="mt-3" />
+          <LegacyRooms :item="draft.worldEvents.bounty" @clear="props.gameplay.clearRoomLists(draft!.worldEvents.bounty)" />
         </div>
 
         <div class="event-card" :class="{ 'is-off': !draft.worldEvents.mines.enabled }" data-event="mines">
@@ -340,7 +339,7 @@ onMounted(() => {
               :label="getText({ key: `admin.gameplay.${field.label}` })"
             />
           </div>
-          <LegacyRooms :item="draft.worldEvents.mines" @clear="gameplay.clearRoomLists(draft!.worldEvents.mines)" />
+          <LegacyRooms :item="draft.worldEvents.mines" @clear="props.gameplay.clearRoomLists(draft!.worldEvents.mines)" />
         </div>
 
         <div class="event-card" :class="{ 'is-off': !draft.worldEvents.sugarRush.enabled }" data-event="sugarRush">
@@ -361,7 +360,7 @@ onMounted(() => {
               :label="getText({ key: `admin.gameplay.${field.label}` })"
             />
           </div>
-          <LegacyRooms :item="draft.worldEvents.sugarRush" @clear="gameplay.clearRoomLists(draft!.worldEvents.sugarRush)" />
+          <LegacyRooms :item="draft.worldEvents.sugarRush" @clear="props.gameplay.clearRoomLists(draft!.worldEvents.sugarRush)" />
         </div>
 
         <div class="event-card" :class="{ 'is-off': !draft.worldEvents.maze.enabled }" data-event="maze">
@@ -392,8 +391,8 @@ onMounted(() => {
               :label="getText({ key: 'admin.gameplay.mazePrizeGrantsPerk' })"
             />
           </div>
-          <RewardPicker v-model="draft.worldEvents.maze.rewardIds" :rewards="gameplay.rewardChoices.value" class="mt-3" />
-          <LegacyRooms :item="draft.worldEvents.maze" @clear="gameplay.clearRoomLists(draft!.worldEvents.maze)" />
+          <RewardPicker v-model="draft.worldEvents.maze.rewardIds" :rewards="props.gameplay.rewardChoices.value" class="mt-3" />
+          <LegacyRooms :item="draft.worldEvents.maze" @clear="props.gameplay.clearRoomLists(draft!.worldEvents.maze)" />
         </div>
       </VCardText>
     </VCard>

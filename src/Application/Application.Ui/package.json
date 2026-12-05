@@ -6,7 +6,7 @@
     "build": "vite build && vue-tsc --noEmit",
     "build:itch": "vite build --mode itch && vue-tsc --noEmit",
     "preview": "vite preview",
-    "lint": "eslint . --fix --ignore-path .gitignore",
+    "lint": "node scripts/generate-eslint-auto-import.mjs && eslint . --fix --ignore-path .gitignore",
     "icons": "node scripts/build-game-icons.mjs",
     "test": "vitest run",
     "test:watch": "vitest"

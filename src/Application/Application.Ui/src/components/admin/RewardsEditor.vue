@@ -1,12 +1,12 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import type { useAdminGameplay } from "@/composables/useAdminGameplay";
 import { getText } from "@/helpers";
 import RewardFields from "./RewardFields.vue";
 
 /** The reward catalog: rewards are made, named and deleted here. Prizes, the turret, the bounty and the maze pick from it. */
 const props = defineProps<{ gameplay: ReturnType<typeof useAdminGameplay> }>();
-const gameplay = props.gameplay;
-const draft = gameplay.draft;
+const draft = computed(() => props.gameplay.draft.value);
 
 /** Prizes and events that pick a reward, so deleting it can say what it takes away from. */
 function usedBy(id: string): string[] {
@@ -28,15 +28,15 @@ function usedBy(id: string): string[] {
       <div v-for="(entry, index) in draft.rewards" :key="index" class="reward-card" data-reward-card>
         <div class="reward-head">
           <VTextField v-model="entry.name" density="compact" hide-details maxlength="64" :label="getText({ key: 'admin.gameplay.rewardName' })" />
-          <VBtn size="small" variant="text" color="error" data-reward-remove @click="gameplay.removeReward(index)">{{ getText({ key: "admin.gameplay.rewardRemove" }) }}</VBtn>
+          <VBtn size="small" variant="text" color="error" data-reward-remove @click="props.gameplay.removeReward(index)">{{ getText({ key: "admin.gameplay.rewardRemove" }) }}</VBtn>
         </div>
-        <RewardFields :reward="entry.reward" :perks="gameplay.perkChoices.value" />
+        <RewardFields :reward="entry.reward" :perks="props.gameplay.perkChoices.value" @update:reward="(v) => Object.assign(entry.reward, v)" />
         <div class="reward-used">
           {{ usedBy(entry.id).length > 0 ? getText({ key: "admin.gameplay.rewardUsed", params: { by: usedBy(entry.id).join(", ") } }) : getText({ key: "admin.gameplay.rewardUnused" }) }}
         </div>
       </div>
 
-      <VBtn class="mt-3" size="small" data-reward-add @click="gameplay.addReward">{{ getText({ key: "admin.gameplay.rewardAdd" }) }}</VBtn>
+      <VBtn class="mt-3" size="small" data-reward-add @click="props.gameplay.addReward">{{ getText({ key: "admin.gameplay.rewardAdd" }) }}</VBtn>
     </VCardText>
   </VCard>
 </template>

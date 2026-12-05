@@ -3,7 +3,7 @@ import { SCRIPT_EXAMPLE } from "@/composables/useAdminGameplay";
 import { SCRIPT_TEMPLATES } from "@/game/scriptTemplates";
 import type { AppLocale } from "@/locales/locale";
 import { chooseOption, fieldByLabel } from "@/test/eventsFixtures";
-import { fakeGameplay, fakeGameplayHttp, gameplayFailure, GAMEPLAY_URL, lastSaved, polyfillTextRanges, STORED_SECTIONS } from "@/test/gameplayFixtures";
+import { fakeGameplay, fakeGameplayHttp, gameplayFailure, gameplayPayload, GAMEPLAY_URL, lastSaved, polyfillTextRanges, STORED_SECTIONS } from "@/test/gameplayFixtures";
 import { bodyFind, bodyFindAll, mountAdmin, settle } from "@/test/mountAdmin";
 import GameplayEditor from "./GameplayEditor.vue";
 
@@ -155,6 +155,23 @@ describe("GameplayEditor saving", () => {
     await settle();
 
     expect(alert(wrapper).text()).toBe("That key was not accepted");
+  });
+
+  it("reloads when another admin saved first and says so", async () => {
+    const http = fakeGameplayHttp();
+    http.put.mockRejectedValueOnce(gameplayFailure(409));
+    const { wrapper } = await mountGameplay(http);
+    const newer = gameplayPayload();
+    newer.current.revision = "r2";
+    newer.current.config.perks.killFoodsCredit = 7;
+    http.get.mockResolvedValueOnce(newer);
+    await fieldByLabel("Foods a kill counts for").get("input").setValue("5");
+
+    await button(wrapper, "Save").trigger("click");
+    await settle();
+
+    expect(http.get).toHaveBeenCalledTimes(2);
+    expect(alert(wrapper).text()).toContain("Someone else saved first");
   });
 
   it("undoes the edits", async () => {

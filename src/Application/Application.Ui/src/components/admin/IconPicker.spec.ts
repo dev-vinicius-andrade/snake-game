@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { filterIconGroups, iconGroups } from "@/game/iconPicker";
 import type { AppLocale } from "@/locales/locale";
 import { bodyFind, bodyFindAll, mountAdmin, settle } from "@/test/mountAdmin";
@@ -106,5 +106,21 @@ describe("IconPicker", () => {
 
     expect(bodyFind("[data-test=icon-picker-dialog] .v-card-title")?.text()).toBe("Ícones");
     expect(bodyFind("[data-test=icon-picker-dialog]")?.text()).toContain(`${total} ícones`);
+  });
+
+  it("applies a passed class to the text field", async () => {
+    const wrapper = await mountPicker({ class: "my-custom-class" });
+
+    expect(wrapper.get("[data-test=icon-picker]").classes()).toContain("my-custom-class");
+  });
+
+  it("renders without a label and without warning", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const wrapper = mountAdmin(IconPicker, { props: { modelValue: "game-icons:money-stack" } });
+    await settle();
+
+    expect(wrapper.find("[data-test=icon-picker]").exists()).toBe(true);
+    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("Missing required prop"));
+    warn.mockRestore();
   });
 });

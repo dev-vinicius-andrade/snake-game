@@ -1,3 +1,7 @@
+<script lang="ts">
+export default { inheritAttrs: false };
+</script>
+
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import GameIcon from "@/components/game/GameIcon.vue";
@@ -8,16 +12,19 @@ import { getText } from "@/helpers";
  * Chooses an icon by its name. A text field holds the name (so a Material Design name such as `mdi-trophy` can be typed, and what is typed shows at once), and a
  * button opens a searchable grid of every icon that ships, by set: Game Icons, Pixelarticons and Phosphor, each with its name. Takes the name as `v-model`.
  */
-const props = defineProps<{
-  modelValue: string | null | undefined;
-  label: string;
-  /** What to draw as the preview when it is not the name itself (a perk with no icon of its own shows its effect's). */
-  preview?: string | null;
-  /** The colour of the preview, such as the colour of an event. */
-  color?: string;
-  clearable?: boolean;
-  hint?: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    modelValue: string | null | undefined;
+    label?: string;
+    /** What to draw as the preview when it is not the name itself (a perk with no icon of its own shows its effect's). */
+    preview?: string | null;
+    /** The colour of the preview, such as the colour of an event. */
+    color?: string;
+    clearable?: boolean;
+    hint?: string;
+  }>(),
+  { label: "" },
+);
 
 const emit = defineEmits<{ (event: "update:modelValue", value: string): void }>();
 
@@ -41,6 +48,7 @@ function pick(name: string) {
 
 <template>
   <VTextField
+    v-bind="$attrs"
     :model-value="modelValue ?? ''"
     :label="label"
     :hint="hint"

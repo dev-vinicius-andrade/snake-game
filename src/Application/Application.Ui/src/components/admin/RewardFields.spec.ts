@@ -14,7 +14,7 @@ const perks = [
 
 async function mountFields(start: Partial<RewardConfig> = {}, locale: AppLocale = "en") {
   const reward = reactive<RewardConfig>({ ...EMPTY_REWARD, ...start });
-  const wrapper = mountAdmin(RewardFields, { props: { reward, perks }, locale });
+  const wrapper = mountAdmin(RewardFields, { props: { reward, perks, "onUpdate:reward": (value: RewardConfig) => Object.assign(reward, value) }, locale });
   await settle();
   return { wrapper, reward };
 }

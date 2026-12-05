@@ -198,7 +198,7 @@ const failure = (status: number, error?: string) => Object.assign(new Error(`HTT
 beforeEach(() => {
   http = {
     get: vi.fn(async () => structuredClone(payload)),
-    put: vi.fn(async (_url: string, _key: string, body: GameplayConfig) => ({ revision: "r2", config: structuredClone(body) })),
+    put: vi.fn(async (_url: string, _key: string, body: GameplayConfig, _expectedRevision: string | null) => ({ revision: "r2", config: structuredClone(body) })),
     checkScript: vi.fn(async () => ({ ok: true, error: null })),
   };
   storage = new MemoryStorage();
@@ -244,10 +244,40 @@ describe("useAdminGameplay", () => {
 
     await gameplay.save();
 
-    expect(http.put).toHaveBeenCalledWith("http://manager.test/admin/gameplay", "secret", expect.objectContaining({ prize: expect.objectContaining({ prizes: [expect.objectContaining({ value: 99 })] }) }));
+    expect(http.put).toHaveBeenCalledWith("http://manager.test/admin/gameplay", "secret", expect.objectContaining({ prize: expect.objectContaining({ prizes: [expect.objectContaining({ value: 99 })] }) }), "r1");
     expect(gameplay.dirty.value).toBe(false);
     expect(gameplay.revision.value).toBe("r2");
     expect(gameplay.status.value).toBe("saved");
+  });
+
+  it("sends the revision it loaded so two admins cannot overwrite each other", async () => {
+    const gameplay = create();
+    await gameplay.load();
+    gameplay.draft.value!.prize.prizes[0].value = 50;
+
+    await gameplay.save();
+
+    expect(http.put.mock.calls[0][3]).toBe("r1");
+  });
+
+  it("reloads when another admin saved first, keeps the edits, and says what happened", async () => {
+    const newer = structuredClone(payload);
+    newer.current.revision = "r2";
+    newer.current.config.prize.prizes[0].value = 77;
+    http.put.mockRejectedValueOnce(failure(409));
+    const gameplay = create();
+    await gameplay.load();
+    http.get.mockResolvedValueOnce(newer);
+    gameplay.draft.value!.prize.prizes[0].value = 99;
+
+    await gameplay.save();
+
+    expect(http.get).toHaveBeenCalledTimes(2);
+    expect(gameplay.error.value).toBe("revisionChanged");
+    expect(gameplay.revision.value).toBe("r2");
+    expect(gameplay.saved.value!.prize.prizes[0].value).toBe(77);
+    expect(gameplay.draft.value!.prize.prizes[0].value).toBe(99);
+    expect(gameplay.dirty.value).toBe(true);
   });
 
   it("never sends the custom events, so the server keeps those the Events tab saved", async () => {

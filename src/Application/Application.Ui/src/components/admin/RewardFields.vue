@@ -12,6 +12,11 @@ const props = defineProps<{
   perks: Array<{ id: string; name: string }>;
 }>();
 
+const emit = defineEmits<{ (event: "update:reward", value: RewardConfig): void }>();
+function updateField<K extends keyof RewardConfig>(key: K, value: RewardConfig[K]) {
+  emit("update:reward", { ...props.reward, [key]: value });
+}
+
 const surgePerks = computed(() => [{ id: "", name: getText({ key: "admin.gameplay.rewardSurgeRandom" }) }, ...props.perks]);
 
 const powerUpEffects = computed(() => [
@@ -28,21 +33,21 @@ const amountLabel = computed(() => getText({ key: AMOUNT_LABELS[powerUpAmountRul
 <template>
   <div class="reward" data-reward>
     <div class="reward-group">
-      <VTextField v-model.number="reward.bonusMass" type="number" min="0" max="10000" density="compact" hide-details :label="getText({ key: 'admin.gameplay.rewardBonusMass' })" />
-      <VTextField v-model.number="reward.extraLives" type="number" min="0" max="5" density="compact" hide-details :label="getText({ key: 'admin.gameplay.rewardLives' })" />
+      <VTextField :model-value="reward.bonusMass" @update:model-value="(v: string) => updateField('bonusMass', Number(v))" type="number" min="0" max="10000" density="compact" hide-details :label="getText({ key: 'admin.gameplay.rewardBonusMass' })" />
+      <VTextField :model-value="reward.extraLives" @update:model-value="(v: string) => updateField('extraLives', Number(v))" type="number" min="0" max="5" density="compact" hide-details :label="getText({ key: 'admin.gameplay.rewardLives' })" />
       <div class="reward-switches">
-        <VSwitch v-model="reward.grantsRandomPerk" color="primary" density="compact" hide-details :label="getText({ key: 'admin.gameplay.rewardRandomPerk' })" />
-        <VSwitch v-model="reward.mend" color="primary" density="compact" hide-details :label="getText({ key: 'admin.gameplay.rewardMend' })" />
+        <VSwitch :model-value="reward.grantsRandomPerk" @update:model-value="(v: unknown) => updateField('grantsRandomPerk', !!v)" color="primary" density="compact" hide-details :label="getText({ key: 'admin.gameplay.rewardRandomPerk' })" />
+        <VSwitch :model-value="reward.mend" @update:model-value="(v: unknown) => updateField('mend', !!v)" color="primary" density="compact" hide-details :label="getText({ key: 'admin.gameplay.rewardMend' })" />
       </div>
     </div>
     <div class="reward-surge" data-surge>
       <div class="reward-surge-title">{{ getText({ key: "admin.gameplay.rewardSurge" }) }}</div>
       <div class="reward-group">
-        <VTextField v-model.number="reward.tierSurgeMin" type="number" min="0" max="10" density="compact" hide-details :label="getText({ key: 'admin.gameplay.rewardSurgeMin' })" />
-        <VTextField v-model.number="reward.tierSurgeMax" type="number" min="0" max="10" density="compact" hide-details :label="getText({ key: 'admin.gameplay.rewardSurgeMax' })" />
+        <VTextField :model-value="reward.tierSurgeMin" @update:model-value="(v: string) => updateField('tierSurgeMin', Number(v))" type="number" min="0" max="10" density="compact" hide-details :label="getText({ key: 'admin.gameplay.rewardSurgeMin' })" />
+        <VTextField :model-value="reward.tierSurgeMax" @update:model-value="(v: string) => updateField('tierSurgeMax', Number(v))" type="number" min="0" max="10" density="compact" hide-details :label="getText({ key: 'admin.gameplay.rewardSurgeMax' })" />
         <VSelect
           :model-value="reward.tierSurgePerk ?? ''"
-          @update:model-value="(perk: string) => (reward.tierSurgePerk = perk)"
+          @update:model-value="(perk: string) => updateField('tierSurgePerk', perk)"
           :items="surgePerks"
           item-title="name"
           item-value="id"
@@ -57,7 +62,7 @@ const amountLabel = computed(() => getText({ key: AMOUNT_LABELS[powerUpAmountRul
       <div class="reward-group">
         <VSelect
           :model-value="reward.powerUpEffect ?? ''"
-          @update:model-value="(effect: string) => (reward.powerUpEffect = effect)"
+          @update:model-value="(effect: string) => updateField('powerUpEffect', effect)"
           :items="powerUpEffects"
           item-title="name"
           item-value="id"
@@ -67,7 +72,8 @@ const amountLabel = computed(() => getText({ key: AMOUNT_LABELS[powerUpAmountRul
           persistent-hint
         />
         <VTextField
-          v-model.number="reward.powerUpAmount"
+          :model-value="reward.powerUpAmount"
+          @update:model-value="(v: string) => updateField('powerUpAmount', Number(v))"
           type="number"
           min="0"
           step="any"
@@ -77,7 +83,8 @@ const amountLabel = computed(() => getText({ key: AMOUNT_LABELS[powerUpAmountRul
           :label="amountLabel"
         />
         <VTextField
-          v-model.number="reward.powerUpSeconds"
+          :model-value="reward.powerUpSeconds"
+          @update:model-value="(v: string) => updateField('powerUpSeconds', Number(v))"
           type="number"
           min="1"
           max="120"

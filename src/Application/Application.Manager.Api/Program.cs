@@ -21,6 +21,7 @@ using System.Text.Json;
 using Library.Commons.Eventbus.RabbitMq.Configurations;
 using Library.Commons.Eventbus.RabbitMq.Enums;
 using Library.Commons.Eventbus.RabbitMq.Interfaces;
+using System.Threading.RateLimiting;
 
 namespace Application.Manager.Api
 {
@@ -66,7 +67,31 @@ namespace Application.Manager.Api
             services.AddHostedService<RoomRegistryPruneService>();
             services.AddHostedService<Application.Manager.Api.Accounts.KeptLifeCleanupService>();
             services.AddSnakeMcp(configuration);
-            
+            var ruleCheckRateLimit = configuration.GetSection(Entities.Configurations.RuleCheckRateLimitOptions.SectionName)
+                .Get<Entities.Configurations.RuleCheckRateLimitOptions>() ?? new Entities.Configurations.RuleCheckRateLimitOptions();
+            services.AddRateLimiter(options =>
+            {
+                options.AddPolicy("RuleCheck", context =>
+                {
+                    var key = context.Request.Headers[Rooms.AdminAuth.HeaderName].ToString();
+                    if (string.IsNullOrEmpty(key))
+                        key = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    return RateLimitPartition.GetSlidingWindowLimiter(key,
+                        _ => new SlidingWindowRateLimiterOptions
+                        {
+                            PermitLimit = ruleCheckRateLimit.PermitLimit,
+                            Window = TimeSpan.FromSeconds(ruleCheckRateLimit.WindowSeconds),
+                            SegmentsPerWindow = Math.Max(1, ruleCheckRateLimit.WindowSeconds),
+                            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                            QueueLimit = 0
+                        });
+                });
+                options.OnRejected = async (context, token) =>
+                {
+                    context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                    await context.HttpContext.Response.WriteAsJsonAsync(new { problems = new[] { "Too many requests. Try again later." } }, token);
+                };
+            });
 
             services.AddJsonSerializeOptions(() => new JsonSerializerOptions()
             {
@@ -176,6 +201,7 @@ namespace Application.Manager.Api
             app.UseHealthChecks(HealthCheckDefaultValues.HealthCheckPath);
             app.UseAuthentication();
             app.UseAuthorization();
+            app.UseRateLimiter();
             app.UseSnakeMcp();
             app.UseEndpoints(endpoints =>
             {

@@ -1,8 +1,10 @@
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using Application.Manager.Api.Gameplay;
 using Application.Manager.Api.Rooms;
 using Domain.Game.Rules;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Application.Manager.Api.Controllers;
 
@@ -28,6 +30,7 @@ public class AdminRuleMechanicsController(RuleMechanicsAdmin rules) : Controller
 
     /// <summary>Why the rule would be refused, every reason as <c>path: message</c>; empty when it would be accepted. Nothing is saved.</summary>
     [HttpPost("check")]
+    [EnableRateLimiting("RuleCheck")]
     public IActionResult Check([FromBody] JsonElement body)
         => Read(body, out var problem) is { } rule ? Json(new { problems = rules.Check(rule) }) : BadRequest(new { problems = new[] { problem } });
 
@@ -36,6 +39,7 @@ public class AdminRuleMechanicsController(RuleMechanicsAdmin rules) : Controller
     /// <c>{ problems }</c>. An input left out is at its example; every input is kept in its range, as at run time. Nothing is saved.
     /// </summary>
     [HttpPost("evaluate")]
+    [EnableRateLimiting("RuleCheck")]
     public IActionResult Evaluate([FromBody] JsonElement body)
     {
         if (body.ValueKind != JsonValueKind.Object) return BadRequest(new { problems = new[] { "Send { trigger, expression, inputs }." } });

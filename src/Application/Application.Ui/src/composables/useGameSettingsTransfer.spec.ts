@@ -143,6 +143,13 @@ describe("useGameSettingsTransfer presets", () => {
     await transfer.loadPresets();
     expect(transfer.error.value).toBe("invalidKey");
   });
+
+  it("notes ownerOnly when a 403 says so", async () => {
+    http.presets.mockRejectedValue(failure(403, { error: "ownerOnly" }));
+    const transfer = create();
+    await transfer.loadPresets();
+    expect(transfer.error.value).toBe("ownerOnly");
+  });
 });
 
 describe("useGameSettingsTransfer export and import", () => {

@@ -402,7 +402,7 @@ export interface GameplayPayload {
 /** A failure has the HTTP status in `status`, and what the server said in `serverMessage` when it said something. */
 export interface GameplayHttp {
   get(url: string, adminKey: string): Promise<GameplayPayload>;
-  put(url: string, adminKey: string, body: GameplayConfig): Promise<GameplayDocument>;
+  put(url: string, adminKey: string, body: GameplayConfig, expectedRevision: string | null): Promise<GameplayDocument>;
   /** Asks whether a script would be accepted. Nothing is saved. */
   checkScript(url: string, adminKey: string, script: string): Promise<ScriptCheck>;
 }
@@ -429,9 +429,9 @@ const axiosHttp: GameplayHttp = {
       throw withStatus(failure);
     }
   },
-  async put(url, adminKey, body) {
+  async put(url, adminKey, body, expectedRevision) {
     try {
-      return (await axios.put<GameplayDocument>(url, body, { headers: adminHeaders(adminKey) })).data;
+      return (await axios.put<GameplayDocument>(url, { ...body, expectedRevision }, { headers: adminHeaders(adminKey) })).data;
     } catch (failure) {
       throw withStatus(failure);
     }
@@ -865,9 +865,29 @@ export function useAdminGameplay(options: UseAdminGameplayOptions = {}) {
     // and names them (its one list), so a save never carries values loaded before a change made there.
     const sent = body as unknown as Record<string, unknown>;
     for (const name of storedSections) delete sent[name];
+    const expected = revision.value;
     try {
-      take(await http.put(url, adminKey, body));
+      take(await http.put(url, adminKey, body, expected));
       status.value = "saved";
+    } catch (failure) {
+      const code = (failure as { status?: number }).status;
+      if (code === 409) await reloadAfterConflict();
+      else failWith(failure);
+    }
+  }
+
+  /** Someone else saved first: their config is read again, the edits here stay, and the error says what happened. */
+  async function reloadAfterConflict() {
+    error.value = "revisionChanged";
+    status.value = "error";
+    try {
+      const payload = await http.get(url, key() ?? "");
+      const edits = draft.value;
+      take(payload.current);
+      if (edits) draft.value = edits;
+      defaults.value = clone(payload.defaults);
+      effects.value = payload.effects;
+      storedSections = Array.isArray(payload.storedSections) ? payload.storedSections.filter((name) => typeof name === "string") : [];
     } catch (failure) {
       failWith(failure);
     }

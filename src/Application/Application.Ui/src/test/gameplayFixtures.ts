@@ -90,7 +90,7 @@ export const gameplayFailure = (status: number, serverMessage?: string) => Objec
 export function fakeGameplayHttp(payload: GameplayPayload = gameplayPayload()) {
   return {
     get: vi.fn<[string, string], Promise<GameplayPayload>>(async () => payload),
-    put: vi.fn<[string, string, GameplayConfig], Promise<GameplayDocument>>(async (_url, _key, body) => ({ revision: "r2", config: body })),
+    put: vi.fn<[string, string, GameplayConfig, string | null], Promise<GameplayDocument>>(async (_url, _key, body) => ({ revision: "r2", config: body })),
     checkScript: vi.fn<[string, string, string], Promise<ScriptCheck>>(async () => ({ ok: true, error: null })),
   } satisfies GameplayHttp;
 }
