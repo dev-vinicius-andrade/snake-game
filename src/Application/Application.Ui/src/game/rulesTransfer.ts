@@ -97,7 +97,7 @@ export function presetDetail(preset: PresetSummary, formatDate: (iso: string) =>
   return { by: preset.createdBy, date: preset.createdAt ? formatDate(preset.createdAt) : "", count: preset.settings };
 }
 
-const TRANSFER_ERRORS = ["revisionChanged", "presetsNotKept", "unknownPreset", "invalid"];
+const TRANSFER_ERRORS = ["ownerOnly", "revisionChanged", "presetsNotKept", "unknownPreset", "invalid"];
 
 /** The locale key of why a preset, export or import call failed; the admin page's own texts for a refused credential or an unreachable server. */
 export const transferErrorKey = (error: string): string =>

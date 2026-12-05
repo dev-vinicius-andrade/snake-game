@@ -64,6 +64,7 @@ describe("texts", () => {
     expect(transferErrorKey("presetsNotKept")).toBe("admin.rules.transfer.presetsNotKept");
     expect(transferErrorKey("invalidKey")).toBe("admin.invalidKey");
     expect(transferErrorKey("unavailable")).toBe("admin.unavailable");
+    expect(transferErrorKey("ownerOnly")).toBe("admin.rules.transfer.ownerOnly");
     expect(transferErrorKey("other")).toBe("admin.unavailable");
   });
 
