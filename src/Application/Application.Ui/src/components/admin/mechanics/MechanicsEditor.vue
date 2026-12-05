@@ -56,18 +56,9 @@ const errorText = computed(() => {
 
 const editing = computed<RuleMechanic | null>(() => creating.value ?? rules.value.find((rule) => rule.id === selectedId.value) ?? null);
 
-/** The rules most recently opened, newest first, so the picker offers them first (F11). */
-const recency = ref<string[]>([]);
-const pickerRows = computed(() => {
-  const seen = new Set(recency.value);
-  const recent = recency.value.flatMap((id) => filteredRows.value.filter((row) => row.id === id));
-  return [...recent, ...filteredRows.value.filter((row) => !seen.has(row.id))];
-});
-
 function select(id: string) {
   creating.value = null;
   selectedId.value = id;
-  recency.value = [id, ...recency.value.filter((entry) => entry !== id)];
   formRound.value++;
 }
 
@@ -126,7 +117,7 @@ onMounted(() => void props.mechanics.load());
 
     <template v-if="editing">
       <MechanicRulePicker
-        :rows="pickerRows"
+        :rows="filteredRows"
         :selected-id="creating ? null : selectedId"
         :full="full"
         :max-rules="mechanics.options.value.limits.maxRules"
