@@ -217,26 +217,33 @@ const controls = computed(() => [
 </template>
 
 <style scoped>
+/* DESIGN.md tokens enforced via CSS custom properties set by the Vuetify theme.
+   All corners square (0px), hard offset shadows, Press Start 2P for labels,
+   Roboto for body, 44px minimum touch targets, Wrap Never Clip. */
 .hud-panel {
   position: fixed;
   z-index: 10;
-  padding: 8px 12px;
-  color: #ffffff;
-  font-family: monospace;
-  font-size: 14px;
-  background: rgba(11, 13, 23, 0.78);
-  border: 2px solid var(--snake-line);
+  padding: var(--snake-spacing-sm, 8px) var(--snake-spacing-md, 16px);
+  color: var(--snake-text, #e6e9f5);
+  font-family: "Press Start 2P", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.65rem;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  white-space: normal;
+  background: var(--snake-surface, #161a2b);
+  border: 3px solid var(--snake-line, #2c3558);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
   pointer-events: none;
 }
 .hud-left {
   position: fixed;
   z-index: 10;
-  top: 8px;
-  left: 8px;
+  top: var(--snake-spacing-sm, 8px);
+  left: var(--snake-spacing-sm, 8px);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--snake-spacing-sm, 8px);
 }
 .hud-left .hud-panel {
   position: static;
@@ -245,7 +252,7 @@ const controls = computed(() => [
   position: relative !important;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--snake-spacing-xs, 4px);
   min-width: 150px;
   padding-right: 44px;
 }
@@ -254,14 +261,15 @@ const controls = computed(() => [
 .hud-place-line {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--snake-spacing-md, 16px);
 }
 .hud-place-line {
-  font-size: 12px;
+  font-family: Roboto, sans-serif;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 .hud-label {
-  opacity: 0.7;
+  color: var(--snake-muted, #8b93b8);
 }
 .hud-profile {
   position: absolute;
@@ -271,12 +279,12 @@ const controls = computed(() => [
 .hud-right {
   position: fixed;
   z-index: 10;
-  top: 8px;
-  right: 8px;
+  top: var(--snake-spacing-sm, 8px);
+  right: var(--snake-spacing-sm, 8px);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
+  gap: var(--snake-spacing-sm, 8px);
 }
 .hud-right .hud-panel {
   position: static;
@@ -287,60 +295,68 @@ const controls = computed(() => [
 .hud-leave {
   position: fixed;
   z-index: 11;
-  bottom: 8px;
+  bottom: var(--snake-spacing-sm, 8px);
   left: 88px;
-  height: 32px;
-  padding: 0 12px;
-  color: #ffffff;
-  font-family: monospace;
-  font-size: 12px;
-  background: rgba(11, 13, 23, 0.78);
-  border: 2px solid var(--snake-line);
+  min-height: 44px;
+  padding: 0 var(--snake-spacing-md, 16px);
+  color: var(--snake-text, #e6e9f5);
+  font-family: "Press Start 2P", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.65rem;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  white-space: normal;
+  background: var(--snake-surface, #161a2b);
+  border: 3px solid var(--snake-line, #2c3558);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.55);
   cursor: pointer;
   opacity: 0.7;
 }
 .hud-leave:hover,
 .hud-leave:focus-visible {
   opacity: 1;
-  border-color: #ff5a5a;
+  border-color: var(--snake-red, #f87171);
 }
 .hud-leave.is-armed {
   opacity: 1;
-  color: #ffffff;
-  background: #b3262e;
-  border-color: #ff5a5a;
+  color: var(--snake-text, #e6e9f5);
+  background: var(--snake-red, #f87171);
+  border-color: var(--snake-red, #f87171);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.55);
+  transform: translateY(3px);
 }
 .hud-sound-toggle {
   position: fixed;
   z-index: 11;
-  top: 8px;
+  top: var(--snake-spacing-sm, 8px);
   left: 50%;
   transform: translateX(-50%);
-  min-width: 40px;
-  height: 32px;
-  padding: 0 8px;
-  color: #ffffff;
-  font-family: monospace;
-  font-size: 16px;
-  font-weight: bold;
-  background: rgba(11, 13, 23, 0.78);
-  border: 2px solid var(--snake-line);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--snake-spacing-sm, 8px);
+  color: var(--snake-text, #e6e9f5);
+  font-family: "Press Start 2P", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.65rem;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  background: var(--snake-surface, #161a2b);
+  border: 3px solid var(--snake-line, #2c3558);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.55);
   cursor: pointer;
   opacity: 0.7;
 }
 .hud-sound-toggle:hover,
 .hud-sound-toggle:focus-visible {
   opacity: 1;
-  border-color: var(--snake-green);
+  border-color: var(--snake-green, #4ade80);
 }
 .hud-sound-toggle[aria-pressed="true"] {
-  color: var(--snake-amber);
+  color: var(--snake-amber, #fbbf24);
 }
 .hud-volume {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
+  gap: var(--snake-spacing-sm, 8px);
+  margin-top: var(--snake-spacing-sm, 8px);
   pointer-events: auto;
 }
 .hud-volume input {
@@ -349,8 +365,8 @@ const controls = computed(() => [
 .hud-music {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
+  gap: var(--snake-spacing-sm, 8px);
+  margin-top: var(--snake-spacing-sm, 8px);
   pointer-events: auto;
 }
 .hud-music .hud-toggle {
@@ -362,16 +378,18 @@ const controls = computed(() => [
 .hud-details-toggle {
   position: fixed;
   z-index: 11;
-  bottom: 8px;
-  left: 8px;
-  width: 32px;
-  height: 32px;
-  color: #ffffff;
-  font-family: monospace;
-  font-size: 16px;
-  font-weight: bold;
-  background: rgba(11, 13, 23, 0.78);
-  border: 2px solid var(--snake-line);
+  bottom: var(--snake-spacing-sm, 8px);
+  left: var(--snake-spacing-sm, 8px);
+  width: 44px;
+  height: 44px;
+  color: var(--snake-text, #e6e9f5);
+  font-family: "Press Start 2P", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.65rem;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  background: var(--snake-surface, #161a2b);
+  border: 3px solid var(--snake-line, #2c3558);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.55);
   cursor: pointer;
   opacity: 0.7;
 }
@@ -379,16 +397,18 @@ const controls = computed(() => [
 .hud-minimap-toggle {
   position: fixed;
   z-index: 11;
-  bottom: 8px;
-  left: 48px;
-  width: 32px;
-  height: 32px;
-  color: #ffffff;
-  font-family: monospace;
-  font-size: 16px;
-  font-weight: bold;
-  background: rgba(11, 13, 23, 0.78);
-  border: 2px solid var(--snake-line);
+  bottom: var(--snake-spacing-sm, 8px);
+  left: 56px;
+  width: 44px;
+  height: 44px;
+  color: var(--snake-text, #e6e9f5);
+  font-family: "Press Start 2P", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.65rem;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  background: var(--snake-surface, #161a2b);
+  border: 3px solid var(--snake-line, #2c3558);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.55);
   cursor: pointer;
   opacity: 0.7;
 }
@@ -396,27 +416,33 @@ const controls = computed(() => [
 .hud-minimap-toggle:hover,
 .hud-minimap-toggle:focus-visible {
   opacity: 1;
-  border-color: var(--snake-green);
+  border-color: var(--snake-green, #4ade80);
 }
 .hud-details-toggle[aria-pressed="true"],
 .hud-details-toggle:hover,
 .hud-details-toggle:focus-visible {
   opacity: 1;
-  border-color: var(--snake-green);
+  border-color: var(--snake-green, #4ade80);
 }
 .hud-controls {
-  bottom: 48px;
-  left: 8px;
-  font-size: 12px;
+  bottom: 56px;
+  left: var(--snake-spacing-sm, 8px);
+  font-family: Roboto, sans-serif;
+  font-size: 0.8125rem;
   opacity: 0.8;
 }
 .hud-toggle {
-  margin-top: 6px;
-  padding: 2px 8px;
+  margin-top: var(--snake-spacing-sm, 8px);
+  padding: var(--snake-spacing-xs, 4px) var(--snake-spacing-sm, 8px);
+  min-height: 44px;
   color: inherit;
-  font: inherit;
-  background: var(--snake-surface-2);
-  border: 2px solid var(--snake-line);
+  font-family: "Press Start 2P", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.65rem;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  white-space: normal;
+  background: var(--snake-surface-2, #1f2540);
+  border: 2px solid var(--snake-line, #2c3558);
   cursor: pointer;
   pointer-events: auto;
 }
@@ -425,10 +451,20 @@ const controls = computed(() => [
   text-decoration: none;
 }
 .hud-name {
+  font-family: "Press Start 2P", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.65rem;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  white-space: normal;
   font-weight: bold;
 }
 .hud-title {
-  margin-bottom: 4px;
+  margin-bottom: var(--snake-spacing-xs, 4px);
+  font-family: "Press Start 2P", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.65rem;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  white-space: normal;
   font-weight: bold;
 }
 .hud-list {
@@ -439,59 +475,75 @@ const controls = computed(() => [
 .hud-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 4px;
+  gap: var(--snake-spacing-sm, 8px);
+  padding: 0 var(--snake-spacing-xs, 4px);
 }
 .hud-place {
   flex: none;
   width: 2ch;
   text-align: right;
-  opacity: 0.6;
+  color: var(--snake-muted, #8b93b8);
 }
 .hud-entry {
   display: inline-flex;
   flex: 1;
   align-items: center;
   min-width: 0;
+  font-family: Roboto, sans-serif;
+  font-size: 0.8125rem;
 }
 .hud-points {
   flex: none;
+  font-family: Roboto, sans-serif;
+  font-size: 0.8125rem;
 }
 /* The player's own row: always there, in its own colour, and set apart when it is below the biggest snakes. */
 .hud-row.is-own {
-  color: var(--snake-green);
+  color: var(--snake-green, #4ade80);
   font-weight: bold;
-  background: rgba(95, 214, 122, 0.12);
+  background: rgba(74, 222, 128, 0.12);
 }
 .hud-row.is-own .hud-place {
-  opacity: 1;
+  color: var(--snake-green, #4ade80);
 }
 .hud-row.is-apart {
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px dashed var(--snake-line);
+  margin-top: var(--snake-spacing-xs, 4px);
+  padding-top: var(--snake-spacing-xs, 4px);
+  border-top: 1px dashed var(--snake-line, #2c3558);
 }
 .hud-ping {
-  font-size: 12px;
+  font-family: Roboto, sans-serif;
+  font-size: 0.8125rem;
 }
 .ping-good {
-  color: var(--snake-green);
+  color: var(--snake-green, #4ade80);
 }
 .ping-fair {
-  color: var(--snake-amber);
+  color: var(--snake-amber, #fbbf24);
 }
 .ping-bad {
-  color: #ff5a5a;
+  color: var(--snake-red, #f87171);
 }
 .hud-notice {
-  margin-top: 4px;
-  color: var(--snake-amber);
+  margin-top: var(--snake-spacing-xs, 4px);
+  color: var(--snake-amber, #fbbf24);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-leave,
+  .hud-sound-toggle,
+  .hud-details-toggle,
+  .hud-minimap-toggle {
+    transition: none;
+    transform: none !important;
+    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.55) !important;
+  }
 }
 
 @media (max-width: 600px) {
   .hud-panel {
-    padding: 6px 8px;
-    font-size: 11px;
+    padding: var(--snake-spacing-xs, 4px) var(--snake-spacing-sm, 8px);
+    font-size: 0.65rem;
   }
   .hud-ranking {
     min-width: 0;

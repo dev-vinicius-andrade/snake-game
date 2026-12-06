@@ -119,36 +119,48 @@ const sections = computed(() => [
 </template>
 
 <style scoped>
+/* DESIGN.md tokens: Dark Cabinet, Wrap Never Clip, One Meaning Rule.
+   Square corners (0px), Press Start 2P for labels/headings, Roboto for body,
+   spacing scale (xs=4, sm=8, md=16, lg=20). */
 .config-hint {
-  margin: 0 0 10px;
-  font-size: 0.85rem;
-  color: var(--snake-muted);
+  margin: 0 0 var(--snake-spacing-sm, 8px);
+  font-family: Roboto, sans-serif;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--snake-muted, #8b93b8);
 }
 .config-section {
-  margin-top: 14px;
+  margin-top: var(--snake-spacing-md, 16px);
 }
 .config-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: var(--snake-spacing-sm, 8px) var(--snake-spacing-md, 16px);
   align-items: center;
   justify-content: space-between;
 }
 .config-head h3 {
   margin: 0;
-  font-size: 1rem;
+  font-family: "Press Start 2P", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.65rem;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  white-space: normal;
+  color: var(--snake-text, #e6e9f5);
 }
 .config-master {
   max-width: 220px;
 }
 .config-intensity {
   flex: 0 0 150px;
-  margin-left: 8px;
+  margin-left: var(--snake-spacing-sm, 8px);
 }
 .config-empty,
 .config-blocked {
-  margin: 6px 0;
-  font-size: 0.85rem;
-  opacity: 0.7;
+  margin: var(--snake-spacing-xs, 4px) 0;
+  font-family: Roboto, sans-serif;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--snake-muted, #8b93b8);
 }
 </style>

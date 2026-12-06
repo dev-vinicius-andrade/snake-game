@@ -111,6 +111,9 @@ const title = computed(() => {
 </template>
 
 <style scoped>
+/* DESIGN.md tokens: Dark Cabinet, Hard Shadow, Wrap Never Clip, One Meaning Rule.
+   Square corners (0px), Press Start 2P for display/labels, Roboto for body,
+   spacing scale (xs=4, sm=8, md=16, lg=20), 44px minimum touch targets. */
 .overlay {
   position: fixed;
   inset: 0;
@@ -118,36 +121,41 @@ const title = computed(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(5, 6, 13, 0.78);
+  background: rgba(5, 6, 13, 0.85);
 }
 .overlay-card {
   box-sizing: border-box;
   width: min(420px, 92vw);
-  padding: 24px;
-  color: var(--snake-text);
+  padding: var(--snake-spacing-lg, 20px);
+  color: var(--snake-text, #e6e9f5);
+  font-family: Roboto, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
   text-align: center;
-  background: var(--snake-surface);
-  border: 3px solid var(--snake-line);
+  background: var(--snake-surface, #161a2b);
+  border: 3px solid var(--snake-line, #2c3558);
   box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
 }
 .overlay-title {
-  margin: 0 0 16px;
-  font-family: var(--snake-pixel-font);
-  font-size: 1rem;
-  line-height: 1.5;
+  margin: 0 0 var(--snake-spacing-md, 16px);
+  font-family: "Press Start 2P", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  white-space: normal;
 }
 .overlay-text {
-  margin: 0 0 16px;
+  margin: 0 0 var(--snake-spacing-md, 16px);
 }
 .overlay-coins {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--snake-spacing-xs, 4px) var(--snake-spacing-sm, 8px);
 }
 .overlay-xp p {
-  margin: 0 0 6px;
+  margin: 0 0 var(--snake-spacing-xs, 4px);
 }
 .overlay-xp {
   text-align: left;
@@ -156,51 +164,57 @@ const title = computed(() => {
   text-align: center;
 }
 .overlay-level-up {
-  font-family: var(--snake-pixel-font);
+  font-family: "Press Start 2P", ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: 0.8rem;
-  line-height: 1.5;
-  color: var(--snake-accent, #ffd23f);
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  white-space: normal;
+  color: var(--snake-amber, #fbbf24);
   text-align: center;
 }
 .overlay-parts {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 4px 14px;
-  margin-top: -10px;
+  gap: var(--snake-spacing-xs, 4px) var(--snake-spacing-md, 16px);
+  margin-top: calc(-1 * var(--snake-spacing-sm, 8px));
 }
 .overlay-muted {
-  color: var(--snake-muted);
-  font-size: 0.9rem;
+  color: var(--snake-muted, #8b93b8);
+  font-size: 0.8125rem;
 }
 .overlay-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
+  gap: var(--snake-spacing-md, 16px);
 }
 .death-report {
-  margin: 0 0 16px;
-  padding: 12px;
+  margin: 0 0 var(--snake-spacing-md, 16px);
+  padding: var(--snake-spacing-md, 16px);
   text-align: left;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--snake-line);
+  background: var(--snake-surface-2, #1f2540);
+  border: 2px solid var(--snake-line, #2c3558);
 }
 .death-report-title {
-  margin: 0 0 8px;
-  font-family: var(--snake-pixel-font);
-  font-size: 0.85rem;
-  color: var(--snake-accent, #ffd23f);
+  margin: 0 0 var(--snake-spacing-sm, 8px);
+  font-family: "Press Start 2P", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.65rem;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  white-space: normal;
+  color: var(--snake-amber, #fbbf24);
 }
 .death-report-grid {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 4px 12px;
+  gap: var(--snake-spacing-xs, 4px) var(--snake-spacing-md, 16px);
   margin: 0;
-  font-size: 0.85rem;
+  font-family: Roboto, sans-serif;
+  font-size: 0.8125rem;
 }
 .death-report-grid dt {
-  color: var(--snake-muted);
+  color: var(--snake-muted, #8b93b8);
 }
 .death-report-grid dd {
   margin: 0;

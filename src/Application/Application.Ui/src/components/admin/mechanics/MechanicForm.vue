@@ -339,11 +339,11 @@ const label = computed(() => draft.value.nameEn || draft.value.id);
 <style scoped>
 .form-help {
   margin: 4px 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   opacity: 0.7;
 }
 .problems {
-  margin: 4px 0 0 20px;
+  margin: 4px 0 0 16px;
 }
 .problem-link {
   padding: 0;

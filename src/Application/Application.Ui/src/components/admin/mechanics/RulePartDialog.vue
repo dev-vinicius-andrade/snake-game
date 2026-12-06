@@ -64,7 +64,7 @@ function onKeydown(event: KeyboardEvent) {
   background: none;
   color: inherit;
   font-family: var(--snake-pixel-font);
-  font-size: 0.6rem;
+  font-size: 0.65rem;
   cursor: pointer;
 }
 .mini-box--open {

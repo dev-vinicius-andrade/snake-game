@@ -138,7 +138,7 @@ function setEffect(name: string | null) {
 .effect-card {
   margin-top: 8px;
   padding: 8px 12px;
-  border: 1px solid var(--snake-line, currentColor);
+  border: 2px solid var(--snake-line);
 }
 .effect-head {
   display: flex;
