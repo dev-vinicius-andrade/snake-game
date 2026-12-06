@@ -9,32 +9,50 @@ import RulesEditor from "@/components/admin/rules/RulesEditor.vue";
 import ForbiddenPage from "@/components/ForbiddenPage.vue";
 import TopBar from "@/components/brand/TopBar.vue";
 import { adminAccess } from "@/composables/adminAccess";
+import type { AccountHttp } from "@/composables/useAccount";
 import { useAccount } from "@/composables/useAccount";
 import AchievementsEditor from "@/components/admin/AchievementsEditor.vue";
 import CosmeticsEditor from "@/components/admin/CosmeticsEditor.vue";
 import CustomEventsEditor from "@/components/admin/events/CustomEventsEditor.vue";
 import MechanicsEditor from "@/components/admin/mechanics/MechanicsEditor.vue";
 import McpTab from "@/components/admin/mcp/McpTab.vue";
+import type { CosmeticsHttp } from "@/composables/useAdminCosmetics";
 import { useAdminCosmetics } from "@/composables/useAdminCosmetics";
+import type { CustomEventsHttp } from "@/composables/useAdminCustomEvents";
 import { useAdminCustomEvents } from "@/composables/useAdminCustomEvents";
+import type { RuleMechanicsHttp } from "@/composables/useRuleMechanics";
 import { useRuleMechanics } from "@/composables/useRuleMechanics";
+import type { McpHttp } from "@/composables/useAdminMcp";
 import { useAdminMcp } from "@/composables/useAdminMcp";
+import type { AchievementsHttp } from "@/composables/useAdminAchievements";
 import { useAdminAchievements } from "@/composables/useAdminAchievements";
+import type { GameplayHttp } from "@/composables/useAdminGameplay";
 import { useAdminGameplay } from "@/composables/useAdminGameplay";
+import type { AdminHttp } from "@/composables/useAdminRooms";
 import { useAdminRooms, type AdminRoom } from "@/composables/useAdminRooms";
 import { getText } from "@/helpers";
 
 const REFRESH_MS = 5000;
-const admin = useAdminRooms();
-const accounts = useAccount();
+const props = defineProps<{
+ accountHttp?: AccountHttp;
+ adminHttp?: AdminHttp;
+ gameplayHttp?: GameplayHttp;
+ achievementsHttp?: AchievementsHttp;
+ cosmeticsHttp?: CosmeticsHttp;
+ customEventsHttp?: CustomEventsHttp;
+ mechanicsHttp?: RuleMechanicsHttp;
+ mcpHttp?: McpHttp;
+}>();
+const admin = useAdminRooms(props.adminHttp ? { http: props.adminHttp } : {});
+const accounts = useAccount(props.accountHttp ? { http: props.accountHttp } : {});
 /** One gameplay editor for the Gameplay tab and for the configuration of a room, which lists what the Gameplay tab made. */
-const gameplay = useAdminGameplay();
-const achievements = useAdminAchievements();
-const cosmetics = useAdminCosmetics();
-const customEvents = useAdminCustomEvents();
+const gameplay = useAdminGameplay(props.gameplayHttp ? { http: props.gameplayHttp } : {});
+const achievements = useAdminAchievements(props.achievementsHttp ? { http: props.achievementsHttp } : {});
+const cosmetics = useAdminCosmetics(props.cosmeticsHttp ? { http: props.cosmeticsHttp } : {});
+const customEvents = useAdminCustomEvents(props.customEventsHttp ? { http: props.customEventsHttp } : {});
 /** One rule mechanics editor for the Mechanics tab and for the trial switches of a room. */
-const mechanics = useRuleMechanics();
-const mcp = useAdminMcp();
+const mechanics = useRuleMechanics(props.mechanicsHttp ? { http: props.mechanicsHttp } : {});
+const mcp = useAdminMcp(props.mcpHttp ? { http: props.mcpHttp } : {});
 const configOf = ref<AdminRoom | null>(null);
 const keyInput = ref("");
 const tab = ref<"rooms" | "gameplay" | "rules" | "achievements" | "cosmetics" | "events" | "mechanics" | "mcp">("rooms");
@@ -104,6 +122,8 @@ async function useKey(adminKey: string) {
   keyPrompt.value?.close();
   void customEvents.load();
 }
+
+defineExpose({ openConfig });
 
 async function openConfig(entry: AdminRoom) {
   if (!gameplay.draft.value) await gameplay.load();

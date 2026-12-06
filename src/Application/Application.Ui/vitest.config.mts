@@ -33,7 +33,9 @@ export default defineConfig({
       ["src/views/**/*.spec.ts", "jsdom"],
     ],
     include: ["src/**/*.spec.ts"],
+    // Node 26+ ships globalThis.localStorage/sessionStorage as undefined own properties that shadow jsdom's copies.
+    setupFiles: ["src/test/setupNode26Compat.ts"],
     // Vuetify's components import their CSS, which node cannot load: run them through vite, which drops it (`styles: "none"`).
-    server: { deps: { inline: ["vuetify"] } },
+    server: { deps: { inline: ["vuetify", "axios"] } },
   },
 });

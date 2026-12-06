@@ -1,37 +1,64 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeAxios, httpFailure } from "@/test/fakeAxios";
+import type { GameStylesHttp } from "@/composables/useGameStyles";
 import { bodyFind, bodyFindAll, mountAdmin, settle } from "@/test/mountAdmin";
 import { transferSettings } from "@/test/rulesFixtures";
 import { classicView, stylesListBody } from "@/test/stylesFixtures";
 import RulesStyles from "./RulesStyles.vue";
 
 /**
- * The game styles of the Rules tab as a whole: the menu and the dialog on one `useGameStyles`, which the component creates with no options, so the manager is
- * faked at axios (src/test/fakeAxios.ts).
+ * The game styles of the Rules tab as a whole: the menu and the dialog on one `useGameStyles`, which receives its HTTP client via props
+ * (dependency injection) so no module-level axios mock is needed.
  */
-vi.mock("axios", () => import("@/test/fakeAxios").then((module) => module.axiosModule));
 
-const STYLES = "/admin/gameplay/styles";
+interface FakeCall {
+  method: string;
+  url: string;
+  headers: Record<string, string>;
+  body?: unknown;
+}
+
+const calls: FakeCall[] = [];
 const ADMIN_HEADERS = { "X-Admin-Key": "admin-key" };
 
+function fakeStylesHttp(overrides: Partial<GameStylesHttp> = {}): GameStylesHttp {
+  return {
+    list: overrides.list ?? vi.fn(async (_url: string, credential: string) => {
+      calls.push({ method: "GET", url: _url, headers: { "X-Admin-Key": credential } });
+      return stylesListBody;
+    }),
+    refresh: overrides.refresh ?? vi.fn(async (_url: string, credential: string) => {
+      calls.push({ method: "POST", url: _url, headers: { "X-Admin-Key": credential } });
+      return { ...stylesListBody, styles: stylesListBody.styles.slice(0, 1) };
+    }),
+    style: overrides.style ?? vi.fn(async (_url: string, credential: string) => {
+      calls.push({ method: "GET", url: _url, headers: { "X-Admin-Key": credential } });
+      return classicView();
+    }),
+    apply: overrides.apply ?? vi.fn(async (_url: string, credential: string, body) => {
+      calls.push({ method: "POST", url: _url, headers: { "X-Admin-Key": credential }, body });
+      return { revision: 8, values: { "coins.daily": 30 }, defaults: {} };
+    }),
+    exportStyle: overrides.exportStyle ?? vi.fn(async (_url: string, credential: string) => {
+      calls.push({ method: "GET", url: _url, headers: { "X-Admin-Key": credential } });
+      return '{"id":"weekend"}';
+    }),
+  };
+}
+
 beforeEach(() => {
-  fakeAxios.reset();
-  fakeAxios.on("GET", STYLES, () => stylesListBody);
-  fakeAxios.on("POST", `${STYLES}/refresh`, () => ({ ...stylesListBody, styles: stylesListBody.styles.slice(0, 1) }));
-  fakeAxios.on("GET", `${STYLES}/classic`, () => classicView());
-  fakeAxios.on("POST", `${STYLES}/classic/apply`, () => ({ revision: 8, values: { "coins.daily": 30 }, defaults: {} }));
-  fakeAxios.on("GET", `${STYLES}/export`, () => '{"id":"weekend"}');
+  calls.splice(0);
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function mountStyles() {
+async function mountStyles(httpOverrides: Partial<GameStylesHttp> = {}) {
   const settings = transferSettings();
-  const wrapper = mountAdmin(RulesStyles, { props: { settings, labelOf: (key: string) => key } });
+  const stylesHttp = fakeStylesHttp(httpOverrides);
+  const wrapper = mountAdmin(RulesStyles, { props: { settings, labelOf: (key: string) => key, stylesHttp } });
   await settle();
-  return { wrapper, settings };
+  return { wrapper, settings, stylesHttp };
 }
 
 async function openMenu(wrapper: Awaited<ReturnType<typeof mountStyles>>["wrapper"]) {
@@ -43,40 +70,44 @@ const dialogTitle = () => bodyFind("[data-test=rules-style-dialog] .v-card-title
 
 describe("RulesStyles", () => {
   it("reads the styles with the admin credential when the menu opens", async () => {
-    const { wrapper } = await mountStyles();
-    expect(fakeAxios.callsTo("GET", STYLES)).toHaveLength(0);
+    const { wrapper, stylesHttp } = await mountStyles();
+    expect(stylesHttp.list).not.toHaveBeenCalled();
 
     await openMenu(wrapper);
 
-    expect(fakeAxios.callsTo("GET", STYLES)[0].headers).toEqual(ADMIN_HEADERS);
+    expect(stylesHttp.list).toHaveBeenCalledWith(expect.stringContaining("/admin/gameplay/styles"), "admin-key");
     expect(bodyFindAll("[data-style]").map((item) => item.attributes("data-style"))).toEqual(["classic", "big-maps", "broken"]);
   });
 
   it("reads the folder on GitHub again on refresh", async () => {
-    const { wrapper } = await mountStyles();
+    const { wrapper, stylesHttp } = await mountStyles();
     await openMenu(wrapper);
 
     await bodyFind("[data-test=rules-styles-refresh]")!.trigger("click");
     await settle();
 
-    expect(fakeAxios.callsTo("POST", `${STYLES}/refresh`)).toHaveLength(1);
+    expect(stylesHttp.refresh).toHaveBeenCalledTimes(1);
     expect(bodyFindAll("[data-style]").map((item) => item.attributes("data-style"))).toEqual(["classic"]);
   });
 
   it("shows a style's changes in the dialog, then applies it and says it is done", async () => {
-    const { wrapper, settings } = await mountStyles();
+    const { wrapper, settings, stylesHttp } = await mountStyles();
     await openMenu(wrapper);
 
     await bodyFind('[data-style="classic"] [data-test=rules-style-apply]')!.trigger("click");
     await settle();
 
     expect(dialogTitle()).toBe("Apply style Classic?");
-    expect(fakeAxios.callsTo("GET", `${STYLES}/classic`)).toHaveLength(1);
+    expect(stylesHttp.style).toHaveBeenCalledTimes(1);
 
     await bodyFind("[data-test=rules-style-confirm]")!.trigger("click");
     await settle();
 
-    expect(fakeAxios.callsTo("POST", `${STYLES}/classic/apply`)[0].body).toEqual({ expectedRevision: 7, sha: "s1" });
+    expect(stylesHttp.apply).toHaveBeenCalledWith(
+      expect.stringContaining("/classic/apply"),
+      "admin-key",
+      { expectedRevision: 7, sha: "s1" },
+    );
     expect(settings.accept).toHaveBeenCalledWith(expect.objectContaining({ revision: 8 }));
     expect(wrapper.emitted("done")).toEqual([["admin.rules.styles.applied"]]);
     expect(bodyFind("[data-test=rules-style-dialog]")).toBeNull();
@@ -103,7 +134,7 @@ describe("RulesStyles", () => {
     const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
       expect(this.download).toBe("weekend.json");
     });
-    const { wrapper } = await mountStyles();
+    const { wrapper, stylesHttp } = await mountStyles();
     await openMenu(wrapper);
 
     await bodyFind("[data-test=rules-styles-export]")!.trigger("click");
@@ -112,16 +143,19 @@ describe("RulesStyles", () => {
     await bodyFind("[data-test=rules-style-export-confirm]")!.trigger("click");
     await settle();
 
-    expect(fakeAxios.callsTo("GET", `${STYLES}/export`)[0].url).toContain("id=weekend");
+    expect(stylesHttp.exportStyle).toHaveBeenCalledTimes(1);
+    expect((stylesHttp.exportStyle as ReturnType<typeof vi.fn>).mock.calls[0][0]).toContain("id=weekend");
     expect(clicked).toHaveBeenCalledTimes(1);
     expect(wrapper.emitted("done")).toEqual([["admin.rules.styles.exported"]]);
   });
 
   it("says in the menu why the styles could not be read", async () => {
-    fakeAxios.on("GET", STYLES, () => {
-      throw httpFailure(500);
+    const stylesHttp = fakeStylesHttp({
+      list: vi.fn(async () => {
+        throw Object.assign(new Error("HTTP 500"), { status: 500, response: { status: 500, data: null } });
+      }),
     });
-    const { wrapper } = await mountStyles();
+    const { wrapper } = await mountStyles({ list: stylesHttp.list });
 
     await openMenu(wrapper);
 
@@ -129,10 +163,12 @@ describe("RulesStyles", () => {
   });
 
   it("says an error in the dialog, not in the menu, while the dialog is open", async () => {
-    fakeAxios.on("GET", `${STYLES}/classic`, () => {
-      throw httpFailure(404);
+    const stylesHttp = fakeStylesHttp({
+      style: vi.fn(async () => {
+        throw Object.assign(new Error("HTTP 404"), { status: 404, response: { status: 404, data: null } });
+      }),
     });
-    const { wrapper } = await mountStyles();
+    const { wrapper } = await mountStyles({ style: stylesHttp.style });
     await openMenu(wrapper);
 
     await bodyFind('[data-style="classic"] [data-test=rules-style-show]')!.trigger("click");

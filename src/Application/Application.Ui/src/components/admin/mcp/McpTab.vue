@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
+import type { McpKeysHttp } from "@/composables/useAdminMcpKeys";
 import type { useAdminMcp } from "@/composables/useAdminMcp";
 import { useAdminMcpKeys } from "@/composables/useAdminMcpKeys";
 import { getText } from "@/helpers";
@@ -14,10 +15,10 @@ import McpToolList from "./McpToolList.vue";
  * The MCP tab (docs/MCP.md): everything the MCP server offers an AI assistant, its keys, and what it has changed. It shows the status, the keys (made and revoked
  * here by the owner only), the address, the tools in two groups, the guarantees, and the history of changes. Only the keys can be changed here.
  */
-const props = defineProps<{ mcp: ReturnType<typeof useAdminMcp> }>();
+const props = defineProps<{ mcp: ReturnType<typeof useAdminMcp>; keysHttp?: McpKeysHttp }>();
 const emit = defineEmits<{ (event: "askKey"): void }>();
 
-const keys = useAdminMcpKeys();
+const keys = useAdminMcpKeys(props.keysHttp ? { http: props.keysHttp } : {});
 
 const data = computed(() => props.mcp.data.value);
 const loading = computed(() => props.mcp.status.value === "loading");

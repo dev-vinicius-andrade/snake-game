@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, shallowRef, watch } from "vue";
 import { useGameplayRevision } from "@/composables/useGameplayRevision";
+import type { GameSettingsHttp } from "@/composables/useGameSettings";
 import { useGameSettings, type SettingSchema } from "@/composables/useGameSettings";
+import type { GameSettingsTransferHttp } from "@/composables/useGameSettingsTransfer";
 import { useGameSettingsTransfer } from "@/composables/useGameSettingsTransfer";
 import { useLocale } from "@/composables/useLocale";
 import type { PresetAction } from "@/game/rulesTransfer";
@@ -23,8 +25,9 @@ import { translate } from "./translate";
  * while the tab is shown, so the poll for changes made elsewhere, and the hub that says at once when they happen, run only then.
  * Presets, export and import sit in the toolbar.
  */
-const settings = useGameSettings();
-const transfer = useGameSettingsTransfer(settings);
+const props = defineProps<{ settingsHttp?: GameSettingsHttp; transferHttp?: GameSettingsTransferHttp }>();
+const settings = useGameSettings(props.settingsHttp ? { http: props.settingsHttp } : {});
+const transfer = useGameSettingsTransfer(settings, props.transferHttp ? { http: props.transferHttp } : {});
 const revision = useGameplayRevision(settings);
 
 const presetAction = shallowRef<PresetAction | null>(null);

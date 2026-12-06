@@ -1,17 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_KEY_STORAGE_KEY } from "@/composables/useAdminRooms";
-import type { SettingsSchema, SettingsState, SettingValue } from "@/composables/useGameSettings";
+import type { GameSettingsHttp, SettingsSchema, SettingsState, SettingValue } from "@/composables/useGameSettings";
+import type { GameSettingsTransferHttp } from "@/composables/useGameSettingsTransfer";
 import type { AppLocale } from "@/locales/locale";
-import { fakeAxios, httpFailure } from "@/test/fakeAxios";
 import { bodyFind, bodyFindAll, mountAdmin, settle } from "@/test/mountAdmin";
 import { exportFile, rulesSchema, rulesState } from "@/test/rulesFixtures";
 import RulesEditor from "./RulesEditor.vue";
 
 /**
- * The Rules tab as a whole, its composables running as in the site. The manager is faked at axios (src/test/fakeAxios.ts): the tab calls
- * its composables with no options. The hub that says when the settings change elsewhere is replaced.
+ * The Rules tab as a whole, its composables running as in the site. Both the settings and transfer HTTP clients are injected via props
+ * (dependency injection), so no module-level axios mock is needed. The hub that says when the settings change elsewhere is replaced.
  */
-vi.mock("axios", () => import("@/test/fakeAxios").then((module) => module.axiosModule));
 
 const revision = vi.hoisted(() => ({ start: vi.fn(async () => {}), stop: vi.fn() }));
 vi.mock("@/composables/useGameplayRevision", () => ({
@@ -19,43 +18,107 @@ vi.mock("@/composables/useGameplayRevision", () => ({
   useGameplayRevision: () => ({ watching: { value: false }, ...revision }),
 }));
 
-const GAMEPLAY = "/admin/gameplay";
-const ADMIN_HEADERS = { "X-Admin-Key": "admin-key" };
+const ADMIN_CREDENTIAL = "admin-key";
 
-/** The manager's game settings routes, on the schema and state given; saves and resets change that state as the manager does. */
-function serve(schema: SettingsSchema = rulesSchema, initial: SettingsState = rulesState()) {
+interface FakeCall {
+  method: string;
+  url: string;
+  headers: Record<string, string>;
+  body?: unknown;
+}
+
+const calls: FakeCall[] = [];
+
+function trackCall(method: string, url: string, credential: string, body?: unknown) {
+  calls.push({ method, url, headers: { "X-Admin-Key": credential }, body });
+}
+
+/** Builds a fake GameSettingsHttp that serves the given schema and mutable state, tracking all calls. */
+function fakeSettingsHttp(schema: SettingsSchema = rulesSchema, initial: SettingsState = rulesState()): GameSettingsHttp & { getState: () => SettingsState } {
   let state = initial;
   const next = (values: Record<string, SettingValue>) => (state = { ...state, revision: Number(state.revision) + 1, values: { ...state.values, ...values } });
-  fakeAxios.on("GET", `${GAMEPLAY}/schema`, () => schema);
-  fakeAxios.on("GET", `${GAMEPLAY}/settings`, () => state);
-  fakeAxios.on("PATCH", `${GAMEPLAY}/settings`, ({ body }) =>
-    next(Object.fromEntries((body as { changes: Array<{ key: string; value: SettingValue }> }).changes.map((change) => [change.key, change.value])))
-  );
-  fakeAxios.on("POST", `${GAMEPLAY}/settings/check`, () => ({ errors: [] }));
-  fakeAxios.on("POST", `${GAMEPLAY}/settings/reset`, ({ body }) => {
-    const { keys, category } = body as { keys?: string[]; category?: string };
-    const reset = schema.settings.filter((setting) => keys?.includes(setting.key) || setting.category === category);
-    return next(Object.fromEntries(reset.map((setting) => [setting.key, state.defaults[setting.key]])));
-  });
-  fakeAxios.on("GET", `${GAMEPLAY}/presets`, () => ({ stored: true, presets: [{ name: "Calm", createdBy: "Ana#0001", createdAt: "2026-11-20T10:00:00Z", settings: 1 }] }));
-  fakeAxios.on("GET", `${GAMEPLAY}/presets/Calm`, () => ({ values: { "coins.daily": 30 } }));
-  fakeAxios.on("POST", `${GAMEPLAY}/presets/Calm/apply`, () => next({ "coins.daily": 30 }));
-  fakeAxios.on("GET", `${GAMEPLAY}/export`, () => JSON.parse(exportFile({ "coins.daily": 20 })));
+  return {
+    getState: () => state,
+    schema: vi.fn(async (url: string, credential: string) => {
+      trackCall("GET", url, credential);
+      return schema;
+    }),
+    settings: vi.fn(async (url: string, credential: string) => {
+      trackCall("GET", url, credential);
+      return state;
+    }),
+    change: vi.fn(async (url: string, credential: string, body: { expectedRevision: number | null; changes: Array<{ key: string; value: SettingValue }> }) => {
+      trackCall("PATCH", url, credential, body);
+      return next(Object.fromEntries(body.changes.map((c) => [c.key, c.value])));
+    }),
+    check: vi.fn(async (url: string, credential: string, body: unknown) => {
+      trackCall("POST", url, credential, body);
+      return { errors: [] };
+    }),
+    reset: vi.fn(async (url: string, credential: string, body: { keys?: string[]; category?: string }) => {
+      trackCall("POST", url, credential, body);
+      const resetKeys = schema.settings.filter((s) => body.keys?.includes(s.key) || s.category === body.category);
+      return next(Object.fromEntries(resetKeys.map((s) => [s.key, state.defaults[s.key]])));
+    }),
+    evaluate: vi.fn(async (url: string, credential: string, body: unknown) => {
+      trackCall("POST", url, credential, body);
+      return { results: [] };
+    }),
+  };
+}
+
+/** Builds a fake GameSettingsTransferHttp that serves presets, export, and import, tracking all calls. */
+function fakeTransferHttp(overrides: Partial<GameSettingsTransferHttp> = {}): GameSettingsTransferHttp {
+  return {
+    presets: overrides.presets ?? vi.fn(async (url: string, credential: string) => {
+      trackCall("GET", url, credential);
+      return { stored: true, presets: [{ name: "Calm", createdBy: "Ana#0001", createdAt: "2026-11-20T10:00:00Z", settings: 1 }] };
+    }),
+    preset: overrides.preset ?? vi.fn(async (url: string, credential: string) => {
+      trackCall("GET", url, credential);
+      return { values: { "coins.daily": 30 } };
+    }),
+    savePreset: overrides.savePreset ?? vi.fn(async (url: string, credential: string, body: unknown) => {
+      trackCall("POST", url, credential, body);
+      return {};
+    }),
+    deletePreset: overrides.deletePreset ?? vi.fn(async (url: string, credential: string) => {
+      trackCall("DELETE", url, credential);
+      return {};
+    }),
+    applyPreset: overrides.applyPreset ?? vi.fn(async (url: string, credential: string, body: unknown) => {
+      trackCall("POST", url, credential, body);
+      return { revision: 8, values: { "coins.daily": 30 }, defaults: {} };
+    }),
+    exportSettings: overrides.exportSettings ?? vi.fn(async (url: string, credential: string) => {
+      trackCall("GET", url, credential);
+      return JSON.parse(exportFile({ "coins.daily": 20 }));
+    }),
+    importSettings: overrides.importSettings ?? vi.fn(async (url: string, credential: string, body: unknown) => {
+      trackCall("POST", url, credential, body);
+      return { revision: 8, values: {}, defaults: {} };
+    }),
+    check: overrides.check ?? vi.fn(async (url: string, credential: string, body: unknown) => {
+      trackCall("POST", url, credential, body);
+      return { errors: [] };
+    }),
+  };
 }
 
 beforeEach(() => {
-  fakeAxios.reset();
-  sessionStorage.setItem(ADMIN_KEY_STORAGE_KEY, "admin-key");
-  serve();
+  calls.splice(0);
+  sessionStorage.setItem(ADMIN_KEY_STORAGE_KEY, ADMIN_CREDENTIAL);
 });
 
-async function mountRules(locale: AppLocale = "en") {
-  const wrapper = mountAdmin(RulesEditor, { locale });
+async function mountRules(options: { locale?: AppLocale; schema?: SettingsSchema; state?: SettingsState; settingsHttp?: GameSettingsHttp; transferHttp?: GameSettingsTransferHttp } = {}) {
+  const settingsHttp = options.settingsHttp ?? fakeSettingsHttp(options.schema, options.state);
+  const transferHttp = options.transferHttp ?? fakeTransferHttp();
+  const wrapper = mountAdmin(RulesEditor, { props: { settingsHttp, transferHttp }, locale: options.locale });
   await settle();
-  return wrapper;
+  return { wrapper, settingsHttp, transferHttp };
 }
 
-type Rules = Awaited<ReturnType<typeof mountRules>>;
+type Rules = Awaited<ReturnType<typeof mountRules>>["wrapper"];
 const shownKeys = (wrapper: Rules) => wrapper.findAll("[data-rule]").map((field) => field.attributes("data-rule"));
 const labelOf = (wrapper: Rules, key: string) => wrapper.get(`[data-rule="${key}"] label`).text();
 const categoryItem = (wrapper: Rules, name: string) => wrapper.findAll("[data-test=rules-categories] .v-list-item").find((item) => item.text().startsWith(name))!;
@@ -63,22 +126,23 @@ const fieldValue = (wrapper: Rules, key: string) => (wrapper.get(`[data-rule="${
 
 describe("RulesEditor loading", () => {
   it("loads the settings with the admin credential, then watches for changes made elsewhere", async () => {
-    await mountRules();
+    const { settingsHttp } = await mountRules();
 
-    expect(fakeAxios.callsTo("GET", `${GAMEPLAY}/schema`)[0].headers).toEqual(ADMIN_HEADERS);
-    expect(fakeAxios.callsTo("GET", `${GAMEPLAY}/settings`)).toHaveLength(1);
+    expect(settingsHttp.schema).toHaveBeenCalledWith(expect.stringContaining("/schema"), ADMIN_CREDENTIAL);
+    expect(settingsHttp.settings).toHaveBeenCalledTimes(1);
     expect(revision.start).toHaveBeenCalled();
   });
 
   it("says it is loading until the settings come", async () => {
-    let answer!: (schema: SettingsSchema) => void;
-    fakeAxios.on("GET", `${GAMEPLAY}/schema`, () => new Promise((resolve) => (answer = resolve)));
-    const wrapper = await mountRules();
+    let resolveSchema!: (schema: SettingsSchema) => void;
+    const settingsHttp = fakeSettingsHttp();
+    settingsHttp.schema = vi.fn(async () => new Promise((resolve) => { resolveSchema = resolve; }));
+    const { wrapper } = await mountRules({ settingsHttp });
 
     expect(wrapper.text()).toContain("Loading settings…");
     expect(wrapper.find("[data-rule]").exists()).toBe(false);
 
-    answer(rulesSchema);
+    resolveSchema(rulesSchema);
     await settle();
 
     expect(wrapper.text()).not.toContain("Loading settings…");
@@ -89,10 +153,11 @@ describe("RulesEditor loading", () => {
     [500, "The manager could not be reached"],
     [401, "That key was not accepted"],
   ])("says why the settings could not be loaded (%i)", async (status, text) => {
-    fakeAxios.on("GET", `${GAMEPLAY}/schema`, () => {
-      throw httpFailure(status);
+    const settingsHttp = fakeSettingsHttp();
+    settingsHttp.schema = vi.fn(async () => {
+      throw Object.assign(new Error(`HTTP ${status}`), { status, response: { status, data: null } });
     });
-    const wrapper = await mountRules();
+    const { wrapper } = await mountRules({ settingsHttp });
 
     expect(wrapper.get("[data-test=rules-error]").text()).toBe(text);
     expect(wrapper.find("[data-rule]").exists()).toBe(false);
@@ -100,15 +165,16 @@ describe("RulesEditor loading", () => {
 
   it("asks the manager for nothing without an admin credential", async () => {
     sessionStorage.removeItem(ADMIN_KEY_STORAGE_KEY);
-    const wrapper = await mountRules();
+    const settingsHttp = fakeSettingsHttp();
+    const { wrapper } = await mountRules({ settingsHttp });
 
-    expect(fakeAxios.calls).toHaveLength(0);
+    expect(settingsHttp.schema).not.toHaveBeenCalled();
+    expect(settingsHttp.settings).not.toHaveBeenCalled();
     expect(wrapper.find("[data-rule]").exists()).toBe(false);
   });
 
   it("says nothing matches when the manager describes no settings", async () => {
-    serve({ categories: [], settings: [] });
-    const wrapper = await mountRules();
+    const { wrapper } = await mountRules({ schema: { categories: [], settings: [] } });
 
     expect(wrapper.get("[data-test=rules-no-match]").text()).toBe("No setting matches.");
     expect(wrapper.findAll("[data-test=rules-categories] .v-list-item")).toHaveLength(0);
@@ -117,7 +183,7 @@ describe("RulesEditor loading", () => {
 
 describe("RulesEditor categories and search", () => {
   it("lists the categories by their names and shows the first one's settings", async () => {
-    const wrapper = await mountRules();
+    const { wrapper } = await mountRules();
 
     expect(wrapper.findAll("[data-test=rules-categories] .v-list-item").map((item) => item.text())).toEqual(["Coins", "Movement"]);
     expect(shownKeys(wrapper)).toEqual(["coins.daily", "coins.ownerBonus", "coins.serverOnly"]);
@@ -125,7 +191,7 @@ describe("RulesEditor categories and search", () => {
   });
 
   it("shows another category's settings when it is picked, the advanced ones only when asked for", async () => {
-    const wrapper = await mountRules();
+    const { wrapper } = await mountRules();
 
     await categoryItem(wrapper, "Movement").trigger("click");
     expect(shownKeys(wrapper)).toEqual(["movement.turnRate"]);
@@ -138,7 +204,7 @@ describe("RulesEditor categories and search", () => {
   });
 
   it("searches every category, and says when nothing matches", async () => {
-    const wrapper = await mountRules();
+    const { wrapper } = await mountRules();
 
     await wrapper.get("[data-test=rules-search] input").setValue("turn");
     expect(shownKeys(wrapper)).toEqual(["movement.turnRate"]);
@@ -148,8 +214,7 @@ describe("RulesEditor categories and search", () => {
   });
 
   it("counts a category's settings that differ from default", async () => {
-    serve(rulesSchema, rulesState({ "coins.daily": 50 }));
-    const wrapper = await mountRules();
+    const { wrapper } = await mountRules({ state: rulesState({ "coins.daily": 50 }) });
 
     expect(categoryItem(wrapper, "Coins").text()).toBe("Coins1");
     expect(categoryItem(wrapper, "Movement").text()).toBe("Movement");
@@ -158,7 +223,7 @@ describe("RulesEditor categories and search", () => {
 
 describe("RulesEditor labels by language", () => {
   it("in English: the locale's label, else the server's English; an owner-only setting's Portuguese never", async () => {
-    const wrapper = await mountRules("en");
+    const { wrapper } = await mountRules({ locale: "en" });
 
     expect(labelOf(wrapper, "coins.daily")).toBe("Daily coins");
     expect(labelOf(wrapper, "coins.ownerBonus")).toBe("Owner bonus");
@@ -166,7 +231,7 @@ describe("RulesEditor labels by language", () => {
   });
 
   it("in Portuguese: an owner-only setting's Portuguese from the server, else the locale's label, else the server's English", async () => {
-    const wrapper = await mountRules("pt");
+    const { wrapper } = await mountRules({ locale: "pt" });
 
     expect(labelOf(wrapper, "coins.ownerBonus")).toBe("Bônus do dono");
     expect(labelOf(wrapper, "coins.daily")).toBe("Moedas diárias");
@@ -178,39 +243,42 @@ describe("RulesEditor edits", () => {
   const editDaily = (wrapper: Rules, value: string) => wrapper.get('[data-rule="coins.daily"] [data-test=rule-number] input').setValue(value);
 
   it("keeps an edit, counts it, and saves it on the revision it was made on", async () => {
-    const wrapper = await mountRules();
+    const { wrapper, settingsHttp } = await mountRules();
 
     await editDaily(wrapper, "30");
     expect(wrapper.get("[data-test=rules-pending-count]").text()).toBe("1 change");
-    expect(fakeAxios.callsTo("PATCH", `${GAMEPLAY}/settings`)).toHaveLength(0);
+    expect(settingsHttp.change).not.toHaveBeenCalled();
 
     await wrapper.get("[data-test=rules-save]").trigger("click");
     await settle();
 
-    const [save] = fakeAxios.callsTo("PATCH", `${GAMEPLAY}/settings`);
-    expect(save.body).toEqual({ expectedRevision: 7, changes: [{ key: "coins.daily", value: 30 }] });
-    expect(save.headers).toEqual(ADMIN_HEADERS);
+    expect(settingsHttp.change).toHaveBeenCalledWith(
+      expect.stringContaining("/settings"),
+      ADMIN_CREDENTIAL,
+      { expectedRevision: 7, changes: [{ key: "coins.daily", value: 30 }] },
+    );
     expect(wrapper.text()).toContain("Saved.");
     expect(wrapper.find("[data-test=rules-pending]").exists()).toBe(false);
     expect(categoryItem(wrapper, "Coins").text()).toBe("Coins1");
   });
 
   it("drops the edits on discard", async () => {
-    const wrapper = await mountRules();
+    const { wrapper, settingsHttp } = await mountRules();
     await editDaily(wrapper, "30");
 
     await wrapper.get("[data-test=rules-discard]").trigger("click");
 
     expect(wrapper.find("[data-test=rules-pending]").exists()).toBe(false);
     expect(fieldValue(wrapper, "coins.daily")).toBe("20");
-    expect(fakeAxios.callsTo("PATCH", `${GAMEPLAY}/settings`)).toHaveLength(0);
+    expect(settingsHttp.change).not.toHaveBeenCalled();
   });
 
   it("says when someone else saved first, and keeps the edit", async () => {
-    fakeAxios.on("PATCH", `${GAMEPLAY}/settings`, () => {
-      throw httpFailure(409, { error: "revisionChanged" });
+    const settingsHttp = fakeSettingsHttp();
+    settingsHttp.change = vi.fn(async () => {
+      throw Object.assign(new Error("HTTP 409"), { status: 409, response: { status: 409, data: { error: "revisionChanged" } } });
     });
-    const wrapper = await mountRules();
+    const { wrapper } = await mountRules({ settingsHttp });
     await editDaily(wrapper, "30");
 
     await wrapper.get("[data-test=rules-save]").trigger("click");
@@ -221,28 +289,35 @@ describe("RulesEditor edits", () => {
   });
 
   it("puts one setting back to its default", async () => {
-    serve(rulesSchema, rulesState({ "coins.daily": 50 }));
-    const wrapper = await mountRules();
+    const { wrapper, settingsHttp } = await mountRules({ state: rulesState({ "coins.daily": 50 }) });
 
     await wrapper.get('[data-rule="coins.daily"] [data-test=rule-reset]').trigger("click");
     await settle();
 
-    expect(fakeAxios.callsTo("POST", `${GAMEPLAY}/settings/reset`).map((request) => request.body)).toEqual([{ expectedRevision: 7, keys: ["coins.daily"] }]);
+    expect(settingsHttp.reset).toHaveBeenCalledWith(
+      expect.stringContaining("/reset"),
+      ADMIN_CREDENTIAL,
+      { expectedRevision: 7, keys: ["coins.daily"] },
+    );
     expect(fieldValue(wrapper, "coins.daily")).toBe("20");
   });
 
   it("puts a whole category back to its default after asking", async () => {
-    const wrapper = await mountRules();
+    const { wrapper, settingsHttp } = await mountRules();
 
     await wrapper.get("[data-category=Coins] [data-test=rules-reset-category]").trigger("click");
     await settle();
     expect(bodyFind(".v-dialog")?.text()).toContain("Reset Coins?");
-    expect(fakeAxios.callsTo("POST", `${GAMEPLAY}/settings/reset`)).toHaveLength(0);
+    expect(settingsHttp.reset).not.toHaveBeenCalled();
 
     await bodyFind("[data-test=rules-reset-category-confirm]")!.trigger("click");
     await settle();
 
-    expect(fakeAxios.callsTo("POST", `${GAMEPLAY}/settings/reset`).map((request) => request.body)).toEqual([{ expectedRevision: 7, category: "Coins" }]);
+    expect(settingsHttp.reset).toHaveBeenCalledWith(
+      expect.stringContaining("/reset"),
+      ADMIN_CREDENTIAL,
+      { expectedRevision: 7, category: "Coins" },
+    );
   });
 });
 
@@ -257,7 +332,7 @@ describe("RulesEditor presets, export and import", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
       saved[saved.length - 1].name = this.download;
     });
-    const wrapper = await mountRules();
+    const { wrapper } = await mountRules();
 
     await wrapper.get("[data-test=rules-export]").trigger("click");
     await settle();
@@ -269,10 +344,12 @@ describe("RulesEditor presets, export and import", () => {
   });
 
   it("says why an export failed", async () => {
-    fakeAxios.on("GET", `${GAMEPLAY}/export`, () => {
-      throw httpFailure(500);
+    const transferHttp = fakeTransferHttp({
+      exportSettings: vi.fn(async () => {
+        throw Object.assign(new Error("HTTP 500"), { status: 500, response: { status: 500, data: null } });
+      }),
     });
-    const wrapper = await mountRules();
+    const { wrapper } = await mountRules({ transferHttp });
 
     await wrapper.get("[data-test=rules-export]").trigger("click");
     await settle();
@@ -281,7 +358,7 @@ describe("RulesEditor presets, export and import", () => {
   });
 
   it("opens the import dialog", async () => {
-    const wrapper = await mountRules();
+    const { wrapper } = await mountRules();
     expect(bodyFind("[data-test=rules-import-dialog]")).toBeNull();
 
     await wrapper.get("[data-test=rules-import]").trigger("click");
@@ -291,11 +368,11 @@ describe("RulesEditor presets, export and import", () => {
   });
 
   it("loads the presets when their menu opens, applies the one picked after showing the plan, and says it is done", async () => {
-    const wrapper = await mountRules();
+    const { wrapper, transferHttp } = await mountRules();
 
     await wrapper.get("[data-test=rules-presets]").trigger("click");
     await settle();
-    expect(fakeAxios.callsTo("GET", `${GAMEPLAY}/presets`)).toHaveLength(1);
+    expect(transferHttp.presets).toHaveBeenCalledTimes(1);
 
     await bodyFindAll("[data-test=rules-preset-apply]")[0].trigger("click");
     await settle();
@@ -305,7 +382,11 @@ describe("RulesEditor presets, export and import", () => {
     await bodyFind("[data-test=rules-preset-confirm]")!.trigger("click");
     await settle();
 
-    expect(fakeAxios.callsTo("POST", `${GAMEPLAY}/presets/Calm/apply`).map((request) => request.body)).toEqual([{ expectedRevision: 7 }]);
+    expect(transferHttp.applyPreset).toHaveBeenCalledWith(
+      expect.stringContaining("/presets/Calm/apply"),
+      ADMIN_CREDENTIAL,
+      { expectedRevision: 7 },
+    );
     expect(wrapper.get("[data-test=rules-transfer-notice]").text()).toBe("Preset applied.");
     expect(fieldValue(wrapper, "coins.daily")).toBe("30");
   });

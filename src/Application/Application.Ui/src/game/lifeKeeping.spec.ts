@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   KEEP_KEY_STORAGE,
   REJOIN_GIVE_UP_MS,
@@ -14,6 +14,10 @@ function memory(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
   return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value), data };
 }
+
+beforeEach(() => {
+  localStorage.clear();
+});
 
 describe("the key of this device", () => {
   it("is made once, base64url, and kept", () => {
@@ -40,7 +44,9 @@ describe("the key of this device", () => {
     };
 
     expect(readKeepKey(refusing)).toBeNull();
-    expect(readKeepKey(undefined)).toBeNull();
+    // Pass an explicit empty storage instead of undefined (which falls back to globalThis.localStorage,
+    // shared across specs via the Node 26 MemoryStorage setup file).
+    expect(readKeepKey({ getItem: () => null, setItem: () => {} })).toBeNull();
   });
 });
 
