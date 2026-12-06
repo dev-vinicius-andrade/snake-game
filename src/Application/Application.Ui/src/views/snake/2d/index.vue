@@ -72,6 +72,7 @@ import { floorOf } from "@/render/cosmetics";
 import { readKeepKey } from "@/game/lifeKeeping";
 import ResumeNotice from "@/components/game/ResumeNotice.vue";
 import StepAwayControl from "@/components/game/StepAwayControl.vue";
+import LoadingOverlay from "@/components/game/LoadingOverlay.vue";
 import { isStepAwayKey } from "@/game/lifeKeeping";
 
 const router = useRouter();
@@ -328,6 +329,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="snake-view" :data-perf="mark('render starts')">
+    <LoadingOverlay :status="game.status.value" />
     <GameStage
       ref="stage"
       :snapshot="game.snapshot.value"

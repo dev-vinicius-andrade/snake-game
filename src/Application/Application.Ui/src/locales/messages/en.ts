@@ -1775,6 +1775,7 @@ export const messages = {
     score: "Score",
     leaderboard: "Top players",
     joining: "Finding a game...",
+    loading: "LOADING",
     joinFailed: "Could not join a game",
     leave: "Leave",
     leaveConfirm: "Leave the room? Click again",

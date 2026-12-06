@@ -1775,6 +1775,7 @@ export const messages = {
     score: "Pontos",
     leaderboard: "Melhores jogadores",
     joining: "Procurando um jogo...",
+    loading: "CARREGANDO",
     joinFailed: "Não foi possível entrar em um jogo",
     leave: "Sair",
     leaveConfirm: "Sair da sala? Clique de novo",
