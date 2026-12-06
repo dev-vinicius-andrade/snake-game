@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h, nextTick, onMounted } from "vue";
+import { nextTick } from "vue";
 import { ADMIN_KEY_STORAGE_KEY } from "@/composables/useAdminRooms";
 import type { AccountHttp } from "@/composables/useAccount";
-import type { AdminHttp } from "@/composables/useAdminRooms";
+import type { AdminHttp, AdminRoom } from "@/composables/useAdminRooms";
 import type { AppLocale } from "@/locales/locale";
 import { FAKE_ACCOUNT_TOKEN, FAKE_SITE_ADMIN_KEY, meAnswer, storeAccountToken, VIEW_TABS, viewRooms, viewStubs } from "@/test/adminViewFixtures";
 /**
@@ -68,7 +68,7 @@ function fakeAccountHttp(): AccountHttp {
  trackCall(method, call.url, headers, call.data);
  const handler = findHandler(method, call.url);
  if (!handler) throw rejectedWith(404);
- return { status: 200, data: await handler({ method, url: call.url, headers, body: call.data, path: "" }) };
+ return { status: 200, data: await handler({ method, url: call.url, headers, body: call.data }) };
  }),
  };
 }
@@ -89,28 +89,28 @@ function fakeAdminHttp(): AdminHttp {
  trackCall("GET", url, headers);
  const handler = findHandler("GET", url);
  if (!handler) throw rejectedWith(404);
- return await handler({ method: "GET", url, headers, body: undefined, path: "" });
+ return (await handler({ method: "GET", url, headers, body: undefined })) as AdminRoom[];
  }),
  put: vi.fn(async (url: string, credential: string, body: unknown) => {
  const headers = resolveHeaders(credential);
  trackCall("PUT", url, headers, body);
  const handler = findHandler("PUT", url);
  if (!handler) throw rejectedWith(404);
- return await handler({ method: "PUT", url, headers, body, path: "" });
+ await handler({ method: "PUT", url, headers, body });
  }),
  delete: vi.fn(async (url: string, credential: string) => {
  const headers = resolveHeaders(credential);
  trackCall("DELETE", url, headers);
  const handler = findHandler("DELETE", url);
  if (!handler) throw rejectedWith(404);
- return await handler({ method: "DELETE", url, headers, body: undefined, path: "" });
+ await handler({ method: "DELETE", url, headers, body: undefined });
  }),
- post: vi.fn(async (url: string, credential: string, body: unknown) => {
+ post: vi.fn(async (url: string, credential: string) => {
  const headers = resolveHeaders(credential);
- trackCall("POST", url, headers, body);
+ trackCall("POST", url, headers);
  const handler = findHandler("POST", url);
  if (!handler) throw rejectedWith(404);
- return await handler({ method: "POST", url, headers, body, path: "" });
+ await handler({ method: "POST", url, headers, body: undefined });
  }),
  };
 }

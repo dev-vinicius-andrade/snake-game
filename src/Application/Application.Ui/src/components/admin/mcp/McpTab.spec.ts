@@ -68,7 +68,7 @@ async function mountTab(
   const mcp = useAdminMcp({ http: mcpHttp });
   const wrapper = mountAdmin(McpTab, { props: { mcp, keysHttp }, locale: options.locale });
   await settle();
-  return { wrapper, mcp, mcpHttp, keysHttp, resolvePending };
+  return { wrapper, mcp, mcpHttp, keysHttp, resolvePending: resolvePending as ((value: unknown) => void) | null };
 }
 
 describe("McpTab", () => {
@@ -93,7 +93,7 @@ describe("McpTab", () => {
     expect(wrapper.get("[role=status]").text()).toBe("Loading...");
     expect(wrapper.get("[data-test=mcp-refresh]").classes()).toContain("v-btn--loading");
 
-    resolvePending!(mcpAnswer());
+    resolvePending?.(mcpAnswer());
     await settle();
     expect(wrapper.find("[role=status]").exists()).toBe(false);
     expect(wrapper.find("[data-test=mcp-status]").exists()).toBe(true);

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_KEY_STORAGE_KEY } from "@/composables/useAdminRooms";
-import type { GameSettingsHttp, SettingsSchema, SettingsState, SettingValue } from "@/composables/useGameSettings";
+import type { EvaluateRequest, GameSettingsHttp, SettingsSchema, SettingsState, SettingValue } from "@/composables/useGameSettings";
 import type { GameSettingsTransferHttp } from "@/composables/useGameSettingsTransfer";
 import type { AppLocale } from "@/locales/locale";
 import { bodyFind, bodyFindAll, mountAdmin, settle } from "@/test/mountAdmin";
@@ -60,9 +60,9 @@ function fakeSettingsHttp(schema: SettingsSchema = rulesSchema, initial: Setting
       const resetKeys = schema.settings.filter((s) => body.keys?.includes(s.key) || s.category === body.category);
       return next(Object.fromEntries(resetKeys.map((s) => [s.key, state.defaults[s.key]])));
     }),
-    evaluate: vi.fn(async (url: string, credential: string, body: unknown) => {
+    evaluate: vi.fn(async (url: string, credential: string, body: EvaluateRequest) => {
       trackCall("POST", url, credential, body);
-      return { results: [] };
+      return { errors: [], outputs: [] };
     }),
   };
 }

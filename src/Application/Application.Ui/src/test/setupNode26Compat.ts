@@ -9,6 +9,8 @@
  * When jsdom later initializes in a jsdom-environment spec it overwrites these with its own full implementation.
  */
 
+export {};
+
 class MemoryStorage implements Storage {
  private store = new Map<string, string>();
 

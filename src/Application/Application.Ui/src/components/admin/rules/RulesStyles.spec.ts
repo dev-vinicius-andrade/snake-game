@@ -18,7 +18,7 @@ interface FakeCall {
 }
 
 const calls: FakeCall[] = [];
-const ADMIN_HEADERS = { "X-Admin-Key": "admin-key" };
+const _ADMIN_HEADERS = { "X-Admin-Key": "admin-key" };
 
 function fakeStylesHttp(overrides: Partial<GameStylesHttp> = {}): GameStylesHttp {
   return {
