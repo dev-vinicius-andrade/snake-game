@@ -54,7 +54,7 @@ describe("WorldEventsEditor", () => {
     const { wrapper } = await mountEvents(fakeGameplayHttp(), { locale: "pt" });
 
     expect(wrapper.text()).toContain("Eventos do mundo");
-    expect(card(wrapper, "lightning").text()).toContain("Raios");
+    expect(card(wrapper, "lightning").text()).toContain("Relâmpagos");
     expect(card(wrapper, "vault").text()).toContain("Cofre");
   });
 
