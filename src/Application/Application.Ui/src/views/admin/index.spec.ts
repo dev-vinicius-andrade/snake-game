@@ -41,21 +41,28 @@ function trackCall(method: string, url: string, headers: Record<string, string>,
 type RouteHandler = (request: FakeCall) => unknown;
 const routes = new Map<string, RouteHandler>();
 
+/**
+ * The manager base url differs by environment (a developer's local .env adds an /api path prefix; CI and docker use the bare default), so routes are
+ * registered, matched and counted by the manager-relative path: any leading /api segment of the base url is stripped.
+ */
+function apiPath(url: string): string {
+ return new URL(url, "http://localhost").pathname.replace(/^\/api(?=\/|$)/, "");
+}
+
 function onRoute(method: string, path: string, handler: RouteHandler) {
- routes.set(`${method} ${path}`, handler);
+ routes.set(`${method} ${apiPath(path)}`, handler);
 }
 
 function findHandler(method: string, url: string): RouteHandler | undefined {
- const path = new URL(url, "http://localhost").pathname;
- return routes.get(`${method} ${path}`);
+ return routes.get(`${method} ${apiPath(url)}`);
 }
 
 function callsTo(method: string, path: string): FakeCall[] {
- return calls.filter((c) => c.method === method && new URL(c.url, "http://localhost").pathname === path);
+ return calls.filter((c) => c.method === method && apiPath(c.url) === apiPath(path));
 }
 
-const ROOMS = "/api/admin/rooms";
-const ME = "/api/accounts/me";
+const ROOMS = "/admin/rooms";
+const ME = "/accounts/me";
 const ACCOUNT_HEADERS = { Authorization: `Bearer ${FAKE_ACCOUNT_TOKEN}` };
 const KEY_HEADERS = { "X-Admin-Key": FAKE_SITE_ADMIN_KEY };
 
@@ -241,13 +248,13 @@ describe("admin view: getting in", () => {
 
  it("signs out of the admin tools and of the account", async () => {
  signedInAs(["admin"]);
- onRoute("POST", "/api/accounts/logout", () => null);
+ onRoute("POST", "/accounts/logout", () => null);
  const wrapper = await mountView();
 
  await wrapper.get("[data-test=stub-TopBar-sign-out]").trigger("click");
  await settle();
 
- expect(callsTo("POST", "/api/accounts/logout")[0].headers).toEqual(ACCOUNT_HEADERS);
+ expect(callsTo("POST", "/accounts/logout")[0].headers).toEqual(ACCOUNT_HEADERS);
  expect(localStorage.getItem("snake.accountToken")).toBeNull();
  expect(wrapper.find("[role=tab]").exists()).toBe(false);
  expect(wrapper.find("[data-test=forbidden]").exists()).toBe(true);
@@ -332,7 +339,7 @@ describe("admin view: tabs and roles", () => {
  it("lets an admin who holds the key make the account the owner, then forgets the key", async () => {
  signedInAs(["admin"]);
  sessionStorage.setItem(ADMIN_KEY_STORAGE_KEY, FAKE_SITE_ADMIN_KEY);
- onRoute("PUT", "/api/admin/roles/owner/Vini/9291", () => null);
+ onRoute("PUT", "/admin/roles/owner/Vini/9291", () => null);
  const wrapper = await mountView();
 
  const offer = wrapper.get("[data-test=admin-become-owner]");
@@ -341,7 +348,7 @@ describe("admin view: tabs and roles", () => {
  await offer.trigger("click");
  await settle();
 
- expect(callsTo("PUT", "/api/admin/roles/owner/Vini/9291")[0].headers).toEqual(KEY_HEADERS);
+ expect(callsTo("PUT", "/admin/roles/owner/Vini/9291")[0].headers).toEqual(KEY_HEADERS);
  expect(callsTo("GET", ROOMS).at(-1)!.headers).toEqual(ACCOUNT_HEADERS);
  expect(wrapper.get("[data-test=admin-owner]").text()).toBe("Your account is the owner now: the key is not needed any more");
  expect(sessionStorage.getItem(ADMIN_KEY_STORAGE_KEY)).not.toBe(FAKE_SITE_ADMIN_KEY);
