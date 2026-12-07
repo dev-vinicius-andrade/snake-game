@@ -42,7 +42,9 @@ class MemoryStorage implements Storage {
 
 for (const name of ["localStorage", "sessionStorage"] as const) {
  const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
- if (descriptor && descriptor.value === undefined) {
+ // Install a working Storage also when the global is absent entirely (Node <= 24 in a plain node
+ // environment, as on CI), not only when it is Node 26's undefined-valued own property.
+ if (!descriptor || descriptor.value === undefined) {
  Object.defineProperty(globalThis, name, {
  value: new MemoryStorage(),
  writable: true,
