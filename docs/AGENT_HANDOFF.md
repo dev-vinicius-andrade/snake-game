@@ -96,7 +96,7 @@ Use the `impeccable` skill.
    - The admin **Mechanics** tab: the rule chain, the part dialogs, the picker. It shipped in v1.0.82 and nobody has seen it in a browser yet.
    - The other admin tabs: Rules, Gameplay, Rooms, Rewards.
    - The player flow: home and join, the in-game HUD, the death screen, and the private room host screen. Check eye/face control affordances, target sizes and focus visibility.
-   - The itch.io store page `docs/itch-page.html`. The impeccable hook already flags 6 low-contrast texts there (lines 8, 10, 16 and more), so fix them to WCAG AA. This page is a Persuade surface, so it may be bolder than the app, but it stays inside DESIGN.md's world. Change only the file. The game will not be published on itch.io until this handoff's work is finished and the owner says so. Never push a `v*` tag or trigger `itch.yml`.
+   - The itch.io store page `docs/itch-page.html`. The impeccable hook already flags 6 low-contrast texts there (lines 8, 10, 16 and more), so fix them to WCAG AA. Also fix `docs/itch/cover.html`, where the hook flags tiny body text at line 66 (the footer line, under 12px; use at least 14px). If `docs/itch/cover.png` is rendered from that file, re-render it, and check `docs/itch/banner.html` for the same problems. These pages are Persuade surfaces, so they may be bolder than the app, but they stay inside DESIGN.md's world. Change only these files. The game will not be published on itch.io until this handoff's work is finished and the owner says so. Never push a `v*` tag or trigger `itch.yml`.
 3. **Fix the material findings** with the matching refine commands (`polish`, `layout`, `typeset`, `clarify`, `harden`, `adapt`). Stay in refinement mode: keep the incumbent world, copy and behaviour. Ask before changing factual copy.
 4. **Verify by looking:**
    - Run the UI locally per `docs/LOCAL_DEV.md` (port 5143). Use `impeccable shot <page>` or the built-in browser preview.
@@ -115,7 +115,7 @@ Use the `impeccable` skill.
 - Final report to the owner:
   - What changed, per gap.
   - Design findings: fixed or deferred.
-  - Before/after screenshots of the Mechanics tab and the itch page.
+  - Before/after screenshots of the Mechanics tab, the itch page and the itch cover.
   - The Portuguese labels list.
   - What still needs the owner: push and deploy, an MCP read key for `scripts/mcp/.env`, label wording.
 - Then `/save` and `/sync`.
